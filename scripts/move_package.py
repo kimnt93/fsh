@@ -9,7 +9,7 @@ A second run changes nothing. A branch that edited files at the old paths first 
 The other way round works, too, but conflicts in every renamed line that `main` changed again. The whole change is worked out
 first: when a file exists at both places with different text, nothing is touched and the files are listed. Standard library only.
 
-Stays as it is: history (`legacy/`, recorded results, old decision records), values stored in a database, the slash commands
+Stays as it is: history (`legacy/`, recorded results, old decision records), migrations except their imports, values stored in a database, the slash commands
 `/finsocnet:…`, the folders in the user's home, and `FINSOCNET_HOME` and `FINSOCNET_ROOT`, which name the checkout."""
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ COMMANDS = "kb|eval|session|explore|persons|feedback|search|serve|tui|stats|skil
 SETTINGS = "RUN_ID|LOG_LEVEL|UI_COLOR|UI|EMBED_PROVIDER|EMBED_MODEL|PROXY|ALLOW_NPX|REA_VERSION|REA_TIMEOUT|EXPORT_CHROME_FLAGS|INSTALL_HOME|SERVE_URL|SERVE"
 FREE = r"(?<![\w/~.:-])"  # not part of a longer name, a path in the user's home or a slash command
 
+IMPORT = re.compile(r"(?<=^from )finsocnet\.", re.M)
 RULES = [(re.compile(a, re.M), b) for a, b in [
     (r"\brecursive-alpha/finsocnet\b", "kimnt93/fsh"),
     (rf"(?<![\w/~.-])finsocnet\.({MODULES})\b", r"fsh.\1"),
@@ -78,6 +79,8 @@ def rewrite(rel: str, text: str) -> str:
 
 
 def _apply(rel: str, text: str) -> str:
+    if rel.startswith("migrations/"):  # released: only what one needs to run
+        return IMPORT.sub("fsh.", text) if rel.endswith(".py") else text
     for pattern, new in RULES:
         text = pattern.sub(new, text)
     if rel.endswith(".py"):
