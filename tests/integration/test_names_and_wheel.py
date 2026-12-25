@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shutil
@@ -32,6 +33,20 @@ def plain(text: str, home: Path) -> str:
     return re.sub(r'"elapsed_ms":\d+', '"elapsed_ms":0', text).replace(str(home), "<home>")
 
 
+def in_words_of_this_python(want: str) -> str:
+    """The recorded answer to a wrong choice, as argparse of the Python that runs the test says it: 3.12.14 lists the choices without quotes."""
+    told = re.search(r"argument (\w+): invalid choice: '([^']*)' \(choose from (.*?)\)\"", want)
+    if not told:
+        return want
+    parser = argparse.ArgumentParser(exit_on_error=False)
+    parser.add_argument(told[1], choices=re.findall(r"'([^']+)'", told[3]))
+    try:
+        parser.parse_args([told[2]])
+    except argparse.ArgumentError as e:
+        return want.replace(told[0], json.dumps(str(e))[1:])
+    raise AssertionError(want)
+
+
 def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
     """`fsh stats` is `fsh kb stats` now; its old text is what `fsh` alone prints."""
     def ask(case: dict) -> tuple[dict, list[tuple[int, str]]]:
@@ -49,6 +64,7 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
             want = case["stdout"]
             for a, b in NEW_NAMES:
                 want = re.sub(a, b, want)
+            want = in_words_of_this_python(want)
             assert new[0] == case["code"], case["argv"]
             if case["argv"] == ["kb", "doctor"]:  # counts the pages of this file
                 assert json.loads(new[1])["data"]["integrity"] == json.loads(want)["data"]["integrity"] == "ok"
