@@ -96,7 +96,7 @@ export default function CliPage() {
               }}
               className="rounded-md border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-xs font-mono text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-400 transition-colors cursor-pointer"
             >
-              finsocnet {preset}
+              fsh {preset}
             </button>
           ))}
         </div>
@@ -112,7 +112,7 @@ export default function CliPage() {
           className="flex items-center gap-3"
         >
           <span className="font-mono text-sm font-bold text-emerald-400 select-none">
-            finsocnet&gt;
+            fsh&gt;
           </span>
           <input
             type="text"
@@ -177,7 +177,7 @@ export default function CliPage() {
           {loading ? (
             <div className="flex h-48 items-center justify-center text-zinc-500 gap-2">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-              <span>Executing finsocnet {command}...</span>
+              <span>Executing fsh {command}...</span>
             </div>
           ) : error ? (
             <div className="rounded-xl border border-rose-900/60 bg-rose-950/20 p-4 text-rose-400 space-y-1">
