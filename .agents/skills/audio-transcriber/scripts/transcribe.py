@@ -8,7 +8,7 @@ import sys
 
 from fsh.core import config, output, transcribe
 from fsh.core.output import CliError, Result
-from fsh.core.session_cli import _Parser
+from fsh.commands._script import _Parser
 
 
 def main(argv: list[str] | None = None) -> None:

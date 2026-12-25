@@ -9,7 +9,7 @@ from pathlib import Path
 from fsh.core import config, runs, skill_install
 from fsh.core.db import connect
 from fsh.core.output import CliError, Result
-from fsh.core.session_cli import _Parser, _run
+from fsh.commands._script import _Parser, _run
 
 
 def main(argv: list[str] | None = None) -> None:

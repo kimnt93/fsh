@@ -24,7 +24,7 @@ from fsh.core import config
 from fsh.core.output import CliError, Result
 
 DB = "knowledge.db"
-LEFT = {"browser-profile": "it may hold a login; log in again where fsh runs now", "sessions": "it may hold cookies; import your session again"}
+LEFT = {"browser-profile": "it may hold a login; fsh does not use it any more", "sessions": "it may hold cookies; fsh does not use them any more"}
 SIDES = ("-wal", "-shm", "-journal")
 STAGING = ".move-"  # + the process id; inside the target, so that publishing a file is one step of the file system
 
@@ -167,11 +167,15 @@ def _is_staging(name: str) -> bool:
     return name.startswith(STAGING) and name[len(STAGING):].isdigit()
 
 
+def old_browser_profile() -> Path:
+    """Where the browser of the earlier version kept its profile. BROWSER_PROFILE_DIR can give it another name."""
+    return config.resolve_path(os.getenv("BROWSER_PROFILE_DIR") or "data/browser-profile")
+
+
 def _left_behind(source: Path) -> dict[Path, str]:
-    from fsh.core import browser
     left = {source / name: why for name, why in LEFT.items()}
-    profile = Path(os.path.abspath(browser.profile_dir()))
-    if profile != source and profile.is_relative_to(source):  # BROWSER_PROFILE_DIR can give it another name
+    profile = Path(os.path.abspath(old_browser_profile()))
+    if profile != source and profile.is_relative_to(source):
         left[profile] = LEFT["browser-profile"]
     return {p: why for p, why in left.items() if os.path.lexists(p)}
 
@@ -342,7 +346,7 @@ def _keep_backup(copy: Path, dst: Path, contents: Contents) -> Path:
 # --- command --------------------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> None:
-    from fsh.core.session_cli import _Parser, _run
+    from fsh.commands._script import _Parser, _run
     p = _Parser(prog="fsh home", description="Which home folder and database are used, and why.")
     p.add_argument("--db", help="show which database this value would name")
     p.add_argument("--format", choices=["json", "text"], default="json")
