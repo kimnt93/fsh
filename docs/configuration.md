@@ -33,7 +33,7 @@ The other old names `FINSOCNET_…` of the `FSH_…` settings are still read; th
 
 The database is the first of `--db`, `FSH_DB`, `KNOWLEDGE_DB_PATH` and `<home>/knowledge.db`. The current folder never matters. `data/…` in a setting, a path or a stored row stands for the home folder, wherever it is. Files that fsh wrote beside a database elsewhere (`KNOWLEDGE_DB_PATH`) are looked for in the home folder: when they are in the checkout's `data/`, which holds no `knowledge.db`, set `FSH_HOME` to it.
 
-`fsh home move --to <folder> [--from <folder>]` copies the data: a backup first, then every file, then the row counts of all tables are compared, and the database appears at the new place last. The old files stay as they are, and nothing at the new place is overwritten. `browser-profile/` and `sessions/` are left behind, because they may hold a login. Stop everything that writes to the database first; afterwards set `FSH_HOME` as the answer says.
+`fsh home move --to <folder> [--from <folder>]` copies the data: a backup first, then every file; the row counts of all tables are compared, and the database appears at the new place last. The old files stay as they are, and nothing at the new place is overwritten. `browser-profile/` and `sessions/` are left behind, because they may hold a login. Stop everything that writes to the database first; afterwards set `FSH_HOME` as the answer says.
 
 ## `config/`
 
