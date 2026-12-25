@@ -7,7 +7,7 @@ import io
 import httpx
 import pytest
 
-from fsh.core import content, http, persons
+from fsh.core import content, persons
 from fsh.core.output import CliError
 
 
@@ -23,7 +23,7 @@ def png(color=(200, 30, 30), size=(64, 48)) -> bytes:
 
 
 @pytest.fixture
-def web():
+def web(net):
     routes = {"https://img.example/a.png": (200, "image/png", png()), "https://img.example/b.png": (200, "image/png", png((10, 200, 10))),
               "https://img.example/page.html": (200, "text/html", b"<html>nope</html>" * 20), "https://img.example/fake.png": (200, "image/png", b"not really an image" * 20)}
 
@@ -31,9 +31,8 @@ def web():
         code, ctype, body = routes.get(str(req.url), (404, "text/plain", b"x"))
         return httpx.Response(code, headers={"content-type": ctype}, content=body)
 
-    http.set_transport(httpx.MockTransport(handler))
-    yield routes
-    http.set_transport(None)
+    net.answer(handler)
+    return routes
 
 
 @pytest.fixture

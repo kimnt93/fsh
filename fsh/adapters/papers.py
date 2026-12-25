@@ -56,26 +56,26 @@ class Papers(PlatformAdapter):
     opts = {"search": [(("--has-code",), {"action": "store_true"})], "fetch": [(("--pdf",), {"action": "store_true"})]}
 
     def search(self, query, *, limit=20, since=None, has_code=False, **_):
-        d = http.get_json(f"{HF}/papers/search", platform="arxiv", params={"q": query, "limit": min(limit, 50)})
+        d = http.get_json("huggingface", f"{HF}/papers/search", params={"q": query, "limit": min(limit, 50)})
         items = [hf_ref(p) for p in d]
         if has_code:
             items = [i for i in items if i["metrics"].get("github_repo")]
         return [i for i in items if not since or (i["published_at"] or "") >= since][:limit]
 
     def trending(self, *, limit=10, has_code=False, **_):
-        d = http.get_json(f"{HF}/daily_papers", platform="arxiv", params={"limit": min(limit * 3 if has_code else limit, 100)})
+        d = http.get_json("huggingface", f"{HF}/daily_papers", params={"limit": min(limit * 3 if has_code else limit, 100)})
         items = [hf_ref(p) for p in d]
         return [i for i in items if not has_code or i["metrics"].get("github_repo")][:limit]
 
     def fetch(self, item, *, pdf=False, **_):
         aid, _v = arxiv_id(item)
-        xml = http.get_text(ARXIV, platform="arxiv", params={"id_list": aid})
+        xml = http.get_text("arxiv", ARXIV, params={"id_list": aid})
         papers = parse_arxiv_feed(xml)
         if not papers:
             raise CliError("NOT_FOUND", f"arXiv has no paper {aid}")
         github = None
         try:
-            github = http.get_json(f"{HF}/papers/{aid}", platform="arxiv").get("githubRepo")
+            github = http.get_json("huggingface", f"{HF}/papers/{aid}").get("githubRepo")
         except CliError:
             pass
         rec = build_record(papers[0], github, save_raw("arxiv", aid, xml, "xml"))

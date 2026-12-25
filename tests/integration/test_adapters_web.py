@@ -5,7 +5,6 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from fsh.core import http
 from fsh.core.output import CliError
 from tests.integration.test_adapters_api import valid
 
@@ -49,7 +48,7 @@ def test_forum_discourse_and_xenforo_parsers():
 
 
 @pytest.fixture
-def site(repo):
+def site(repo, net):
     """`site({path: (status, headers, body)})` answers instead of the network; it returns the requests."""
     def install(pages):
         asked = []
@@ -58,10 +57,9 @@ def site(repo):
             asked.append(request)
             code, headers, body = pages.get(request.url.raw_path.decode(), (404, {}, b""))
             return httpx.Response(code, headers=headers, content=body if isinstance(body, bytes) else body.encode())
-        http.set_transport(httpx.MockTransport(handler))
+        net.answer(handler)
         return asked
-    yield install
-    http.set_transport(None)
+    return install
 
 
 HTML = {"content-type": "text/html; charset=utf-8"}

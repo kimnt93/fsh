@@ -1,0 +1,80 @@
+# The one list of what fsh may read, and how fast. It alone says what is allowed, and it changes only in a pull request that a person has reviewed.
+# fsh always reads the list of its own package: no setting names another one. A field or value that fsh does not know refuses the whole entry.
+#
+# class: open   read without a login. robots.txt is always asked first, and `robots: true` says so
+#        own    a site with a warning: off until the user turns it on (`fsh site on <name>`). No plain request goes there
+# hosts         the hosts of its pages; a host stands for its subdomains too
+# also          more hosts of the same site, where no page opens: short links, pictures, files. They are refused to plain requests like the rest
+# fast          the plain requests (`fsh read`, the skills): more hosts, the shortest time from start to start, and at most so many a day (and hour)
+# per: host     each host is counted by itself
+# steps         own: at most so many in any 24 hours, never above 200
+# open, controls, reads   what the browser may open, click and load of a site; empty: nothing yet
+# terms, read_on, quote   where the site says what it allows, when that was read, and its words. `says` is our wording, `account` what can happen to an account
+
+# --- open sources -------------------------------------------------------------------------------------------------------------------------
+
+arxiv: {class: open, hosts: [arxiv.org], robots: true, fast: {hosts: [export.arxiv.org], min_gap_ms: 3000, per_day: 1000},
+  terms: "https://info.arxiv.org/help/api/tou.html", read_on: 2026-12-25, quote: "no more than one request every three seconds"}
+huggingface: {class: open, hosts: [huggingface.co], robots: true, fast: {min_gap_ms: 1000, per_day: 1000}}
+openalex: {class: open, hosts: [openalex.org], robots: true, fast: {hosts: [api.openalex.org], min_gap_ms: 1000, per_day: 1000},
+  terms: "https://docs.openalex.org/how-to-use-the-api/rate-limits-and-authentication", read_on: 2026-12-25}
+semanticscholar: {class: open, hosts: [semanticscholar.org], robots: true, fast: {hosts: [api.semanticscholar.org], min_gap_ms: 3000, per_day: 500}}
+hackernews: {class: open, hosts: [news.ycombinator.com], robots: true, fast: {hosts: [hn.algolia.com], min_gap_ms: 1000, per_day: 1000},
+  terms: "https://raw.githubusercontent.com/HackerNews/API/master/README.md", read_on: 2026-12-25}
+bluesky: {class: open, hosts: [bsky.app], robots: true, fast: {hosts: [public.api.bsky.app, cdn.bsky.app], min_gap_ms: 1000, per_day: 1000},
+  terms: "https://docs.bsky.app/docs/developer-guidelines", read_on: 2026-12-25}
+stackexchange: {class: open, hosts: [stackexchange.com, stackoverflow.com], robots: true, fast: {hosts: [api.stackexchange.com], min_gap_ms: 1000, per_day: 300},
+  terms: "https://api.stackexchange.com/docs/throttle", read_on: 2026-12-25}
+github: {class: open, hosts: [github.com], robots: true,
+  fast: {hosts: [api.github.com, raw.githubusercontent.com, codeload.github.com, avatars.githubusercontent.com], min_gap_ms: 1000, per_hour: 60, per_day: 1440},
+  terms: "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api", read_on: 2026-12-25}
+podcast: {class: open, hosts: [podcasts.apple.com], robots: true, fast: {hosts: [itunes.apple.com], min_gap_ms: 3000, per_day: 1000},
+  terms: "https://performance-partners.apple.com/search-api", read_on: 2026-12-25, quote: "approximately 20 calls per minute"}
+page: {class: open, hosts: ["*"], per: host, robots: true, steps: 200, fast: {min_gap_ms: 5000, per_day: 200}}  # every host that no other entry names: pages, feeds, forums, documents, audio
+
+# --- sites with a warning -----------------------------------------------------------------------------------------------------------------
+# Quotes word for word from the accepted plan, which read the pages on the day of `read_on`. Nobody has tried these sites with fsh.
+
+x: {class: own, hosts: [x.com], also: [twitter.com, t.co, twimg.com, pscp.tv, periscope.tv], login: needed, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://x.com/en/tos", read_on: 2026-12-25,
+  quote: "crawling or scraping the Services in any form, for any purpose without our prior written consent is expressly prohibited",
+  account: "X \"may suspend or terminate your account\"."}
+reddit: {class: own, hosts: [reddit.com], also: [redd.it, redditmedia.com, redditstatic.com, redditinc.com], login: if asked, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://redditinc.com/policies/user-agreement", read_on: 2026-12-25, quote: "scraping the Services without Reddit's prior written consent is prohibited",
+  says: "Its robots.txt closes every path to programs (`Disallow: /`).", account: "Reddit may suspend or terminate your account \"at any time for any or no reason\"."}
+youtube: {class: own, hosts: [youtube.com], also: [youtu.be, youtube-nocookie.com, ytimg.com, googlevideo.com, ggpht.com, yt3.googleusercontent.com, youtubei.googleapis.com, youtube.googleapis.com],
+  login: none, steps: 60, open: [], controls: [], reads: [], terms: "https://www.youtube.com/static?template=terms&hl=en", read_on: 2026-12-25,
+  quote: "access the Service using any automated means (such as robots, botnets or scrapers) except", says: "Nobody may do this; the exceptions are search engines, or a permission."}
+linkedin: {class: own, hosts: [linkedin.com], also: [lnkd.in, licdn.com], login: needed, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://www.linkedin.com/legal/user-agreement", read_on: 2026-12-25, quote: "Use bots or other unauthorized automated methods to access the Services",
+  says: "Its agreement forbids this.", account: "Its pages say that it can suspend or close your account."}
+facebook: {class: own, hosts: [facebook.com], also: [fb.com, fb.me, fb.watch, fbcdn.net, fbsbx.com, facebook.net], login: needed, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://www.facebook.com/robots.txt", read_on: 2026-12-25, quote: "through automated means is prohibited unless you have express written permission", says: "Its robots.txt says this of collecting data."}
+instagram: {class: own, hosts: [instagram.com], also: [instagr.am, ig.me, cdninstagram.com], login: needed, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://www.instagram.com/robots.txt", read_on: 2026-12-25, quote: "through automated means is prohibited unless you have express written permission", says: "Its robots.txt says this of collecting data."}
+threads: {class: own, hosts: [threads.com], also: [threads.net], login: needed, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://www.threads.com/robots.txt", read_on: 2026-12-25, quote: "through automated means is prohibited unless you have express written permission", says: "Its robots.txt says this of collecting data."}
+discord: {class: own, hosts: [discord.com], also: [discord.gg, discordapp.com, discordapp.net, discord.media], login: needed, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://discord.com/terms", read_on: 2026-12-25, quote: "scraping our services without our written consent", says: "Its terms forbid this. fsh reads only channels that you name.",
+  account: "Its pages say that it can suspend or close your account."}
+telegram: {class: own, hosts: [t.me], also: [telegram.org, telegram.me, telegram.dog, telesco.pe, cdn-telegram.org], login: none, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://telegram.org/tos/content-licensing", read_on: 2026-12-25, quote: "firmly prohibits the scraping, indexing, harvesting, aggregation or use of data",
+  says: "It says this of the use for artificial intelligence. fsh reads only the public pages `t.me/s/…`."}
+substack: {class: own, hosts: [substack.com], also: [substackcdn.com], login: for paid texts, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://substack.com/tos", read_on: 2026-12-25, quote: "any page, data, or portion of Substack (through use of manual or automated means)", says: "Its terms forbid to crawl, scrape or spider this.",
+  account: "Its pages say that it can suspend or close your account."}
+tradingview: {class: own, hosts: [tradingview.com], login: if asked, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://www.tradingview.com/policies/", read_on: 2026-12-25, quote: "to access, monitor, copy, collect, or extract any content", says: "Its terms forbid automated means for this."}
+seekingalpha: {class: own, hosts: [seekingalpha.com], login: if asked, steps: 20, open: [], controls: [], reads: [],
+  terms: "https://about.seekingalpha.com/terms", read_on: 2026-12-25, quote: "to download, retrieve, index", says: "Its terms allow no robot for this.",
+  account: "Its pages say that it can suspend or close your account."}
+tiktok: {class: own, hosts: [tiktok.com], also: [tiktokcdn.com, tiktokcdn-us.com, tiktokcdn-eu.com, tiktokv.com, ttwstatic.com], login: if asked, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://www.tiktok.com/legal/page/us/terms-of-service/en", read_on: 2026-12-25, says: "Its robots.txt shuts out AI agents by name.",
+  account: "Its pages say that it can suspend or close your account."}
+medium: {class: own, hosts: [medium.com], login: if asked, steps: 60, open: [], controls: [], reads: [], read_on: 2026-12-25, says: "Its terms could not be read."}
+stocktwits: {class: own, hosts: [stocktwits.com], login: if asked, steps: 60, open: [], controls: [], reads: [], read_on: 2026-12-25, says: "Its terms could not be read."}
+ssrn: {class: own, hosts: [ssrn.com], login: if asked, steps: 60, open: [], controls: [], reads: [], read_on: 2026-12-25, says: "Its terms could not be read."}
+sec: {class: own, hosts: [sec.gov], login: none, steps: 60, open: [], controls: [], reads: [],
+  terms: "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data", read_on: 2026-12-25, says: "Programs name a contact there; fsh has none and reads pages."}
+invented: {class: own, hosts: [invented.localhost], also: [files.invented.localhost, invented-files.localhost], login: needed, steps: 60, open: [], controls: [], reads: [],
+  read_on: 2026-12-26, quote: "No program may read this invented site", says: "It exists only in the tests of fsh, on this computer.", account: "There is no account to lose."}

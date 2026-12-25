@@ -17,9 +17,9 @@ MIN_EXTRACT_CHARS = 200
 MEDIA_HOSTS = ("youtube.com/embed", "youtube-nocookie.com/embed", "player.vimeo.com", "rumble.com/embed", "twitch.tv", "dailymotion.com/embed")
 
 
-def load_html(platform: str, url: str) -> tuple[str, str]:
-    """`(final_url, html)`. No script of the page runs."""
-    r = http.request("GET", url, platform=platform, headers={"Accept": "text/html, application/xhtml+xml;q=0.9"})
+def load_html(url: str) -> tuple[str, str]:
+    """`(final_url, html)`. No script of the page runs. A page of a listed source, such as arxiv.org, counts for that source."""
+    r = http.get(None, url, accept="text/html, application/xhtml+xml;q=0.9")
     kind = r.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
     if kind not in ("text/html", "application/xhtml+xml"):
         raise CliError("UNSUPPORTED", f"{url} is {kind}, not a web page")
@@ -110,12 +110,12 @@ class Web(PlatformAdapter):
             raise CliError("USAGE", "give an http(s) URL")
         if item.lower().split("?")[0].endswith(".pdf"):
             raise CliError("UNSUPPORTED", "PDFs are read by document-reader", f"uv run .agents/skills/document-reader/scripts/document.py fetch {item}")
-        final, html = load_html("web", item)
+        final, html = load_html(item)
         rec = page_record(item, html, save_raw("web", ids.web_content_id(item).split(":")[1], html, "html"), final)
         if rec["segments"][0]["kind"] == "page":  # only its title
             raise CliError("UNSUPPORTED", f"{item} has no text of its own: its scripts would load it, and fsh runs none")
         return rec
 
     def discover(self, url: str) -> list[dict[str, Any]]:
-        final, html = load_html("web", url)
+        final, html = load_html(url)
         return discover_page(html, final)

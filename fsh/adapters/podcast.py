@@ -84,7 +84,7 @@ class Podcast(PlatformAdapter):
     opts = {"search": [(("--episodes",), {"action": "store_true"})], "fetch": [(("--feed",), {"required": False})]}
 
     def search(self, query, *, limit=20, since=None, episodes=False, **_):
-        d = http.get_json(f"{ITUNES}/search", platform="podcast", params={"media": "podcast", "entity": "podcastEpisode" if episodes else "podcast", "term": query, "limit": min(limit, 50)})
+        d = http.get_json("podcast", f"{ITUNES}/search", params={"media": "podcast", "entity": "podcastEpisode" if episodes else "podcast", "term": query, "limit": min(limit, 50)})
         out = []
         for r in d.get("results", []):
             if episodes:
@@ -95,13 +95,13 @@ class Podcast(PlatformAdapter):
         return out[:limit]
 
     def profile(self, target, **_):
-        f = feedparser.parse(http.get_text(target, platform="podcast"))
+        f = feedparser.parse(http.get_text(None, target))
         return profile_record("podcast", f"podcast:feed:{feed_key(target)}", target, display_name=f.feed.get("title"), bio=re.sub(r"<[^>]+>", " ", f.feed.get("subtitle") or f.feed.get("summary") or "").strip() or None,
                               avatar_url=(f.feed.get("image") or {}).get("href"), profile_url=f.feed.get("link") or target,
                               links=[f.feed["link"]] if f.feed.get("link") else [])
 
     def list(self, source, *, limit=50, cursor=None, since=None, **_):
-        xml = http.get_text(source, platform="podcast")
+        xml = http.get_text(None, source)
         f = feedparser.parse(xml)
         out = []
         for e in f.entries:
@@ -118,7 +118,7 @@ class Podcast(PlatformAdapter):
         feed_url, guid = (item.split("#", 1) + [None])[:2] if "#" in item else (feed, item)
         if not feed_url:
             raise CliError("USAGE", "give <feed_url>#<guid> or an item with --feed")
-        xml = http.get_text(feed_url, platform="podcast")
+        xml = http.get_text(None, feed_url)
         f = feedparser.parse(xml)
         entry = next((e for e in f.entries if guid in (e.get("id"), e.get("link"), episode_id(feed_url, e.get("id") or e.get("link") or ""))), None)
         if entry is None:
@@ -126,7 +126,7 @@ class Podcast(PlatformAdapter):
         transcript = None
         for t in entry.get("podcast_transcript", []) if isinstance(entry.get("podcast_transcript"), list) else []:
             try:
-                body = http.get_text(t["url"], platform="podcast")
+                body = http.get_text(None, t["url"])
                 transcript = parse_json_transcript(body) if "json" in t.get("type", "") else parse_vtt_srt(body)
                 if transcript:
                     break

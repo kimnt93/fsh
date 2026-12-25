@@ -201,7 +201,7 @@ def write_record(rec: dict[str, Any]) -> str:
 
 def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[..., Any]]] | None = None,
                      argv: list[str] | None = None) -> None:
-    """Builds argparse with the standard subcommands, charges budgets (in `http`), marks `known`, emits the envelope."""
+    """Builds argparse with the standard subcommands, marks `known`, emits the envelope."""
     output.begin()
     output.setup_logging(config.log_level())
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -345,7 +345,7 @@ def _ingest_source(conn: Any, prof: dict[str, Any], run_id: int) -> dict[str, An
     if prof.get("avatar_url"):  # a picture is nice to have: a failed download is a warning, never a failed profile
         from fsh.core import media
         try:
-            img = media.download_image(prof["avatar_url"], "sources", prof["source_id"].split(":", 1)[0])
+            img = media.download_image(prof["avatar_url"], "sources")
             with transaction(conn):
                 content.upsert_source(conn, {"id": prof["source_id"], "avatar_path": img["path"], "avatar_sha256": img["sha256"]})
             res["avatar"] = {"path": img["path"], "width": img["width"], "height": img["height"]}

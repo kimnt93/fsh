@@ -74,21 +74,21 @@ class HackerNews(PlatformAdapter):
         params: dict[str, Any] = {"query": query, "tags": "comment" if comments else "story", "hitsPerPage": min(limit, 100)}
         if since:
             params["numericFilters"] = f"created_at_i>{int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp())}"
-        return parse_search(http.get_json(f"{API}/search", platform="hackernews", params=params))[:limit]
+        return parse_search(http.get_json("hackernews", f"{API}/search", params=params))[:limit]
 
     def profile(self, target, **_):
         name = target.rsplit("=", 1)[-1].strip("/")
-        d = http.get_json(f"{API}/users/{name}", platform="hackernews")
+        d = http.get_json("hackernews", f"{API}/users/{name}")
         return profile_record("hackernews", f"hackernews:user:{name.lower()}", name, display_name=name, bio=html_to_markdown(d.get("about") or "") or None,
                               followers=None, profile_url=f"https://news.ycombinator.com/user?id={name}")
 
     def list(self, source, *, limit=50, cursor=None, since=None, **_):
         name = source.rsplit("=", 1)[-1].strip("/")
-        d = http.get_json(f"{API}/search_by_date", platform="hackernews", params={"tags": f"author_{name},story", "hitsPerPage": min(limit, 100), "page": int(cursor or 0)})
+        d = http.get_json("hackernews", f"{API}/search_by_date", params={"tags": f"author_{name},story", "hitsPerPage": min(limit, 100), "page": int(cursor or 0)})
         nxt = str(d["page"] + 1) if d.get("page", 0) + 1 < d.get("nbPages", 0) else None
         return list_result(parse_search(d)[:limit], nxt, {"id": f"hackernews:user:{name.lower()}"})
 
     def fetch(self, item, **_):
         iid = parse_item_id(item)
-        data = http.get_json(f"{API}/items/{iid}", platform="hackernews")
+        data = http.get_json("hackernews", f"{API}/items/{iid}")
         return parse_item(data, save_raw("hackernews", iid, data))

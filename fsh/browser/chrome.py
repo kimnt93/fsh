@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import re
 import shutil
 import stat
 import sys
@@ -401,3 +402,60 @@ def start(profile: Path, screen: str) -> BrowserContext:
 
     context.close = close_all  # type: ignore[method-assign]
     return context
+
+
+# --- logging out ------------------------------------------------------------------------------------------
+
+def _origins(folder: Path, hosts: Sequence[str]) -> set[str]:
+    """Every origin of these hosts, and of the names below them, that the profile knows: from its history and from the names in its stores."""
+    of_hosts = "(?:[a-z0-9_-]+\\.)*(?:" + "|".join(re.escape(h) for h in hosts) + ")"
+    out = {f"https://{prefix}{h}" for h in hosts for prefix in ("", "www.", "m.")}
+    address = re.compile(rf"(https?)(?:://|_)({of_hosts})(?![a-z0-9.-])(?:[:_]([1-9][0-9]*))?", re.I)  # `https_x.com_0` is a folder of IndexedDB
+    for store in ("History", "Local Storage", "Session Storage", "IndexedDB", "Service Worker"):
+        for path in (p for root in folder.glob(f"*/{store}") for p in (root, *root.rglob("*"))):
+            found = [path.name.encode()]
+            if path.is_file() and not path.is_symlink():
+                found.append(path.read_bytes())
+            for text in found:
+                out |= {f"{m[1]}://{m[2]}{m[3] and ':' + m[3] or ''}".lower() for m in address.finditer(text.decode("latin-1"))}
+    return out
+
+
+def forget(profile: Path, hosts: Sequence[str], screen: str) -> int:
+    """Deletes the cookies and the storage of these hosts and of all names below them; nothing of any other site. Says how many cookies went;
+    their names and values are never told (SES-R1). Old bytes can stay in the history and the cache."""
+    folder = private_folder(profile)
+    origins = _origins(folder, hosts)
+    mine = re.compile(r"^\.?(?:.+\.)?(?:" + "|".join(re.escape(h) for h in hosts) + ")$")
+    context = start(folder, screen)
+    try:
+        cookies = [c for c in context.cookies() if mine.match(c.get("domain", ""))]
+        origins |= {f"https://{c.get('domain', '').lstrip('.')}" for c in cookies}
+        context.clear_cookies(domain=mine)
+        cdp = context.new_cdp_session(context.pages[0] if context.pages else context.new_page())
+        for origin in sorted(origins):
+            cdp.send("Storage.clearDataForOrigin", {"origin": origin, "storageTypes": "all"})
+        left = sum(1 for c in context.cookies() if mine.match(c.get("domain", "")))
+    except Exception as e:  # noqa: BLE001 - its text could hold a session value
+        raise CliError("BROWSER_UNAVAILABLE", f"Chrome did not delete the login ({type(e).__name__})", "try again; `fsh site logout --all` deletes the whole profile") from None
+    finally:
+        context.close()
+    if left:
+        raise CliError("BROWSER_UNAVAILABLE", f"{left} cookies are still there", "try again; `fsh site logout --all` deletes the whole profile")
+    return len(cookies)
+
+
+def forget_all(profile: Path, keep: Sequence[str]) -> None:
+    """Deletes the profile with every login, but not the files in `keep`, and only while nobody has it."""
+    place = Profile(private_folder(profile))
+    lock = take(place)
+    try:
+        for path in place.path.iterdir():
+            if path.name == LOCK or path.name in keep:
+                continue
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+    finally:
+        give_back(place, lock)

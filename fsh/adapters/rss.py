@@ -72,14 +72,14 @@ class RSS(PlatformAdapter):
 
     def profile(self, target, **_):
         from fsh.core.platform import profile_record
-        xml = http.get_text(target, platform="rss")
+        xml = http.get_text(None, target)
         src, _items = feed_items(xml, target)
         f = feedparser.parse(xml).feed
         return profile_record("rss", src["id"], target, display_name=f.get("title"), bio=f.get("subtitle") or f.get("description"), profile_url=f.get("link") or target,
                               avatar_url=(f.get("image") or {}).get("href") or (f.get("image") or {}).get("url"))
 
     def list(self, source, *, limit=50, cursor=None, since=None, **_):
-        xml = http.get_text(source, platform="rss")
+        xml = http.get_text(None, source)
         save_raw("rss", ids.rss_source_id(source), xml, "xml")
         src, items = feed_items(xml, source)
         out = []
@@ -94,7 +94,7 @@ class RSS(PlatformAdapter):
     def fetch(self, item, *, feed=None, **_):
         """`item` is an entry URL; `--feed` points at the feed that lists it (full `content:encoded` is used when present)."""
         if feed:
-            xml = http.get_text(feed, platform="rss")
+            xml = http.get_text(None, feed)
             src, items = feed_items(xml, feed)
             for it in items:
                 if it["ref"]["ref"].rstrip("/") == item.rstrip("/") or it["ref"]["id"] == item:
@@ -105,13 +105,13 @@ class RSS(PlatformAdapter):
         raise CliError("UNSUPPORTED", "this entry has only a summary in the feed", "use web-reader fetch on the link")
 
     def discover(self, url: str) -> dict[str, Any]:
-        html = http.get_text(url, platform="rss")
+        html = http.get_text(None, url)
         found = discover_feeds(html, url)
         if not found:
             for path in COMMON_PATHS:
                 u = urljoin(url, path)
                 try:
-                    txt = http.get_text(u, platform="rss", retries=0)
+                    txt = http.get_text(None, u, retries=0)
                 except CliError:
                     continue
                 if "<rss" in txt[:2000] or "<feed" in txt[:2000]:

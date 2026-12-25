@@ -84,7 +84,7 @@ class Computer:
 
     def env(self, **more: str) -> dict[str, str]:
         return {"HOME": str(self.home), "TMPDIR": str(self.tmp), "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "LANG": "C.UTF-8", "DISPLAY": ":99", "FSH_HOME": str(self.data),
-                "FINSOCNET_ROOT": "", "FINSOCNET_HOME": "", "KNOWLEDGE_DB_PATH": "", "FSH_DB": "", "BROWSER_PROFILE_DIR": "", "FSH_EMBED_PROVIDER": "hashing", "PYTHONPATH": str(ROOT), **self.more, **more}
+                "FINSOCNET_ROOT": "", "FINSOCNET_HOME": "", "KNOWLEDGE_DB_PATH": "", "FSH_DB": "", "BROWSER_PROFILE_DIR": "", "FSH_EMBED_PROVIDER": "hashing", "PYTHONPATH": f"{ROOT}:{ROOT / 'tests/guard'}", "FSH_TEST_GUARD": os.environ.get("FSH_TEST_GUARD", ""), **self.more, **more}
 
     def python(self, code: str, **env: str) -> subprocess.Popen[str]:
         """Python that sees this computer; `chrome` and `window` are imported, and the installed browser is the one of this computer."""

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from typing import Any
 
@@ -62,13 +61,11 @@ class Research(PlatformAdapter):
     opts = {"search": [(("--provider",), {"default": "openalex", "choices": ["openalex", "s2"]}), (("--filter",), {})], "fetch": [(("--pdf",), {"action": "store_true"})]}
 
     def _oa(self, path: str, **params: Any) -> Any:
-        if os.getenv("OPENALEX_MAILTO"):
-            params["mailto"] = os.environ["OPENALEX_MAILTO"]
-        return http.get_json(f"{OA}{path}", platform="paper", params=params or None)
+        return http.get_json("openalex", f"{OA}{path}", params=params or None)
 
     def search(self, query, *, limit=20, since=None, provider="openalex", filter=None, **_):
         if provider == "s2":
-            d = http.get_json(f"{S2}/paper/search", platform="paper", params={"query": query, "limit": min(limit, 100), "fields": "title,abstract,authors,year,openAccessPdf,externalIds"})
+            d = http.get_json("semanticscholar", f"{S2}/paper/search", params={"query": query, "limit": min(limit, 100), "fields": "title,abstract,authors,year,openAccessPdf,externalIds"})
             out = []
             for p in d.get("data", []):
                 ext = p.get("externalIds") or {}

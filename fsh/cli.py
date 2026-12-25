@@ -25,6 +25,8 @@ PASSTHROUGH = {
     "feedback": ("fsh.core.user_cli", "feedback_main"),
     "daemon": ("fsh.commands.daemon", "main"),
     "home": ("fsh.core.home", "main"),
+    "site": ("fsh.commands.site", "main"),  # it asks the user in a terminal, and shows switches that change without a word to the helper process
+    "read": ("fsh.commands.read", "main"),  # it waits for its turn, up to minutes
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
 GROUPS = ("init migrate backup doctor stats audit query taxonomy schema prune run lesson feedback source content vocab card citation decision "
@@ -173,7 +175,8 @@ def main() -> None:
                                      epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
     sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
-                        ("browser", "The browser of fsh: doctor | login, the window in which you log in to a site"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
+                        ("browser", "The browser of fsh: doctor | login, the window in which you log in to a site"), ("site", "Sites with a warning: list | steps | warning | off; on | login | logout | resume | allow | add only you, in a terminal"),
+                        ("read", "Read an open source: read <source> search | profile | list | fetch <what> [--ingest]"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
