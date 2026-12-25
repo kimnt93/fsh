@@ -307,7 +307,6 @@ def _move(src: Path, dst: Path) -> dict[str, Any]:
         if not db.is_file():
             contents = _copy_db(src / DB, staging / "backup.db")
             _copy_db(staging / "backup.db", staging / DB)
-            backup = _keep_backup(staging / "backup.db", dst, contents)
         for i, e in enumerate(todo):
             old, new, tmp = src / e.rel, dst / e.rel, staging / str(i)
             if e.kind == "dir":
@@ -317,7 +316,9 @@ def _move(src: Path, dst: Path) -> dict[str, Any]:
             else:
                 _copy_db(old, tmp) if e.kind == "db" else _copy_file(old, tmp)
                 _publish(tmp, new)
-        if contents:  # last: only now the target looks complete
+        if contents:
+            backup = _keep_backup(staging / "backup.db", dst, contents)  # after the files: one of them can be this backup already
+            # last: only now the target looks complete
             _publish(staging / DB, db)
             _to_disk(dst)
     finally:

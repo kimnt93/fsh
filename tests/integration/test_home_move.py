@@ -190,6 +190,19 @@ def test_hom_r6_a_file_that_appears_during_the_move_is_not_overwritten(old, tmp_
     assert (new / "raw/x.json").read_text() == "mine" and not (new / "knowledge.db").exists()
 
 
+def test_moving_on_in_the_same_second_keeps_the_backup_that_came_along(old, tmp_path, monkeypatch):
+    class Clock(home.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 1, 2, 3, 4, 5, tzinfo=tz)
+
+    monkeypatch.setattr(home, "datetime", Clock)
+    first = home.move(str(old), str(tmp_path / "second"))
+    again = home.move(str(tmp_path / "second"), str(tmp_path / "third"))
+    assert again["moved"] and Path(again["backup"]).name == Path(first["backup"]).name
+    assert tables(tmp_path / "third/knowledge.db") == tables(Path(again["backup"])) == tables(old / "knowledge.db")
+
+
 def test_publish_without_hard_links_does_not_overwrite_either(tmp_path, monkeypatch):
     def no_links(*_a, **_k):
         raise PermissionError("not supported here")
