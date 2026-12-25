@@ -1,7 +1,7 @@
 """Speed of search at full size, on invented data (specs/10-semantic-search.md, docs/search.md).
 
     python bench/scale.py --size L --check            every row of the table; exit 1 when a target is missed
-    python bench/scale.py --size L --check graph      only the rows whose name starts with "graph"
+    python bench/scale.py --size L --check graph      only the rows whose name starts with "graph" (several: graph,people)
 
 It writes its own database (seeded, no real text, person or address), measures the whole `search.search` with the query embedding
 included, and removes the database again. `--dir FOLDER` keeps it there and uses it again. Run size L under a memory limit:
@@ -197,6 +197,15 @@ class Row(NamedTuple):
     call: Callable[[], Any]
     show: Callable[[Any], str]
     right: Callable[[Any], bool] = lambda _: True
+    rounds: int | None = None  # None: those of the size
+
+
+def command(db: Path, provider: str, *words: str) -> dict[str, Any]:
+    """The answer of `fsh …`, started as a user starts it in a new process, without the helper process."""
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(db.parent), "LANG": "C.UTF-8", "FSH_HOME": str(db.parent), "FSH_DB": str(db), "FSH_EMBED_PROVIDER": provider, "FSH_NO_DAEMON": "1",
+           **{n: "" for n in ("FSH_RUN_ID", "FSH_UI", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH")}}  # an empty value also beats a `.env`
+    p = subprocess.run([str(Path(sys.executable).with_name("fsh")), *words], env=env, cwd=db.parent, stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+    return json.loads(p.stdout) if p.returncode == 0 else {"data": {"mode": f"exit code {p.returncode}", "total": 0}}
 
 
 def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
@@ -230,6 +239,8 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     middle = size.segments // size.contents // 2  # the one text of each content that holds the words
     their = {r[0] for r in conn.execute("SELECT id FROM contents WHERE person_id = ?", (ONE_PERSON,))}
     total = lambda r: f"{r['total']} hits, {r['mode']}"  # noqa: E731
+    by_words = lambda r: r["data"]["mode"] == "lexical" and r["data"]["total"] > 0  # noqa: E731
+    by_command = lambda *words: lambda: command(db, provider, "search", " ".join(words), "--mode", "lexical")  # noqa: E731
     rows = [
         Row("words: ordinary, whole search", 250, lambda: ask(ORDINARY), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
         Row("common: very common words, whole search", 700, lambda: ask(COMMON), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
@@ -237,28 +248,31 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
         Row("graph: two steps, labels and counts", 100, lambda: conn.execute(GRAPH_SQL, (1,)).fetchall(), lambda r: f"{len(r)} cards", lambda r: 0 < len(r) <= 500),
+        Row("command: word search, new process, one word", 120, by_command("vostrim"), lambda r: total(r["data"]), by_words, 25),
+        Row("command: word search, new process, six words", 120, by_command(*ORDINARY), lambda r: total(r["data"]), by_words, 25),
         Row("info: ordinary words after one changed vector", None, change, total),
         Row("info: common words, not counted before", None, without_list, total),
         Row("info: common words, a filter that leaves a quarter", None, lambda: ask(COMMON, filters={"platform": ["reddit"]}), total),
         Row("info: common words, cards of one kind", None, lambda: ask(COMMON, types=["cards"], filters={"kind": ["rule"]}), total),
     ]
-    rows = [r for r in rows if not chosen or r.name.startswith(chosen)]
+    rows = [r for r in rows if not chosen or r.name.startswith(tuple(chosen.split(",")))]
     if not rows:
         raise SystemExit(f"no row starts with {chosen!r}")
     print(f"rows: {size.cards:,} cards, {size.segments:,} text segments, {size.contents:,} contents, {size.persons:,} people; database {db.stat().st_size / 1e9:.2f} GB")
     print("generated: every text, name and link (seeded). Card, person and rulebook vectors are random directions, not made by the model, so the hits by")
-    print("meaning mean nothing here. Left out: vectors of text segments (optional), a cold disk cache, the start of Python.")
+    print("meaning mean nothing here. Left out: vectors of text segments (optional) and a cold disk cache; the start of Python counts only in the rows `command`.")
     began = time.perf_counter()
     if fts.count_common_words(conn):
         print(f"common words counted, as `fsh kb embed sync` does: {(time.perf_counter() - began) * 1e3:,.0f} ms")
-    began = time.perf_counter()
-    ask(ORDINARY)
-    print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
+    if any(not r.name.startswith(("command", "people", "graph")) for r in rows):
+        began = time.perf_counter()
+        ask(ORDINARY)
+        print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
     print(f"\n{'row':52}{'median ms':>10}{'min ms':>9}{'rounds':>8}{'target':>8}  result")
     good = True
     for row in rows:
         times, results = [], []
-        for _ in range(size.rounds):
+        for _ in range(row.rounds or size.rounds):
             began = time.perf_counter()
             results.append(row.call())
             times.append((time.perf_counter() - began) * 1e3)
@@ -273,7 +287,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--size", choices=SIZES, default="S")
-    p.add_argument("--check", nargs="?", const="", metavar="ROW", help="exit 1 when a target is missed; ROW: only the rows whose name starts so")
+    p.add_argument("--check", nargs="?", const="", metavar="ROW", help="exit 1 when a target is missed; ROW: only the rows whose name starts so, several with commas")
     p.add_argument("--dir", type=Path, help="folder for the database, which stays there; default: a new one under TMPDIR or ~/.cache, removed at the end")
     p.add_argument("--provider", choices=["fastembed", "hashing"], default="fastembed", help="hashing: no model, for tests")
     p.add_argument("--build", action="store_true", help=argparse.SUPPRESS)
