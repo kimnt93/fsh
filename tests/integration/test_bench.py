@@ -16,11 +16,20 @@ def run(tmp_path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_size_s_meets_every_target(tmp_path):
-    r = run(tmp_path, "--check")
+    """Without the rows `command`: other tests run beside this one, and the start of a process then takes as long as they let it."""
+    r = run(tmp_path, "--check", "words,common,person,people,graph")
     assert r.returncode == 0, r.stdout + r.stderr
     for part in ("4 of 4 texts", "median ms", "min ms", "rounds", "peak memory", "400 cards, 2,000 text segments, 60 contents, 25 people", "Left out", "every target met"):
         assert part in r.stdout
     assert list(tmp_path.iterdir()) == []
+
+
+def test_the_whole_command_is_measured(tmp_path):
+    r = run(tmp_path, "--check", "command")
+    rows = [line for line in r.stdout.splitlines() if line.startswith("command: word search, new process")]
+    assert r.returncode in (0, 1) and len(rows) == 2, r.stdout + r.stderr
+    for row in rows:
+        assert "hits, lexical" in row and " 120 " in row and " 25 " in row and " 0 hits" not in row
 
 
 def test_a_missed_target_is_exit_code_1(tmp_path):

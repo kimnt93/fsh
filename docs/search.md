@@ -50,7 +50,7 @@ fsh kb embed sync --kinds segment    # content text (English only, see Languages
 
 The `market-idea-miner` procedure runs `embed sync` after committing cards. The first sync downloads the model (once, into `data/models/`). A sync that was stopped goes on where it was.
 
-**After an update of fsh** that brings migration 008 and the smaller model: `fsh kb migrate` (a backup is taken first), then `fsh kb embed sync`, with `--kinds segment` as well when you embed content text. Until then search answers by words and says which of the two is missing.
+**After an update of fsh** that brings migration 008 and the smaller model: `fsh kb migrate` (a backup is taken first), then `fsh kb embed sync`, with `--kinds segment` as well when you embed content text. Until the first, a search by meaning works as before and loads all vectors each time; until the second, search uses words only and says so in `warnings`.
 
 ## Unified search
 
@@ -65,7 +65,7 @@ fsh search "stop placement" --person tom-dante --mode semantic --limit 20
 | Flag | Meaning |
 |---|---|
 | `--types cards,contents,persons,skills` | which kinds of data to search (default: all four); content hits are text passages grouped by content |
-| `--mode auto\|hybrid\|semantic\|lexical` | `auto` = hybrid when vectors exist |
+| `--mode auto\|hybrid\|semantic\|lexical` | `auto` = hybrid when vectors exist; `lexical` = words only: loads no vector and no model |
 | `--kind --category --domain --horizon --evidence-min --instrument --min-persons` | card filters |
 | `--platform --content-type --since --language --status` | content filters |
 | `--person` (repeatable) | cards, content and rulebooks by trader |
@@ -108,5 +108,6 @@ uv run python bench/scale.py --size S --check     # a few seconds; part of the t
 | very common words | 700 ms |
 | 100 people with their counts | 60 ms |
 | the links of a card, two steps | 100 ms |
+| the whole command `fsh search … --mode lexical`, started new, on a database with vectors | 120 ms |
 
 Details: [`specs/10-semantic-search.md`](../specs/10-semantic-search.md).
