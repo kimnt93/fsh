@@ -1,0 +1,225 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.lookup\",\"data\":{\"matches\":[{\"term\":\"breakout\",\"label\":\"breakout\",\"facet\":\"pattern\",\"aliases\":[\"break out\",\"breaking out\",\"phá vỡ\",\"phá đỉnh\"],\"broader\":null,\"match\":\"exact_term\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "--limit",
+   "1",
+   "break out"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.lookup\",\"data\":{\"matches\":[{\"term\":\"breakout\",\"label\":\"breakout\",\"facet\":\"pattern\",\"aliases\":[\"break out\",\"breaking out\",\"phá vỡ\",\"phá đỉnh\"],\"broader\":null,\"match\":\"exact_alias\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "zzzz"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.lookup\",\"data\":{\"matches\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.list\",\"data\":{\"terms\":[{\"term\":\"partial_profit\",\"label\":\"partial profit\",\"facet\":\"concept\",\"aliases\":[\"take partials\",\"sell a portion\",\"scale out partially\",\"chốt lời một phần\"],\"broader\":null,\"definition\":null,\"status\":\"active\",\"merged_into\":null},{\"term\":\"ma_10\",\"label\":\"10-period moving average (type unspecified)\",\"facet\":\"indicator\",\"aliases\":[\"10 MA\",\"10-day\",\"the 10\",\"10 day moving average\"],\"broader\":null,\"definition\":\"10-period moving average when EMA/SMA is not stated.\",\"status\":\"active\",\"merged_into\":null},{\"term\":\"breakout\",\"label\":\"breakout\",\"facet\":\"pattern\",\"aliases\":[\"break out\",\"breaking out\",\"phá vỡ\",\"phá đỉnh\"],\"broader\":null,\"definition\":\"Price moving above resistance or a range high.\",\"status\":\"active\",\"merged_into\":null},{\"term\":\"trailing_stop\",\"label\":\"trailing stop\",\"facet\":\"risk\",\"aliases\":[\"trail\",\"trailing\",\"trail the stop\"],\"broader\":null,\"definition\":\"Stop that follows price to lock in gains.\",\"status\":\"active\",\"merged_into\":null},{\"term\":\"tf_daily\",\"label\":\"daily chart\",\"facet\":\"timeframe\",\"aliases\":[\"daily\",\"D1\",\"khung ngày\"],\"broader\":null,\"definition\":null,\"status\":\"active\",\"merged_into\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "list",
+   "--facet",
+   "indicator"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.list\",\"data\":{\"terms\":[{\"term\":\"ma_10\",\"label\":\"10-period moving average (type unspecified)\",\"facet\":\"indicator\",\"aliases\":[\"10 MA\",\"10-day\",\"the 10\",\"10 day moving average\"],\"broader\":null,\"definition\":\"10-period moving average when EMA/SMA is not stated.\",\"status\":\"active\",\"merged_into\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "v.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.add\",\"data\":{\"added\":[\"pullback\",\"deep_pullback\"]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "v.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.add\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"vocabulary batch rejected (1 problem(s))\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/0/term\",\"problem\":\"invalid term key 'Bad Term' (snake_case, lowercase ASCII)\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "add",
+   "--file",
+   "v.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.add\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "update",
+   "pullback",
+   "--run",
+   "5",
+   "--file",
+   "v.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.update\",\"data\":{\"term\":\"pullback\",\"label\":\"pullback\",\"facet\":\"pattern\",\"aliases\":[\"dip\",\"retrace\"],\"broader\":null,\"definition\":null,\"status\":\"active\",\"merged_into\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "update",
+   "nosuch",
+   "--run",
+   "5",
+   "--file",
+   "v.json"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.update\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"term nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "update",
+   "pullback",
+   "--run",
+   "5",
+   "--file",
+   "v.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.update\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"cannot update field(s): nosuch\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "merge",
+   "--from",
+   "deep_pullback",
+   "--into",
+   "pullback",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.merge\",\"data\":{\"merged\":\"deep_pullback\",\"into\":\"pullback\",\"cards_rewritten\":0,\"aliases_moved\":[\"deep pullback\"]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "merge",
+   "--from",
+   "deep_pullback",
+   "--into",
+   "pullback",
+   "--run",
+   "5"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.merge\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"both terms must be distinct and active\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "merge",
+   "--from",
+   "pullback",
+   "--into",
+   "nosuch",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.vocab.merge\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"term nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "deep pullback"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.lookup\",\"data\":{\"matches\":[{\"term\":\"pullback\",\"label\":\"pullback\",\"facet\":\"pattern\",\"aliases\":[\"dip\",\"retrace\",\"deep pullback\"],\"broader\":null,\"match\":\"exact_term\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "export",
+   "--out",
+   "{dir}/v-out.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.export\",\"data\":{\"path\":\"<dir>/v-out.json\",\"terms\":6},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "export"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --out\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

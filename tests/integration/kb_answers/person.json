@@ -1,0 +1,689 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "candidates",
+   "--name",
+   "Example Swing Trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[{\"person\":{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"},\"score\":0.9,\"reasons\":[\"name alias 'Example Swing Trader' (any platform)\",\"name search rank 1\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "candidates",
+   "--handle",
+   "@example",
+   "--platform",
+   "x",
+   "--context",
+   "trading",
+   "--content",
+   "youtube:abc123def45"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[{\"person\":{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"},\"score\":0.6,\"reasons\":[\"name search rank 1\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "candidates"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.candidates\",\"error\":{\"code\":\"USAGE\",\"message\":\"give --name and/or --handle\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "p.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.upsert\",\"data\":{\"id\":\"example-economist\",\"status\":\"created\",\"aliases_added\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "p.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.upsert\",\"data\":{\"persons\":[{\"id\":\"example-author\",\"status\":\"created\",\"aliases_added\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "p.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.person.upsert\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"person failed validation (2 problem(s))\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/\",\"problem\":\"'canonical_name' is a required property\"},{\"path\":\"/id\",\"problem\":\"'No' does not match '^[a-z0-9]+(-[a-z0-9]+)*$'\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "upsert",
+   "--file",
+   "p.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.upsert\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias",
+   "add",
+   "--run",
+   "5",
+   "--person",
+   "example-author",
+   "--platform",
+   "x",
+   "--alias",
+   "@example_author"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.alias.add\",\"data\":{\"person_id\":\"example-author\",\"alias\":\"@example_author\",\"platform\":\"x\",\"added\":true},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias",
+   "add",
+   "--person",
+   "example-author",
+   "--alias",
+   "a"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.alias.add\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias",
+   "remove",
+   "--run",
+   "5",
+   "--person",
+   "example-author",
+   "--platform",
+   "x",
+   "--alias",
+   "@example_author"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.alias.remove\",\"data\":{\"person_id\":\"example-author\",\"alias\":\"@example_author\",\"platform\":\"x\",\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias",
+   "remove",
+   "--run",
+   "5",
+   "--person",
+   "example-author",
+   "--alias",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.alias.remove\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"alias 'nosuch' (any platform) not found for example-author\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: sub\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "alias",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument sub: invalid choice: 'nosuch' (choose from 'add', 'remove')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "add",
+   "--run",
+   "5",
+   "--person",
+   "example-economist",
+   "--file",
+   "l.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.add\",\"data\":{\"links\":[{\"link_id\":1,\"status\":\"created\"},{\"link_id\":2,\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "l.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.person.link.add\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"link failed validation\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/kind\",\"problem\":\"kind must be one of website, social, video, audio, newsletter, code, paper, scholar, wiki, course, book, store, other\"},{\"path\":\"/evidence\",\"problem\":\"one sentence of evidence that this is the person's (e.g. 'the bio of their X account links here')\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "list",
+   "--person",
+   "example-economist"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "list",
+   "--person",
+   "example-economist",
+   "--all"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":2,\"url\":\"https://x.com/example_econ\",\"kind\":\"social\",\"platform\":\"x\",\"handle\":\"example_econ\",\"label\":null,\"confidence\":1.0,\"match_status\":\"rejected\",\"evidence\":\"another person\",\"source_id\":null},{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "remove",
+   "--run",
+   "5",
+   "--person",
+   "example-economist",
+   "--url",
+   "https://x.com/example_econ"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.remove\",\"data\":{\"person_id\":\"example-economist\",\"url\":\"https://x.com/example_econ\",\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "link",
+   "remove",
+   "--run",
+   "5",
+   "--person",
+   "example-economist",
+   "--url",
+   "https://example.net/"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.link.remove\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no link https://example.net/ for example-economist\",\"hint\":\"see `kb person link list --person ID --all`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "a.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.add\",\"data\":{\"appearance_id\":2,\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "a.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.person.appearance.add\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"appearance failed validation\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/role\",\"problem\":\"role must be one of owner, guest, host, co_host, author, co_author, commenter, member, archive, mentioned\"},{\"path\":\"/\",\"problem\":\"content_id or source_id is required\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "list",
+   "--person",
+   "example-economist"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.list\",\"data\":{\"person_id\":\"example-economist\",\"appearances\":[{\"id\":2,\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"guest\",\"match_confidence\":0.5,\"match_status\":\"needs_review\",\"evidence\":\"named in the title\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "list",
+   "--person",
+   "nosuch",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.list\",\"data\":{\"person_id\":\"nosuch\",\"appearances\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--needs-review"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"needs_review\":[{\"appearance_id\":2,\"person_id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"guest\",\"match_confidence\":0.5,\"evidence\":\"named in the title\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "remove",
+   "2",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.remove\",\"data\":{\"id\":2,\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "appearance",
+   "remove",
+   "99",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.appearance.remove\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"appearance 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "get",
+   "example-economist"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.get\",\"data\":{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"bio\":\"Writes about inflation.\",\"avatar_url\":null,\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"visibility\":\"public\",\"status\":\"active\",\"merged_into\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"avatar_path\":null,\"avatar_sha256\":null,\"avatar_mime\":null,\"avatar_fetched_at\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"external_ids\":{},\"aliases\":[{\"alias\":\"Example Economist\",\"platform\":\"\"},{\"alias\":\"@example_econ\",\"platform\":\"x\"}],\"stats\":{\"cards\":0,\"appearances\":0,\"sources\":0},\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}],\"images\":[],\"sources\":[],\"appearances\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "get",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"person nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"persons\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\",\"moniker\":null,\"visibility\":\"public\",\"status\":\"active\",\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"avatar_path\":null,\"profession\":\"other\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"cards\":1,\"appearances\":1,\"sources\":0,\"cards_count\":1},{\"id\":\"example-author\",\"canonical_name\":\"Example Author\",\"moniker\":null,\"visibility\":\"public\",\"status\":\"active\",\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"avatar_path\":null,\"profession\":\"other\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"cards\":0,\"appearances\":0,\"sources\":0,\"cards_count\":0},{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"visibility\":\"public\",\"status\":\"active\",\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"avatar_path\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"cards\":0,\"appearances\":0,\"sources\":0,\"cards_count\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--profession",
+   "economist",
+   "--search",
+   "inflation",
+   "--sort",
+   "name"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"persons\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--class",
+   "economist",
+   "--no-cards",
+   "--no-sources",
+   "--missing",
+   "links",
+   "--sort",
+   "recent",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"persons\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--missing",
+   "nosuch"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.person.list\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"--missing must be one of bio, affiliation, domains, homepage, relevance, moniker, avatar, profession, links\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "classes"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.classes\",\"data\":{\"classes\":[{\"id\":\"trader\",\"group\":\"Traders & investors\",\"label\":\"Trader\",\"hint\":\"trades own or prop capital, publishes how\",\"count\":0},{\"id\":\"investor\",\"group\":\"Traders & investors\",\"label\":\"Investor\",\"hint\":\"long-term or value investor, fund-letter author\",\"count\":0},{\"id\":\"portfolio_manager\",\"group\":\"Managers & analysts\",\"label\":\"Portfolio manager\",\"hint\":\"runs a fund or book\",\"count\":0},{\"id\":\"analyst\",\"group\":\"Managers & analysts\",\"label\":\"Analyst\",\"hint\":\"sell-side, buy-side or independent research\",\"count\":0},{\"id\":\"strategist\",\"group\":\"Managers & analysts\",\"label\":\"Strategist\",\"hint\":\"macro, asset-allocation or market strategist\",\"count\":0},{\"id\":\"executive\",\"group\":\"Business leaders\",\"label\":\"Executive\",\"hint\":\"CEO, CFO, CIO of a financial firm or exchange\",\"count\":0},{\"id\":\"founder\",\"group\":\"Business leaders\",\"label\":\"Founder\",\"hint\":\"founded a firm, fund, platform or school\",\"count\":0},{\"id\":\"economist\",\"group\":\"Policy & economics\",\"label\":\"Economist\",\"hint\":\"professional economist outside a university\",\"count\":1},{\"id\":\"central_banker\",\"group\":\"Policy & economics\",\"label\":\"Central banker\",\"hint\":\"central bank governor or board member\",\"count\":0},{\"id\":\"regulator\",\"group\":\"Policy & economics\",\"label\":\"Regulator\",\"hint\":\"securities, banking or competition regulator\",\"count\":0},{\"id\":\"academic\",\"group\":\"Academia\",\"label\":\"Academic\",\"hint\":\"professor or lecturer in finance or economics\",\"count\":0},{\"id\":\"researcher\",\"group\":\"Academia\",\"label\":\"Researcher\",\"hint\":\"quant or institute researcher publishing papers\",\"count\":0},{\"id\":\"author\",\"group\":\"Media & education\",\"label\":\"Author\",\"hint\":\"books about markets or economics\",\"count\":0},{\"id\":\"journalist\",\"group\":\"Media & education\",\"label\":\"Journalist\",\"hint\":\"columnist or reporter on markets\",\"count\":0},{\"id\":\"educator\",\"group\":\"Media & education\",\"label\":\"Educator\",\"hint\":\"courses, community or channel mainly for teaching\",\"count\":0},{\"id\":\"other\",\"group\":\"Other\",\"label\":\"Other\",\"hint\":\"in scope by what they publish, none of the above fits\",\"count\":2}],\"note\":\"static list; a person that fits none is `other`\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "coverage",
+   "example-swing-trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.coverage\",\"data\":{\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"class\":\"other\",\"profile\":{\"bio\":false,\"affiliation\":false,\"domains\":false,\"homepage\":false,\"relevance\":false,\"moniker\":false,\"avatar\":false,\"profession\":true,\"links\":false},\"links_confirmed\":{},\"links_needs_review\":0,\"content_by_type\":{\"video/talk\":{\"listed\":1,\"fetched\":1,\"mined\":0}},\"content_by_platform\":{\"youtube\":{\"listed\":1,\"fetched\":1,\"mined\":0}},\"sources\":[],\"cards\":1,\"rulebooks\":0,\"gaps\":[\"profile field missing: bio\",\"profile field missing: affiliation\",\"profile field missing: domains\",\"profile field missing: homepage\",\"profile field missing: relevance\",\"profile field missing: avatar\",\"profile field missing: links\",\"no confirmed website link\",\"no confirmed social link\",\"no article/post content known: search for it (books, papers, talks, articles, interviews, newspaper pieces)\",\"video/talk: fetched but not mined\",\"no paper content known: search for it (books, papers, talks, articles, interviews, newspaper pieces)\",\"no book content known: search for it (books, papers, talks, articles, interviews, newspaper pieces)\",\"no podcast content known: search for it (books, papers, talks, articles, interviews, newspaper pieces)\"],\"complete\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "coverage",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.coverage\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"person nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "cards",
+   "example-swing-trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.cards\",\"data\":{\"person_id\":\"example-swing-trader\",\"total\":1,\"categories\":{\"trade_management\":[{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0}}]}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "cards",
+   "example-swing-trader",
+   "--category",
+   "risk_and_sizing"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.cards\",\"data\":{\"person_id\":\"example-swing-trader\",\"total\":0,\"categories\":{}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "cards",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.cards\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"person nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "add",
+   "--run",
+   "5",
+   "--person",
+   "example-author",
+   "--file",
+   "{dir}/a.png",
+   "--primary",
+   "--platform",
+   "x"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.avatar.add\",\"data\":{\"person_id\":\"example-author\",\"kind\":\"avatar\",\"path\":\"data/media/persons/example-author/4455c29bc12a2878d9e2.png\",\"sha256\":\"4455c29bc12a2878d9e2271d9911791a2ce02d93e83f7079df9709af76cf7845\",\"width\":16,\"height\":16,\"new\":true,\"primary\":true},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "add",
+   "--run",
+   "5",
+   "--person",
+   "example-author"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.avatar.add\",\"error\":{\"code\":\"USAGE\",\"message\":\"give exactly one of --url or --file\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "add",
+   "--run",
+   "5",
+   "--person",
+   "example-author",
+   "--file",
+   "nosuch.png",
+   "--kind",
+   "photo"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.avatar.add\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"file nosuch.png does not exist\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "list",
+   "--person",
+   "example-author"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.avatar.list\",\"data\":{\"images\":[{\"id\":1,\"person_id\":\"example-author\",\"kind\":\"avatar\",\"platform\":\"x\",\"source_url\":\"file://a.png\",\"path\":\"data/media/persons/example-author/4455c29bc12a2878d9e2.png\",\"sha256\":\"4455c29bc12a2878d9e2271d9911791a2ce02d93e83f7079df9709af76cf7845\",\"mime\":\"image/png\",\"width\":16,\"height\":16,\"bytes\":852,\"fetched_at\":\"<now>\",\"run_id\":5}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "fetch",
+   "--person",
+   "nosuch",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.avatar.fetch\",\"data\":{\"person_id\":\"nosuch\",\"candidates\":0,\"stored\":[],\"already_stored\":0,\"errors\":[],\"hint\":\"no avatar_url known: run `profile` for the person's handles with --ingest, link the source with `kb source upsert` (person_id), or give --url/--file\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "avatar",
+   "fetch",
+   "--person",
+   "example-author"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.avatar.fetch\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merge",
+   "--from",
+   "example-author",
+   "--into",
+   "example-economist",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.merge\",\"data\":{\"merged\":\"example-author\",\"into\":\"example-economist\",\"moved\":{\"aliases\":3,\"card_citations\":0,\"content_segments\":0,\"contents\":0,\"sources\":0,\"person_skills_skipped\":0,\"links\":0,\"images\":1},\"note\":\"rebuild the rulebook of the target person (`person-skill-synthesizer`)\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merge",
+   "--from",
+   "example-author",
+   "--into",
+   "example-economist",
+   "--run",
+   "5"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"person example-author is merged\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "remove",
+   "example-swing-trader",
+   "--reason",
+   "x",
+   "--run",
+   "5"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.remove\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"example-swing-trader is cited by 1 citation(s) and cannot be removed\",\"hint\":\"merge them into the right person: kb person merge --from ID --into ID\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "remove",
+   "example-economist",
+   "--reason",
+   "x",
+   "--run",
+   "5"
+  ],
+  "code": 1,
+  "out": "{\"ok\":false,\"command\":\"kb.person.remove\",\"error\":{\"code\":\"INTERNAL\",\"message\":\"IntegrityError: FOREIGN KEY constraint failed\",\"hint\":\"see traceback on stderr\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "<traceback>\nsqlite3.IntegrityError: FOREIGN KEY constraint failed\n"
+ },
+ {
+  "argv": [
+   "person",
+   "remove",
+   "example-economist",
+   "--reason",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.remove\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "p.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.upsert\",\"data\":{\"id\":\"by-mistake\",\"status\":\"created\",\"aliases_added\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "remove",
+   "by-mistake",
+   "--reason",
+   "mistake",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.remove\",\"data\":{\"person_id\":\"by-mistake\",\"removed\":true,\"reason\":\"mistake\",\"deleted_rows\":{\"person_aliases\":1,\"person_links\":0,\"person_appearances\":0,\"person_images\":0,\"person_skills\":0}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

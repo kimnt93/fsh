@@ -1,0 +1,273 @@
+[
+ {
+  "argv": [
+   "stats"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.stats\",\"data\":{\"tables\":{\"sources\":0,\"contents\":1,\"content_segments\":2,\"knowledge_cards\":1,\"card_citations\":1,\"card_links\":0,\"dedup_decisions\":1,\"vocabulary\":5,\"persons\":1,\"person_aliases\":1,\"person_appearances\":1,\"person_skills\":0,\"explore_queue\":1,\"knowledge_gaps\":1,\"agent_runs\":4,\"lessons\":0,\"feedback\":0,\"browser_sessions\":0},\"contents_by_status\":{\"new\":1},\"contents_by_platform\":{\"youtube\":1},\"sources_by_platform\":{},\"links_by_platform\":{},\"cards_by_status\":{\"active\":1},\"cards_by_category\":{\"trade_management\":1},\"top_persons\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\",\"cards\":1,\"appearances\":1}],\"open_gaps\":1,\"queue_by_status\":{\"pending\":1},\"sessions\":{\"domains\":0,\"by_login_state\":{}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "audit"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.audit\",\"data\":{\"cards\":{\"active\":1,\"retired\":0,\"unsourced_active\":0,\"unsourced_ids\":[],\"without_person\":0},\"contents\":{\"total\":1,\"fetched_with_text\":1,\"metadata_only\":0,\"without_provenance\":0,\"mined_processed\":0,\"fetched_not_mined\":1,\"by_platform\":{\"youtube\":{\"total\":1,\"fetched\":1,\"processed\":0}}},\"persons\":{\"active\":1,\"missing_field\":{\"bio\":1,\"moniker\":1,\"profession\":0,\"affiliation\":1,\"domains\":1,\"homepage\":1,\"relevance\":1,\"avatar\":1},\"without_confirmed_link\":1,\"without_source\":1,\"without_active_card\":0,\"without_rulebook\":1},\"links\":{\"confirmed\":0,\"needs_review\":0,\"rejected\":0,\"confirmed_with_thin_evidence\":0},\"sources\":{\"total\":0,\"without_person\":0,\"by_platform\":{}},\"queue\":{\"pending\":1},\"backlog\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\",\"sources\":0,\"listed\":0,\"fetched\":0,\"cards\":1,\"links\":0}],\"unlisted_values\":{},\"todo\":[\"1 fetched contents are not mined yet (market-idea-miner)\"]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "audit",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.audit\",\"data\":{\"cards\":{\"active\":1,\"retired\":0,\"unsourced_active\":0,\"unsourced_ids\":[],\"without_person\":0},\"contents\":{\"total\":1,\"fetched_with_text\":1,\"metadata_only\":0,\"without_provenance\":0,\"mined_processed\":0,\"fetched_not_mined\":1,\"by_platform\":{\"youtube\":{\"total\":1,\"fetched\":1,\"processed\":0}}},\"persons\":{\"active\":1,\"missing_field\":{\"bio\":1,\"moniker\":1,\"profession\":0,\"affiliation\":1,\"domains\":1,\"homepage\":1,\"relevance\":1,\"avatar\":1},\"without_confirmed_link\":1,\"without_source\":1,\"without_active_card\":0,\"without_rulebook\":1},\"links\":{\"confirmed\":0,\"needs_review\":0,\"rejected\":0,\"confirmed_with_thin_evidence\":0},\"sources\":{\"total\":0,\"without_person\":0,\"by_platform\":{}},\"queue\":{\"pending\":1},\"backlog\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\",\"sources\":0,\"listed\":0,\"fetched\":0,\"cards\":1,\"links\":0}],\"unlisted_values\":{},\"todo\":[\"1 fetched contents are not mined yet (market-idea-miner)\"]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "doctor"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.doctor\",\"data\":{\"ok\":true,\"sqlite_version\":\"<sqlite>\",\"schema\":\"v2\",\"integrity\":\"ok\",\"fts_integrity\":{\"segments_fts\":\"ok\",\"person_skills_fts\":\"ok\",\"persons_fts\":\"ok\",\"vocabulary_fts\":\"ok\",\"knowledge_cards_fts\":\"ok\"},\"orphans\":{\"foreign_key_violations\":0,\"active_cards_without_citations\":0,\"processing_contents\":0},\"migrations\":[{\"version\":1,\"name\":\"initial_schema\",\"filename\":\"001_initial_schema.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":2,\"name\":\"add_skill_classification\",\"filename\":\"002_add_skill_classification.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":3,\"name\":\"v2_schema\",\"filename\":\"003_v2_schema.py\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":4,\"name\":\"embeddings_seen_avatars\",\"filename\":\"004_embeddings_seen_avatars.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":5,\"name\":\"source_media\",\"filename\":\"005_source_media.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":6,\"name\":\"people_profession\",\"filename\":\"006_people_profession.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":7,\"name\":\"person_links\",\"filename\":\"007_person_links.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "schema"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.schema\",\"data\":{\"tables\":{\"agent_runs\":{\"columns\":[\"id\",\"skill\",\"goal\",\"harness\",\"model\",\"parent_run_id\",\"started_at\",\"finished_at\",\"outcome\",\"stats_json\",\"errors_json\"],\"rows\":4},\"browser_sessions\":{\"columns\":[\"domain\",\"platform\",\"cookie_count\",\"earliest_expiry\",\"has_local_storage\",\"bundle_id\",\"imported_at\",\"verified_at\",\"login_state\"],\"rows\":0},\"budget_usage\":{\"columns\":[\"platform\",\"window_kind\",\"window_start\",\"count\"],\"rows\":0},\"card_citations\":{\"columns\":[\"id\",\"card_id\",\"content_id\",\"segment_seq\",\"locator_json\",\"person_id\",\"author_handle\",\"speaker_role\",\"attribution_confidence\",\"quote\",\"quote_verified\",\"stance\",\"run_id\",\"added_at\"],\"rows\":1},\"card_history\":{\"columns\":[\"id\",\"card_id\",\"snapshot_json\",\"reason\",\"run_id\",\"at\"],\"rows\":0},\"card_links\":{\"columns\":[\"from_card\",\"to_card\",\"relation\",\"rationale\",\"run_id\",\"created_at\"],\"rows\":0},\"card_stats\":{\"columns\":[\"card_id\",\"citations\",\"persons\",\"contents\",\"contradictions\"],\"rows\":1},\"content_segments\":{\"columns\":[\"id\",\"content_id\",\"seq\",\"kind\",\"locator_json\",\"author_handle\",\"person_id\",\"speaker_hint\",\"text\"],\"rows\":2},\"contents\":{\"columns\":[\"id\",\"source_id\",\"platform\",\"content_type\",\"url\",\"title\",\"description\",\"author_handle\",\"author_platform_user_id\",\"person_id\",\"published_at\",\"language\",\"duration_sec\",\"metrics_json\",\"links_json\",\"mentions_json\",\"media_json\",\"extra_json\",\"parent_content_id\",\"raw_path\",\"fetch_method\",\"fetched_at\",\"content_hash\",\"duplicate_of\",\"process_status\",\"processed_upto_seq\",\"cards_count\",\"processed_with\",\"processed_at\",\"process_error\",\"summary\",\"created_at\",\"updated_at\"],\"rows\":1},\"dedup_decisions\":{\"columns\":[\"id\",\"fingerprint\",\"new_card_json\",\"candidate_ids_json\",\"decision\",\"target_card\",\"result_card\",\"rationale\",\"produced_by\",\"run_id\",\"reviewed\",\"review_note\",\"created_at\"],\"rows\":1},\"explore_queue\":{\"columns\":[\"id\",\"target\",\"target_kind\",\"platform\",\"action\",\"origin\",\"origin_ref\",\"reason\",\"priority\",\"status\",\"attempts\",\"not_before\",\"last_error\",\"run_id\",\"created_at\",\"updated_at\"],\"rows\":1},\"feedback\":{\"columns\":[\"id\",\"target_type\",\"target_id\",\"rating\",\"comment\",\"status\",\"created_at\"],\"rows\":0},\"history_entries\":{\"columns\":[\"url\",\"title\",\"visit_count\",\"last_visit_at\",\"bundle_id\",\"triage\"],\"rows\":2},\"knowledge_cards\":{\"columns\":[\"id\",\"card_version\",\"kind\",\"domain\",\"category\",\"subject\",\"claim\",\"conditions_json\",\"action\",\"horizon\",\"instruments_json\",\"regime_json\",\"terms_json\",\"aliases_json\",\"entities_json\",\"numbers_json\",\"evidence_level\",\"invalidation\",\"notes\",\"status\",\"merged_into\",\"transformer_version\",\"produced_by\",\"run_id\",\"created_at\",\"updated_at\"],\"rows\":1},\"knowledge_gaps\":{\"columns\":[\"id\",\"query\",\"query_card_json\",\"verdict\",\"status\",\"filled_by_cards_json\",\"asked_count\",\"run_id\",\"created_at\",\"updated_at\"],\"rows\":1},\"legacy_contents\":{\"columns\":[\"id\",\"user_id\",\"platform\",\"title\",\"url\",\"content_type\",\"duration\",\"published_date\",\"view_count\",\"description\",\"transcript_path\",\"raw_text\",\"summary\",\"created_at\"],\"rows\":0},\"legacy_hypotheses\":{\"columns\":[\"id\",\"content_id\",\"user_id\",\"title\",\"category\",\"direction\",\"instrument\",\"hypothesis_statement\",\"setup_conditions\",\"holding_period\",\"statistical_claim\",\"invalidation_risk\",\"timestamp_start\",\"timestamp_end\",\"timestamp_formatted\",\"verbatim_quote\",\"created_at\"],\"rows\":0},\"legacy_id_map\":{\"columns\":[\"kind\",\"old_id\",\"new_id\"],\"rows\":0},\"legacy_skills\":{\"columns\":[\"id\",\"skill_name\",\"user_id\",\"platform\",\"skill_dir\",\"description\",\"hypotheses_count\",\"created_at\",\"skill_type\",\"version\",\"author\"],\"rows\":0},\"legacy_users\":{\"columns\":[\"id\",\"name\",\"handle\",\"platform\",\"profile_url\",\"topics\",\"created_at\",\"updated_at\"],\"rows\":0},\"lessons\":{\"columns\":[\"id\",\"run_id\",\"skill\",\"kind\",\"observation\",\"evidence\",\"proposal\",\"status\",\"ref\",\"created_at\",\"updated_at\"],\"rows\":0},\"person_aliases\":{\"columns\":[\"alias_key\",\"alias\",\"platform\",\"person_id\"],\"rows\":1},\"person_appearances\":{\"columns\":[\"id\",\"person_id\",\"content_id\",\"source_id\",\"role\",\"match_confidence\",\"match_status\",\"evidence\",\"run_id\",\"created_at\"],\"rows\":1},\"person_images\":{\"columns\":[\"id\",\"person_id\",\"kind\",\"platform\",\"source_url\",\"path\",\"sha256\",\"mime\",\"width\",\"height\",\"bytes\",\"fetched_at\",\"run_id\"],\"rows\":0},\"person_links\":{\"columns\":[\"id\",\"person_id\",\"url\",\"kind\",\"platform\",\"handle\",\"label\",\"confidence\",\"match_status\",\"evidence\",\"source_id\",\"run_id\",\"created_at\",\"updated_at\"],\"rows\":0},\"person_skills\":{\"columns\":[\"id\",\"person_id\",\"skill_name\",\"category\",\"title\",\"summary\",\"content_markdown\",\"rules_json\",\"source_card_ids_json\",\"produced_by\",\"run_id\",\"updated_at\"],\"rows\":0},\"person_stats\":{\"columns\":[\"person_id\",\"cards\",\"appearances\",\"sources\"],\"rows\":1},\"persons\":{\"columns\":[\"id\",\"canonical_name\",\"moniker\",\"bio\",\"avatar_url\",\"trading_style\",\"primary_markets\",\"verified_records\",\"visibility\",\"status\",\"merged_into\",\"created_at\",\"updated_at\",\"avatar_path\",\"avatar_sha256\",\"avatar_mime\",\"avatar_fetched_at\",\"profession\",\"affiliation\",\"domains\",\"homepage\",\"relevance\",\"external_ids\"],\"rows\":1},\"schema_migrations\":{\"columns\":[\"version\",\"name\",\"applied_at\"],\"rows\":7},\"seen_items\":{\"columns\":[\"key\",\"platform\",\"kind\",\"url\",\"title\",\"source_id\",\"status\",\"note\",\"times_seen\",\"first_seen\",\"last_seen\",\"run_id\"],\"rows\":0},\"segment_translations\":{\"columns\":[\"content_id\",\"seq\",\"source_lang\",\"text_en\",\"run_id\",\"created_at\"],\"rows\":0},\"sources\":{\"columns\":[\"id\",\"platform\",\"kind\",\"url\",\"title\",\"person_id\",\"requires_session\",\"crawl_cursor\",\"last_crawled_at\",\"status\",\"notes\",\"created_at\",\"avatar_url\",\"avatar_path\",\"avatar_sha256\"],\"rows\":0},\"vocabulary\":{\"columns\":[\"term\",\"label\",\"facet\",\"aliases_json\",\"broader\",\"definition\",\"status\",\"merged_into\",\"run_id\",\"created_at\"],\"rows\":5}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "schema",
+   "--table",
+   "persons"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.schema\",\"data\":{\"tables\":{\"persons\":{\"columns\":[{\"name\":\"id\",\"type\":\"TEXT\",\"pk\":true,\"notnull\":false},{\"name\":\"canonical_name\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"moniker\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"bio\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_url\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"trading_style\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"primary_markets\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"verified_records\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"visibility\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"status\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"merged_into\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"created_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"updated_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"avatar_path\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_sha256\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_mime\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_fetched_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"profession\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"affiliation\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"domains\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"homepage\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"relevance\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"external_ids\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true}],\"rows\":1}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "schema",
+   "--table",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.schema\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"table nosuch not found\",\"hint\":\"tables: agent_runs, browser_sessions, budget_usage, card_citations, card_history, card_links, card_stats, content_segments, contents, dedup_decisions, explore_queue, feedback, history_entries, knowledge_cards, knowledge_gaps, legacy_contents, legacy_hypotheses, legacy_id_map, legacy_skills, legacy_users, lessons, person_aliases, person_appearances, person_images, person_links, person_skills, person_stats, persons, schema_migrations, seen_items, segment_translations, sources, vocabulary\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "taxonomy"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.taxonomy\",\"data\":{\"people.class\":{\"entity\":\"people\",\"catch_all\":\"other\",\"items\":[{\"id\":\"trader\",\"group\":\"Traders & investors\",\"label\":\"Trader\",\"hint\":\"trades own or prop capital, publishes how\",\"count\":0},{\"id\":\"investor\",\"group\":\"Traders & investors\",\"label\":\"Investor\",\"hint\":\"long-term or value investor, fund-letter author\",\"count\":0},{\"id\":\"portfolio_manager\",\"group\":\"Managers & analysts\",\"label\":\"Portfolio manager\",\"hint\":\"runs a fund or book\",\"count\":0},{\"id\":\"analyst\",\"group\":\"Managers & analysts\",\"label\":\"Analyst\",\"hint\":\"sell-side, buy-side or independent research\",\"count\":0},{\"id\":\"strategist\",\"group\":\"Managers & analysts\",\"label\":\"Strategist\",\"hint\":\"macro, asset-allocation or market strategist\",\"count\":0},{\"id\":\"executive\",\"group\":\"Business leaders\",\"label\":\"Executive\",\"hint\":\"CEO, CFO, CIO of a financial firm or exchange\",\"count\":0},{\"id\":\"founder\",\"group\":\"Business leaders\",\"label\":\"Founder\",\"hint\":\"founded a firm, fund, platform or school\",\"count\":0},{\"id\":\"economist\",\"group\":\"Policy & economics\",\"label\":\"Economist\",\"hint\":\"professional economist outside a university\",\"count\":0},{\"id\":\"central_banker\",\"group\":\"Policy & economics\",\"label\":\"Central banker\",\"hint\":\"central bank governor or board member\",\"count\":0},{\"id\":\"regulator\",\"group\":\"Policy & economics\",\"label\":\"Regulator\",\"hint\":\"securities, banking or competition regulator\",\"count\":0},{\"id\":\"academic\",\"group\":\"Academia\",\"label\":\"Academic\",\"hint\":\"professor or lecturer in finance or economics\",\"count\":0},{\"id\":\"researcher\",\"group\":\"Academia\",\"label\":\"Researcher\",\"hint\":\"quant or institute researcher publishing papers\",\"count\":0},{\"id\":\"author\",\"group\":\"Media & education\",\"label\":\"Author\",\"hint\":\"books about markets or economics\",\"count\":0},{\"id\":\"journalist\",\"group\":\"Media & education\",\"label\":\"Journalist\",\"hint\":\"columnist or reporter on markets\",\"count\":0},{\"id\":\"educator\",\"group\":\"Media & education\",\"label\":\"Educator\",\"hint\":\"courses, community or channel mainly for teaching\",\"count\":0},{\"id\":\"other\",\"group\":\"Other\",\"label\":\"Other\",\"hint\":\"in scope by what they publish, none of the above fits\",\"count\":1}],\"unlisted_values\":[]},\"cards.kind\":{\"entity\":\"cards\",\"catch_all\":null,\"items\":[{\"id\":\"rule\",\"label\":\"Rule\",\"group\":\"\",\"hint\":\"IF … THEN …\",\"count\":1},{\"id\":\"setup\",\"label\":\"Setup\",\"group\":\"\",\"hint\":\"a named pattern with conditions\",\"count\":0},{\"id\":\"observation\",\"label\":\"Observation\",\"group\":\"\",\"hint\":\"what tends to happen\",\"count\":0},{\"id\":\"mechanism\",\"label\":\"Mechanism\",\"group\":\"\",\"hint\":\"why it happens\",\"count\":0},{\"id\":\"definition\",\"label\":\"Definition\",\"group\":\"\",\"hint\":\"what a term means\",\"count\":0},{\"id\":\"metric\",\"label\":\"Metric\",\"group\":\"\",\"hint\":\"a measured number\",\"count\":0},{\"id\":\"practice\",\"label\":\"Practice\",\"group\":\"\",\"hint\":\"a habit or process\",\"count\":0}],\"unlisted_values\":[]},\"cards.category\":{\"entity\":\"cards\",\"catch_all\":null,\"items\":[{\"id\":\"setup_and_screening\",\"label\":\"Setup & screening\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"entry_and_execution\",\"label\":\"Entry & execution\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"trade_management\",\"label\":\"Trade management\",\"group\":\"Trading\",\"hint\":\"\",\"count\":1},{\"id\":\"risk_and_sizing\",\"label\":\"Risk & sizing\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"psychology_and_review\",\"label\":\"Psychology & review\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"market_dynamics\",\"label\":\"Market dynamics\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0},{\"id\":\"concept\",\"label\":\"Concept\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0},{\"id\":\"research_method\",\"label\":\"Research method\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"cards.domain\":{\"entity\":\"cards\",\"catch_all\":\"general_finance\",\"items\":[{\"id\":\"trading_strategy\",\"label\":\"Trading strategy\",\"group\":\"\",\"hint\":\"\",\"count\":1},{\"id\":\"stock_market\",\"label\":\"Stock market\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"market_microstructure\",\"label\":\"Market microstructure\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"macro_economics\",\"label\":\"Macro economics\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"valuation\",\"label\":\"Valuation\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"risk_management\",\"label\":\"Risk management\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"psychology\",\"label\":\"Psychology\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"quant_research\",\"label\":\"Quant research\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"derivatives\",\"label\":\"Derivatives\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"crypto\",\"label\":\"Crypto\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"forex\",\"label\":\"Forex\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"fixed_income\",\"label\":\"Fixed income\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"general_finance\",\"label\":\"General finance\",\"group\":\"\",\"hint\":\"catch-all\",\"count\":0}],\"unlisted_values\":[]},\"cards.evidence_level\":{\"entity\":\"cards\",\"catch_all\":null,\"items\":[{\"id\":\"anecdotal\",\"label\":\"Anecdotal\",\"group\":\"\",\"hint\":\"one story\",\"count\":0},{\"id\":\"claimed\",\"label\":\"Claimed\",\"group\":\"\",\"hint\":\"stated, no data\",\"count\":1},{\"id\":\"backtested\",\"label\":\"Backtested\",\"group\":\"\",\"hint\":\"shown on data\",\"count\":0},{\"id\":\"audited\",\"label\":\"Audited\",\"group\":\"\",\"hint\":\"verified record or peer-reviewed\",\"count\":0}],\"unlisted_values\":[]},\"cards.horizon\":{\"entity\":\"cards\",\"catch_all\":\"n/a\",\"items\":[{\"id\":\"intraday\",\"label\":\"Intraday\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"overnight\",\"label\":\"Overnight\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"swing_days\",\"label\":\"Swing (days)\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"swing_weeks\",\"label\":\"Swing (weeks)\",\"group\":\"\",\"hint\":\"\",\"count\":1},{\"id\":\"position\",\"label\":\"Position\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"n/a\",\"label\":\"n/a\",\"group\":\"\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"cards.action\":{\"entity\":\"cards\",\"catch_all\":\"NONE\",\"items\":[{\"id\":\"LONG\",\"label\":\"Long\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"SHORT\",\"label\":\"Short\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"ADD\",\"label\":\"Add\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"EXIT\",\"label\":\"Exit\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"EXIT_PARTIAL\",\"label\":\"Exit partial\",\"group\":\"\",\"hint\":\"\",\"count\":1},{\"id\":\"AVOID\",\"label\":\"Avoid\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"HOLD\",\"label\":\"Hold\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"SIZE\",\"label\":\"Size\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"NONE\",\"label\":\"None\",\"group\":\"\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"content.medium\":{\"entity\":\"content\",\"catch_all\":\"other\",\"items\":[{\"id\":\"video\",\"label\":\"Video\",\"group\":\"Watch\",\"hint\":\"long videos, shorts, live streams, lectures\",\"count\":1,\"fetched\":1,\"mined\":0,\"cards\":0},{\"id\":\"audio\",\"label\":\"Audio\",\"group\":\"Watch\",\"hint\":\"podcast episodes, radio, recordings\",\"count\":0},{\"id\":\"article\",\"label\":\"Article\",\"group\":\"Read\",\"hint\":\"blog posts, newsletters, columns, news, web pages\",\"count\":0},{\"id\":\"social\",\"label\":\"Social post\",\"group\":\"Read\",\"hint\":\"short posts, threads, comments, chat\",\"count\":0},{\"id\":\"paper\",\"label\":\"Paper\",\"group\":\"Research\",\"hint\":\"papers, working papers, theses, reports\",\"count\":0},{\"id\":\"book\",\"label\":\"Book\",\"group\":\"Research\",\"hint\":\"books and long-form texts\",\"count\":0},{\"id\":\"code\",\"label\":\"Code\",\"group\":\"Other formats\",\"hint\":\"repositories, notebooks\",\"count\":0},{\"id\":\"document\",\"label\":\"Document\",\"group\":\"Other formats\",\"hint\":\"files, filings, slides, spreadsheets\",\"count\":0},{\"id\":\"other\",\"label\":\"Other\",\"group\":\"Other formats\",\"hint\":\"catch-all\",\"count\":0}],\"unlisted_values\":[]},\"content.type\":{\"entity\":\"content\",\"catch_all\":\"other\",\"items\":[{\"id\":\"video\",\"label\":\"Video\",\"group\":\"video\",\"hint\":\"\",\"count\":1},{\"id\":\"short\",\"label\":\"Short\",\"group\":\"video\",\"hint\":\"\",\"count\":0},{\"id\":\"stream\",\"label\":\"Stream\",\"group\":\"video\",\"hint\":\"\",\"count\":0},{\"id\":\"episode\",\"label\":\"Episode\",\"group\":\"audio\",\"hint\":\"\",\"count\":0},{\"id\":\"article\",\"label\":\"Article\",\"group\":\"article\",\"hint\":\"\",\"count\":0},{\"id\":\"page\",\"label\":\"Page\",\"group\":\"article\",\"hint\":\"\",\"count\":0},{\"id\":\"post\",\"label\":\"Post\",\"group\":\"social\",\"hint\":\"\",\"count\":0},{\"id\":\"thread\",\"label\":\"Thread\",\"group\":\"social\",\"hint\":\"\",\"count\":0},{\"id\":\"comment\",\"label\":\"Comment\",\"group\":\"social\",\"hint\":\"\",\"count\":0},{\"id\":\"paper\",\"label\":\"Paper\",\"group\":\"paper\",\"hint\":\"\",\"count\":0},{\"id\":\"book\",\"label\":\"Book\",\"group\":\"book\",\"hint\":\"\",\"count\":0},{\"id\":\"repo\",\"label\":\"Repo\",\"group\":\"code\",\"hint\":\"\",\"count\":0},{\"id\":\"file\",\"label\":\"File\",\"group\":\"document\",\"hint\":\"\",\"count\":0},{\"id\":\"filing\",\"label\":\"Filing\",\"group\":\"document\",\"hint\":\"\",\"count\":0},{\"id\":\"other\",\"label\":\"Other\",\"group\":\"other\",\"hint\":\"catch-all\",\"count\":0}],\"unlisted_values\":[]},\"content.status\":{\"entity\":\"content\",\"catch_all\":null,\"items\":[{\"id\":\"metadata_only\",\"label\":\"Listed only\",\"group\":\"\",\"hint\":\"inventory, text not fetched\",\"count\":0},{\"id\":\"new\",\"label\":\"Fetched, not mined\",\"group\":\"\",\"hint\":\"\",\"count\":1},{\"id\":\"processing\",\"label\":\"Being mined\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"processed\",\"label\":\"Mined\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"failed\",\"label\":\"Failed\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"skipped_duplicate\",\"label\":\"Duplicate\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"needs_review\",\"label\":\"Needs review\",\"group\":\"\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"sources.medium\":{\"entity\":\"sources\",\"catch_all\":\"other\",\"items\":[{\"id\":\"video\",\"label\":\"Video\",\"group\":\"Watch\",\"hint\":\"long videos, shorts, live streams, lectures\",\"count\":0},{\"id\":\"audio\",\"label\":\"Audio\",\"group\":\"Watch\",\"hint\":\"podcast episodes, radio, recordings\",\"count\":0},{\"id\":\"article\",\"label\":\"Article\",\"group\":\"Read\",\"hint\":\"blog posts, newsletters, columns, news, web pages\",\"count\":0},{\"id\":\"social\",\"label\":\"Social post\",\"group\":\"Read\",\"hint\":\"short posts, threads, comments, chat\",\"count\":0},{\"id\":\"paper\",\"label\":\"Paper\",\"group\":\"Research\",\"hint\":\"papers, working papers, theses, reports\",\"count\":0},{\"id\":\"book\",\"label\":\"Book\",\"group\":\"Research\",\"hint\":\"books and long-form texts\",\"count\":0},{\"id\":\"code\",\"label\":\"Code\",\"group\":\"Other formats\",\"hint\":\"repositories, notebooks\",\"count\":0},{\"id\":\"document\",\"label\":\"Document\",\"group\":\"Other formats\",\"hint\":\"files, filings, slides, spreadsheets\",\"count\":0},{\"id\":\"other\",\"label\":\"Other\",\"group\":\"Other formats\",\"hint\":\"catch-all\",\"count\":0}],\"unlisted_values\":[]},\"links.kind\":{\"entity\":\"links\",\"catch_all\":\"other\",\"items\":[{\"id\":\"website\",\"label\":\"Website\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"social\",\"label\":\"Social\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"video\",\"label\":\"Video\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"audio\",\"label\":\"Audio\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"newsletter\",\"label\":\"Newsletter\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"book\",\"label\":\"Book\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"course\",\"label\":\"Course\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"paper\",\"label\":\"Paper\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"scholar\",\"label\":\"Scholar\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"wiki\",\"label\":\"Wiki\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"code\",\"label\":\"Code\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"store\",\"label\":\"Store\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"other\",\"label\":\"Other\",\"group\":\"\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"sources.kind\":{\"entity\":\"sources\",\"catch_all\":\"other\",\"items\":[{\"id\":\"channel\",\"label\":\"Channel\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"feed\",\"label\":\"Feed\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"publication\",\"label\":\"Publication\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"user\",\"label\":\"Account\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"author\",\"label\":\"Author\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"group\",\"label\":\"Group / community\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"site\",\"label\":\"Website\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"book\",\"label\":\"Book\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"paper\",\"label\":\"Paper\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"other\",\"label\":\"Other\",\"group\":\"\",\"hint\":\"catch-all\",\"count\":0}],\"unlisted_values\":[]},\"sources.status\":{\"entity\":\"sources\",\"catch_all\":null,\"items\":[{\"id\":\"active\",\"label\":\"Active\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"paused\",\"label\":\"Paused\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"blocked\",\"label\":\"Blocked\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"gone\",\"label\":\"Gone\",\"group\":\"\",\"hint\":\"\",\"count\":0},{\"id\":\"needs_review\",\"label\":\"Needs review\",\"group\":\"\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"vocab.facet\":{\"entity\":\"vocab\",\"catch_all\":null,\"items\":[{\"id\":\"indicator\",\"label\":\"Indicator\",\"group\":\"Technical\",\"hint\":\"\",\"count\":1},{\"id\":\"pattern\",\"label\":\"Pattern\",\"group\":\"Technical\",\"hint\":\"\",\"count\":1},{\"id\":\"setup\",\"label\":\"Setup\",\"group\":\"Technical\",\"hint\":\"\",\"count\":0},{\"id\":\"timeframe\",\"label\":\"Timeframe\",\"group\":\"Technical\",\"hint\":\"\",\"count\":1},{\"id\":\"order_type\",\"label\":\"Order type\",\"group\":\"Execution\",\"hint\":\"\",\"count\":0},{\"id\":\"metric\",\"label\":\"Metric\",\"group\":\"Measures\",\"hint\":\"\",\"count\":0},{\"id\":\"data\",\"label\":\"Data\",\"group\":\"Measures\",\"hint\":\"\",\"count\":0},{\"id\":\"risk\",\"label\":\"Risk\",\"group\":\"Measures\",\"hint\":\"\",\"count\":1},{\"id\":\"concept\",\"label\":\"Concept\",\"group\":\"Ideas\",\"hint\":\"\",\"count\":1},{\"id\":\"psychology\",\"label\":\"Psychology\",\"group\":\"Ideas\",\"hint\":\"\",\"count\":0},{\"id\":\"process\",\"label\":\"Process\",\"group\":\"Ideas\",\"hint\":\"\",\"count\":0},{\"id\":\"event\",\"label\":\"Event\",\"group\":\"Markets\",\"hint\":\"\",\"count\":0},{\"id\":\"market\",\"label\":\"Market\",\"group\":\"Markets\",\"hint\":\"\",\"count\":0},{\"id\":\"instrument\",\"label\":\"Instrument\",\"group\":\"Markets\",\"hint\":\"\",\"count\":0},{\"id\":\"asset_class\",\"label\":\"Asset class\",\"group\":\"Markets\",\"hint\":\"\",\"count\":0},{\"id\":\"tool\",\"label\":\"Tool\",\"group\":\"Tools\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"rulebooks.category\":{\"entity\":\"rulebooks\",\"catch_all\":null,\"items\":[{\"id\":\"setup_and_screening\",\"label\":\"Setup & screening\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"entry_and_execution\",\"label\":\"Entry & execution\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"trade_management\",\"label\":\"Trade management\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"risk_and_sizing\",\"label\":\"Risk & sizing\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"psychology_and_review\",\"label\":\"Psychology & review\",\"group\":\"Trading\",\"hint\":\"\",\"count\":0},{\"id\":\"market_dynamics\",\"label\":\"Market dynamics\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0},{\"id\":\"concept\",\"label\":\"Concept\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0},{\"id\":\"research_method\",\"label\":\"Research method\",\"group\":\"Markets & economics\",\"hint\":\"\",\"count\":0},{\"id\":\"overview\",\"label\":\"Overview\",\"group\":\"Rulebook\",\"hint\":\"\",\"count\":0},{\"id\":\"checklists\",\"label\":\"Checklists\",\"group\":\"Rulebook\",\"hint\":\"\",\"count\":0}],\"unlisted_values\":[]},\"skills.group\":{\"entity\":\"skills\",\"catch_all\":\"Other\",\"unlisted_values\":[],\"items\":[{\"id\":\"Knowledge core\",\"label\":\"Knowledge core\",\"group\":\"\",\"hint\":\"\",\"count\":6,\"skills\":[\"knowledge-db\",\"knowledge-dedup\",\"knowledge-search\",\"knowledge-transformer\",\"market-idea-miner\",\"translator\"]},{\"id\":\"People\",\"label\":\"People\",\"group\":\"\",\"hint\":\"\",\"count\":6,\"skills\":[\"people-discoverer\",\"person-explorer\",\"person-matcher\",\"person-profiler\",\"person-skill-synthesizer\",\"person-skills-explorer\"]},{\"id\":\"Access\",\"label\":\"Access\",\"group\":\"\",\"hint\":\"\",\"count\":2,\"skills\":[\"agent-browser\",\"session-bridge\"]},{\"id\":\"Loop\",\"label\":\"Loop\",\"group\":\"\",\"hint\":\"\",\"count\":5,\"skills\":[\"finsocnet\",\"platform-skill-builder\",\"self-improver\",\"skill-installer\",\"source-explorer\"]},{\"id\":\"Video & audio\",\"label\":\"Video & audio\",\"group\":\"\",\"hint\":\"\",\"count\":4,\"skills\":[\"audio-transcriber\",\"podcast-explorer\",\"tiktok-explorer\",\"youtube-extractor\"]},{\"id\":\"Social\",\"label\":\"Social\",\"group\":\"\",\"hint\":\"\",\"count\":10,\"skills\":[\"bluesky-explorer\",\"discord-explorer\",\"facebook-explorer\",\"instagram-explorer\",\"linkedin-explorer\",\"reddit-explorer\",\"stocktwits-explorer\",\"telegram-explorer\",\"threads-explorer\",\"x-explorer\"]},{\"id\":\"Writing\",\"label\":\"Writing\",\"group\":\"\",\"hint\":\"\",\"count\":8,\"skills\":[\"forum-explorer\",\"hackernews-explorer\",\"medium-explorer\",\"rss-explorer\",\"seekingalpha-explorer\",\"stackexchange-explorer\",\"substack-explorer\",\"tradingview-explorer\"]},{\"id\":\"Web\",\"label\":\"Web\",\"group\":\"\",\"hint\":\"\",\"count\":4,\"skills\":[\"document-reader\",\"google-searcher\",\"web-reader\",\"web-searcher\"]},{\"id\":\"Research & code\",\"label\":\"Research & code\",\"group\":\"\",\"hint\":\"\",\"count\":5,\"skills\":[\"annas-archive-explorer\",\"github-explorer\",\"paper-code-explorer\",\"research-explorer\",\"sec-edgar-explorer\"]},{\"id\":\"Unreadable data\",\"label\":\"Unreadable data\",\"group\":\"\",\"hint\":\"\",\"count\":1,\"skills\":[\"reverse-anything\"]},{\"id\":\"Other\",\"label\":\"Other\",\"group\":\"\",\"hint\":\"\",\"count\":0,\"skills\":[]}]},\"_skill_group\":{\"agent-browser\":\"Access\",\"annas-archive-explorer\":\"Research & code\",\"audio-transcriber\":\"Video & audio\",\"bluesky-explorer\":\"Social\",\"discord-explorer\":\"Social\",\"document-reader\":\"Web\",\"facebook-explorer\":\"Social\",\"finsocnet\":\"Loop\",\"forum-explorer\":\"Writing\",\"github-explorer\":\"Research & code\",\"google-searcher\":\"Web\",\"hackernews-explorer\":\"Writing\",\"instagram-explorer\":\"Social\",\"knowledge-db\":\"Knowledge core\",\"knowledge-dedup\":\"Knowledge core\",\"knowledge-search\":\"Knowledge core\",\"knowledge-transformer\":\"Knowledge core\",\"linkedin-explorer\":\"Social\",\"market-idea-miner\":\"Knowledge core\",\"medium-explorer\":\"Writing\",\"paper-code-explorer\":\"Research & code\",\"people-discoverer\":\"People\",\"person-explorer\":\"People\",\"person-matcher\":\"People\",\"person-profiler\":\"People\",\"person-skill-synthesizer\":\"People\",\"person-skills-explorer\":\"People\",\"platform-skill-builder\":\"Loop\",\"podcast-explorer\":\"Video & audio\",\"reddit-explorer\":\"Social\",\"research-explorer\":\"Research & code\",\"reverse-anything\":\"Unreadable data\",\"rss-explorer\":\"Writing\",\"sec-edgar-explorer\":\"Research & code\",\"seekingalpha-explorer\":\"Writing\",\"self-improver\":\"Loop\",\"session-bridge\":\"Access\",\"skill-installer\":\"Loop\",\"source-explorer\":\"Loop\",\"stackexchange-explorer\":\"Writing\",\"stocktwits-explorer\":\"Social\",\"substack-explorer\":\"Writing\",\"telegram-explorer\":\"Social\",\"threads-explorer\":\"Social\",\"tiktok-explorer\":\"Video & audio\",\"tradingview-explorer\":\"Writing\",\"translator\":\"Knowledge core\",\"web-reader\":\"Web\",\"web-searcher\":\"Web\",\"x-explorer\":\"Social\",\"youtube-extractor\":\"Video & audio\"}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "taxonomy",
+   "--entity",
+   "people"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.taxonomy\",\"data\":{\"people.class\":{\"entity\":\"people\",\"catch_all\":\"other\",\"items\":[{\"id\":\"trader\",\"group\":\"Traders & investors\",\"label\":\"Trader\",\"hint\":\"trades own or prop capital, publishes how\",\"count\":0},{\"id\":\"investor\",\"group\":\"Traders & investors\",\"label\":\"Investor\",\"hint\":\"long-term or value investor, fund-letter author\",\"count\":0},{\"id\":\"portfolio_manager\",\"group\":\"Managers & analysts\",\"label\":\"Portfolio manager\",\"hint\":\"runs a fund or book\",\"count\":0},{\"id\":\"analyst\",\"group\":\"Managers & analysts\",\"label\":\"Analyst\",\"hint\":\"sell-side, buy-side or independent research\",\"count\":0},{\"id\":\"strategist\",\"group\":\"Managers & analysts\",\"label\":\"Strategist\",\"hint\":\"macro, asset-allocation or market strategist\",\"count\":0},{\"id\":\"executive\",\"group\":\"Business leaders\",\"label\":\"Executive\",\"hint\":\"CEO, CFO, CIO of a financial firm or exchange\",\"count\":0},{\"id\":\"founder\",\"group\":\"Business leaders\",\"label\":\"Founder\",\"hint\":\"founded a firm, fund, platform or school\",\"count\":0},{\"id\":\"economist\",\"group\":\"Policy & economics\",\"label\":\"Economist\",\"hint\":\"professional economist outside a university\",\"count\":0},{\"id\":\"central_banker\",\"group\":\"Policy & economics\",\"label\":\"Central banker\",\"hint\":\"central bank governor or board member\",\"count\":0},{\"id\":\"regulator\",\"group\":\"Policy & economics\",\"label\":\"Regulator\",\"hint\":\"securities, banking or competition regulator\",\"count\":0},{\"id\":\"academic\",\"group\":\"Academia\",\"label\":\"Academic\",\"hint\":\"professor or lecturer in finance or economics\",\"count\":0},{\"id\":\"researcher\",\"group\":\"Academia\",\"label\":\"Researcher\",\"hint\":\"quant or institute researcher publishing papers\",\"count\":0},{\"id\":\"author\",\"group\":\"Media & education\",\"label\":\"Author\",\"hint\":\"books about markets or economics\",\"count\":0},{\"id\":\"journalist\",\"group\":\"Media & education\",\"label\":\"Journalist\",\"hint\":\"columnist or reporter on markets\",\"count\":0},{\"id\":\"educator\",\"group\":\"Media & education\",\"label\":\"Educator\",\"hint\":\"courses, community or channel mainly for teaching\",\"count\":0},{\"id\":\"other\",\"group\":\"Other\",\"label\":\"Other\",\"hint\":\"in scope by what they publish, none of the above fits\",\"count\":1}],\"unlisted_values\":[]}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "taxonomy",
+   "--entity",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --entity: invalid choice: 'nosuch' (choose from 'people', 'cards', 'content', 'sources', 'skills', 'vocab', 'rulebooks')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT id, canonical_name FROM persons"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"id\",\"canonical_name\"],\"rows\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"}],\"count\":1,\"truncated\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--limit",
+   "1",
+   "--sql",
+   "SELECT term FROM vocabulary ORDER BY term"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"term\"],\"rows\":[{\"term\":\"breakout\"}],\"count\":1,\"truncated\":true},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "DELETE FROM persons"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.query\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"only SELECT queries are allowed\",\"hint\":\"writes go through the typed kb commands (docs/agent-guide.md)\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT 1; SELECT 2"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.query\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"send exactly one SELECT statement\",\"hint\":\"no semicolons, no multiple statements\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT nosuch FROM persons"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.query\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"OperationalError: no such column: nosuch\",\"hint\":\"see `kb schema` for tables and columns\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --sql\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   ""
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.query\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"send exactly one SELECT statement\",\"hint\":\"no semicolons, no multiple statements\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT vector FROM embeddings"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"vector\"],\"rows\":[{\"vector\":\"<2048 bytes>\"},{\"vector\":\"<2048 bytes>\"}],\"count\":2,\"truncated\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "WITH a AS (SELECT 1 AS n) SELECT n FROM a"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"n\"],\"rows\":[{\"n\":1}],\"count\":1,\"truncated\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "migrate",
+   "--dry-run"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.migrate\",\"data\":{\"pending\":[],\"applied\":[],\"backups\":[],\"summaries\":{}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "migrate"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.migrate\",\"data\":{\"pending\":[],\"applied\":[],\"backups\":[],\"summaries\":{}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "init"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.init\",\"data\":{\"db\":\"<dir>/home/knowledge.db\",\"applied\":[],\"backups\":[],\"summaries\":{},\"vocabulary_seeded\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "doctor",
+   "--repair-fts"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.doctor\",\"data\":{\"ok\":true,\"sqlite_version\":\"<sqlite>\",\"schema\":\"v2\",\"integrity\":\"ok\",\"fts_integrity\":{\"segments_fts\":\"ok\",\"person_skills_fts\":\"ok\",\"persons_fts\":\"ok\",\"vocabulary_fts\":\"ok\",\"knowledge_cards_fts\":\"ok\"},\"orphans\":{\"foreign_key_violations\":0,\"active_cards_without_citations\":0,\"processing_contents\":0},\"migrations\":[{\"version\":1,\"name\":\"initial_schema\",\"filename\":\"001_initial_schema.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":2,\"name\":\"add_skill_classification\",\"filename\":\"002_add_skill_classification.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":3,\"name\":\"v2_schema\",\"filename\":\"003_v2_schema.py\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":4,\"name\":\"embeddings_seen_avatars\",\"filename\":\"004_embeddings_seen_avatars.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":5,\"name\":\"source_media\",\"filename\":\"005_source_media.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":6,\"name\":\"people_profession\",\"filename\":\"006_people_profession.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"},{\"version\":7,\"name\":\"person_links\",\"filename\":\"007_person_links.sql\",\"status\":\"applied\",\"applied_at\":\"2026-12-25 11:27:16\"}]},\"warnings\":[\"rebuilt FTS indices: segments_fts, person_skills_fts, persons_fts, vocabulary_fts, knowledge_cards_fts\"],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "prune",
+   "--dry-run"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.prune\",\"data\":{\"dry_run\":true,\"audio_files\":[],\"work_dirs\":[],\"budget_usage_rows\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "prune"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.prune\",\"data\":{\"dry_run\":false,\"audio_files\":[],\"work_dirs\":[],\"budget_usage_rows\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "backup",
+   "--to",
+   "data/backups/one.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.backup\",\"data\":{\"path\":\"<dir>/home/backups/one.db\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "backup"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.backup\",\"data\":{\"path\":\"<dir>/home/backups/knowledge-<now>.db\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "stats",
+   "--format",
+   "text"
+  ],
+  "code": 0,
+  "out": "{\n  \"ok\": true,\n  \"command\": \"kb.stats\",\n  \"data\": {\n    \"tables\": {\n      \"sources\": 0,\n      \"contents\": 1,\n      \"content_segments\": 2,\n      \"knowledge_cards\": 1,\n      \"card_citations\": 1,\n      \"card_links\": 0,\n      \"dedup_decisions\": 1,\n      \"vocabulary\": 5,\n      \"persons\": 1,\n      \"person_aliases\": 1,\n      \"person_appearances\": 1,\n      \"person_skills\": 0,\n      \"explore_queue\": 1,\n      \"knowledge_gaps\": 1,\n      \"agent_runs\": 4,\n      \"lessons\": 0,\n      \"feedback\": 0,\n      \"browser_sessions\": 0\n    },\n    \"contents_by_status\": {\n      \"new\": 1\n    },\n    \"contents_by_platform\": {\n      \"youtube\": 1\n    },\n    \"sources_by_platform\": {},\n    \"links_by_platform\": {},\n    \"cards_by_status\": {\n      \"active\": 1\n    },\n    \"cards_by_category\": {\n      \"trade_management\": 1\n    },\n    \"top_persons\": [\n      {\n        \"id\": \"example-swing-trader\",\n        \"canonical_name\": \"Example Swing Trader\",\n        \"cards\": 1,\n        \"appearances\": 1\n      }\n    ],\n    \"open_gaps\": 1,\n    \"queue_by_status\": {\n      \"pending\": 1\n    },\n    \"sessions\": {\n      \"domains\": 0,\n      \"by_login_state\": {}\n    }\n  },\n  \"warnings\": [],\n  \"meta\": {\n    \"elapsed_ms\": 0\n  }\n}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "list",
+   "--format=text",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.list\",\"data\":{\"runs\":[{\"id\":4,\"skill\":\"finsocnet-cli\",\"goal\":\"explore add https://www.reddit.com/r/swingtrading\",\"harness\":\"manual\",\"model\":\"user\",\"parent_run_id\":null,\"started_at\":\"2026-12-25T11:27:19Z\",\"finished_at\":\"2026-12-25T11:27:19Z\",\"outcome\":\"success\",\"stats\":{\"queued\":1},\"errors\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]
