@@ -156,6 +156,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 
 - [x] **ADR-009** (embeddings in SQLite, English only) replaces the embedding part of ADR-001; `AGENTS.md`, `specs/README.md` §3–§4 and the invariants updated (still no Chroma/faiss/torch).
 - [x] Default model chosen from MTEB results: `snowflake/snowflake-arctic-embed-m` via fastembed (ONNX, CPU). Real run: 87 cards, 9 persons, 44 rulebook sections, 780 segments embedded; search eval recall@10 lexical 0.956 → hybrid 0.978.
+- [x] Default model since FSH-03: `BAAI/bge-small-en-v1.5` (384 dims, 0.07 GB, MIT); recall@10 of the hybrid search stays 0.978. Migration `008`: `embeddings.seq`, `vector_log`, `common_words`.
 - [x] **Translator skill**: the agent detects languages and translates (no heuristics in scripts). Real pass: 22 sources + 13 contents decided, 5,642 contents set, 2 segments translated.
 - [x] `kb search` (cards, contents, persons, rulebooks; filters; modes) and `kb card search --mode`.
 - [x] **Visited tracking** `seen_items`, `--new-only`, `kb seen`; **no topic limit** in explorers; discovery recipe in `source-explorer`.

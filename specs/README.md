@@ -95,7 +95,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 **Decision.**
 1. **English only.** Cards are English by contract. Segments and persons in other languages are embedded through an English translation that the agent writes (skill `translator`); the agent also decides the language of every content (no detection library, no heuristic). Content with no language yet is not embedded.
-2. **Model.** `snowflake/snowflake-arctic-embed-m` via fastembed (ONNX, CPU, 0.43 GB, Apache-2.0), chosen from MTEB English retrieval results; configurable in `config/embedding.yaml`. Vectors are stored per model, so changing the model re-embeds lazily.
+2. **Model.** `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU, 0.07 GB, MIT), chosen with `fsh eval` (10 §2); configurable in `config/embedding.yaml`. Vectors are stored per model, so changing the model re-embeds lazily.
 3. **Store.** float32 BLOBs in table `embeddings` in `data/knowledge.db`, scored by brute-force cosine with numpy (corpus: < 200k cards). No second database, no extension, no torch.
 4. **Search.** `kb card search` is hybrid by default: RRF of the BM25 sub-queries and the cosine ranking of the embedded Query Card (the vector ranking counts double). Without vectors it is exactly the lexical search of ADR-001. Dedup candidate retrieval uses the same fusion; the **decision stays with the agent** (a similarity score never merges cards).
 5. **Scripts still never call an LLM** (ADR-002): the encoder is a local model, language detection and translation are agent work.
