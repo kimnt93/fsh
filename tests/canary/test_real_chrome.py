@@ -39,6 +39,19 @@ def main_process(c: Computer) -> int:
     return found[0]
 
 
+def test_this_chrome_runs_here(with_chrome):
+    """Without fsh around it. When this fails, the message has what Chrome said; no session value is in play here."""
+    c = with_chrome
+    p = subprocess.Popen([c.chrome, f"--user-data-dir={c.folder / 'plain'}", *chrome.WINDOW_FLAGS, "about:blank"], env={k: v for k, v in c.env().items() if k in ("HOME", "TMPDIR", "PATH", "LANG", "DISPLAY", "XAUTHORITY")},
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    c.started.append(p)
+    try:
+        said, _ = p.communicate(timeout=8)
+    except subprocess.TimeoutExpired:
+        return  # it runs
+    raise AssertionError(f"Chrome ended with {p.returncode}: {said[-3000:]}")
+
+
 def test_a_login_is_found_by_the_agent_and_nowhere_else(with_chrome):
     """SES-R1 with the real programs: the user logs in and closes the window, the agent is logged in; no value stands outside the profile."""
     c = with_chrome

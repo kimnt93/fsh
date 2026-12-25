@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -47,7 +49,8 @@ def here(tmp_path):
 @pytest.fixture
 def with_chrome(tmp_path):
     """A computer with the real Chrome and a screen."""
-    with tools.computer(tmp_path / "c", chrome.installed().path) as c, window.virtual_screen(tmp_path) as screen:
+    # A short folder: Chrome ends at once when the address of its socket, below TMPDIR, is longer than 107 characters.
+    with tempfile.TemporaryDirectory(prefix="fsh-", dir="/tmp") as short, tools.computer(Path(short, "c"), chrome.installed().path) as c, window.virtual_screen(tmp_path) as screen:
         c.more = {"DISPLAY": str(screen), "XAUTHORITY": screen.access}
         yield c
         c.clean()  # before the screen goes
