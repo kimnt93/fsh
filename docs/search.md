@@ -17,9 +17,28 @@ Two indexes in the same SQLite file:
 
 Results of both are fused with Reciprocal Rank Fusion (the vector ranking counts double). With no embeddings, search is exactly the keyword search; it never fails for lack of them.
 
-**Model:** `snowflake/snowflake-arctic-embed-m` through fastembed (ONNX, CPU, 0.43 GB, Apache-2.0), picked from the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) as the best English retrieval model that runs well on CPU in under 0.5 GB (mean nDCG@10 55.8 over 14 retrieval tasks vs 54.1 for bge-base, 53.8 for nomic v1.5). Change it in `config/embedding.yaml`; vectors are kept per model.
+**Model:** `BAAI/bge-small-en-v1.5` through fastembed (ONNX, CPU, 0.07 GB, 384 numbers per text, MIT licence). Change it in `config/embedding.yaml`, then run `fsh kb embed sync`. Vectors are kept per model; until the new ones are there, search uses words only and says so in `warnings`.
 
-On the 30-case evaluation set, recall@10: keyword 0.956 → semantic 0.967 → **hybrid 0.978**.
+On the 30-case evaluation set, recall@10: keyword 0.956, semantic 0.879, **hybrid 0.978**. The model before (`snowflake/snowflake-arctic-embed-m`) had the same 0.978 in hybrid mode and 0.967 alone, with twice the memory for each vector.
+
+**The model file** is fetched once, by the first command that needs it, from huggingface.co and the hosts of Hugging Face it redirects to (`*.huggingface.co`, `*.hf.co`); any other host is refused. The requests name the model and nothing else: no stored login, no cookie, no usage data. The usage reports of the ONNX runtime are switched off. A stored model needs no connection.
+
+### Filters
+
+A filter applies before the ranking, for every type and mode: no hit is lost because better ones of other people stood before it.
+
+### Very common words
+
+A word that is in nearly every text costs the most time and says the least. For the text of contents:
+
+- When a filter leaves at most 200 contents, every word is looked up in the texts of these.
+- Else a word that is in more than 5 % of all text segments is left out while three rarer words of the query remain.
+
+`fsh kb embed sync` counts the common words (table `common_words`). Search uses that list for at most a week, and while at most one segment in twenty is newer; without a usable list it counts for itself, which takes a little longer.
+
+### Changes
+
+Each write of a vector gets the next number (`embeddings.seq`). A process that keeps the vectors in memory (`embed.Vectors`) loads only the rows with a higher number before it answers, so a card that another process wrote is in the next answer. A card that is retired or merged keeps its row with an empty vector and is found no more. After `kb card undo` it gets a new vector with the next `embed sync`.
 
 ## Make things searchable
 
@@ -29,7 +48,9 @@ fsh kb embed sync              # incremental: only new or edited rows (cards, pe
 fsh kb embed sync --kinds segment    # content text (English only, see Languages)
 ```
 
-The `market-idea-miner` procedure runs `embed sync` after committing cards. The first sync downloads the model (once, into `data/models/`).
+The `market-idea-miner` procedure runs `embed sync` after committing cards. The first sync downloads the model (once, into `data/models/`). A sync that was stopped goes on where it was.
+
+**After an update of fsh** that brings migration 008 and the smaller model: `fsh kb migrate` (a backup is taken first), then `fsh kb embed sync`, with `--kinds segment` as well when you embed content text. Until then search answers by words and says which of the two is missing.
 
 ## Unified search
 
@@ -71,5 +92,21 @@ All embedded text is English. Cards already are. For other content:
 3. `kb embed sync --kinds segment` embeds the English text. Original text and quotes are never replaced.
 
 Queries typed into the web UI or `fsh search` are matched as typed: write them in English (or let the agent translate).
+
+## Speed
+
+`bench/scale.py` invents a database of 200,000 cards, 1,000,000 text segments, 20,000 contents and 5,000 people, and measures the whole search, with the embedding of the query:
+
+```bash
+uv run python bench/scale.py --size L --check     # exit 1 when a target is missed; about 1.5 GB of disk, removed at the end
+uv run python bench/scale.py --size S --check     # a few seconds; part of the test suite
+```
+
+| What | Target (median) |
+|---|---|
+| ordinary words | 250 ms |
+| very common words | 700 ms |
+| 100 people with their counts | 60 ms |
+| the links of a card, two steps | 100 ms |
 
 Details: [`specs/10-semantic-search.md`](../specs/10-semantic-search.md).
