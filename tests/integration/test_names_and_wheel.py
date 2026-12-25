@@ -9,6 +9,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Iterator
 
 import pytest
 
@@ -16,6 +17,7 @@ from tests.conftest import clean_env, old_database
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = Path(sys.executable).parent
+one_worker = pytest.mark.xdist_group("wheel")  # so that `-n` builds and installs the wheel once
 RECORDED = json.loads((ROOT / "tests/fixtures/old_home/answers.json").read_text(encoding="utf-8"))
 NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"))
 
@@ -60,7 +62,7 @@ def test_both_names_are_the_same_program(argv, tmp_path):
 
 
 @pytest.fixture(scope="module")
-def installed(tmp_path_factory) -> Path:
+def installed(tmp_path_factory) -> Iterator[Path]:
     """The folder with the commands of a wheel that was built from this tree and installed into a new environment."""
     if not shutil.which("uv"):
         pytest.fail("this test needs uv, as every command of this project does")
@@ -75,9 +77,11 @@ def installed(tmp_path_factory) -> Path:
     uv("build", "--wheel", "--out-dir", str(base))
     uv("venv", "--quiet", "--python", sys.executable, str(base / "env"))
     uv("pip", "install", "--quiet", "--python", str(base / "env"), "-r", str(base / "locked.txt"), str(next(base.glob("*.whl"))))
-    return base / "env" / "bin"
+    yield base / "env" / "bin"
+    shutil.rmtree(base)  # hundreds of MB, and pytest would keep the last three
 
 
+@one_worker
 def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
@@ -98,6 +102,7 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     assert code == 0 and json.loads(out)["data"]["integrity"] == "ok"
 
 
+@one_worker
 def test_installed_wheel_holds_every_migration_setting_command_and_skill(installed):
     bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle"))
     for part in ("migrations", "config", "commands", ".agents/skills"):
@@ -105,6 +110,7 @@ def test_installed_wheel_holds_every_migration_setting_command_and_skill(install
         assert tracked and [f for f in tracked if (bundle / f).read_bytes() != (ROOT / f).read_bytes()] == []
 
 
+@one_worker
 def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp_path):
     code, _ = run([str(installed / "fsh"), "install", "claude"], tmp_path)
     text = "".join(p.read_text() for p in (tmp_path / ".claude/commands").rglob("*.md"))
@@ -115,6 +121,7 @@ def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp
     assert code == 0 and "session_bridge.py" in out
 
 
+@one_worker
 def test_installed_wheel_uses_the_data_of_an_old_checkout(installed, tmp_path):
     """`FINSOCNET_ROOT` names the old folder; its own, older migrations are not used."""
     old = tmp_path / "old-checkout"

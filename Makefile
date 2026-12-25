@@ -46,7 +46,7 @@ PYTEST_JOBS ?= 3
 
 verify:
 	uv lock --check
-	uv run --locked pytest -n $(PYTEST_JOBS)
+	uv run --locked pytest -n $(PYTEST_JOBS) --dist loadgroup
 
 # -------------------------------------------------------------
 # Local Installation
