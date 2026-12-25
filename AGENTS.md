@@ -73,16 +73,16 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 |---|---|
 | `fsh home [move --to <folder>]` | which home folder and database are used and why; copy them to another folder (the old files stay) |
 | `fsh kb audit` | remote host: completeness and provenance report; the numbers to trust |
-| `fsh kb …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, skill, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
+| `fsh <group> …`, the same as `fsh kb <group> …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, rulebook = `kb skill`, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh session init-local\|export\|push` | the user's own machine |
 | `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|shared\|all> [--uninstall]` | where a harness runs |
-| `fsh stats`, `skills`, `strategy <person>`, `tui` | remote host |
+| `fsh stats` (JSON; `--ui` for people), `skills`, `strategy <person>`, `tui` | remote host |
 
 Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:sessions`, `:improve`, `:feedback`, `:skills`, `:install-skill`.
 
 ## Development
 
-`make verify` checks the lock file and runs the offline suite, as CI does on every pull request (live tests: `uv run pytest -m live`). The old command `finsocnet` and the old settings `FINSOCNET_…` and `KNOWLEDGE_DB_PATH` still work; the new names win. Config is in `.env` (see `.env.example`; no credentials), `config/*.yaml`. Implementation status and open questions: [`specs/09-checklist.md`](specs/09-checklist.md).
+`make verify` checks the lock file, runs the offline suite and checks the start time, as CI does on every pull request (live tests: `uv run pytest -m live`). The commands of the database are one module per group in `fsh/commands/`; a new one goes into `READS` (`fsh/run.py`) only if it changes nothing. `run()` answers several callers in one process: no `print`, `os.environ`, `os.chdir` or state in a module below it. Import heavy libraries inside the function that needs them, and measure with `python bench/cli_speed.py --check help,cold`. The old command `finsocnet` and the old settings `FINSOCNET_…` and `KNOWLEDGE_DB_PATH` still work; the new names win. Config is in `.env` (see `.env.example`; no credentials), `config/*.yaml`. Implementation status and open questions: [`specs/09-checklist.md`](specs/09-checklist.md).
