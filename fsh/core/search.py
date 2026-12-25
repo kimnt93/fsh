@@ -1,24 +1,37 @@
 """Unified search over everything in the knowledge base (specs/10-semantic-search.md §5): cards, content text, persons, rulebooks.
 
 One English query goes to the lexical index (SQLite FTS5, BM25) and the vector index (cosine over the stored embeddings) of every selected
-data type; each type fuses its two rankings with RRF (the vector ranking counts double, as in `cards.retrieve`); filters apply per type; then
-the types are merged: each hit's score is normalised to the best hit of its type and multiplied by a small type prior, so the strongest
-results of every type interleave ("search all, then rank").
+data type; each type fuses its two rankings with RRF (the vector ranking counts double, as in `cards.retrieve`); then the types are merged:
+each hit's score is normalised to the best hit of its type and multiplied by a small type prior, so the strongest results of every type
+interleave ("search all, then rank").
+
+Filters apply before the ranking, so a hit is never lost because better ones of other people stood before it. When a filter leaves at most
+200 contents, all words are looked up in the texts of these only; else the filter works in the SQL. Without a filter that narrow, a word
+in more than 5 % of all segments is left out while three rarer ones remain (`fts.leave_out_common`).
 """
 
 from __future__ import annotations
 
+import re
 import sqlite3
+import unicodedata
+from itertools import groupby
 from typing import Any
 
 from fsh.core import cards as cards_mod, embed, fts
-from fsh.core.db import loads
+from fsh.core.db import dumps
 from fsh.core.output import CliError
 
 TYPES = ("cards", "contents", "persons", "skills")
 PRIOR = {"cards": 1.0, "skills": 0.92, "persons": 0.88, "contents": 0.8}
 VEC_WEIGHT = cards_mod.VEC_WEIGHT
 K = 60
+FEW_CONTENTS = 200  # a filter that leaves no more than this: look inside these only
+FEW_SEGMENTS = 20_000  # above it, reading their texts takes longer than asking the word index for all
+DEPTH = 300  # text segments ranked before they are grouped by content
+OTHER_DEPTH = 100  # people and rulebooks ranked
+AMONG = cards_mod.AMONG_SQL
+_WORD = re.compile(r"[^\W_]+")
 FILTERS = {"cards": ("kind", "category", "domain", "horizon", "evidence_level_min", "person_id", "instruments", "min_persons"),
            "contents": ("platform", "content_type", "person_id", "since", "language", "status"),
            "persons": (),
@@ -39,21 +52,25 @@ def _rrf(lex: list[str], vec: list[str]) -> dict[str, tuple[float, dict[str, int
     return out
 
 
-def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[str]) -> bool:
+def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors) -> bool:
     if mode == "lexical":
         return False
-    have = embed.has_vectors(conn, kind)
-    if mode in ("semantic", "hybrid") and not have:
-        warnings.append(f"no {kind} embeddings for model {embed.model_id()}: run `fsh kb embed sync --kinds {kind}`; that type is searched lexically")
+    have = embed.has_vectors(conn, kind, vectors)
+    if not have:
+        why = embed.why_words_only(conn, kind, vectors)
+        if why:
+            warnings.append(why)
+        elif mode in ("semantic", "hybrid"):
+            warnings.append(f"no {kind} embeddings for model {vectors.model}: run `fsh kb embed sync --kinds {kind}`; that type is searched lexically")
     return have
 
 
-def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str]) -> list[dict[str, Any]]:
+def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
     flt = {k: v for k, v in f.items() if k in FILTERS["cards"] and v not in (None, [], "")}
     for k in ("kind", "category", "domain", "horizon", "instruments", "person_id"):
         if k in flt and not isinstance(flt[k], list):
             flt[k] = [flt[k]]
-    r = cards_mod.search_cards(conn, None, q, limit, mode, flt or None)
+    r = cards_mod.search_cards(conn, None, q, limit, mode, flt or None, vectors)
     warnings.extend(w for w in r["warnings"] if "does not look like English" not in w)
     out = []
     for h in r["results"]:
@@ -64,33 +81,46 @@ def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit
     return out
 
 
-def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str]) -> list[dict[str, Any]]:
-    lex_hits: dict[str, tuple[int, str]] = {}
-    lex_order: list[str] = []
-    expr = _expr(q)
-    if mode != "semantic" and expr:
-        for r in conn.execute("""SELECT s.content_id, s.seq, snippet(segments_fts, 0, '«', '»', ' … ', 28) AS snip FROM segments_fts
-                                 JOIN content_segments s ON s.id = segments_fts.rowid WHERE segments_fts MATCH ? ORDER BY bm25(segments_fts) LIMIT 300""", (expr,)):
-            if r["content_id"] not in lex_hits:
-                lex_hits[r["content_id"]] = (r["seq"], r["snip"])
-                lex_order.append(r["content_id"])
-    vec_order: list[str] = []
+def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+    where, args = _content_filter(f)
+    few = None if where is None else [r[0] for r in conn.execute(f"SELECT c.id FROM contents c WHERE {where} LIMIT ?", (*args, FEW_CONTENTS + 1))]
+    if few == []:
+        return []
+    few = few if few and len(few) <= FEW_CONTENTS else None
+    lex_seq: dict[str, tuple[int, int]] = {}  # content -> (segment id, seq) of its best text
+    words = fts.significant_words(q, 12)
+    if mode != "semantic" and words:
+        counts, total = fts.segment_counts(conn, words)
+        found = _look_inside(conn, words, counts, total, few) if few else None
+        if found is None:
+            found = _look_up(conn, words if few else fts.leave_out_common(counts, total), counts, total, where, args, limit)
+        for cid, seg_id, seq in found:
+            lex_seq.setdefault(cid, (seg_id, seq))
     vec_seq: dict[str, int] = {}
-    if _use_vectors(conn, mode, "segment", warnings):
-        for h in embed.vector_search(conn, q, ["segment"], 200):
-            cid, _, seq = h["ref"].rpartition("#")
-            if cid not in vec_seq:
-                vec_seq[cid] = int(seq)
-                vec_order.append(cid)
+    if _use_vectors(conn, mode, "segment", warnings, vectors):
+        only = None if where is None else {r[0] for r in conn.execute(
+            f"SELECT s.content_id || '#' || s.seq FROM content_segments s WHERE s.content_id IN (SELECT c.id FROM contents c WHERE {where})", args)}
+        depth = max(200, limit)
+        while True:
+            hits = vectors.search(conn, q, ("segment",), depth, only)
+            for h in hits:
+                cid, _, seq = h["ref"].rpartition("#")
+                vec_seq.setdefault(cid, int(seq))
+            if len(vec_seq) >= limit or len(hits) < depth:
+                break
+            depth *= 8  # a few long contents took all places
+    lex_order, vec_order = list(lex_seq), list(vec_seq)
     fused = _rrf(lex_order, vec_order)
     out = []
     for cid, (score, ranks) in sorted(fused.items(), key=lambda kv: -kv[1][0]):
         row = conn.execute("SELECT id, platform, content_type, title, url, author_handle, person_id, published_at, language, process_status FROM contents WHERE id = ?", (cid,)).fetchone()
-        if row is None or not _content_ok(row, f):
+        if row is None:
             continue
-        seq = lex_hits.get(cid, (vec_seq.get(cid, 0), None))[0]
-        snip = lex_hits.get(cid, (0, None))[1]
-        if snip is None:
+        if cid in lex_seq:
+            seg_id, seq = lex_seq[cid]
+            snip = conn.execute("SELECT snippet(segments_fts, 0, '«', '»', ' … ', 28) FROM segments_fts WHERE segments_fts MATCH ? AND rowid = ?", (fts.match_any(words), seg_id)).fetchone()[0]
+        else:
+            seq = vec_seq[cid]
             snip = (conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq = ?", (cid, seq)).fetchone() or [""])[0][:240]
         out.append({"type": "contents", "id": cid, "title": row["title"] or cid, "snippet": snip, "score": score, "ranks": ranks, "url": row["url"],
                     "meta": {"platform": row["platform"], "content_type": row["content_type"], "author": row["author_handle"], "published_at": row["published_at"], "segment": seq, "status": row["process_status"]}})
@@ -99,37 +129,96 @@ def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], li
     return out
 
 
-def _content_ok(r: sqlite3.Row, f: dict[str, Any]) -> bool:
-    if f.get("platform") and r["platform"] not in _as_list(f["platform"]):
-        return False
-    if f.get("content_type") and r["content_type"] not in _as_list(f["content_type"]):
-        return False
-    if f.get("person_id") and r["person_id"] not in _as_list(f["person_id"]):
-        return False
-    if f.get("language") and not (r["language"] or "").lower().startswith(str(f["language"]).lower()):
-        return False
-    if f.get("status") and r["process_status"] not in _as_list(f["status"]):
-        return False
-    if f.get("since") and (r["published_at"] or "")[:10] < str(f["since"])[:10]:
-        return False
-    return True
+def _content_filter(f: dict[str, Any]) -> tuple[str | None, list[Any]]:
+    """The filters on contents as SQL over `contents c`; None when none is set."""
+    where, args = [], []
+    for key, column in (("platform", "platform"), ("content_type", "content_type"), ("person_id", "person_id"), ("status", "process_status")):
+        if f.get(key):
+            where.append(f"c.{column} {AMONG}")
+            args.append(dumps(_as_list(f[key])))
+    if f.get("language"):
+        where.append("substr(lower(c.language), 1, ?) = ?")
+        args += [len(str(f["language"])), str(f["language"]).lower()]
+    if f.get("since"):
+        where.append("substr(COALESCE(c.published_at, ''), 1, 10) >= ?")
+        args.append(str(f["since"])[:10])
+    return (" AND ".join(where) or None), args
+
+
+Found = tuple[str, int, int]  # content id, segment id, seq
+
+
+def _look_up(conn: sqlite3.Connection, words: list[str], counts: dict[str, int], total: int, where: str | None, args: list[Any], limit: int) -> list[Found]:
+    """The segments that hold any of the words, best first by BM25: 300, or as many as it takes until `limit` contents are among them."""
+    also = "" if where is None else f"AND +rowid IN (SELECT s.id FROM content_segments s WHERE s.content_id IN (SELECT c.id FROM contents c WHERE {where}))"
+    found: list[Found] = []
+    for depth in (DEPTH, -1):  # -1: a few long contents took all places, so go through all
+        ids = fts.best_rows(conn, "segments_fts", "bm25(segments_fts)", words, depth, {w: counts[w] for w in words}, total, None, also, args)
+        for i in range(len(found), len(ids), DEPTH):
+            part = ids[i:i + DEPTH]
+            at = {r[0]: (r[1], r[0], r[2]) for r in conn.execute(f"SELECT id, content_id, seq FROM content_segments WHERE id {AMONG}", (dumps(part),))}
+            found += [at[x] for x in part]
+            if len({f[0] for f in found}) >= limit:
+                return found
+        if len(ids) < DEPTH:
+            break
+    return found
+
+
+def _look_inside(conn: sqlite3.Connection, words: list[str], counts: dict[str, int], total: int, contents: list[str]) -> list[Found] | None:
+    """The segments of these contents that hold any of the words, best first. The word index says which they are, asked only for their
+    numbers; the order is BM25 over their texts, as the index would need the whole list of each word for it. None: too many segments."""
+    ids = [r[0] for r in conn.execute(f"SELECT id FROM content_segments WHERE content_id {AMONG} ORDER BY id LIMIT ?", (dumps(contents), FEW_SEGMENTS + 1))]
+    if len(ids) > FEW_SEGMENTS:
+        return None
+    match, hits = fts.match_any(words), []
+    for _, run in groupby(enumerate(ids), key=lambda x: x[1] - x[0]):  # segments of one content have consecutive ids
+        run_ids = [i for _, i in run]
+        hits += [r[0] for r in conn.execute("SELECT rowid FROM segments_fts WHERE segments_fts MATCH ? AND rowid BETWEEN ? AND ?", (match, run_ids[0], run_ids[-1]))]
+    rows = conn.execute(f"SELECT content_id, id, seq, text FROM content_segments WHERE id {AMONG}", (dumps(hits),)).fetchall()
+    scores = _bm25([r[3] for r in rows], counts, total)
+    return [(r[0], r[1], r[2]) for _, r in sorted(zip(scores, rows), key=lambda x: (-x[0], x[1][1]))]
+
+
+def _bm25(texts: list[str], counts: dict[str, int], total: int) -> list[float]:
+    """The formula of FTS5 (k1 = 1.2, b = 0.75), with the counts of the whole index and the average length of these texts."""
+    split = [_index_words(t) for t in texts]
+    average = sum(map(len, split)) / max(len(split), 1) or 1.0
+    keys = [(" " + "  ".join(_index_words(w)) + " ", fts.idf(n, total)) for w, n in counts.items()]
+    out = []
+    for toks in split:
+        line = " " + "  ".join(toks) + " "
+        norm = 1.2 * (0.25 + 0.75 * len(toks) / average)
+        out.append(sum(idf * tf * 2.2 / (tf + norm) for key, idf in keys if (tf := line.count(key))))
+    return out
+
+
+def _index_words(text: str) -> list[str]:
+    """As the index splits a text: letters and digits, without case and accents."""
+    text = text.lower()
+    return _WORD.findall(text if text.isascii() else "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)))
 
 
 def _as_list(v: Any) -> list[Any]:
     return v if isinstance(v, list) else [v]
 
 
-def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str]) -> list[dict[str, Any]]:
+def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
-        lex = [r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ? ORDER BY bm25(persons_fts) LIMIT 100", (expr,))]
-    vec = [h["ref"] for h in embed.vector_search(conn, q, ["person"], 100)] if _use_vectors(conn, mode, "person", warnings) else []
+        lex = [r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ? AND +person_id NOT IN (SELECT id FROM persons WHERE status <> 'active') "
+                                          "ORDER BY bm25(persons_fts), rowid LIMIT ?", (expr, max(OTHER_DEPTH, limit)))]
+    vec = []
+    if _use_vectors(conn, mode, "person", warnings, vectors):
+        merged = conn.execute("SELECT 1 FROM persons WHERE status <> 'active' LIMIT 1").fetchone()
+        only = {r[0] for r in conn.execute("SELECT id FROM persons WHERE status = 'active'")} if merged else None
+        vec = [h["ref"] for h in vectors.search(conn, q, ("person",), max(OTHER_DEPTH, limit), only)]
     out = []
     for pid, (score, ranks) in sorted(_rrf(lex, vec).items(), key=lambda kv: -kv[1][0]):
-        p = conn.execute("SELECT p.id, p.canonical_name, p.bio, p.trading_style, p.primary_markets, p.avatar_path, p.status, COALESCE(s.cards, 0) AS cards FROM persons p "
+        p = conn.execute("SELECT p.id, p.canonical_name, p.bio, p.trading_style, p.primary_markets, p.avatar_path, COALESCE(s.cards, 0) AS cards FROM persons p "
                          "LEFT JOIN person_stats s ON s.person_id = p.id WHERE p.id = ?", (pid,)).fetchone()
-        if p is None or p["status"] != "active":
+        if p is None:
             continue
         out.append({"type": "persons", "id": pid, "title": p["canonical_name"], "snippet": (p["trading_style"] or p["bio"] or "")[:240], "score": score, "ranks": ranks,
                     "meta": {"cards": p["cards"], "markets": p["primary_markets"], "avatar_path": p["avatar_path"]}})
@@ -138,20 +227,26 @@ def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], lim
     return out
 
 
-def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str]) -> list[dict[str, Any]]:
+def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+    where, args = [], []
+    for key in ("person_id", "category"):
+        if f.get(key):
+            where.append(f"k.{key} {AMONG}")
+            args.append(dumps(_as_list(f[key])))
+    allowed = [r[0] for r in conn.execute(f"SELECT k.id FROM person_skills k WHERE {' AND '.join(where)}", args)] if where else None
+    if allowed == []:
+        return []
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
-        lex = [str(r[0]) for r in conn.execute("SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ? ORDER BY bm25(person_skills_fts) LIMIT 100", (expr,))]
-    vec = [h["ref"] for h in embed.vector_search(conn, q, ["skill"], 100)] if _use_vectors(conn, mode, "skill", warnings) else []
+        lex = [str(r[0]) for r in conn.execute(f"SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ?{'' if allowed is None else f' AND +rowid {AMONG}'} "
+                                               "ORDER BY bm25(person_skills_fts), rowid LIMIT ?", (expr, *([] if allowed is None else [dumps(allowed)]), max(OTHER_DEPTH, limit)))]
+    vec = [h["ref"] for h in vectors.search(conn, q, ("skill",), max(OTHER_DEPTH, limit), None if allowed is None else {str(i) for i in allowed})] \
+        if _use_vectors(conn, mode, "skill", warnings, vectors) else []
     out = []
     for sid, (score, ranks) in sorted(_rrf(lex, vec).items(), key=lambda kv: -kv[1][0]):
         s = conn.execute("SELECT k.id, k.person_id, k.category, k.title, k.summary, p.canonical_name FROM person_skills k JOIN persons p ON p.id = k.person_id WHERE k.id = ?", (int(sid),)).fetchone()
         if s is None:
-            continue
-        if f.get("person_id") and s["person_id"] not in _as_list(f["person_id"]):
-            continue
-        if f.get("category") and s["category"] not in _as_list(f["category"]):
             continue
         out.append({"type": "skills", "id": str(s["id"]), "title": f"{s['canonical_name']} — {s['title']}", "snippet": (s["summary"] or "")[:240], "score": score, "ranks": ranks,
                     "meta": {"person_id": s["person_id"], "person": s["canonical_name"], "category": s["category"]}})
@@ -164,8 +259,10 @@ _RUN = {"cards": _cards, "contents": _contents, "persons": _persons, "skills": _
 
 
 def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = None, mode: str = "auto", filters: dict[str, Any] | None = None,
-           limit: int = 30, per_type: int | None = None) -> dict[str, Any]:
-    """Search `types` (default: all), merge and rank. `mode`: auto | lexical | semantic | hybrid. Returns `{results, facets, mode, warnings}`."""
+           limit: int = 30, per_type: int | None = None, vectors: embed.Vectors | None = None) -> dict[str, Any]:
+    """Search `types` (default: all), merge and rank. `mode`: auto | lexical | semantic | hybrid. Returns `{results, facets, mode, warnings}`.
+    `vectors`: the ones a long-running process holds; without it those of this process."""
+    vectors = vectors or embed.shared()
     query = (query or "").strip()
     if not query:
         raise CliError("USAGE", "give a query")
@@ -183,7 +280,7 @@ def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = No
     facets: dict[str, int] = {}
     for t in types:
         # a filter that only exists for other types removes this type when it is the only constraint set for it
-        hits = _RUN[t](conn, query, mode, filters, cap, warnings)
+        hits = _RUN[t](conn, query, mode, filters, cap, warnings, vectors)
         facets[t] = len(hits)
         top = max((h["score"] for h in hits), default=1.0) or 1.0
         for h in hits:
@@ -191,5 +288,5 @@ def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = No
             h["score"] = round(h["score"], 6)
         merged.extend(hits)
     merged.sort(key=lambda h: (-h["relevance"], h["type"], h["id"]))
-    effective = mode if mode != "auto" else ("hybrid" if embed.has_vectors(conn, "card") or embed.has_vectors(conn, "segment") else "lexical")
-    return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": merged[:limit], "warnings": warnings}
+    effective = mode if mode != "auto" else ("hybrid" if embed.has_vectors(conn, "card", vectors) or embed.has_vectors(conn, "segment", vectors) else "lexical")
+    return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": merged[:limit], "warnings": list(dict.fromkeys(warnings))}
