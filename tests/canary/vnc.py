@@ -48,10 +48,12 @@ class Viewer:
 
 
 STAND_IN = f'''#!{sys.executable}
-import os, socket, sys, time
+import signal, sys, time
 sys.path.insert(0, {str(Path(__file__).resolve().parents[2])!r})
 from tests.canary.vnc import serve
+signal.signal(signal.SIGTERM, signal.SIG_IGN)  # the real one does not always end when it is asked to
 serve(sys.argv[1:])
+time.sleep(60)
 '''
 
 

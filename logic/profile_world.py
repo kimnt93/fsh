@@ -19,6 +19,7 @@ from fsh.core.output import CliError
 
 AGENTS, USERS = ("a1", "a2"), ("u1", "u2")
 WHO = AGENTS + USERS
+LOCK = 11  # the number of the open lock file
 
 
 class Killed(BaseException):
@@ -157,7 +158,7 @@ class World:
                 if free:
                     world.shares.add(self.me.name)
                 world.log("lock", self.me.name, ok=free)
-                return 1 if free else None
+                return LOCK if free else None
 
             def unlock(self, _: int) -> None:
                 self.me.pause()
@@ -209,11 +210,12 @@ class World:
         class Window:
             pid = 1
 
-            def __init__(self, me: Process) -> None:
-                self.me = me
+            def __init__(self, _: list[str], *, pass_fds: tuple[int, ...] = (), **__: object) -> None:
+                self.me = me = world._me()
                 me.pause()
                 world.child.add(me.name)
-                world.shares.add(f"{me.name} chrome")
+                if LOCK in pass_fds:  # what the real call hands on, not what it should
+                    world.shares.add(f"{me.name} chrome")
                 world.log("fork", me.name)
 
             def poll(self) -> int | None:
@@ -222,7 +224,7 @@ class World:
 
         with mock.patch.multiple(chrome, Profile=Place, private_folder=lambda p: p, installed=lambda: chrome.PROGRAMS[0], _check=lambda _: None,
                                  _driver=lambda *_: Driver(world._me()), _launch=launch), \
-                mock.patch.multiple(window, _open=lambda *_: Window(world._me()), _open_by=lambda *_: True, time=SimpleNamespace(sleep=lambda _: None)), \
+                mock.patch.multiple(window, subprocess=SimpleNamespace(Popen=Window), _open_by=lambda *_: True, time=SimpleNamespace(sleep=lambda _: None)), \
                 mock.patch.dict("os.environ", {"DISPLAY": ":1"}):
             yield self
 

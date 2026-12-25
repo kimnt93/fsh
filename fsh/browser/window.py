@@ -212,7 +212,11 @@ class View:
             Path(secret).unlink(missing_ok=True)
             if program:
                 program.terminate()  # x11vnc, never the window
-                program.wait(10)
+                try:
+                    program.wait(1)
+                except subprocess.TimeoutExpired:  # with its viewer gone the real one can wait for ever
+                    program.kill()
+                    program.wait()
         return right
 
     def _pass_on(self, viewer: socket.socket, picture: socket.socket) -> None:
