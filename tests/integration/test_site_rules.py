@@ -597,8 +597,20 @@ def test_where_a_site_has_stored_something(tmp_path):
     (store / "1.log").write_bytes(b"\x00_https://app.site.example\x00\x01http://site.example:8080\x00https://notsite.example\x00https://site.example.org\x00")
     (tmp_path / "Default" / "IndexedDB" / "https_db.site.example_0.indexeddb.leveldb").mkdir(parents=True)
     (tmp_path / "Default" / "IndexedDB" / "https_db.site.example_8443.indexeddb.leveldb").mkdir()
-    assert chrome._origins(tmp_path, ("site.example",)) == {"https://site.example", "https://www.site.example", "https://m.site.example", "https://app.site.example", "http://site.example:8080", "https://db.site.example",
-                                                            "https://db.site.example:8443"}
+    ports = {f"http://site.example:{p}" for p in (8, 80, 808, 8080)} | {f"https://db.site.example:{p}" for p in (8, 84, 844, 8443)}
+    assert chrome._origins(tmp_path, ("site.example",)) == {"https://site.example", "https://www.site.example", "https://m.site.example", "https://app.site.example", "https://db.site.example"} | ports
+
+
+def test_a_digit_of_the_next_value_does_not_spoil_a_port(tmp_path):
+    """The files of Chrome have no space between two values. Seen with the real Chrome: port 39383 and an 8 behind it, and Chrome refused the
+    address `:393838`, so nothing of the site was deleted from its storage."""
+    from fsh.browser import chrome
+    store = tmp_path / "Default" / "Session Storage"
+    store.mkdir(parents=True)
+    (store / "1.log").write_bytes(b"https://site.example:393838\x00https://app.site.example:80015\x00https://db.site.example:" + b"9" * 5000)
+    found = chrome._origins(tmp_path, ("site.example",))
+    assert {"https://site.example:39383", "https://app.site.example:8001"} <= found
+    assert max(int(port) for o in found if (port := o.partition("://")[2].partition(":")[2])) <= 65535
 
 
 def test_steps_and_warnings_for_everybody(on):

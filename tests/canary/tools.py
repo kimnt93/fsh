@@ -203,7 +203,7 @@ class Site:
                     body = ""
                 elif self.path == "/close":
                     body = "yes" if site.close.is_set() else "no"
-                elif self.path == "/home":
+                elif self.path in ("/home", "/favicon.ico"):  # Chrome asks for the icon by itself, also after a log-out: no new cookie for that
                     body = "<!doctype html><title>Home</title><p>Hello again</p>"
                 else:
                     more = {"Set-Cookie": f"sid={PLANTED['cookie']}; Max-Age=86400; Path=/; HttpOnly"}
