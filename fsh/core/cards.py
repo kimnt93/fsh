@@ -1,6 +1,6 @@
 """Knowledge Cards: validation, candidate retrieval, search, atomic decision commit, merge/retire/update/undo.
 
-Spec: specs/02-knowledge-cards.md, 03-pipelines.md §2–§3, 01-database.md §3. No embeddings, no LLM (ADR-001/002).
+Spec: specs/02-knowledge-cards.md, 03-pipelines.md §2–§3, 01-database.md §3. No LLM (ADR-002).
 """
 
 from __future__ import annotations
@@ -16,8 +16,13 @@ from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
 from fsh.core.output import CliError
-from fsh.core.records import schema_errors
 from fsh.core.runs import produced_by
+
+
+def schema_errors(name: str, instance: Any) -> list[dict[str, str]]:
+    from fsh.core import records  # late: it loads jsonschema, which reading and searching do not need
+    return records.schema_errors(name, instance)
+
 
 GRAMMAR = {
     "rule": re.compile(r"^IF .+? THEN (EXIT_PARTIAL|LONG|SHORT|ADD|EXIT|AVOID|HOLD|SIZE)\b.+", re.DOTALL),
@@ -190,8 +195,10 @@ def fingerprint(card: dict[str, Any]) -> str:
 # --- retrieval ------------------------------------------------------------------------------------------
 
 WEIGHTS = "3.0, 2.0, 1.0, 4.0, 1.5, 1.0, 0.5"
-ISSUE_SQL = ("SELECT rowid, bm25(knowledge_cards_fts, " + WEIGHTS + ") AS s FROM knowledge_cards_fts "
-             "WHERE knowledge_cards_fts MATCH ? ORDER BY s LIMIT 50")
+SCORE = f"bm25(knowledge_cards_fts, {WEIGHTS})"
+ACTIVE_SQL = "NOT IN (SELECT id FROM knowledge_cards WHERE status < 'active' OR status > 'active')"
+AMONG_SQL = "IN (SELECT value FROM json_each(?))"
+LEX_DEPTH, VEC_DEPTH = 50, 100
 
 
 def card_row(conn: sqlite3.Connection, card_id: int) -> dict[str, Any] | None:
@@ -281,105 +288,129 @@ def spec_from_text(conn: sqlite3.Connection, text: str) -> Spec:
     return Spec(_expand_terms(conn, _phrases_to_terms(conn, text)), [text], fts.significant_words(text), fts.significant_words(text, 15), [])
 
 
-def _sub_queries(spec: Spec) -> list[tuple[str, str]]:
-    q: list[tuple[str, str | None]] = [
-        ("q_terms", fts.match_any(spec.terms, "terms")),
-        ("q_subject", fts.match_any(spec.subject_words, "subject")),
-        ("q_claim", fts.match_any(spec.claim_words, "{claim conditions}")),
-        ("q_alias", fts.match_any([a for a in spec.aliases if a.strip()], "{aliases quotes}") if spec.aliases else None),
-        ("q_entities", fts.match_any(spec.entities, "entities")),
-    ]
-    return [(n, e) for n, e in q if e]
+def _sub_queries(spec: Spec) -> list[tuple[str, list[str], str]]:
+    """(name, words or phrases of which any may match, columns)."""
+    q = [("q_terms", spec.terms, "terms"), ("q_subject", spec.subject_words, "subject"), ("q_claim", spec.claim_words, "{claim conditions}"),
+         ("q_alias", [a for a in spec.aliases if a.strip()], "{aliases quotes}"), ("q_entities", spec.entities, "entities")]
+    return [(name, words, column) for name, words, column in q if any(words)]
 
 
-def _passes(card: dict[str, Any], stats: dict[str, int], conn: sqlite3.Connection, f: dict[str, Any]) -> bool:
+def _best_cards(conn: sqlite3.Connection, words: list[str], column: str, depth: int, also: str, args: list[Any], total: int) -> list[int]:
+    words = [w for w in words if w]
+    counts = {w: conn.execute("SELECT COUNT(*) FROM knowledge_cards_fts WHERE knowledge_cards_fts MATCH ?", (fts.match_any([w], column),)).fetchone()[0]
+              for w in words} if total > fts.MANY_ROWS else {}  # in a small base every match is scored, so nobody asks
+    return fts.best_rows(conn, "knowledge_cards_fts", SCORE, words, depth, counts, total if counts else 0, column, also, args)
+
+
+def allowed_cards(conn: sqlite3.Connection, f: dict[str, Any] | None) -> list[int] | None:
+    """The active cards that pass every filter; None when no filter is set. The rankings are made among these only (`+rowid`: the word
+    index is asked for the words, and each match is tested), so a filter never loses a card because better ones stood before it."""
+    f = {k: v for k, v in (f or {}).items() if v}
+    where, args = ["k.status = 'active'"], []
     for fld in FILTER_FIELDS:
-        if f.get(fld) and card.get(fld) not in f[fld]:
-            return False
-    if f.get("instruments") and not set(f["instruments"]) & set(card["instruments"]):
-        return False
-    if f.get("evidence_level_min") and EVIDENCE_ORDER.index(card["evidence_level"]) < EVIDENCE_ORDER.index(f["evidence_level_min"]):
-        return False
-    if f.get("min_persons") and stats.get("persons", 0) < f["min_persons"]:
-        return False
-    if f.get("person_id") and not conn.execute(
-            f"SELECT 1 FROM card_citations WHERE card_id = ? AND person_id IN ({','.join('?' * len(f['person_id']))})",
-            [card["id"], *f["person_id"]]).fetchone():
-        return False
-    return True
+        if fld in f:
+            where.append(f"k.{fld} {AMONG_SQL}")
+            args.append(dumps(f[fld]))
+    if "instruments" in f:
+        where.append(f"EXISTS (SELECT 1 FROM json_each(k.instruments_json) i WHERE i.value {AMONG_SQL})")
+        args.append(dumps(f["instruments"]))
+    if "evidence_level_min" in f:
+        where.append(f"k.evidence_level {AMONG_SQL}")
+        args.append(dumps(EVIDENCE_ORDER[EVIDENCE_ORDER.index(f["evidence_level_min"]):]))
+    if "min_persons" in f:
+        where.append("(SELECT COUNT(DISTINCT c.person_id) FROM card_citations c WHERE c.card_id = k.id) >= ?")
+        args.append(f["min_persons"])
+    if "person_id" in f:
+        where.append(f"k.id IN (SELECT c.card_id FROM card_citations c WHERE c.person_id {AMONG_SQL})")
+        args.append(dumps(f["person_id"]))
+    if not args:
+        return None
+    return [r[0] for r in conn.execute(f"SELECT k.id FROM knowledge_cards k WHERE {' AND '.join(where)}", args)]
+
+
+def _closest(conn: sqlite3.Connection, vectors: embed.Vectors, text: str, depth: int, allowed: list[int] | None) -> list[int]:
+    """The active (and allowed) cards nearest to the text."""
+    ids = [int(h["ref"]) for h in vectors.search(conn, text, ("card",), depth, None if allowed is None else {str(i) for i in allowed})]
+    active = {r[0] for r in conn.execute(f"SELECT id FROM knowledge_cards WHERE status = 'active' AND id {AMONG_SQL}", (dumps(ids),))}
+    if len(active) < len(ids) and allowed is None:  # other code ended a card and left its vector: rank again without such cards
+        return _closest(conn, vectors, text, depth, [r[0] for r in conn.execute("SELECT id FROM knowledge_cards WHERE status = 'active'")])
+    return ids
 
 
 VEC_WEIGHT = 2.0
 
 
-def resolve_mode(conn: sqlite3.Connection, mode: str, vector_text: str | None, warnings: list[str]) -> str:
-    """`auto` = hybrid when card vectors exist for the configured model, else lexical. An explicit semantic/hybrid without vectors degrades with a warning."""
-    have = bool(vector_text) and embed.has_vectors(conn, "card")
-    if mode == "auto":
-        return "hybrid" if have else "lexical"
-    if mode in ("semantic", "hybrid") and not have:
-        warnings.append(f"no card embeddings for model {embed.model_id()}: run `fsh kb embed sync`; using lexical search")
-        return "lexical"
-    return mode
+def resolve_mode(conn: sqlite3.Connection, mode: str, vector_text: str | None, warnings: list[str], vectors: embed.Vectors | None = None) -> str:
+    """`auto` = hybrid when card vectors exist for the configured model, else lexical. Semantic/hybrid without vectors degrades with a
+    warning, and so does `auto` when the vectors that are there belong to another model."""
+    if mode == "lexical" or (vector_text and embed.has_vectors(conn, "card", vectors)):
+        return "hybrid" if mode == "auto" else mode
+    why = embed.why_words_only(conn, "card", vectors) if vector_text else None
+    if why:
+        warnings.append(why)
+    elif mode != "auto":
+        warnings.append(f"no card embeddings for model {embed.model_id(vectors)}: run `fsh kb embed sync`; using lexical search")
+    return "lexical"
 
 
 def retrieve(conn: sqlite3.Connection, spec: Spec, limit: int = 10, filters: dict[str, Any] | None = None,
              same_citation: tuple[str, int] | None = None, run_id: int | None = None, vector_text: str | None = None,
-             mode: str = "lexical") -> dict[str, Any]:
-    """Run the sub-queries (BM25 over the canonical form) and the vector query (cosine over card embeddings), fuse with RRF,
-    filter, return `{candidates, siblings, warnings}` (deterministic for a given database and model)."""
+             mode: str = "lexical", vectors: embed.Vectors | None = None) -> dict[str, Any]:
+    """Run the sub-queries (BM25 over the canonical form) and the vector query (cosine over card embeddings), both among the active
+    cards that pass the filters, fuse with RRF, return `{candidates, siblings, warnings, mode}` (deterministic for a given database
+    and model)."""
     ranks: dict[int, dict[str, int]] = {}
     warnings: list[str] = []
-    mode = resolve_mode(conn, mode, vector_text, warnings)
+    mode = resolve_mode(conn, mode, vector_text, warnings, vectors)
+    allowed = allowed_cards(conn, filters)
+    if allowed == []:
+        return {"candidates": [], "siblings": [], "warnings": warnings, "mode": mode}
     if mode in ("semantic", "hybrid"):
-        for cid, rk in embed.card_vector_ranks(conn, vector_text or "", 100).items():
+        for rk, cid in enumerate(_closest(conn, vectors or embed.shared(), vector_text or "", max(VEC_DEPTH, limit), allowed), 1):
             ranks.setdefault(cid, {})["vec"] = rk
-    queries = (_sub_queries(spec) + [(f"q_agent_{i}", e) for i, e in enumerate(spec.fts_queries)]) if mode != "semantic" else []
-    for name, expr in queries:
-        try:
-            rows = conn.execute(ISSUE_SQL, (expr,)).fetchall()
-        except sqlite3.OperationalError as e:
-            warnings.append(f"{name} skipped (FTS syntax error: {e})")
-            continue
-        for rank, r in enumerate(rows, 1):
-            ranks.setdefault(r["rowid"], {})[name] = rank
+    if mode != "semantic":
+        also, args = (f"AND +rowid {ACTIVE_SQL}", []) if allowed is None else (f"AND +rowid {AMONG_SQL}", [dumps(allowed)])
+        depth, total = max(LEX_DEPTH, limit), conn.execute("SELECT COUNT(*) FROM knowledge_cards").fetchone()[0]
+        for name, words, column in _sub_queries(spec):
+            for rank, cid in enumerate(_best_cards(conn, words, column, depth, also, args, total), 1):
+                ranks.setdefault(cid, {})[name] = rank
+        for i, expr in enumerate(spec.fts_queries):  # written by the agent, so it may be no valid expression
+            try:
+                rows = conn.execute(f"SELECT rowid FROM knowledge_cards_fts WHERE knowledge_cards_fts MATCH ? {also} ORDER BY {SCORE}, rowid LIMIT ?", (expr, *args, depth)).fetchall()
+            except sqlite3.OperationalError as e:
+                warnings.append(f"q_agent_{i} skipped (FTS syntax error: {e})")
+                continue
+            for rank, r in enumerate(rows, 1):
+                ranks.setdefault(r[0], {})[f"q_agent_{i}"] = rank
     # the vector ranking sees the whole query at once, so it counts double against each BM25 sub-query
     scored = sorted(((-sum((VEC_WEIGHT if n == "vec" else 1.0) / (60 + rk) for n, rk in rs.items()), cid) for cid, rs in ranks.items()))
-    out, siblings = [], []
-    for neg, cid in scored:
-        card = card_row(conn, cid)
-        if card is None or card["status"] != "active":
-            continue
-        stats = _stats(conn, cid)
-        if filters and not _passes(card, stats, conn, filters):
-            continue
-        item = {"card": card, "citations": _citations(conn, cid, 2), "stats": stats, "score": round(-neg, 6),
-                "score_debug": ranks[cid]}
-        if same_citation and run_id is not None and card["run_id"] == run_id and conn.execute(
-                "SELECT 1 FROM card_citations WHERE card_id = ? AND content_id = ? AND segment_seq = ?", (cid, *same_citation)).fetchone():
-            siblings.append(item)
-            continue
-        if len(out) < limit:
-            out.append(item)
-    return {"candidates": out, "siblings": siblings, "warnings": warnings}
+    # cards of the same run from the same place: shown apart, they are no duplicates
+    same = {r[0] for r in conn.execute("SELECT c.card_id FROM card_citations c JOIN knowledge_cards k ON k.id = c.card_id WHERE c.content_id = ? AND c.segment_seq = ? AND k.run_id = ?",
+                                       (*same_citation, run_id))} if same_citation and run_id is not None else set()
+    chosen = [cid for _, cid in scored if cid not in same][:limit]
+    shown = same.union(chosen)
+    items = {cid: {"card": card_row(conn, cid), "citations": _citations(conn, cid, 2), "stats": _stats(conn, cid), "score": round(-neg, 6), "score_debug": ranks[cid]}
+             for neg, cid in scored if cid in shown}
+    return {"candidates": [items[c] for c in chosen], "siblings": [i for c, i in items.items() if c in same], "warnings": warnings, "mode": mode}
 
 
 def candidates(conn: sqlite3.Connection, cards: list[dict[str, Any]], index: int | None = None, limit: int = 10,
-               run_id: int | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+               run_id: int | None = None, vectors: embed.Vectors | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     res, warns = [], []
     for i, card in enumerate(cards):
         if index is not None and i != index:
             continue
         cit = card.get("citation", {})
         r = retrieve(conn, spec_from_card(conn, card), limit, None, (cit.get("content_id"), cit.get("segment_seq")), run_id,
-                     vector_text=embed.card_text(card), mode="auto")
+                     vector_text=embed.card_text(card), mode="auto", vectors=vectors)
         res.append({"index": i, "candidates": r["candidates"], "siblings": r["siblings"]})
         warns.extend(r["warnings"])
     return res, warns
 
 
 def search_cards(conn: sqlite3.Connection, query_card: dict[str, Any] | None = None, text: str | None = None,
-                 limit: int = 30, mode: str = "auto", extra_filters: dict[str, Any] | None = None) -> dict[str, Any]:
+                 limit: int = 30, mode: str = "auto", extra_filters: dict[str, Any] | None = None,
+                 vectors: embed.Vectors | None = None) -> dict[str, Any]:
     """`mode`: lexical (BM25 only) | semantic (vectors only) | hybrid (RRF of both) | auto (hybrid when vectors exist).
     The query must already be English: a Query Card is, free `--text` is the agent's responsibility (skill `translator`)."""
     if mode not in ("auto", "lexical", "semantic", "hybrid"):
@@ -395,8 +426,8 @@ def search_cards(conn: sqlite3.Connection, query_card: dict[str, Any] | None = N
         raise CliError("USAGE", "give --query-card or --text")
     if extra_filters:
         filters = {**(filters or {}), **extra_filters}
-    r = retrieve(conn, spec, limit, filters, vector_text=vtext, mode=mode)
-    return {"results": r["candidates"], "terms_used": spec.terms, "warnings": r["warnings"], "mode": mode if mode != "auto" else ("hybrid" if embed.has_vectors(conn) else "lexical")}
+    r = retrieve(conn, spec, limit, filters, vector_text=vtext, mode=mode, vectors=vectors)
+    return {"results": r["candidates"], "terms_used": spec.terms, "warnings": r["warnings"], "mode": r["mode"] if mode == "auto" else mode}
 
 
 # --- commit ---------------------------------------------------------------------------------------------
@@ -510,6 +541,8 @@ def apply_updates(conn: sqlite3.Connection, target: dict[str, Any], upd: dict[st
 
 def _set_cols(conn: sqlite3.Connection, card_id: int, changes: dict[str, Any]) -> None:
     if changes:
+        if changes.get("status", "active") != "active":
+            embed.drop_vector(conn, "card", str(card_id))
         sets = ", ".join(f"{k} = ?" for k in changes)
         conn.execute(f"UPDATE knowledge_cards SET {sets}, updated_at = ? WHERE id = ?", [*changes.values(), utc_now(), card_id])
 
