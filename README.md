@@ -45,7 +45,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 
 ```
 platform skills ──fetch──► contents + segments ──► agent writes Knowledge Cards ──► validate ──► dedup (agent decides) ──► commit
- (youtube, reddit, x,       (data/knowledge.db:      (claim grammar, controlled       kb card      same / refines / related       atomic,
+ (youtube, reddit, x,       (knowledge.db:           (claim grammar, controlled       kb card      same / refines / related       atomic,
   threads, forums, any       SQLite + FTS5 +          vocabulary, exact quotes,        validate     / contradicts / new            logged
   site you add, files)       embeddings)              English)                                                                      │
                                                                                                                                    ▼
@@ -57,7 +57,8 @@ Read [Concepts](docs/concepts.md) for the model, [`specs/`](specs/README.md) for
 ## Quick start
 
 ```bash
-git clone <this repository> finsocnet && cd finsocnet && ./install.sh          # or: uv sync && uv run fsh kb init
+git clone https://github.com/kimnt93/fsh && cd fsh && ./install.sh          # or: uv sync
+uv run fsh kb init                                                       # creates the database in the home folder (fsh home shows it)
 uv run fsh kb doctor                                                     # "ok": true
 uv run fsh install all                                                   # slash commands + skill links for your harnesses
 
@@ -68,6 +69,8 @@ uv run fsh kb embed sync                                                 # make 
 uv run fsh search "how to size a position after a losing streak" --ui    # terminal view; without --ui: JSON
 make web-install && make web-build && make web-start                           # web UI on :3000
 ```
+
+Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
 
 Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.5 GB for the embedding model). Remote hosts and sessions: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
@@ -81,7 +84,7 @@ Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.5 GB for the embedding mod
 
 ## Status
 
-Implemented and tested offline (`uv run pytest`, 237 tests including a real headless Chromium). What was checked against real sites, and what still needs your accounts or machine (session-gated platforms, real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
+Implemented and tested offline (`make verify`, also run by GitHub on every pull request; the tests with a real headless Chromium need a Chrome that starts). What was checked against real sites, and what still needs your accounts or machine (session-gated platforms, real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
 
 ## Responsible use
 

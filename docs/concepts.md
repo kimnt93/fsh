@@ -14,7 +14,7 @@ discover ──► capture ──► transform ──► deduplicate ──► s
 
 ## Who does what
 
-| Scripts (`finsocnet`, skill scripts) | The agent (your harness) |
+| Scripts (`fsh`, skill scripts) | The agent (your harness) |
 |---|---|
 | fetch pages, APIs, transcripts; store; validate JSON; run BM25 and vector search; score evaluations; enforce budgets and run ids | read content, identify people, write cards, decide duplicates, detect languages, translate, judge relevance, write answers and rulebooks, decide what to explore next |
 

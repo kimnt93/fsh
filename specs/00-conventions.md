@@ -9,12 +9,13 @@ Applies to every file in the repository. Read before writing any code.
 ```
 fsh/                              # Python package (installed by `uv run`, editable)
   __init__.py
-  cli.py                                # `finsocnet` entry point: kb, eval, session, explore, install, tui
+  cli.py                                # `fsh` entry point: kb, home, eval, session, explore, install, tui
   tui.py
   installer.py
   core/                                 # shared library — the ONLY code that touches the DB
     __init__.py
     config.py                           # env loading, paths (§6)
+    home.py                             # `fsh home`, `fsh home move` (§6)
     db.py                               # connect(), transaction(), backup()
     migrations.py                       # runner for .sql and .py migrations (moved from finsocnet/migrations.py)
     output.py                           # envelope, emit(), fail(), exit codes (§3)
@@ -188,7 +189,9 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 
 | Key | Default | Notes |
 |---|---|---|
-| `KNOWLEDGE_DB_PATH` | `data/knowledge.db` | |
+| `FSH_HOME` | first of: `data/` under `FINSOCNET_ROOT`, `data/` of the checkout when it holds a `knowledge.db`, `~/.local/share/fsh` | the home folder: everything fsh writes; `data/…` in this spec and in stored rows stands for it |
+| `FSH_DB` | `KNOWLEDGE_DB_PATH`, else `<home>/knowledge.db` | the one database; `--db` goes first |
+| `FINSOCNET_…` | — | old names of the `FSH_…` settings, still read; the new name wins. `FINSOCNET_HOME` names the checkout |
 | `FSH_LOG_LEVEL` | `INFO` | |
 | `FSH_RUN_ID` | — | alternative to `--run` |
 | `WHISPER_MODEL` | `openai/whisper-large-v3-turbo` | |

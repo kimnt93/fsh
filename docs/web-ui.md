@@ -1,6 +1,6 @@
 # Web UI
 
-A Next.js app in [`web/`](../web/) for people who prefer a browser. It contains **no Python API**: every page calls `finsocnet` through Next route handlers (`execFile`, argument vectors, never a shell string), so it shows exactly what the CLI returns.
+A Next.js app in [`web/`](../web/) for people who prefer a browser. It contains **no Python API**: every page calls `fsh` through Next route handlers (`execFile`, argument vectors, never a shell string), so it shows exactly what the CLI returns.
 
 ## Run
 
@@ -10,7 +10,7 @@ make web-install && make web-build && make web-start      # http://localhost:300
 # Docker: make docker-build && make docker-up              # web on http://localhost:3001; CLI: docker compose exec worker uv run fsh ...
 ```
 
-It runs from the repository root (it finds `pyproject.toml`) and uses `data/knowledge.db`. `uv` must be on `PATH` for the server process.
+It runs from the repository root (it finds `pyproject.toml`) and uses the database that `fsh home` names; restart it after a change of the home folder. `uv` must be on `PATH` for the server process.
 
 ## Pages
 
@@ -40,13 +40,13 @@ The first semantic query after a restart loads the model (a few seconds); later 
 
 ## API routes (all call the CLI)
 
-`GET /api/search?q=…&mode=…&types=…&kind=…&category=…&evidence_min=…&horizon=…&min_persons=…&person=…&platform=…&content_type=…&since=…&language=…&limit=…` · `GET /api/embed` · `GET /api/media/<path>` (only images under `data/media/`) · plus the page data routes (`/api/cards`, `/api/persons`, `/api/content`, `/api/stats`, …). Bad `mode`, `types` or an empty `q` return 400.
+`GET /api/search?q=…&mode=…&types=…&kind=…&category=…&evidence_min=…&horizon=…&min_persons=…&person=…&platform=…&content_type=…&since=…&language=…&limit=…` · `GET /api/embed` · `GET /api/media/<path>` (only images under `media/` in the home folder) · plus the page data routes (`/api/cards`, `/api/persons`, `/api/content`, `/api/stats`, …). Bad `mode`, `types` or an empty `q` return 400.
 
 Design and acceptance: [`specs/15-cli-ui-and-web.md`](../specs/15-cli-ui-and-web.md). The UI needs the Node version of your Next.js install; `web/AGENTS.md` notes that this Next.js differs from older versions, so read `web/node_modules/next/dist/docs/` before changing it.
 
 ## Speed: the warm runner
 
-The web UI does not spawn `uv run fsh …` per request. The container starts `fsh serve` (127.0.0.1:8787, `kb`/`search`/`strategy` only) which keeps Python, the database code and the embedding model loaded, so a call costs tens of milliseconds instead of 1+ s, and the first semantic search no longer reloads the model. Read results are also cached while `data/knowledge.db` and its WAL are unchanged (an agent's write shows on the next request). If the runner is down the UI falls back to spawning the CLI. Run it yourself with `uv run fsh serve`; set `FSH_SERVE=0` to disable it in the container.
+The web UI does not spawn `uv run fsh …` per request. The container starts `fsh serve` (127.0.0.1:8787, `kb`/`search`/`strategy` only) which keeps Python, the database code and the embedding model loaded, so a call costs tens of milliseconds instead of 1+ s, and the first semantic search no longer reloads the model. Read results are also cached while the database and its WAL are unchanged (an agent's write shows on the next request). If the runner is down the UI falls back to spawning the CLI. Run it yourself with `uv run fsh serve` (`FSH_SERVE_URL` names another address); set `FSH_SERVE=0` to disable it in the container.
 
 ## What the pages show
 

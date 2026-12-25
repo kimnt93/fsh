@@ -7,15 +7,19 @@
 ## Install
 
 ```bash
-git clone <this repository> finsocnet && cd finsocnet
+git clone https://github.com/kimnt93/fsh && cd fsh
 ./install.sh                      # remote host: CLI + harness registration   (add --local on your own laptop: session export only)
 # or by hand
 uv sync
-uv run fsh kb init          # creates data/knowledge.db, applies migrations 001-005, loads the vocabulary seed
+uv run fsh kb init          # creates knowledge.db in the home folder, applies the migrations, loads the vocabulary seed
 uv run fsh install all      # slash commands and skill links for every harness it finds (Claude Code, OMP, Pi, Hermes, Codex, OpenClaw)
 ```
 
-`fsh kb doctor` must print `"ok": true`.
+`fsh kb doctor` must print `"ok": true`, and `fsh home` says where your data is and why ([Configuration](configuration.md#home-folder)).
+
+Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`. Migrations, settings and skills are part of the package.
+
+**Coming from the old name:** run `./install.sh` again in your checkout, or `uv sync` after `git pull`. Your `data/` stays in use, and `finsocnet` starts the same program until 2027-06-30. To keep the data outside the checkout: `fsh home move --to <folder>`.
 
 ## First run: one video, end to end
 

@@ -16,11 +16,12 @@ fsh is used through AI harnesses. The skills in `.agents/skills/` are the main i
 | `fsh session init-local|export|push` | **local** | session bridge, local side (04 §3) |
 | `fsh install <harness|all>` | remote (and local if the user runs a harness locally against a remote over SSH) | register harness integrations (§2) |
 | `fsh tui` | remote | Textual TUI: stats, search, person rulebooks, gaps, queue, sessions |
-| `finsocnet` (no args) | remote | `kb stats` in text form |
+| `fsh home [move]` | everywhere | the home folder in use and why; copy it to another folder (00 §6) |
+| `fsh` (no args) | remote | `kb stats` in text form |
 
 Remove from the CLI: `vector_search`, `rag_search` (old `finsocnet/search.py`), Chroma stats, `hypotheses` listing (replaced by cards).
 
-`install.sh` installs the package with `uv tool install` so `finsocnet` works outside the repo. On the user's local machine only the `session` commands are needed; `install.sh --local` installs the `local` extra (`rookiepy`, `ccl_chromium_reader`, `pyrage`).
+`install.sh` installs the package with `uv tool install` so `fsh` works outside the repo (`finsocnet` starts the same program until 2027-06-30). On the user's local machine only the `session` commands are needed; `install.sh --local` installs the `local` extra (`rookiepy`, `ccl_chromium_reader`, `pyrage`).
 
 ---
 
@@ -38,7 +39,7 @@ Unchanged targets:
 | OpenClaw | `~/.openclaw/skills/finsocnet/` |
 
 Installer rules:
-- Generated files reference the repo path (`FINSOCNET_HOME`) and run commands with `uv run --project $FINSOCNET_HOME …`.
+- Generated files reference the repo path (`FINSOCNET_HOME`) and run commands with `uv run --project $FINSOCNET_HOME …`; an installed package without a checkout renders `fsh …` and the path of its own skills instead.
 - For harnesses that support agentskills.io skills, install **symlinks** to `.agents/skills/<skill>` (system skills only); do not copy, so updates apply immediately.
 - `fsh install --uninstall <harness>` removes what it created.
 - Persons with `visibility='private_source'` are excluded from anything the installer exports or caches.

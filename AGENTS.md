@@ -5,7 +5,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 ## What it does
 
 1. **Discover** the people who publish finance and economics knowledge (traders, PMs, executives, economists, professors, authors: skill `people-discoverer`), then their sources on every platform.
-2. **Capture** everything into one SQLite file, `data/knowledge.db` (relational tables + FTS5 + English embeddings stored as BLOBs; no separate vector store, ADR-009).
+2. **Capture** everything into one SQLite file, `knowledge.db` in the home folder (`fsh home` shows it; `data/…` in paths and stored rows stands for this folder) (relational tables + FTS5 + English embeddings stored as BLOBs; no separate vector store, ADR-009).
 3. **Transform** content into **Knowledge Cards** (fixed schema, claim grammar, controlled vocabulary).
 4. **Deduplicate** with your judgment (`same / refines / related / contradicts / new`), logged with a rationale.
 5. **Serve** answers with citations, per-person rulebooks, consensus and contradictions.
@@ -71,6 +71,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 
 | Command | Where |
 |---|---|
+| `fsh home [move --to <folder>]` | which home folder and database are used and why; copy them to another folder (the old files stay) |
 | `fsh kb audit` | remote host: completeness and provenance report; the numbers to trust |
 | `fsh kb …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, skill, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
@@ -84,4 +85,4 @@ Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:pers
 
 ## Development
 
-`uv run pytest` runs the offline suite (live tests: `-m live`). Config is in `.env` (see `.env.example`; no credentials), `config/*.yaml`. Implementation status and open questions: [`specs/09-checklist.md`](specs/09-checklist.md).
+`make verify` checks the lock file and runs the offline suite, as CI does on every pull request (live tests: `uv run pytest -m live`). The old command `finsocnet` and the old settings `FINSOCNET_…` and `KNOWLEDGE_DB_PATH` still work; the new names win. Config is in `.env` (see `.env.example`; no credentials), `config/*.yaml`. Implementation status and open questions: [`specs/09-checklist.md`](specs/09-checklist.md).

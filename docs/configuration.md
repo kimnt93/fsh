@@ -6,8 +6,9 @@ No credentials anywhere: logins go through the [session bridge](sessions.md). Co
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `KNOWLEDGE_DB_PATH` | `data/knowledge.db` | the one database (relative to the repository root) |
-| `FINSOCNET_ROOT` | the checkout | relocate the repository (tests, scratch roots) |
+| `FSH_HOME` | see [Home folder](#home-folder) | the folder of the database and everything else fsh writes |
+| `FSH_DB` | `<home>/knowledge.db` | the one database; a relative path counts from the checkout |
+| `KNOWLEDGE_DB_PATH`, `FINSOCNET_ROOT` | — | old settings, still read: the database, and the folder that holds `data/` |
 | `FSH_RUN_ID` | — | run id used by write commands when `--run` is absent |
 | `FSH_LOG_LEVEL` | `INFO` | stderr log level |
 | `FSH_UI` | — | `1` = terminal view instead of JSON for every command |
@@ -18,6 +19,21 @@ No credentials anywhere: logins go through the [session bridge](sessions.md). Co
 | `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | server private key for session bundles, outside the repo |
 | `SEC_USER_AGENT`, `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional: only raise public rate limits |
 | `FSH_ALLOW_NPX`, `FSH_REA_VERSION`, `FSH_REA_TIMEOUT` | `0`, `6.8.0`, `300` | [REA](reverse-anything.md) |
+
+The other old names `FINSOCNET_…` of the `FSH_…` settings are still read; the new name wins, and an empty value counts as not set. `FINSOCNET_HOME`, which the slash commands use, names the checkout, never the data.
+
+## Home folder
+
+`fsh home` prints the folder and the database in use, and why. The home folder is the first of:
+
+1. `FSH_HOME`
+2. `data/` under the old `FINSOCNET_ROOT`
+3. `data/` of the checkout that the code runs from, when it holds a `knowledge.db`
+4. `~/.local/share/fsh`
+
+The database is the first of `--db`, `FSH_DB`, `KNOWLEDGE_DB_PATH` and `<home>/knowledge.db`. The current folder never matters. `data/…` in a setting, a path or a stored row stands for the home folder, wherever it is. Files that fsh wrote beside a database elsewhere (`KNOWLEDGE_DB_PATH`) are looked for in the home folder: when they are in the checkout's `data/`, which holds no `knowledge.db`, set `FSH_HOME` to it.
+
+`fsh home move --to <folder> [--from <folder>]` copies the data: a backup first, then every file, then the row counts of all tables are compared, and the database appears at the new place last. The old files stay as they are, and nothing at the new place is overwritten. `browser-profile/` and `sessions/` are left behind, because they may hold a login. Stop everything that writes to the database first; afterwards set `FSH_HOME` as the answer says.
 
 ## `config/`
 
@@ -30,6 +46,6 @@ No credentials anywhere: logins go through the [session bridge](sessions.md). Co
 | `sites/<name>.yaml` | recipes of your own platforms ([Exploring](exploring.md#new-sites-platform-skill-builder)); the file name is the platform name |
 | `skills.lock.json` | third-party skills installed through `skill-installer`, with source commit and file hashes |
 
-## Data layout (`data/`, git-ignored)
+## Data layout (the home folder)
 
 `knowledge.db` (+ WAL) · `backups/` · `raw/` (original responses, so content can be re-parsed) · `records/` (ContentRecords) · `media/` (`persons/`, `sources/` pictures) · `models/` (embedding model) · `work/<run>/` (agent scratch files) · `sessions/`, `browser-profile/` · `skill-staging/`, `skill-backups/` · `inbox/documents/`.

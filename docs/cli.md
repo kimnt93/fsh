@@ -1,6 +1,6 @@
 # CLI reference
 
-Entry point: `finsocnet` (`uv run fsh …`). Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: there is no Python HTTP API; the [web UI](web-ui.md) calls the CLI.
+Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: there is no Python HTTP API; the [web UI](web-ui.md) calls the CLI.
 
 ## Output
 

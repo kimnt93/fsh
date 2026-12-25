@@ -129,3 +129,8 @@ def test_two_different_versions_of_a_file_stop_it_before_any_change(scratch):
     before = tree(scratch)
     r = move(scratch)
     assert r.returncode == 2 and "finsocnet/core/embed.py and fsh/core/embed.py" in r.stderr and tree(scratch) == before
+
+
+def test_this_repository_has_no_old_name_left():
+    r = move(ROOT, "--check")
+    assert r.returncode == 0, r.stdout
