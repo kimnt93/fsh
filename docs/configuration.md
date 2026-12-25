@@ -12,7 +12,7 @@ No credentials anywhere: you log in yourself, in a [browser window](sessions.md)
 | `FSH_RUN_ID` | — | run id used by write commands when `--run` is absent |
 | `FSH_LOG_LEVEL` | `INFO` | stderr log level |
 | `FSH_UI` | — | `1` = terminal view instead of JSON for every command |
-| `FSH_EMBED_PROVIDER`, `FSH_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline); model id |
+| `FSH_EMBED_PROVIDER`, `FSH_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline, no model); model id, one that fastembed loads from huggingface.co |
 | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE` | large-v3-turbo / auto / int8 | local speech-to-text (the only other model scripts run) |
 | `BROWSER_PROFILE_DIR`, `AGE_IDENTITY_FILE` | `data/browser-profile`, `~/.config/finsocnet/age_identity.txt` | the earlier way of logging in. Only `fsh home move` and `fsh browser doctor` still read them, to name what was left there |
 | `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional: only raise public rate limits |
@@ -38,10 +38,10 @@ The database is the first of `--db`, `FSH_DB`, `KNOWLEDGE_DB_PATH` and `<home>/k
 |---|---|
 | `budgets.yaml` | per platform: `per_minute / per_hour / per_day` and `min/max_delay_ms`; `default` applies to unknown platforms |
 | `forums.yaml` | forums the adapter already knows (any other forum is detected from the page) |
-| `embedding.yaml` | provider, model, query/doc prefix, batch size, cache dir ([Search](search.md)) |
+| `embedding.yaml` | provider, model (`BAAI/bge-small-en-v1.5`), query/doc prefix, batch size, cache dir (default `data/models`, in the home folder). After a change of the model: `fsh kb embed sync` ([Search](search.md#how-matching-works)) |
 | `sites/<name>.yaml` | recipes of readers that were built for your own sites. No new ones are built; the file keeps what such a reader stored readable |
 | `skills.lock.json` | third-party skills installed through `skill-installer`, with source commit and file hashes |
 
 ## Data layout (the home folder)
 
-`knowledge.db` (+ WAL) · `backups/` · `raw/` (original responses, so content can be re-parsed) · `records/` (ContentRecords) · `media/` (`persons/`, `sources/` pictures) · `models/` (embedding model) · `work/<run>/` (agent scratch files) · `sessions/`, `browser-profile/` (of an earlier version, not used any more) · `skill-staging/`, `skill-backups/` · `inbox/documents/`.
+`knowledge.db` (+ WAL) · `backups/` · `raw/` (original responses, so content can be re-parsed) · `records/` (ContentRecords) · `media/` (`persons/`, `sources/` pictures) · `models/` (embedding model, fetched once from huggingface.co) · `work/<run>/` (agent scratch files) · `sessions/`, `browser-profile/` (of an earlier version, not used any more) · `skill-staging/`, `skill-backups/` · `inbox/documents/`.
