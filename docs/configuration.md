@@ -15,7 +15,8 @@ No credentials anywhere: you log in yourself, in a [browser window](sessions.md)
 | `FSH_EMBED_PROVIDER`, `FSH_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline, no model); model id, one that fastembed loads from huggingface.co |
 | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE` | large-v3-turbo / auto / int8 | local speech-to-text (the only other model scripts run) |
 | `BROWSER_PROFILE_DIR`, `AGE_IDENTITY_FILE` | `data/browser-profile`, `~/.config/finsocnet/age_identity.txt` | the earlier way of logging in. Only `fsh home move` and `fsh browser doctor` still read them, to name what was left there |
-| `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional: only raise public rate limits |
+
+fsh sends no key, token or mail address to any source. A `STACKEXCHANGE_KEY`, `GITHUB_TOKEN` or `OPENALEX_MAILTO` of an earlier version is ignored.
 
 The other old names `FINSOCNET_…` of the `FSH_…` settings are still read; the new name wins, and an empty value counts as not set. `FINSOCNET_HOME`, which the slash commands use, names the checkout, never the data.
 
@@ -36,11 +37,20 @@ The database is the first of `--db`, `FSH_DB`, `KNOWLEDGE_DB_PATH` and `<home>/k
 
 | File | Content |
 |---|---|
-| `budgets.yaml` | per platform: `per_minute / per_hour / per_day` and `min/max_delay_ms`; `default` applies to unknown platforms |
+| `sources.yaml` | the one list of what fsh may read: every open source with its hosts and limits, and every site with a warning. Its head explains the fields. fsh always reads the list of its own package; no setting names another one ([Exploring](exploring.md#respectful-by-default)) |
 | `forums.yaml` | forums the adapter already knows (any other forum is detected from the page) |
 | `embedding.yaml` | provider, model (`BAAI/bge-small-en-v1.5`), query/doc prefix, batch size, cache dir (default `data/models`, in the home folder). After a change of the model: `fsh kb embed sync` ([Search](search.md#how-matching-works)) |
 | `sites/<name>.yaml` | recipes of readers that were built for your own sites. No new ones are built; the file keeps what such a reader stored readable |
 | `skills.lock.json` | third-party skills installed through `skill-installer`, with source commit and file hashes |
+
+## Outside the home folder
+
+| File | Content |
+|---|---|
+| `~/.local/state/fsh/sources.db` | when each open source was asked, which one is closed for a day, and what each robots.txt says. One file per user of the computer: two home folders share the limits |
+| `~/.local/state/fsh/browser/` | the browser profile with your logins, and `sites.db`: which sites you turned on, and the steps used there ([Sessions](sessions.md)) |
+
+No backup and no `fsh home move` copies them.
 
 ## Data layout (the home folder)
 

@@ -80,7 +80,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 04 (all), 00 §6, §10 (secret-leak test).
 
 **Tasks**
-1. `fsh/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml`.
+1. `fsh/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml` (the last two are gone: 04 §5, `config/sources.yaml`).
 2. Skill `agent-browser`: `agent_browser.py start|stop|status|open|vnc` (Xvfb handling, PID file, idempotent start, proxy, egress IP in status).
 3. `fsh/core/sessions/`: readers for every format in 04 §3.1, bundle create/encrypt (pyrage), push (scp/ssh), import, reapply, verify, purge.
 4. Skill `session-bridge` (remote commands) and `fsh session init-local|export|push` (local).

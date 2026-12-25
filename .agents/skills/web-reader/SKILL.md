@@ -18,7 +18,7 @@ The fallback reader. Loads the page over plain HTTP, runs none of its scripts, e
 
 ## When to use
 
-- Any URL without a dedicated platform skill (see source-explorer dispatch).
+- Any URL without a dedicated platform skill (see source-explorer dispatch), but no site with a warning (`uv run fsh site list`): no plain request goes there.
 - "Read this page", "what's on this site", "find the videos/feeds on this site".
 
 ## Before you start
@@ -31,6 +31,7 @@ The fallback reader. Loads the page over plain HTTP, runs none of its scripts, e
 S=.agents/skills/web-reader/scripts/web.py
 uv run $S fetch <url> [--ingest]
 uv run $S discover <url>
+uv run fsh read page fetch <url> [--ingest]       # the same reader
 ```
 
 | Command | Returns |
@@ -44,7 +45,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 ## Procedure
 
 1. `uv run fsh kb run start --skill web-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
-2. Unknown site: `discover` first → enqueue feeds (rss-explorer), videos (youtube/audio), PDFs (document-reader) → `fetch --ingest --run R` the page itself.
+2. Unknown site: `discover` first → enqueue feeds (rss-explorer), audio files (audio-transcriber), PDFs (document-reader) → `fetch --ingest --run R` the page itself.
 3. Short extraction (< 200 chars) → the DOM fallback runs automatically. A page without text of its own is refused (`UNSUPPORTED`): say that it was not readable.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
 5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
@@ -63,6 +64,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R` |
+| 2 `URL_REFUSED` | a site with a warning, a page that robots.txt closes, or no public address: leave it, queue item → `skipped`, and say why |
 | 3 `LOGIN_REQUIRED` / `CHECKPOINT` | the site does not show this to fsh: leave it, queue item → `skipped`, and say what was not readable |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
@@ -70,6 +72,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Notes
 
+- Each host gets a request every 5 seconds and at most 200 a day (`docs/exploring.md`); the reader waits for its turn.
 - Canonical URL removes tracking params (`utm_*`, `fbclid`, `gclid`, …) — see specs/00 §4.
 
 

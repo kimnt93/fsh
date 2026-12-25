@@ -37,7 +37,7 @@ Every capability is a skill in [`.agents/skills/`](../.agents/skills/) (the open
 
 | Skill | What it does |
 |---|---|
-| [`audio-transcriber`](../.agents/skills/audio-transcriber/SKILL.md) | Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or any yt-dlp-supported URL |
+| [`audio-transcriber`](../.agents/skills/audio-transcriber/SKILL.md) | Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or the address of an audio file |
 | [`podcast-explorer`](../.agents/skills/podcast-explorer/SKILL.md) | Find and ingest podcasts on any topic (finance examples such as Chat With Traders, Market Wizards-style interviews, macro shows) |
 
 ## Social networks
@@ -72,7 +72,7 @@ Every capability is a skill in [`.agents/skills/`](../.agents/skills/) (the open
 
 ## Closed
 
-These ways are closed. The sites warn against automated reading or need a login, or the skill belonged to the earlier way of logging in. Each of the skills only says so, until 2027-06-30, so that an old link or queue item gets a clear answer. What was stored of these platforms stays: it is listed, searched, cited and mined as before.
+These ways are closed. The sites warn against automated reading or need a login, or the skill belonged to the earlier way of logging in. Each of the skills only says so, until 2027-06-30, so that an old link or queue item gets a clear answer. What was stored of these platforms stays: it is listed, searched, cited and mined as before. `fsh site list` shows the sites; you can turn one on yourself, but no command of fsh reads one yet ([Sessions](sessions.md#sites-with-a-warning)).
 
 - **Sites:** `annas-archive-explorer`, `discord-explorer`, `facebook-explorer`, `google-searcher`, `instagram-explorer`, `linkedin-explorer`, `medium-explorer`, `reddit-explorer`, `sec-edgar-explorer`, `seekingalpha-explorer`, `stocktwits-explorer`, `substack-explorer`, `telegram-explorer`, `threads-explorer`, `tiktok-explorer`, `tradingview-explorer`, `web-searcher`, `x-explorer`, `youtube-extractor`
 - **Tools:** `agent-browser`, `session-bridge` (now `fsh browser login`, see [Sessions](sessions.md)), `platform-skill-builder`, `reverse-anything`

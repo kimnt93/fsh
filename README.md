@@ -70,7 +70,7 @@ make web-install && make web-build && make web-start                           #
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
 
-Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.5 GB for the embedding model). Logging in to a site: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
+Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Logging in to a site: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
 ## Documentation
 
@@ -86,4 +86,4 @@ Implemented and tested offline (`make verify`, also run by GitHub on every pull 
 
 ## Responsible use
 
-fsh does not read sites that warn against automated reading, it does not work around a check or a block, and it keeps to the pace in `config/budgets.yaml`. A page that a site does not show to fsh is left alone. Platform logos in the cover image belong to their owners and are shown only to name the platforms the skills read. Nothing here is investment advice.
+fsh reads only what [`config/sources.yaml`](config/sources.yaml) lists as open, asks the robots.txt of a site first, and keeps to the pace in that list. Sites that warn against automated reading are off until you turn them on yourself, under their warning ([Sessions](docs/sessions.md#sites-with-a-warning)). fsh works around no check and no block. A page that a site does not show to fsh is left alone. Platform logos in the cover image belong to their owners and are shown only to name the platforms the skills read. Nothing here is investment advice.

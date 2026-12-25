@@ -2,7 +2,7 @@
 name: research-explorer
 description: Search academic and practitioner research on any topic beyond arXiv — OpenAlex and Semantic Scholar (keyless APIs), SSRN and NBER working papers — read abstracts and authors, find open-access PDFs and ingest them with document-reader as fsh content. Use for SSRN/NBER/DOI links, "is there research on …", academic evidence for a trading claim, author lookups.
 license: MIT
-compatibility: fsh repository with httpx; OPENALEX_MAILTO optional.
+compatibility: fsh repository with httpx.
 metadata:
   author: finsocnet
   version: "2.0.0"

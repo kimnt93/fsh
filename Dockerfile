@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# One image for the whole stack: the fsh CLI (Python, uv), the skills (yt-dlp, ffmpeg) and the
+# One image for the whole stack: the fsh CLI (Python, uv), the skills (ffmpeg) and the
 # Next.js web UI, which calls the CLI. Runtime data (data/) is never copied in: it is a volume.
 
 # -----------------------------------------------------------

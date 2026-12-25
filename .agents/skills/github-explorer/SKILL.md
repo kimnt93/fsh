@@ -2,7 +2,7 @@
 name: github-explorer
 description: Explore GitHub repositories on any topic (trading strategies, backtests and quant research included) — search by optional topic and language, read READMEs, list a repository's files, read selected source files as code segments — and store them as fsh content so strategy logic becomes Knowledge Cards. Use for github.com links, "code for this strategy", repos linked from papers or creators.
 license: MIT
-compatibility: fsh repository with httpx; GITHUB_TOKEN optional (rate limit).
+compatibility: fsh repository with httpx.
 metadata:
   author: finsocnet
   version: "2.0.0"
