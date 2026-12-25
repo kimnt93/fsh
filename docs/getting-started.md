@@ -19,7 +19,7 @@ uv run fsh install all      # slash commands and skill links for every harness i
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`. Migrations, settings and skills are part of the package.
 
-**Coming from the old name:** run `./install.sh` again in your checkout, or `uv sync` after `git pull`. Your `data/` stays in use, and `finsocnet` starts the same program until 2027-06-30. To keep the data outside the checkout: `fsh home move --to <folder>`.
+**Coming from the old name:** run `./install.sh` again in your checkout, or `uv sync --reinstall-package fsh` after `git pull`. Your `data/` stays in use, and `finsocnet` starts the same program until 2027-06-30. To keep the data outside the checkout: `fsh home move --to <folder>`.
 
 ## First run: one video, end to end
 

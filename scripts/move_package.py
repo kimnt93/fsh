@@ -4,8 +4,9 @@
     python3 scripts/move_package.py            # do it; run `uv lock` afterwards, then commit
     python3 scripts/move_package.py --check    # change nothing; exit 1 when an old name is left
 
-A second run changes nothing. A branch that edited files at the old paths runs it, commits, and then runs
-`git -c merge.directoryRenames=true rebase origin/main` (the setting takes new files along to `fsh/`). The whole change is worked out
+A second run changes nothing. A branch that edited files at the old paths first runs
+`git -c merge.directoryRenames=true rebase origin/main` (the setting takes new files along to `fsh/`), then this script, and commits.
+The other way round works, too, but conflicts in every renamed line that `main` changed again. The whole change is worked out
 first: when a file exists at both places with different text, nothing is touched and the files are listed. Standard library only.
 
 Stays as it is: history (`legacy/`, recorded results, old decision records), values stored in a database, the slash commands

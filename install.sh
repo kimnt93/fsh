@@ -82,6 +82,12 @@ else
     uv tool install --quiet --reinstall-package fsh "fsh$EXTRA @ git+$REPO"
 fi
 rm -f "$OLD_BIN.before-fsh"
+
+# In the environment of the checkout the package under its old name owns the command `finsocnet`: the next `uv sync` would remove both.
+if [ -n "$SOURCE_DIR" ] && compgen -G "$SOURCE_DIR/.venv/lib/python*/site-packages/finsocnet-*.dist-info" >/dev/null; then
+    { uv pip uninstall --quiet --python "$SOURCE_DIR/.venv" finsocnet && uv sync --quiet --project "$SOURCE_DIR" --inexact --reinstall-package fsh; } ||
+        echo -e "${YELLOW}      Notice: run this in $SOURCE_DIR: uv sync --reinstall-package fsh${NC}"
+fi
 echo -e "${GREEN}      ✓ fsh is installed at $TARGET_BIN; the old name finsocnet starts the same program${NC}"
 
 # Ensure BIN_DIR is in PATH
