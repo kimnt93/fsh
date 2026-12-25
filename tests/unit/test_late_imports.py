@@ -24,3 +24,27 @@ def test_the_search_of_a_command_loads_no_heavy_library():
 
 def test_a_new_vectors_loads_only_numpy():
     assert loaded_after("from fsh.core.embed import Vectors\nVectors('fastembed', 'BAAI/bge-small-en-v1.5', 'data/models')") & HEAVY == {"numpy"}
+
+
+def test_a_group_imported_by_itself_loads_them_late_too():
+    """The trap: whoever imports a module of `fsh/commands` without `fsh.run` must not get `embed` at once through `cards`."""
+    for group in ("search", "card", "embed", "person", "_call"):
+        assert loaded_after(f"import fsh.commands.{group}, fsh.core.cards") & HEAVY == set(), group
+    assert loaded_after("import fsh.commands.search, fsh.core.search as s\ns.search.__name__\nfrom fsh.core import embed\nembed.KINDS") >= {"fsh.core.embed"}
+
+
+def test_the_question_to_the_helper_process_loads_next_to_nothing():
+    """What every warm answer waits for: no parser, no database and no subprocess before the daemon has said something."""
+    code = """
+from fsh import cli, daemon, run
+argv = ['card', 'get', '1']
+ctx = cli.caller(argv, False)
+daemon.code_id()
+daemon.is_off()
+try:
+    daemon.request('/nonexistent', argv, ctx._asdict(), '')
+except FileNotFoundError:
+    pass
+daemon._reply({'code': 0, 'out': '', 'err': ''})"""
+    loaded = loaded_after(code)
+    assert loaded & {*HEAVY, "argparse", "sqlite3", "subprocess", "socket", "selectors", "hashlib", "shutil", "logging", "loguru", "fsh.commands._call", "fsh.core.cards"} == set()

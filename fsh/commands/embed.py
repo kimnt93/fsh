@@ -12,16 +12,16 @@ def _kinds(call: Call) -> list[str]:
 
 
 def status(call: Call) -> Result:
-    return Result(embed.status(call.conn()))
+    return Result(embed.status(call.conn(), call.vectors))
 
 
 def sync(call: Call) -> Result:
-    return Result(embed.sync(call.conn(), _kinds(call), call.args.limit))
+    return Result(embed.sync(call.conn(), _kinds(call), call.args.limit, call.vectors))
 
 
 def query(call: Call) -> Result:
     a = call.args
-    return Result({"model": embed.model_id(), "hits": embed.vector_search(call.conn(), a.text, _kinds(call), a.limit)})
+    return Result({"model": embed.model_id(call.vectors), "hits": embed.vector_search(call.conn(), a.text, _kinds(call), a.limit, call.vectors)})
 
 
 def add(g: Leaves) -> None:

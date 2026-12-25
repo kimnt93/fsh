@@ -12,7 +12,7 @@ def answer(call: Call) -> Result:
     filters = {"kind": a.kind.split(",") if a.kind else a.kind, "category": a.category.split(",") if a.category else a.category, "domain": a.domain, "horizon": a.horizon,
                "evidence_level_min": a.evidence_min, "person_id": a.person or None, "instruments": a.instrument or None, "min_persons": a.min_persons,
                "platform": a.platform or None, "content_type": a.content_type or None, "since": a.since, "language": a.language, "status": a.status}
-    res = core.search(call.conn(), a.query, types=[t.strip() for t in a.types.split(",") if t.strip()], mode=a.mode, filters=filters, limit=a.limit)
+    res = core.search(call.conn(), a.query, types=[t.strip() for t in a.types.split(",") if t.strip()], mode=a.mode, filters=filters, limit=a.limit, vectors=call.vectors)
     return Result({k: v for k, v in res.items() if k != "warnings"}, res["warnings"])
 
 

@@ -23,7 +23,7 @@ PASSTHROUGH = {
     "explore": ("fsh.core.user_cli", "explore_main"),
     "persons": ("fsh.core.user_cli", "persons_main"),
     "feedback": ("fsh.core.user_cli", "feedback_main"),
-    "serve": ("fsh.core.serve", "main"),
+    "daemon": ("fsh.commands.daemon", "main"),
     "home": ("fsh.core.home", "main"),
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
@@ -60,8 +60,8 @@ def _stdin() -> str:
 
 def caller(argv: list[str], ui: bool) -> Ctx:
     """What `argv` may know of this process. The one place that reads the environment for the commands of the database."""
-    from fsh.commands._help import terminal_width
     from fsh.core import config
+    from fsh.daemon import terminal_width  # the one of `_help.py`, without its argparse
     from fsh.run import Ctx, wants_stdin
     return Ctx(db=str(config.db_path()), home=str(config.data_dir()), cwd=os.getcwd(), provider=config.setting("EMBED_PROVIDER") or "",
                model=config.setting("EMBED_MODEL") or "", run_id=config.env_run_id(), ui=ui, width=terminal_width(),
@@ -174,7 +174,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("browser", "The browser of fsh: doctor | login, the window in which you log in to a site"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
-                        ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI"),
+                        ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
     sub.add_parser("tui", help="Terminal UI over the v2 data")
