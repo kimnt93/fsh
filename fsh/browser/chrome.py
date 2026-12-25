@@ -407,7 +407,9 @@ def start(profile: Path, screen: str) -> BrowserContext:
 # --- logging out ------------------------------------------------------------------------------------------
 
 def _origins(folder: Path, hosts: Sequence[str]) -> set[str]:
-    """Every origin of these hosts, and of the names below them, that the profile knows: from its history and from the names in its stores."""
+    """Every origin of these hosts, and of the names below them, that the profile knows: from its history and from the names in its stores.
+    A digit behind a port can belong to the next value in the file, so every start of the digits counts, as far as it is a port: one too many
+    deletes nothing of another site, and an impossible one makes Chrome refuse the whole log-out."""
     of_hosts = "(?:[a-z0-9_-]+\\.)*(?:" + "|".join(re.escape(h) for h in hosts) + ")"
     out = {f"https://{prefix}{h}" for h in hosts for prefix in ("", "www.", "m.")}
     address = re.compile(rf"(https?)(?:://|_)({of_hosts})(?![a-z0-9.-])(?:[:_]([1-9][0-9]*))?", re.I)  # `https_x.com_0` is a folder of IndexedDB
@@ -417,7 +419,10 @@ def _origins(folder: Path, hosts: Sequence[str]) -> set[str]:
             if path.is_file() and not path.is_symlink():
                 found.append(path.read_bytes())
             for text in found:
-                out |= {f"{m[1]}://{m[2]}{m[3] and ':' + m[3] or ''}".lower() for m in address.finditer(text.decode("latin-1"))}
+                for m in address.finditer(text.decode("latin-1")):
+                    digits = m[3] or ""
+                    ports = [f":{digits[:n]}" for n in range(1, min(len(digits), 5) + 1) if int(digits[:n]) <= 65535]
+                    out |= {f"{m[1]}://{m[2]}{port}".lower() for port in ports or [""]}
     return out
 
 

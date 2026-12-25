@@ -92,8 +92,9 @@ def test_logging_out_deletes_one_site_and_nothing_else(with_chrome):
 def look():
     out = {}
     for name, url in ADDRESSES.items():
+        cookies = len(context.cookies(url))
         page.goto(url + "/home")
-        out[name] = [len(context.cookies(url)), page.evaluate("localStorage.length"), page.evaluate("indexedDB.databases().then(d => d.length)")]
+        out[name] = [cookies, page.evaluate("localStorage.length"), page.evaluate("indexedDB.databases().then(d => d.length)")]
     return out
 """.replace("ADDRESSES", repr({"mine": mine, "below": below, "other": other}))
         before = json.loads(ended(c.python(AGENT + look + f"""
@@ -104,6 +105,8 @@ print(json.dumps(look()), flush=True)
 context.close()
 """), 90))
         assert before == {"mine": [1, 1, 1], "below": [1, 1, 1], "other": [1, 1, 1]}
+        stray = c.profile / "Default" / "Session Storage" / "next_to_each_other"  # as in the files of Chrome: a digit of the next value behind the port
+        stray.write_text(f"https://invented.localhost:{port}8")
         said = ended(c.python("print(chrome.forget(chrome.profile_folder(), ('invented.localhost',), os.environ['DISPLAY']))"), 90)
         assert said == "2\n"
         assert json.loads(ended(c.python(AGENT + look + "print(json.dumps(look()), flush=True)\ncontext.close()\n"), 90)) == {"mine": [0, 0, 0], "below": [0, 0, 0], "other": [1, 1, 1]}
