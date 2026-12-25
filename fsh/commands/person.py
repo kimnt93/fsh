@@ -1,0 +1,184 @@
+"""`fsh person …`: people, their names, links, pictures and appearances."""
+
+from __future__ import annotations
+
+from fsh.commands._call import Call, Leaves
+from fsh.core import persons
+from fsh.core.output import CliError, Result
+
+
+def candidates(call: Call) -> Result:
+    a = call.args
+    if not (a.name or a.handle):
+        raise CliError("USAGE", "give --name and/or --handle")
+    return Result({"candidates": persons.candidates(call.conn(), a.name, a.handle, a.platform, a.context, a.content)})
+
+
+def upsert(call: Call) -> Result:
+    conn, run = call.conn(), call.run_id()
+    items, many = call.json_items(call.args.file)
+    res = [persons.upsert(conn, p, run) for p in items]
+    return Result({"persons": res} if many else res[0])
+
+
+def alias_add(call: Call) -> Result:
+    call.run_id()
+    a = call.args
+    return Result(persons.alias_add(call.conn(), a.person, a.alias, a.platform or ""))
+
+
+def link_add(call: Call) -> Result:
+    run = call.run_id()
+    items, _ = call.json_items(call.args.file)
+    res = [persons.link_add(call.conn(), {**l, "person_id": l.get("person_id") or call.args.person}, run) for l in items]
+    return Result({"links": res})
+
+
+def link_list(call: Call) -> Result:
+    return Result({"person_id": call.args.person, "links": persons.link_list(call.conn(), call.args.person, call.args.all)})
+
+
+def appearance_add(call: Call) -> Result:
+    run = call.run_id()
+    items, many = call.json_items(call.args.file)
+    res = [persons.add_appearance(call.conn(), p, run) for p in items]
+    return Result({"appearances": res} if many else res[0])
+
+
+def link_remove(call: Call) -> Result:
+    call.run_id()
+    return Result(persons.link_remove(call.conn(), call.args.person, call.args.url))
+
+
+def alias_remove(call: Call) -> Result:
+    call.run_id()
+    a = call.args
+    return Result(persons.alias_remove(call.conn(), a.person, a.alias, a.platform or ""))
+
+
+def appearance_list(call: Call) -> Result:
+    return Result({"person_id": call.args.person, "appearances": persons.appearance_list(call.conn(), call.args.person, call.args.limit)})
+
+
+def appearance_remove(call: Call) -> Result:
+    call.run_id()
+    return Result(persons.appearance_remove(call.conn(), call.args.id))
+
+
+def remove(call: Call) -> Result:
+    call.run_id()
+    return Result(persons.remove(call.conn(), call.args.id, call.args.reason))
+
+
+def classes(call: Call) -> Result:
+    from fsh.core import classes as static
+    return Result({"classes": static.with_counts(call.conn()), "note": "static list; a person that fits none is `other`"})
+
+
+def coverage(call: Call) -> Result:
+    return Result(persons.coverage(call.conn(), call.args.id))
+
+
+def get(call: Call) -> Result:
+    return Result(persons.get(call.conn(), call.args.id))
+
+
+def list_(call: Call) -> Result:
+    a = call.args
+    key = "needs_review" if a.needs_review else "persons"
+    return Result({key: persons.list_persons(call.conn(), a.needs_review, a.limit, a.profession, a.search, a.no_cards, a.no_sources, a.missing, a.sort)})
+
+
+def cards(call: Call) -> Result:
+    return Result(persons.person_cards(call.conn(), call.args.id, call.args.category))
+
+
+def avatar_add(call: Call) -> Result:
+    a, run = call.args, call.run_id()
+    return Result(persons.image_add(call.conn(), a.person, run, url=a.url, file=a.file, kind=a.kind, platform=a.platform, primary=True if a.primary else None))
+
+
+def avatar_fetch(call: Call) -> Result:
+    run = call.run_id()
+    return Result(persons.image_fetch(call.conn(), call.args.person, run))
+
+
+def avatar_list(call: Call) -> Result:
+    return Result({"images": persons.image_list(call.conn(), call.args.person)})
+
+
+def merge(call: Call) -> Result:
+    return Result(persons.merge(call.conn(), call.args.src, call.args.dst, call.run_id()))
+
+
+def add(g: Leaves) -> None:
+    p = g.leaf("candidates", candidates)
+    p.add_argument("--name")
+    p.add_argument("--handle")
+    p.add_argument("--platform")
+    p.add_argument("--context")
+    p.add_argument("--content", help="content id: its source owner counts as a signal")
+    p = g.leaf("upsert", upsert)
+    p.add_argument("--file", required=True)
+    alias = g.group("alias", "alias commands")
+    p = alias.leaf("add", alias_add, None)
+    p.add_argument("--person", required=True)
+    p.add_argument("--alias", required=True)
+    p.add_argument("--platform")
+    p = alias.leaf("remove", alias_remove, None)
+    p.add_argument("--person", required=True)
+    p.add_argument("--alias", required=True)
+    p.add_argument("--platform")
+    appearance = g.group("appearance", "appearance commands")
+    p = appearance.leaf("add", appearance_add, None)
+    p.add_argument("--file", required=True)
+    p = appearance.leaf("list", appearance_list, None)
+    p.add_argument("--person", required=True)
+    p.add_argument("--limit", type=int, default=200)
+    p = appearance.leaf("remove", appearance_remove, None)
+    p.add_argument("id", type=int)
+    link = g.group("link", "websites, social accounts, newsletters, papers of a person (specs/16)")
+    p = link.leaf("add", link_add, None)
+    p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence}")
+    p.add_argument("--person", help="default person_id for links in the file that have none")
+    p = link.leaf("list", link_list, None)
+    p.add_argument("--person", required=True)
+    p.add_argument("--all", action="store_true", help="include rejected links")
+    p = link.leaf("remove", link_remove, "delete a link row (to keep the decision, add it as rejected instead)")
+    p.add_argument("--person", required=True)
+    p.add_argument("--url", required=True)
+    p = g.leaf("get", get)
+    p.add_argument("id")
+    p = g.leaf("list", list_)
+    p.add_argument("--needs-review", action="store_true")
+    p.add_argument("--profession", "--class", dest="profession", help="only this class (see `kb person classes`; unknown people are `other`)")
+    p.add_argument("--search", help="text in name, moniker, affiliation, fields or id")
+    p.add_argument("--no-cards", action="store_true", help="people without an active card")
+    p.add_argument("--no-sources", action="store_true", help="people without a linked source")
+    p.add_argument("--missing", help="people missing a field: bio, affiliation, domains, homepage, relevance, moniker, avatar, links")
+    p.add_argument("--sort", choices=["cards", "name", "sources", "recent"], default="cards")
+    p.add_argument("--limit", type=int, default=100)
+    p = g.leaf("classes", classes, "the static classification with counts")
+    p = g.leaf("coverage", coverage, "what we hold about one person and what is missing (the agent's to-do)")
+    p.add_argument("id")
+    p = g.leaf("remove", remove, "delete a person created by mistake (refused when cited; merge instead)")
+    p.add_argument("id")
+    p.add_argument("--reason", required=True)
+    p = g.leaf("cards", cards)
+    p.add_argument("id")
+    p.add_argument("--category")
+    avatar = g.group("avatar", "pictures of a person (specs/12-person-images.md)")
+    p = avatar.leaf("add", avatar_add, None)
+    p.add_argument("--person", required=True)
+    p.add_argument("--url")
+    p.add_argument("--file")
+    p.add_argument("--kind", default="avatar", choices=["avatar", "banner", "photo", "logo"])
+    p.add_argument("--platform")
+    p.add_argument("--primary", action="store_true", help="make it the person's main picture even if one exists")
+    p = avatar.leaf("fetch", avatar_fetch, None)
+    p.add_argument("--person", required=True)
+    p = avatar.leaf("list", avatar_list, None)
+    p.add_argument("--person", required=True)
+    p = g.leaf("merge", merge)
+    p.add_argument("--from", dest="src", required=True)
+    p.add_argument("--into", dest="dst", required=True)

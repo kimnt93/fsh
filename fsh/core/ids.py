@@ -6,7 +6,6 @@ import hashlib
 import re
 import unicodedata
 from datetime import datetime, timezone
-from secrets import token_hex
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 PLATFORMS = (
@@ -106,6 +105,7 @@ def handle_person_id(platform: str, handle: str) -> str:
 
 
 def bundle_id(now: datetime | None = None) -> str:
+    from secrets import token_hex
     now = now or datetime.now(timezone.utc)
     return f"b-{now.strftime('%Y%m%d%H%M%S')}-{token_hex(2)}"
 
