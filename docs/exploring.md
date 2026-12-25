@@ -81,7 +81,7 @@ A later sighting never undoes a decision. `--no-track` disables recording for on
 
 After an answer 401, 403 or 451 the source is closed for 24 hours. An answer 429 ends the command with the time to wait; an error of the server or of the connection is tried again at most twice, and each try waits for its turn. fsh sends no key, no mail address and no cookie, and its user agent says that it is fsh. When a site does not show a page to fsh, or wants a check, fsh leaves it: it works around nothing.
 
-**What this closes today** (robots.txt files as read by hand on 2026-12-26): the search of arXiv (`export.arxiv.org`), the search for podcasts (`itunes.apple.com`; feeds are read), and the install of a skill from gitlab.com or codeberg.org. The search of Bluesky wants a login. When a site changes its robots.txt, fsh follows within a day.
+**What this closes today** (robots.txt files as read by hand on 2026-12-26): reading a paper by its arXiv number (`export.arxiv.org`; the search for papers asks Hugging Face and stays, and the pages and PDFs on `arxiv.org` are open), the search for podcasts (`itunes.apple.com`; feeds are read), and the install of a skill from gitlab.com or codeberg.org. The search of Bluesky wants a login. When a site changes its robots.txt, fsh follows within a day.
 
 **What the limits do not cover:** `git clone` for a skill counts as one request, but git sends about three; and the embedding and speech models come from huggingface.co through the libraries that load them. A clock that is set back frees nothing; one that is set ahead counts as time that has passed.
 
