@@ -269,7 +269,7 @@
    "card",
    "list",
    "--since",
-   "2027-01-01"
+   "2999-01-01"
   ],
   "code": 0,
   "out": "{\"ok\":true,\"command\":\"kb.card.list\",\"data\":{\"cards\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
