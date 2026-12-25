@@ -67,8 +67,7 @@ def raise_for_status(r: httpx.Response, platform: str) -> None:
         ra = r.headers.get("Retry-After", "")
         raise CliError("RATE_LIMITED", f"{platform} rate limit (HTTP 429)", "wait before retrying", retry_after_sec=int(ra) if ra.isdigit() else 120)
     if code in (401, 403):
-        raise CliError("LOGIN_REQUIRED", f"{platform} refused the request (HTTP {code})",
-                       "the content needs a login or a different network path; export your session (`fsh session export`) or use the browser adapter")
+        raise CliError("LOGIN_REQUIRED", f"{platform} refused the request (HTTP {code})", "the site does not show this to fsh: leave it, and tell the user")
     if code == 404:
         raise CliError("NOT_FOUND", f"{r.request.url} not found (HTTP 404)")
     if code == 410:

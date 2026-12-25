@@ -27,8 +27,6 @@ SCENES = [
     ("finsocnet explore add \"pairs trading\"", "explore.txt", 1.3),
     ("stackexchange.py search \"pairs trading cointegration\" --site quant --new-only --ui", "visited.ansi", 2.2),
     ("finsocnet search \"how to size a position after a losing streak\" --types cards --ui", "search.ansi", 3.4),
-    ("rea.py fetch /bin/ls --kind detect --ui", "rea.ansi", 2.2),
-    ("site.py probe https://lobste.rs   # robots.txt says: no crawlers", "probe.txt", 2.8),
 ]
 
 
@@ -102,8 +100,6 @@ def build() -> None:
         text = (DEMO / fname).read_text(encoding="utf-8", errors="replace")
         raw = [l.rstrip() for l in text.splitlines()]
         raw = [l for l in raw if l.strip() != ""] if fname.endswith(".txt") else raw[:ROWS - 2]
-        if fname == "rea.ansi":
-            raw = raw[:14]
         add(frame([], "", True), 350)
         for i in range(0, len(cmd) + 1, 3):
             add(frame([], cmd[:i], True), 45)

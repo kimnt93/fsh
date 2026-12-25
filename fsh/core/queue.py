@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fsh.core import browser, budgets
+from fsh.core import budgets
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
@@ -18,10 +18,6 @@ ORIGINS = ("user", "mention", "gap", "history", "citation", "person_crosslink", 
 STATUSES = ("pending", "in_progress", "done", "failed", "deferred", "skipped")
 VERDICTS = ("no_answer", "weak_answer", "conflicting")
 GAP_STATUSES = ("open", "exploring", "filled", "wont_fill")
-
-
-def requires_session(platform: str) -> bool:
-    return bool(browser.platforms().get(platform, {}).get("requires_session"))
 
 
 def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
@@ -52,8 +48,8 @@ def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str
 
 
 def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = None) -> list[dict[str, Any]]:
-    """Highest priority first. Skips items with `not_before` in the future, platforms with exhausted budgets, and session
-    platforms whose `login_state` is not `logged_in`. Returned items are marked `in_progress`."""
+    """Highest priority first. Skips items with `not_before` in the future and platforms with exhausted budgets. Returned items are
+    marked `in_progress`."""
     now = utc_now()
     out: list[dict[str, Any]] = []
     with transaction(conn):
@@ -63,11 +59,7 @@ def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = 
         for r in rows:
             pf = r["platform"]
             if pf and pf not in blocked:
-                bad = budgets.exhausted(conn, pf)
-                if not bad and requires_session(pf):
-                    states = [x[0] for x in conn.execute("SELECT login_state FROM browser_sessions WHERE platform = ?", (pf,))]
-                    bad = "logged_in" not in states
-                blocked[pf] = bad
+                blocked[pf] = budgets.exhausted(conn, pf)
             if pf and blocked.get(pf):
                 continue
             conn.execute("UPDATE explore_queue SET status = 'in_progress', attempts = attempts + 1, updated_at = ? WHERE id = ?", (now, r["id"]))

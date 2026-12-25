@@ -1,4 +1,4 @@
-"""Any web page rendered in the agent browser (specs/05 §2.10), plus feed/sitemap/media discovery."""
+"""Any open web page over plain HTTP (specs/05 §2.10), plus feed/sitemap/media discovery."""
 
 from __future__ import annotations
 
@@ -8,14 +8,27 @@ from urllib.parse import urljoin, urlsplit
 
 from lxml import html as lhtml
 
-from fsh.adapters import _browser
-from fsh.core import ids
+from fsh.core import http, ids
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, save_raw
 from fsh.core.segments import paragraph_segments, refs
 
 MIN_EXTRACT_CHARS = 200
 MEDIA_HOSTS = ("youtube.com/embed", "youtube-nocookie.com/embed", "player.vimeo.com", "rumble.com/embed", "twitch.tv", "dailymotion.com/embed")
+
+
+def load_html(platform: str, url: str) -> tuple[str, str]:
+    """`(final_url, html)`. No script of the page runs."""
+    r = http.request("GET", url, platform=platform, headers={"Accept": "text/html, application/xhtml+xml;q=0.9"})
+    kind = r.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
+    if kind not in ("text/html", "application/xhtml+xml"):
+        raise CliError("UNSUPPORTED", f"{url} is {kind}, not a web page")
+    if r.charset_encoding is None and (named := re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", r.content[:4096], re.I)):
+        try:
+            return str(r.url), r.content.decode(named[1].decode(), errors="replace")
+        except LookupError:  # a name that nobody knows
+            pass
+    return str(r.url), r.text
 
 
 def extract_markdown(html: str, url: str | None = None) -> tuple[str, dict[str, Any]]:
@@ -53,7 +66,7 @@ def page_record(url: str, html: str, raw_path: str | None = None, final_url: str
     media += [{"kind": "caption_track", "url": urljoin(final, u)} for u in root.xpath("//track/@src")]
     return content_record(ids.web_content_id(canon), "web", "page", segs, url=canon, title=meta.get("title"), description=meta.get("description"),
                           author={"handle": meta.get("author")}, published_at=(meta.get("date") or None), links=list(dict.fromkeys(r["links"] + anchors))[:300], mentions=r["mentions"],
-                          media=media, raw_path=raw_path, fetch_method="browser+trafilatura", extra={"extraction": meta.get("fallback") or "trafilatura", "final_url": final},
+                          media=media, raw_path=raw_path, fetch_method="http+trafilatura", extra={"extraction": meta.get("fallback") or "trafilatura", "final_url": final},
                           source={"id": f"web:site:{host}", "kind": "site", "title": meta.get("sitename") or host, "url": f"https://{host}"})
 
 
@@ -91,16 +104,18 @@ def discover_page(html: str, base: str) -> list[dict[str, Any]]:
 class Web(PlatformAdapter):
     platform = "web"
     capabilities = frozenset({"fetch", "discover"})
-    opts = {"fetch": [(("--wait",), {"default": "networkidle", "choices": ["load", "domcontentloaded", "networkidle"]})]}
 
-    def fetch(self, item, *, wait="networkidle", **_):
+    def fetch(self, item, **_):
         if not item.startswith("http"):
             raise CliError("USAGE", "give an http(s) URL")
         if item.lower().split("?")[0].endswith(".pdf"):
             raise CliError("UNSUPPORTED", "PDFs are read by document-reader", f"uv run .agents/skills/document-reader/scripts/document.py fetch {item}")
-        final, html = _browser.load_html("web", item, wait=wait)
-        return page_record(item, html, save_raw("web", ids.web_content_id(item).split(":")[1], html, "html"), final)
+        final, html = load_html("web", item)
+        rec = page_record(item, html, save_raw("web", ids.web_content_id(item).split(":")[1], html, "html"), final)
+        if rec["segments"][0]["kind"] == "page":  # only its title
+            raise CliError("UNSUPPORTED", f"{item} has no text of its own: its scripts would load it, and fsh runs none")
+        return rec
 
     def discover(self, url: str) -> list[dict[str, Any]]:
-        final, html = _browser.load_html("web", url, wait="networkidle")
+        final, html = load_html("web", url)
         return discover_page(html, final)

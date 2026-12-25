@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/assets/cover.svg (and cover.png when playwright is available): `python docs/assets/build_cover.py`.
+"""Builds docs/assets/cover.svg : `python docs/assets/build_cover.py`.
 
 Self-contained SVG: platform glyphs are inlined from docs/assets/icons/ (simple-icons, CC0), the mark from assets/icon_transparent.svg.
 """
@@ -12,13 +12,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 W, H = 1800, 920
 
-PLATFORMS = [("reddit", "#FF4500"), ("threads", "#1c1c1f"), ("x", "#111113"), ("youtube", "#FF0000"),
-             ("instagram", "#E1306C"), ("facebook", "#1877F2"), ("linkedin", "#0A66C2"), ("discord", "#5865F2"),
-             ("telegram", "#26A5E4"), ("medium", "#2a2a2e"), ("substack", "#FF6719"), ("github", "#2b3137"),
-             ("ycombinator", "#FF6600"), ("stackexchange", "#1E5397"), ("tiktok", "#161823"), ("bluesky", "#0085FF")]
-CHIPS = ["48 skills", "Knowledge Cards with citations", "Agent-judged dedup", "Keyword + semantic search", "Translate to English",
-         "Any topic, any community", "Visited-item tracking", "People, rulebooks, avatars", "Reverse anything (REA)",
-         "Build a skill for any site", "Session bridge, no passwords", "CLI: JSON or --ui", "Next.js web UI", "Self-improving"]
+# a name with a file in icons/ is drawn as its glyph, any other as a word
+PLATFORMS = [("github", "#2b3137"), ("ycombinator", "#FF6600"), ("stackexchange", "#1E5397"), ("bluesky", "#0085FF"),
+             ("RSS", "#B45309"), ("arXiv", "#B31B1B"), ("audio", "#6D28D9"), ("PDF", "#0F766E")]
+CHIPS = ["Knowledge Cards with citations", "Agent-judged dedup", "Keyword + semantic search", "Translate to English",
+         "Any topic", "Visited-item tracking", "People, rulebooks, avatars", "Your logins stay yours",
+         "CLI: JSON or --ui", "Next.js web UI", "Self-improving"]
 
 
 def glyph(name: str) -> str:
@@ -40,7 +39,7 @@ def chip(x: int, y: int, text: str) -> tuple[str, int]:
 
 def build() -> str:
     o: list[str] = []
-    o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="FinSocNet: AI agents read platforms like Reddit, Threads, X and YouTube, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning">')
+    o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="FinSocNet: AI agents read open sources such as podcasts, feeds, forums, GitHub and papers, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning">')
     o.append('''<defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B132B"/><stop offset=".5" stop-color="#16234D"/><stop offset="1" stop-color="#241B4B"/></linearGradient>
 <radialGradient id="glow" cx=".62" cy=".36" r=".55"><stop offset="0" stop-color="#00F0FF" stop-opacity=".16"/><stop offset="1" stop-color="#00F0FF" stop-opacity="0"/></radialGradient>
@@ -68,14 +67,17 @@ text{font-family:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif}
     o.append('<text x="74" y="468" class="tag">AI agents <tspan class="hl">read the internet</tspan> for you,</text>')
     o.append('<text x="74" y="512" class="tag">keep what they learn as <tspan class="hl">cited knowledge</tspan></text>')
     o.append('<text x="74" y="556" class="tag">in one SQLite file, and <tspan class="hl">answer by meaning</tspan>.</text>')
-    o.append('<text x="74" y="620" class="sub">Any topic · any language · any platform</text>')
+    o.append('<text x="74" y="620" class="sub">Any topic · any language · open sources</text>')
     # platform grid
     gx0, gy0, step, r = 760, 120, 84, 33
-    o.append(f'<text x="{gx0 - r}" y="{gy0 - 52}" class="cap">PLATFORMS  ·  48 SKILLS</text>')
+    o.append(f'<text x="{gx0 - r}" y="{gy0 - 52}" class="cap">OPEN SOURCES</text>')
     for i, (name, color) in enumerate(PLATFORMS):
-        cx, cy = gx0 + (i % 4) * step, gy0 + (i // 4) * step
+        cx, cy = gx0 + (i % 4) * step, 246 + (i // 4) * step
         o.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{color}" stroke="#ffffff" stroke-opacity=".18"/>')
-        o.append(f'<g transform="translate({cx - 15} {cy - 15}) scale(1.25)" fill="#fff">{glyph(name)}</g>')
+        if (HERE / "icons" / f"{name}.svg").exists():
+            o.append(f'<g transform="translate({cx - 15} {cy - 15}) scale(1.25)" fill="#fff">{glyph(name)}</g>')
+        else:
+            o.append(f'<text x="{cx}" y="{cy + 6}" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#fff">{name}</text>')
     gx1 = gx0 + 3 * step + r
     # AI node
     ax, ay = 1170, 288
@@ -119,15 +121,3 @@ if __name__ == "__main__":
     svg = build()
     (HERE / "cover.svg").write_text(svg, encoding="utf-8")
     print("wrote", HERE / "cover.svg")
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            b = p.chromium.launch()
-            pg = b.new_page(viewport={"width": W, "height": H})
-            pg.set_content(f"<html><body style='margin:0;background:#0B132B'>{svg}</body></html>")
-            pg.wait_for_timeout(400)
-            pg.screenshot(path=str(HERE / "cover.png"))
-            b.close()
-        print("wrote", HERE / "cover.png")
-    except Exception as e:  # noqa: BLE001 - PNG is a convenience
-        print("png skipped:", type(e).__name__)

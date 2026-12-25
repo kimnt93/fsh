@@ -83,18 +83,6 @@ def test_unsupported_subcommand_exits_2(repo, capsys):
     assert code == 2 and env["error"]["code"] == "USAGE"
 
 
-def test_session_platforms_require_a_logged_in_session(conn, capsys):
-    class NeedsLogin(Fake):
-        platform = "x"
-        requires_session = True
-    code, env = call(NeedsLogin(), capsys, "search", "q")
-    assert code == 3 and env["error"]["code"] == "LOGIN_REQUIRED"
-    conn.execute("INSERT INTO browser_sessions (domain, platform, cookie_count, bundle_id, imported_at, login_state) VALUES ('x.com', 'x', 3, 'b', '2026-10-28T00:00:00Z', 'logged_in')")
-    code, env = call(NeedsLogin(), capsys, "search", "q")
-    assert code == 0
-
-
-
 def test_visited_items_are_tracked_per_run_and_new_only_hides_them(conn, run_id, capsys):
     # no run: nothing is recorded
     call(Fake(), capsys, "search", "sizing")

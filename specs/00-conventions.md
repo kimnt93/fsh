@@ -31,12 +31,9 @@ fsh/                              # Python package (installed by `uv run`, edita
     queue.py                            # explore_queue, knowledge_gaps
     skill_install.py                    # skill-installer: resolve, fetch, scan, verify review, install, lock (07 §5)
     runs.py                             # agent_runs, lessons, feedback
-    browser.py                          # attach(), new_page(), checkpoint check (04)
     budgets.py                          # budget accounting (04 §6)
-    http.py                             # httpx client: retries, backoff, UA, proxy
+    http.py                             # httpx client: retries, backoff, UA
     platform.py                         # PlatformAdapter protocol + run_platform_cli() (05 §1)
-    sessions/                           # session-bridge internals (04)
-      export_local.py  bundle.py  import_remote.py  formats.py  probes.py
     schemas/                            # JSON Schemas (draft 2020-12)
       content_record.schema.json
       card.schema.json
@@ -53,7 +50,6 @@ fsh/                              # Python package (installed by `uv run`, edita
   scripts/<name>.py                     # thin: parse args, call fsh.core, emit envelope
   references/*.md|json                  # instructions, few-shot examples, seeds
 config/
-  platforms.yaml                        # per-platform domains, login probes, checkpoint patterns (04)
   budgets.yaml                          # per-platform rate budgets (04)
   forums.yaml                           # known forums and engines (05)
   skills.lock.json                      # third-party skills installed by skill-installer (07 §5); core skills are not listed
@@ -75,14 +71,14 @@ Rules:
 
 ## 2. Python Conventions
 
-- Python ≥ 3.11, run everything with `uv run`. Dependencies in `pyproject.toml`; optional groups: `local` (session export on the user's machine: `rookiepy`, `ccl_chromium_reader`), `ocr` (`ocrmypdf`), `dev` (`pytest`, `pytest-recording` or `respx`).
-- Required dependencies after v2: `yt-dlp`, `youtube-transcript-api`, `faster-whisper`, `playwright` (CDP client only), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `ddgs`, `feedparser`, `trafilatura`, `markdownify`, `pymupdf`, `ebooklib`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
+- Python ≥ 3.11, run everything with `uv run`. Dependencies in `pyproject.toml`; optional groups: `ocr` (`ocrmypdf`), `dev` (`pytest`, `pytest-recording` or `respx`).
+- Required dependencies after v2: `yt-dlp`, `faster-whisper`, `playwright` (only in `fsh/browser/`), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `feedparser`, `trafilatura`, `markdownify`, `pymupdf`, `ebooklib`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
 - Removed: `chromadb`, `sentence-transformers`, `duckduckgo-search`.
 - `from __future__ import annotations` at the top of every module; type hints on public functions; dataclasses for records.
 - Logging goes to **stderr** (`logging`, level from `FSH_LOG_LEVEL`, default `INFO`). Stdout is reserved for the envelope.
 - Time: store UTC ISO-8601 strings with `Z` (`2026-10-28T09:15:00Z`). Use `datetime.now(timezone.utc)`.
 - Paths: `pathlib.Path`, resolved relative to the repo root from `config.REPO_ROOT`, never relative to the current directory.
-- Never `print()` secrets; `fsh.core.sessions` exposes only redacted views.
+- Never `print()` secrets.
 
 ---
 
@@ -120,7 +116,7 @@ Failure:
   "error": {
     "code": "LOGIN_REQUIRED",
     "message": "x.com redirected to /i/flow/login",
-    "hint": "Re-export your local session: fsh session export … && fsh session push …",
+    "hint": "the site does not show this to fsh: leave it, and tell the user",
     "retry_after_sec": null
   },
   "warnings": [],
@@ -142,7 +138,7 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 5 | `NOT_FOUND`, `GONE` | item deleted/private | mark item failed with reason |
 | 6 | `VALIDATION_ERROR`, `VOCAB_UNKNOWN`, `QUOTE_NOT_FOUND`, `GRAMMAR_ERROR`, `REVIEW_INCOMPLETE` | agent JSON failed validation | fix the JSON and retry |
 | 6 | `SKILL_INVALID`, `BLOCKED` | staged skill fails the agentskills.io format or a block rule (07 §5) | report; not installable |
-| 7 | `BROWSER_UNAVAILABLE` | agent Chrome not running / CDP unreachable | run `agent_browser.py start` |
+| 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE` | no browser installed / it did not start as the rules say (04) | `fsh browser doctor` names what is missing |
 | 8 | `CONFLICT` | target card merged/retired since candidates were fetched; or skill name already taken | re-run candidates; or install under another name |
 
 Validation errors list every problem at once in `error.details`: `[{"path": "/terms/2", "problem": "unknown term 'ema10'", "suggestion": "ema_10"}]`.
@@ -197,13 +193,8 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 | `WHISPER_MODEL` | `openai/whisper-large-v3-turbo` | |
 | `WHISPER_DEVICE` | `auto` | |
 | `WHISPER_COMPUTE_TYPE` | `int8` | |
-| `CDP_URL` | `http://127.0.0.1:9222` | agent Chrome |
-| `BROWSER_PROFILE_DIR` | `data/browser-profile` | |
-| `CHROME_BIN` | auto-detect | `google-chrome`, `chromium`, `brave-browser` |
-| `XVFB_DISPLAY` | `:99` | used when `DISPLAY` is unset |
-| `FSH_PROXY` | — | e.g. `socks5://127.0.0.1:1080` |
-| `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | remote host private key, outside repo |
-| `SEC_USER_AGENT` | — | required by `sec-edgar-explorer` |
+| `BROWSER_PROFILE_DIR` | `data/browser-profile` | the profile of the earlier version; read only to name it |
+| `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | the key of the earlier session bundles; read only to name it |
 | `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional rate-limit keys |
 
 Removed: `X_AUTH_TOKEN`, `X_USERNAME`, `X_PASSWORD`, `X_SESSION_FILE`, `REDDIT_USERNAME`, `REDDIT_PASSWORD`, `REDDIT_SESSION_FILE`, `MEDIUM_SID`, `MEDIUM_UID`, `MEDIUM_SESSION_FILE`, `CHROMA_PERSIST_DIR`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `HEADLESS_BROWSER`.
@@ -287,12 +278,7 @@ data/
   transcripts/                  # Whisper outputs
   books/  papers/               # downloaded documents
   inbox/documents/              # user drop folder for documents (document-reader watches)
-  sessions/
-    inbox/                      # pushed bundles / dropped cookie folders (deleted after import)
-    store.age                   # encrypted normalized cookies + localStorage (re-applied on browser start)
-    cookies.txt                 # Netscape format for yt-dlp (chmod 600, regenerated on import)
-    storage/<platform>.json     # Playwright storage_state for legacy needs (chmod 600)
-  browser-profile/              # agent Chrome user-data-dir
+  sessions/  browser-profile/     # of an earlier version, not used any more (04); only the user deletes them
   work/<run_id>/                # agent work files: chunk inputs, cards, decisions (kept for audit)
   screenshots/
   skill-staging/<staging_id>/   # quarantined skill downloads; never executed; pruned after 7 days (07 §5)
@@ -322,7 +308,7 @@ metadata:
 - bullet triggers
 
 ## Prerequisites
-- e.g. agent browser running (`agent_browser.py status`), session for <domain> (`session_bridge.py status`)
+- e.g. a tool that must be installed, such as `ffmpeg`
 
 ## Commands
 | Command | What it returns |
@@ -348,6 +334,6 @@ Rules: the description must contain the trigger words a user would type ("Discor
 - `uv run pytest` runs offline tests only (default marker expression `not live`).
 - Every platform adapter has fixture tests: recorded HTML/JSON in `tests/fixtures/<platform>/` → parsed `ContentRecord` compared to an expected JSON file.
 - Every `kb` command has an integration test against a temp DB created by running all migrations.
-- Secret-leak test: import a fake bundle with known cookie values, run `session_bridge.py import/status`, assert none of the values appear in stdout, stderr, the DB file, or `data/work/`.
+- Secret-leak test (`SES-R1`, `tests/canary/`): three invented session values are planted in the profile and looked for in every byte outside it.
 - Migration test: copy of a fixture legacy DB (built from current schema, see 01 §5) → run migrations → assert row mappings.
 - Live tests (`@pytest.mark.live`) hit real platforms; run manually with `uv run pytest -m live -k <platform>`.

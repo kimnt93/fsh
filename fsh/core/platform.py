@@ -70,7 +70,6 @@ class PlatformAdapter:
     """Base class; subclasses implement what the platform supports and list it in `capabilities`."""
 
     platform: str = ""
-    requires_session: bool = False
     capabilities: frozenset[str] = frozenset()
     #: extra argparse options per subcommand: {"search": [(("--type",), {"default": "video"}), ...]}
     opts: dict[str, Opts] = {}
@@ -184,16 +183,6 @@ def _visit(conn: Any, args: argparse.Namespace, key: str, status: str, **kw: Any
         return
 
 
-def _check_session(adapter: PlatformAdapter, conn: Any) -> None:
-    if not adapter.requires_session or conn is None:
-        return
-    states = [r[0] for r in conn.execute("SELECT login_state FROM browser_sessions WHERE platform = ?", (adapter.platform,))]
-    if "logged_in" not in states:
-        state = "no session imported" if not states else f"login_state {'/'.join(sorted(set(states)))}"
-        raise CliError("LOGIN_REQUIRED", f"{adapter.platform} needs a logged-in session ({state})",
-                       f"On your machine: log in to {adapter.platform}, then `fsh session export && fsh session push`.")
-
-
 def summarize(rec: dict[str, Any], record_path: str) -> dict[str, Any]:
     segs = rec["segments"]
     return {"id": rec["id"], "content_type": rec["content_type"], "title": rec.get("title"), "url": rec.get("url"), "segments": len(segs),
@@ -212,7 +201,7 @@ def write_record(rec: dict[str, Any]) -> str:
 
 def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[..., Any]]] | None = None,
                      argv: list[str] | None = None) -> None:
-    """Builds argparse with the standard subcommands, charges budgets (in `http`/`browser`), marks `known`, emits the envelope."""
+    """Builds argparse with the standard subcommands, charges budgets (in `http`), marks `known`, emits the envelope."""
     output.begin()
     output.setup_logging(config.log_level())
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -232,9 +221,6 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
         except Exception:  # noqa: BLE001
             conn = None
         try:
-            if adapter.requires_session or args.cmd in {"fetch", "profile", "list", "search"}:
-                if args.cmd not in (extra or {}):
-                    _check_session(adapter, conn)
             skip = STD_SKIP
             if extra and args.cmd in extra:
                 return Result(extra[args.cmd][1](adapter, args, conn))

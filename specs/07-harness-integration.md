@@ -1,6 +1,6 @@
 # 07 — Harness Integration, CLI and TUI
 
-fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, local session export, and installation.
+fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, the login window, and installation.
 
 ---
 
@@ -21,7 +21,7 @@ fsh is used through AI harnesses. The skills in `.agents/skills/` are the main i
 
 Remove from the CLI: `vector_search`, `rag_search` (old `finsocnet/search.py`), Chroma stats, `hypotheses` listing (replaced by cards).
 
-`install.sh` installs the package with `uv tool install` so `fsh` works outside the repo (`finsocnet` starts the same program until 2027-06-30). On the user's local machine only the `session` commands are needed; `install.sh --local` installs the `local` extra (`rookiepy`, `ccl_chromium_reader`, `pyrage`).
+`install.sh` installs the package with `uv tool install` so `fsh` works outside the repo (`finsocnet` starts the same program until 2027-06-30).
 
 ---
 
@@ -62,7 +62,6 @@ Defined once in `commands/` (source of truth) and rendered per harness by the in
 | `/finsocnet:explore-step` | one `source-explorer` step (for loops/schedules) |
 | `/finsocnet:mine <content_id>` | run `market-idea-miner` on one content |
 | `/finsocnet:gaps` | open gaps with asked counts |
-| `/finsocnet:sessions` | `session_bridge.py status` |
 | `/finsocnet:improve` | one `self-improver` run; reports proposals and branches |
 | `/finsocnet:feedback <type> <id> <+1|-1> [comment]` | records feedback |
 | `/finsocnet:skills` | `skill_installer.py list`: core vs installed skills, version, source, locally modified, outdated |
@@ -75,7 +74,7 @@ Removed: `/finsocnet:rag`, `/finsocnet:view <hypothesis id>` (replaced by `/fins
 ## 4. Documentation to Update in Phase 8
 
 - `AGENTS.md`: rewrite from this spec (skill table = SPEC §5, pipelines = 03, sessions = 04). Remove Chroma, `hypothesis-miner`, `user-skill-synthesizer`, password login, `vector-search`/`rag-search`.
-- `README.md`: product overview, install (remote + local), quickstart (keygen → export → push → explore → search).
+- `README.md`: product overview, install, quickstart (explore → search).
 - `.env.example`: 00 §6.
 - Each SKILL.md: 00 §9 template.
 
@@ -98,7 +97,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 - GitHub: `GET /repos/<o>/<r>/commits/<ref>` → commit SHA; tree via `GET /repos/<o>/<r>/git/trees/<sha>?recursive=1`; files via `https://codeload.github.com/<o>/<r>/tar.gz/<sha>` streamed and filtered to the chosen path. `GITHUB_TOKEN` used if set (rate limit only).
 - Other git: `git clone --depth 1 --no-recurse-submodules -c core.hooksPath=/dev/null` with `GIT_LFS_SKIP_SMUDGE=1`, then the `.git` folder is deleted from staging.
 - Archives: Python `zipfile`/`tarfile` with manual member checks before writing (reject links, absolute paths, `..`, device files; enforce B4 limits while streaming). Never `extractall` without filters.
-- Web pages: through `web-reader` (agent browser); only links are returned.
+- Web pages: through `web-reader`; only links are returned.
 - Staging layout: `data/skill-staging/<staging_id>/{skill/, manifest.json, check.json, review.json}`. `staging_id` = `st-<UTC yyyymmddHHMMSS>-<4 hex>`. Staging folders older than 7 days are deleted by `fetch` and `list`.
 - `manifest.json`: `{staging_id, source:{kind, url, repo, ref, commit, path}, fetched_at, files:{<relpath>:{sha256, bytes, type}}}`.
 

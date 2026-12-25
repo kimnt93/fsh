@@ -47,10 +47,7 @@ def download_audio(url: str) -> Path:
     """Any yt-dlp-supported URL (YouTube, Twitch VOD, Vimeo, Rumble, Kick, X video, TikTok, podcast enclosure)."""
     import yt_dlp
     audio_dir().mkdir(parents=True, exist_ok=True)
-    cookies = config.data_dir() / "sessions" / "cookies.txt"
     opts: dict[str, Any] = {"format": "bestaudio/best", "outtmpl": str(audio_dir() / "%(extractor)s_%(id)s.%(ext)s"), "quiet": True, "no_warnings": True, "noprogress": True}
-    if cookies.exists():
-        opts["cookiefile"] = str(cookies)
     with yt_dlp.YoutubeDL(opts) as y:
         info = y.extract_info(url, download=True)
         return Path(y.prepare_filename(info))

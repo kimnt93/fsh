@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/cover.png" alt="fsh: AI agents read platforms such as Reddit, Threads, X and YouTube, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning" width="100%" />
+<img src="docs/assets/cover.svg" alt="fsh: AI agents read open sources such as podcasts, feeds, forums, GitHub and papers, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning" width="100%" />
 
 # fsh
 
-**An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language, on any platform; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file**; and answers by keyword *and* meaning.
+**An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file**; and answers by keyword *and* meaning.
 
 [Docs](docs/README.md) · [Getting started](docs/getting-started.md) · [CLI](docs/cli.md) · [Search](docs/search.md) · [Exploring](docs/exploring.md) · [Web UI](docs/web-ui.md) · [Specs](specs/README.md)
 
-<img src="docs/assets/demo.gif" alt="Terminal demo: explore a topic, skip what was already seen, search by meaning, inspect a binary with REA, probe a new site" width="92%" />
+<img src="docs/assets/demo.gif" alt="Terminal demo: explore a topic, skip what was already seen, search by meaning" width="92%" />
 
 </div>
 
@@ -27,14 +27,12 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **Search by keyword and meaning** | BM25 plus local embeddings (default model chosen from the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard)) fused in the same SQLite file; one query across cards, content text, people and rulebooks with filters and ranking → [Search](docs/search.md) |
 | **Everything in English for search** | the agent detects languages and translates; questions are translated into a Query Card before embedding → [Search → Languages](docs/search.md#languages) (skill `translator`) |
 | **Explore any topic** | no topic limit in any explorer; knowledge gaps drive exploration; a discovery recipe per platform; **visited-item tracking** so nothing is looked at twice → [Exploring](docs/exploring.md) |
-| **51 skills, 30+ platforms** | YouTube, podcasts, X, Reddit, Bluesky, Threads, Instagram, Facebook, LinkedIn, Discord, Telegram, Medium, Substack, RSS, forums, Stack Exchange, Hacker News, TradingView, Seeking Alpha, StockTwits, GitHub, papers, SEC filings, books, web and documents → [Skills](docs/skills.md) |
-| **Add a skill for any site** | give a URL; the agent probes it (robots.txt, feeds, APIs, bot walls), asks you what it needs, writes a recipe, tests it live and scaffolds the skill → `platform-skill-builder` |
+| **Open sources first** | podcasts, RSS and newsletters with a feed, forums, Stack Exchange, Hacker News, Bluesky, GitHub, papers, web pages and documents. Sites that warn against automated reading are closed: their skills say so, and what is stored of them stays readable → [Skills](docs/skills.md) |
 | **Honest data** | every card cites text a skill fetched (`fetch_method`), quotes are verified verbatim, and `fsh kb audit` measures completeness and provenance instead of trusting an agent's summary → [Agent guide](docs/agent-guide.md) |
 | **People first, not channels** | discover the people who publish market and economics knowledge (traders, portfolio managers, executives, economists, professors, authors), then their channels and papers; canonical persons across platforms, roles per citation, rulebooks per person, **avatars stored as files** → [People](docs/persons.md) |
-| **Reverse anything** | binaries, packaged apps, SQLite files, captures, model files become readable content through [REA](https://github.com/morluto/rea) (static, read-only) → [Reverse anything](docs/reverse-anything.md) |
 | **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; no HTTP API in Python → [CLI](docs/cli.md) |
 | **Web UI** | Next.js app that calls the CLI: search with semantic mode, data-type chips and filters, cards, traders with avatars, content, operations → [Web UI](docs/web-ui.md) |
-| **Remote-first sessions** | log in on your machine, ship an encrypted session bundle, one agent Chrome on the server; no passwords or cookies in `.env` → [Sessions](docs/sessions.md) |
+| **Your logins stay yours** | you log in yourself, in a real Chrome window on a protected profile that never leaves the computer; fsh starts no browser without its sandbox, opens no port and asks for no password, cookie or token → [Sessions](docs/sessions.md) |
 | **Self-improving** | failed searches become gaps; lessons become reviewed changes on git branches with evaluation results; the self-improver never merges → [Operations](docs/operations.md) |
 
 <div align="center">
@@ -45,9 +43,9 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 
 ```
 platform skills ──fetch──► contents + segments ──► agent writes Knowledge Cards ──► validate ──► dedup (agent decides) ──► commit
- (youtube, reddit, x,       (knowledge.db:           (claim grammar, controlled       kb card      same / refines / related       atomic,
-  threads, forums, any       SQLite + FTS5 +          vocabulary, exact quotes,        validate     / contradicts / new            logged
-  site you add, files)       embeddings)              English)                                                                      │
+ (podcasts, feeds,         (knowledge.db:           (claim grammar, controlled       kb card      same / refines / related       atomic,
+  forums, papers, code,      SQLite + FTS5 +          vocabulary, exact quotes,        validate     / contradicts / new            logged
+  web pages, files)          embeddings)              English)                                                                      │
                                                                                                                                    ▼
  question (any language) ─► translate ─► Query Card ─► embed ─► kb search (BM25 + vectors) ─► cited answer ─► weak? ─► gap ─► explore
 ```
@@ -72,20 +70,20 @@ make web-install && make web-build && make web-start                           #
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
 
-Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.5 GB for the embedding model). Remote hosts and sessions: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
+Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.5 GB for the embedding model). Logging in to a site: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
 ## Documentation
 
 | | |
 |---|---|
-| [docs/](docs/README.md) | the platform documentation: getting started, concepts, CLI, search, exploring, people, skills, sessions, reverse anything, web UI, configuration, operations, troubleshooting |
-| [specs/](specs/README.md) | design and decisions: database, Knowledge Cards, pipelines, sessions, platform skills, evaluation, harness integration, semantic search, visited items, images, REA, skill builder, UI; the implementation checklist and what still waits for you |
+| [docs/](docs/README.md) | the platform documentation: getting started, concepts, CLI, search, exploring, people, skills, sessions, web UI, configuration, operations, troubleshooting |
+| [specs/](specs/README.md) | design and decisions: database, Knowledge Cards, pipelines, sessions, platform skills, evaluation, harness integration, semantic search, visited items, images, UI; the implementation checklist and what still waits for you |
 | [AGENTS.md](AGENTS.md) | the operating guide and hard rules for agents working in this repository |
 
 ## Status
 
-Implemented and tested offline (`make verify`, also run by GitHub on every pull request; the tests with a real headless Chromium need a Chrome that starts). What was checked against real sites, and what still needs your accounts or machine (session-gated platforms, real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
+Implemented and tested offline (`make verify`, also run by GitHub on every pull request; the tests of the browser use the installed Chrome with its sandbox and are skipped where there is none). What was checked against real sites, and what still needs your machine (real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
 
 ## Responsible use
 
-Reading Discord, Facebook, LinkedIn or Instagram by automating a user account can violate their terms and get the account banned; use a secondary account, keep the strict budgets, and read the notes in [`specs/README.md`](specs/README.md) §9. Respect `robots.txt`: the site probe reports it and refuses to build a scraper for sites that disallow crawlers. Downloading copyrighted books may be illegal where you live. Platform logos in the cover image belong to their owners and are shown only to name the platforms the skills read. Nothing here is investment advice.
+fsh does not read sites that warn against automated reading, it does not work around a check or a block, and it keeps to the pace in `config/budgets.yaml`. A page that a site does not show to fsh is left alone. Platform logos in the cover image belong to their owners and are shown only to name the platforms the skills read. Nothing here is investment advice.

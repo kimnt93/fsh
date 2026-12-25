@@ -34,9 +34,9 @@ Each person can have pictures stored **as files** (`data/media/persons/<id>/<has
 
 ```bash
 # 1. a platform profile gives the picture URL; --ingest stores the source and downloads its icon
-uv run .agents/skills/youtube-extractor/scripts/youtube.py profile UCLn8btkaQ5hVWNMt9TxQtsQ --ingest --run $R
+uv run .agents/skills/github-explorer/scripts/github.py profile <name> --ingest --run $R
 # 2. link the source to the person (the agent does this when matching)
-echo '{"id": "youtube:channel:UCLn8btkaQ5hVWNMt9TxQtsQ", "person_id": "kristjan-qullamaggie"}' > src.json
+echo '{"id": "<source id of the answer>", "person_id": "<person id>"}' > src.json
 fsh kb source upsert --file src.json --run $R
 # 3. download every known avatar URL of the person (person field + linked sources); errors are listed per URL
 fsh kb person avatar fetch --person kristjan-qullamaggie --run $R
@@ -45,7 +45,7 @@ fsh kb person avatar add --person kristjan-qullamaggie --url https://example.org
 fsh kb person avatar list --person kristjan-qullamaggie
 ```
 
-Rules: only real images (checked by bytes, 200 B – 8 MB, png/jpeg/gif/webp); the first avatar becomes primary; only pictures the person publishes themselves; nothing is attached when the match between a handle and the person is uncertain (a company channel is not its founder). Profile pictures are returned by the profiles of YouTube, X, Reddit, Bluesky, GitHub, Stack Exchange, StockTwits, Substack, Telegram, podcasts, RSS and (through `og:image`) Medium, TradingView, Facebook, Threads, Instagram, LinkedIn and Seeking Alpha. The web UI shows them ([Web UI](web-ui.md)). Details: [`specs/12-person-images.md`](../specs/12-person-images.md).
+Rules: only real images (checked by bytes, 200 B – 8 MB, png/jpeg/gif/webp); the first avatar becomes primary; only pictures the person publishes themselves; nothing is attached when the match between a handle and the person is uncertain (a company channel is not its founder). Profile pictures are returned by the profiles of Bluesky, GitHub, Stack Exchange, podcasts and RSS. The web UI shows them ([Web UI](web-ui.md)). Details: [`specs/12-person-images.md`](../specs/12-person-images.md).
 
 
 ## Static classification

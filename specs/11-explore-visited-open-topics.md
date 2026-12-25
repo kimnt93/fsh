@@ -36,4 +36,4 @@ Exploration is topic-agnostic. Finance is the miner's interest, not a filter on 
 - Skill descriptions state "any topic"; finance communities are examples.
 - `source-explorer` carries a **discovery recipe** (per platform: search for communities/channels/threads on a free-text topic, enqueue the live ones, `kb seen mark … skipped` the dead ones).
 - Everything fetched is stored (ADR-007). `market-idea-miner` writes cards only where there is finance knowledge; non-finance content remains searchable by its text (`kb search --types contents`, semantic once translated/embedded).
-- Unknown sites are handled by `platform-skill-builder` (14).
+- Unknown sites are read with `web-reader`, as far as they show their pages to everybody.

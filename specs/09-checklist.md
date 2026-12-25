@@ -2,6 +2,7 @@
 
 > **Last checked:** 2026-10-28, on `main` (all eight phases implemented; 236+ offline tests green). What is **not** done is listed under 2.x and 3.
 > **Who updates it:** the implementing agent ticks items at the end of each phase (same branch as the phase) and updates the date; the reviewer checks the ticks against the acceptance tests in `08-phases.md`.
+> **Since then:** FSH-05 removed the session bridge, the open browser port, REA, the site recipes and the readers of closed sites (`README.md` §5.3). Ticks below that name them are history.
 > Legend: `[x]` done and verified · `[~]` partly done (note says what is left) · `[ ]` missing.
 
 ## Summary
@@ -11,7 +12,7 @@
 | 0 Foundation and cleanup | [x] | [x] knowledge-db | [x] | [~] 30 tests green; migration 003 run on a copy, real DB awaiting your approval |
 | 1 Knowledge core | [x] | [x] transformer, dedup, search, miner | [x] | [~] 69 tests green; agent acceptance runs happen with the legacy conversion (Phase 2) |
 | 2 Persons and legacy conversion | [x] | [x] matcher, synthesizer, explorer | [x] | [~] conversion done; deleting the legacy folders waits for your approval of `specs/improvements/legacy-conversion.md` |
-| 3 Agent browser and session bridge | [x] | [x] agent-browser, session-bridge | [x] | [~] 15 tests incl. a real headless Chromium; live check with your accounts pending |
+| 3 Agent browser and session bridge | [x] | replaced | replaced | replaced by the login window (`04-sessions-browser.md`, FSH-05) |
 | 4 P1 platform skills (15) | [x] | [x] all 15 | [x] | [~] fixture tests for every adapter; live checks with your accounts pending (see platform notes) |
 | 5 Explore, self-improve, eval, skill installer | [x] | [x] source-explorer, self-improver, skill-installer | [x] | [x] eval sets at the spec minimums (author-run, so a regression baseline only); 10 explore steps, the gap loop and a self-improver branch proposal demonstrated (2.6) |
 | 6 P2 platform skills (11) | [x] | [x] all 11 | [x] | [~] 5 verified against live APIs/pages, 6 hand-written fixtures only |
@@ -105,6 +106,9 @@ Deviations to review: (a) the tag-stuffing check also looks at `subject` (spec e
 Deviation to review: the spec asks for a card for every legacy rule, "with a legacy citation if needed". Where the stored source text contradicts or does not contain the rule, I created no card, because a citation would attribute an unsupported claim to a real person. Details and the list of dropped rules are in the conversion document. The two arXiv stub cards (11, 12) use `--legacy` and are stored with `quote_verified = 0`.
 
 ### 2.4 Phase 3 — Agent browser and session bridge
+
+> Replaced by the login window (`04-sessions-browser.md`, ADR-010 and ADR-011). The list is the record of what was built.
+
 - [x] `config/platforms.yaml`, `config/budgets.yaml`.
 - [x] `fsh/core/browser.py`, `browser_proc.py`, `budgets.py`, `sessions/{formats, bundle, import_remote, export_local, probes}.py`.
 - [x] `agent_browser.py start|stop|status|open|vnc`, `session_bridge.py keygen|import|status|verify|reapply|purge`, local `fsh session init-local|export|push`.
@@ -199,9 +203,9 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 | # | What | Why it waits |
 |---|---|---|
 | 1 | Approve `specs/improvements/legacy-conversion.md` (rules dropped because no stored source supports them), then delete `legacy/person-skills/`, `legacy/meta-skills/`, `legacy/scripts/`; migration `004_drop_legacy.sql` (drops the `legacy_*` tables except `legacy_id_map`) is **not written yet** (deliberately: it drops data, so it waits for your yes) | destructive; the spec requires your approval |
-| 2 | SPEC §9 Q1 all-domain cookie import vs a default banking denylist (implemented as specified: import everything, `--exclude` available) | your risk decision |
-| 3 | SPEC §9 Q2 ToS risk for Discord, Facebook, LinkedIn, Instagram (adapters exist with strict budgets and warnings) | your risk decision; do not run them on your main account |
+| 2 | SPEC §9 Q1 cookie import | closed: no cookie is imported any more (ADR-010) |
+| 3 | SPEC §9 Q2 ToS risk for Discord, Facebook, LinkedIn, Instagram | closed: not read any more (ADR-010) |
 | 4 | Q3 private-group members as `private_source`, Q4 no UA spoofing (implemented), Q5 English cards with source-language quotes (implemented), Q6 model pinning (not pinned), Q7 bulk ingest of books (supported, not exercised) | defaults were used |
-| 5 | A real run with your accounts: `session export` -> `push` -> `verify --all`; then one `fetch --ingest` per platform; correct `config/platforms.yaml` cookie names and the selectors listed in each `references/platform_notes.md` | needs your browser sessions |
+| 5 | The browser on your computer: `fsh browser doctor`; then `scripts/setup_browser.sh`, first without `--do-it` | only the owner installs a browser |
 | 6 | Review the golden evaluation sets (now at the minimums) and the self-improver branch `self-improve/20261028-commit-status-and-related-links` (merge or reject); the numbers in this file were produced by the same agent that wrote the cases | independent review |
 | 7 | Try `fsh install <your harness>` | no harness available here |

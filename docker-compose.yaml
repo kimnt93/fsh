@@ -2,7 +2,7 @@
 #
 #   docker compose up -d --build
 #   docker compose exec worker uv run fsh kb stats
-#   docker compose exec worker uv run .agents/skills/youtube-extractor/scripts/youtube.py list @Qullamaggie --tab all
+#   docker compose exec worker uv run .agents/skills/podcast-explorer/scripts/podcast.py search "pairs trading"
 #
 # data/ is a bind mount, never part of the image (and is git-ignored).
 x-fsh: &fsh

@@ -10,26 +10,22 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "yt-dlp>=2024.1.0",
-    "youtube-transcript-api>=1.0.0",
     "faster-whisper>=1.0.0",
     "playwright==1.66.1",
     "httpx>=0.27.0",
     "jsonschema>=4.18.0",
     "pyyaml>=6.0",
     "python-dotenv>=1.0.0",
-    "ddgs>=9.0.0",
     "feedparser>=6.0.0",
     "trafilatura>=1.12.0",
     "markdownify>=0.13.0",
     "pymupdf>=1.24.0",
     "ebooklib>=0.18",
     "python-docx>=1.1.0",
-    "pyrage>=1.2.0",
     "textual>=8.2.8",
     "prompt-toolkit>=3.0.53",
     "fastembed>=0.9.1",
     "pillow>=13.0.0",
-    "cssselect>=1.6.0",
 ]
 
 [project.scripts]
@@ -37,11 +33,6 @@ fsh = "fsh.cli:main"
 finsocnet = "fsh.cli:main"
 
 [project.optional-dependencies]
-# Session export on the user's own machine (specs/04-sessions-browser.md).
-# ccl_chromium_reader is not published on PyPI; Phase 3 decides how to vendor or install it (see 04 §9).
-local = [
-    "rookiepy>=0.5.0",
-]
 ocr = [
     "ocrmypdf>=16.0.0",
 ]

@@ -23,4 +23,4 @@ NOT verified live (hand-written fixtures in the documented shape); check selecto
 
 ## Live check 2026-10-28
 
-Discourse board `https://meta.discourse.org/c/support/6` lists and fetches through the agent browser. Hosts not in `config/forums.yaml` are detected from the page (`detect_engine`) on `list`. A host that does not resolve returns `NOT_FOUND` (exit 5); `browser.goto` maps navigation errors to the envelope.
+Discourse board `https://meta.discourse.org/c/support/6` listed and fetched in the earlier browser; since 3.0 everything loads over plain HTTP. Hosts not in `config/forums.yaml` are detected from the page (`detect_engine`) on `list`. A host that does not resolve returns `NOT_FOUND` (exit 5).

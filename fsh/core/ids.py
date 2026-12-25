@@ -15,7 +15,7 @@ PLATFORMS = (
 ).split()
 
 def custom_platforms() -> list[str]:
-    """Platforms added by `platform-skill-builder`: one recipe file `config/sites/<name>.yaml` each."""
+    """Platforms that an earlier version let the user add, one file `config/sites/<name>.yaml` each: what is stored of them stays readable."""
     from fsh.core import config
     d = config.repo_root() / "config" / "sites"
     return sorted(p.stem for p in d.glob("*.yaml")) if d.is_dir() else []

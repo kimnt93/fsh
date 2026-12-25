@@ -63,7 +63,7 @@ Used by `knowledge-search` before it writes the Query Card:
 | `VALIDATION_ERROR` from `translate put` | `error.details` lists each segment; fix and resend. |
 | A content is wrongly tagged | Set it again with `set-language`; translations already stored stay (re-run `pending` to see what is missing). |
 | 5000 untranslated segments | Work per content, most-cited or newest first (`--content`); translation is incremental, search works with what is embedded. |
-| The text is unreadable (OCR garbage, binary) | Set `language` to `und` and skip it; for binaries use `reverse-anything`. |
+| The text is unreadable (OCR garbage, binary) | Set `language` to `und` and skip it. |
 
 ## References
 

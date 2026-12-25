@@ -26,11 +26,8 @@ if ! command -v uv >/dev/null 2>&1; then
     export PATH="$HOME/.local/bin:$PATH"
 fi
 
-# --local: install only what the user's own machine needs (session export), plus the optional cookie readers
-LOCAL_ONLY=0
-for a in "$@"; do [ "$a" = "--local" ] && LOCAL_ONLY=1; done
-
 stop() { echo -e "${RED}$1${NC}" >&2; exit 1; }
+[ "${1:-}" != "--local" ] || stop "--local is gone: no computer sends browser sessions any more. The user logs in with: fsh browser login"
 
 # Where the code comes from: this checkout, the clone that an earlier installer made, or GitHub.
 # Code is never put into the data folder (`fsh home` shows it).
@@ -64,8 +61,6 @@ fi
 BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
 TARGET_BIN="$BIN_DIR/fsh"
 mkdir -p "$BIN_DIR"
-EXTRA=""
-if [ "$LOCAL_ONLY" = "1" ]; then EXTRA="[local]"; fi
 
 # The earlier installer wrote a small script `finsocnet`. It makes room for the new command, and comes back if the installation fails.
 OLD_BIN="$BIN_DIR/finsocnet"
@@ -77,9 +72,9 @@ fi
 echo -e "${BLUE}[2/4]${NC} Installing the command at ${BOLD}$TARGET_BIN${NC}..."
 export UV_TOOL_BIN_DIR="$BIN_DIR"
 if [ -n "$SOURCE_DIR" ]; then
-    uv tool install --quiet --reinstall-package fsh --editable "$SOURCE_DIR$EXTRA"
+    uv tool install --quiet --reinstall-package fsh --editable "$SOURCE_DIR"
 else
-    uv tool install --quiet --reinstall-package fsh "fsh$EXTRA @ git+$REPO"
+    uv tool install --quiet --reinstall-package fsh "fsh @ git+$REPO"
 fi
 rm -f "$OLD_BIN.before-fsh"
 
@@ -97,13 +92,9 @@ if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
     echo "        export PATH=\"\$HOME/.local/bin:\$PATH\""
 fi
 
-# Register Plugins across AI Harnesses (not needed on the machine that only exports browser sessions)
-if [ "$LOCAL_ONLY" = "1" ]; then
-    echo -e "${BLUE}[3/4]${NC} --local: skipping harness registration. Next: fsh session init-local --recipient age1… --remote user@host --remote-path /srv/finsocnet"
-else
-    echo -e "${BLUE}[3/4]${NC} Registering fsh plugins across AI Harnesses..."
-    "$TARGET_BIN" install all
-fi
+# Register Plugins across AI Harnesses
+echo -e "${BLUE}[3/4]${NC} Registering fsh plugins across AI Harnesses..."
+"$TARGET_BIN" install all
 
 # Verification
 echo -e "${BLUE}[4/4]${NC} Verifying installation..."
@@ -115,6 +106,6 @@ echo -e "  ${BOLD}fsh kb init${NC}                      # Create the database in
 echo -e "  ${BOLD}fsh${NC}                              # Knowledge base summary"
 echo -e "  ${BOLD}fsh tui${NC}                          # Terminal UI: cards, persons, gaps, sessions"
 echo -e "  ${BOLD}fsh strategy minervini${NC}           # A person's rulebook"
-echo -e "  ${BOLD}fsh session export${NC}               # (your own machine) export logged-in browser sessions"
+echo -e "  ${BOLD}fsh browser doctor${NC}               # What the browser for your logins needs on this computer"
 echo -e "  ${BOLD}/finsocnet:search <question>${NC}           # Slash command inside Claude Code, OMP, Pi, Codex, Hermes, OpenClaw"
 echo ""

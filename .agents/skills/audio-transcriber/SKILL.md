@@ -1,6 +1,6 @@
 ---
 name: audio-transcriber
-description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or any yt-dlp-supported URL — YouTube, podcast enclosures, Twitch VODs, Vimeo, Rumble, Kick, X/TikTok/Instagram videos. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
+description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or an open media URL, such as a podcast enclosure or a Vimeo video. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
 license: MIT
 compatibility: fsh repository with uv, faster-whisper, yt-dlp and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
 metadata:
@@ -30,13 +30,11 @@ The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning
 ```bash
 S=.agents/skills/audio-transcriber/scripts/transcribe.py
 uv run $S transcribe <url-or-path> [--language auto|en|vi|…] [--content-id ID]
-uv run $S transcribe <url> --cookies
 ```
 
 | Command | Returns |
 |---|---|
 | `transcribe <url-or-path>` | `{segments:[{start_sec,end_sec,text}], language, model, duration_sec, cache_path}` |
-| `transcribe <url> --cookies` | use data/sessions/cookies.txt for gated media |
 
 Not a platform adapter: it returns segments and does not write to the database itself. Output is the JSON envelope `{ok, command, data, warnings, meta}`.
 

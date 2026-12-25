@@ -42,7 +42,7 @@ Only through skill `skill-installer` and only when you ask: fetch into quarantin
 
 ## Harnesses
 
-`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` registers the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:mine`, `:gaps`, `:sessions`, `:improve`, `:feedback`, `:skills`, `:install-skill`) rendered per harness from `commands/*.md`, and links the skills. Some harnesses load skills only at session start.
+`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` registers the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`) rendered per harness from `commands/*.md`, and links the skills. Some harnesses load skills only at session start.
 
 ## Backups and the legacy data
 

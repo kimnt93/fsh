@@ -2,13 +2,13 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI and for REA ([Reverse anything](reverse-anything.md)), `ffmpeg` for transcription, Chrome/Chromium for browser-based platforms. About 0.5 GB of disk for the embedding model.
+`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, `ffmpeg` for transcription, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.5 GB of disk for the embedding model.
 
 ## Install
 
 ```bash
 git clone https://github.com/kimnt93/fsh && cd fsh
-./install.sh                      # remote host: CLI + harness registration   (add --local on your own laptop: session export only)
+./install.sh                      # the command and the harness registration
 # or by hand
 uv sync
 uv run fsh kb init          # creates knowledge.db in the home folder, applies the migrations, loads the vocabulary seed
@@ -21,15 +21,15 @@ Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`
 
 **Coming from the old name:** run `./install.sh` again in your checkout, or `uv sync --reinstall-package fsh` after `git pull`. Your `data/` stays in use, and `finsocnet` starts the same program until 2027-06-30. To keep the data outside the checkout: `fsh home move --to <folder>`.
 
-## First run: one video, end to end
+## First run: one podcast episode, end to end
 
 Every workflow starts with a **run** (an audit record) and passes it to every write.
 
 ```bash
-R=$(uv run fsh kb run start --skill market-idea-miner --goal "mine one video" --harness claude-code --model <model> | jq -r .data.run_id)
+R=$(uv run fsh kb run start --skill market-idea-miner --goal "mine one episode" --harness claude-code --model <model> | jq -r .data.run_id)
 
 # 1. fetch and store (any platform skill; --ingest stores it)
-uv run .agents/skills/youtube-extractor/scripts/youtube.py fetch "https://www.youtube.com/watch?v=<id>" --ingest --run $R
+uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run $R
 
 # 2. tell the system what language it is (agent: skill translator) and mine it (agent: skill market-idea-miner)
 #    -> Knowledge Cards written as JSON, validated, deduplicated, committed

@@ -16,7 +16,7 @@ Scripts fetch, store and measure. **You read, judge and write.** Everything in t
 | Invent or guess a URL, handle, id, avatar or "official homepage" | A wrong link is worse than none | Open the page with a skill (`web.py fetch`, `search`, `profile`); store the evidence of what you saw |
 | Write "verified", "official", "100%", "complete" without a number from `kb audit` | Unchecked claims hide gaps | Paste the audit numbers and list what is missing |
 | Make cards from a title, an abstract, a book's metadata or a Wikipedia summary as if it were the work | A card must come from text of the work | Fetch the full text; abstract-only cards carry a lower `evidence_level` and say so in `notes` |
-| Skip hard parts silently (DDoS check, login, bot check, paywall) | The user cannot act on silence | Report exit code 3/4/7 with the hint, and what is queued instead |
+| Skip hard parts silently (login, bot check, paywall) | The user cannot act on silence | Report exit code 3/4/7 with the hint, and what is queued instead |
 | Mark a person "complete" because every column is non-empty | Placeholder text fills columns | A field counts only if you can name the page that proved it |
 
 ## 3. Definition of done (measurable)
@@ -27,7 +27,7 @@ Run `uv run fsh kb audit --limit 30` before and after your task and include both
 
 **A source is explored** when its inventory is listed (`list --catalog`, all pages or `cap_reached` reported), the top items by popularity and by teaching value are fetched and mined, and the rest is queued (`kb queue add`), not forgotten.
 
-**A book** is explored when a real edition was downloaded (`annas.py download`) and read with `document-reader` into chunks, and every chunk was mined or skipped with a reason. Metadata alone creates no card. A blocked download is reported (CHECKPOINT), not worked around.
+**A book** is explored when a real edition, which the user gave you or its publisher offers for download, was read with `document-reader` into chunks, and every chunk was mined or skipped with a reason. Metadata alone creates no card. A book you cannot get is reported, not worked around.
 
 **A paper** is explored when the full text (PDF/HTML) was fetched with `papers.py`/`research.py`/`document.py`, not only the abstract.
 
@@ -46,7 +46,7 @@ Run `uv run fsh kb audit --limit 30` before and after your task and include both
 1. `kb run start --skill <skill> --goal "<one line>" --harness <h> --model <m>` → `R`; every write passes `--run R`; end with `kb run end --run R --outcome success|partial|failed --stats '{...}'` (real numbers).
 2. Read the SKILL.md of every skill before you use it; the names and flags in this guide are the contract, `--help` is the truth.
 3. Work in small batches (one person, one source, one book). After each batch: `kb card validate` → `kb card candidates` (dedup judgment: same / refines / related / contradicts / new) → `kb card commit` → `kb content done`.
-4. Mind the platform limits: exit 3 = login/checkpoint (stop that platform, name the export), 4 = budget/rate (defer, `retry_after_sec`), 7 = browser (`agent_browser.py start` once), 6 = validation (read `error.details`, fix every item). Do not retry the same failing command more than twice.
+4. Mind the platform limits: exit 3 = the login window is open, or a site wants a login (stop that platform, tell the user), 4 = budget/rate (defer, `retry_after_sec`), 7 = no browser (`fsh browser doctor` says what is missing), 6 = validation (read `error.details`, fix every item). Do not retry the same failing command more than twice.
 5. Temporary files go to the scratchpad/temp directory you were given, never into the repo or `data/`.
 6. Finish with a report: what changed (before/after audit numbers), what is blocked and why, what is queued next, doubts. No celebration, no tables of things you did not verify.
 

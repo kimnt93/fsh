@@ -2,7 +2,7 @@
 name: forum-explorer
 description: Read forums of any engine and any topic — finance examples Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (Vietnam), and any Discourse, XenForo, vBulletin or phpBB forum — detect the engine, list boards and threads, read every page of a thread with each post's author, search, and store threads as fsh content. Use for forum links, "what do forum traders say about …", long-running journal threads.
 license: MIT
-compatibility: fsh repository, agent-browser running (Cloudflare-protected forums); config/forums.yaml.
+compatibility: fsh repository; config/forums.yaml.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -22,7 +22,7 @@ Engine adapters: Discourse via its JSON API, XenForo/vBulletin/phpBB via HTML se
 
 ## Before you start
 
-- Agent browser running.
+- Nothing. Pages load over plain HTTP; a forum that refuses that stays unread.
 
 ## Commands
 
@@ -67,10 +67,9 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R` |
-| 3 `LOGIN_REQUIRED` / `CHECKPOINT` | follow session-bridge *exit code 3*; for optional sessions continue with public data and say what was not readable |
+| 3 `LOGIN_REQUIRED` / `CHECKPOINT` | the site does not show this to fsh: leave it, queue item → `skipped`, and say what was not readable |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
-| 7 `BROWSER_UNAVAILABLE` | `agent_browser.py start`, retry once |
 | 1 `INTERNAL` | `kb lesson add --skill forum-explorer --kind script_bug …` with the error, then report |
 
 ## Notes

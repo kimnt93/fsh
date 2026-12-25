@@ -1,5 +1,7 @@
 # 13 — Reverse Anything (REA bridge)
 
+> **Removed.** The REA bridge and the skill's script are gone (ADR-010); contents of the kind `file` that it stored stay readable. This page is the record of the design.
+
 Code: `fsh/adapters/rea.py`, skill `reverse-anything` (`scripts/rea.py`). Upstream: https://github.com/morluto/rea (MIT). Purpose: make content the agent cannot read — binaries, packaged apps, databases, captures, model files — readable and searchable.
 
 ## 1. Scope

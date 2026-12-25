@@ -36,7 +36,7 @@ uv run $S fetch <post url|at uri> [--ingest]
 
 | Command | Returns |
 |---|---|
-| `search "<query>"` | posts (falls back to the browser if the API requires auth) |
+| `search "<query>"` | posts; the open API mostly refuses this (exit 3), then use `list` of a known profile |
 | `profile <handle>` | profile |
 | `list <handle>` | author feed |
 | `fetch <post url|at uri>` | author self-thread + replies (cap 100) |
@@ -46,7 +46,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 ## Procedure
 
 1. `uv run fsh kb run start --skill bluesky-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
-2. Same as x-explorer: profile → person-matcher → list → fetch → market-idea-miner.
+2. profile → person-matcher → list → fetch → market-idea-miner.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
 4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
