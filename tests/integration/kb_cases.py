@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -245,7 +246,8 @@ def prepare(folder: Path, name: str) -> None:
 
 def environment(folder: Path, more: dict[str, str]) -> dict[str, str]:
     """Nothing of this machine but the folder of the system's own programs."""
-    base = {"PATH": "/usr/bin:/bin", "HOME": str(folder), "LANG": "C.UTF-8", "FSH_HOME": str(folder / "home"), "FSH_EMBED_PROVIDER": "hashing", "COLUMNS": "120",
+    mark = [p for p in os.environ.get("PATH", "").split(":") if p.startswith("/nonexistent/")]  # the test run that a helper process belongs to (`conftest.py`)
+    base = {"PATH": ":".join(["/usr/bin:/bin", *mark]), "HOME": str(folder), "LANG": "C.UTF-8", "FSH_HOME": str(folder / "home"), "FSH_EMBED_PROVIDER": "hashing", "COLUMNS": "120",
             **{n: "" for n in ("FSH_DB", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH", "FSH_RUN_ID", "FSH_UI", "FSH_UI_COLOR", "FSH_LOG_LEVEL", "FSH_EMBED_MODEL")}, "FSH_NO_DAEMON": "1"}
     return {**base, **{k: v.replace("{dir}", str(folder)) for k, v in more.items()}}
 

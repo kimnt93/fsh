@@ -9,12 +9,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 from urllib.parse import quote
 
+from fsh.commands import _late
 from fsh.commands._help import PlainHelp
 from fsh.core import config
 from fsh.core.output import CliError, Result
 
 if TYPE_CHECKING:
     from fsh.run import Ctx, Vectors
+
+_late.install()  # every group imports this file first, so also a caller that imports a group without `fsh.run` loads `embed` late
 
 
 class HelpAsked(Exception):
@@ -40,7 +43,7 @@ class Call:
     def __init__(self, args: argparse.Namespace, ctx: Ctx, vectors: Vectors | None, reads: bool) -> None:
         self.args = args
         self.ctx = ctx
-        self.vectors = vectors  # not passed on yet: `search.py` and `cards.py` take it with FSH-03
+        self.vectors = vectors  # those of the helper process; None: the ones of this process, loaded when they are needed
         self._reads = reads
         self._conn: sqlite3.Connection | None = None
 

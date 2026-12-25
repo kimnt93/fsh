@@ -5,20 +5,18 @@ own `Ctx` and its own connection."""
 
 from __future__ import annotations
 
-import argparse
 import time
 from typing import TYPE_CHECKING, NamedTuple
 
-from fsh import commands
 from fsh.commands import _late
-from fsh.commands._call import Call, HelpAsked
-from fsh.core.output import EXIT_CODES, CliError, Look, answer, failure
 
 if TYPE_CHECKING:
-    from fsh.core.embed import Vectors  # with FSH-03
+    import argparse
 
+    from fsh.core.embed import Vectors
 
-_late.install()  # before any module of a group imports `fsh.core.cards`, which imports `embed`
+# The client imports this file for `Ctx` and `READS` before it asks the helper process, so what only `run` needs is imported there.
+_late.install()  # before anything imports `fsh.core.cards`, which imports `embed`
 
 
 class Ctx(NamedTuple):
@@ -75,6 +73,8 @@ def reads(argv: list[str]) -> bool:
 
 
 def _parse(argv: list[str], width: int) -> argparse.Namespace:
+    from fsh import commands
+    from fsh.core.output import CliError
     words = _named(argv)
     if words[:1] == ["skill"]:
         raise CliError("USAGE", "unknown command 'skill'", "a person's rulebook is `fsh rulebook …`")
@@ -89,6 +89,8 @@ def wants_stdin(argv: list[str]) -> bool:
     """Does the command read standard input? Only a `-` as the file of its JSON says so."""
     if not any(a == "-" or a.endswith("=-") for a in argv):
         return False
+    from fsh.commands._call import HelpAsked
+    from fsh.core.output import CliError
     try:
         args = _parse(argv, 80)
     except (CliError, HelpAsked):
@@ -99,6 +101,8 @@ def wants_stdin(argv: list[str]) -> bool:
 def run(argv: list[str], ctx: Ctx, vectors: Vectors | None = None) -> Reply:
     """`argv` is the command with or without a leading `kb`."""
     started = time.monotonic()
+    from fsh.commands._call import Call, HelpAsked
+    from fsh.core.output import EXIT_CODES, CliError, Look, answer, failure
     look = Look("text" if "--format" in argv and argv[argv.index("--format") + 1:][:1] == ["text"] else "json", ctx.ui, ctx.width)
     try:
         args = _parse(argv, ctx.width or 80)

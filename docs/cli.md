@@ -1,6 +1,6 @@
 # CLI reference
 
-Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: there is no Python HTTP API; the [web UI](web-ui.md) calls the CLI.
+Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: there is no Python HTTP API; the [web UI](web-ui.md) calls the CLI. A [helper process](#the-helper-process) makes reading commands fast.
 
 ## Output
 
@@ -72,9 +72,26 @@ A command loads only its own group (`fsh/commands/<group>.py`), and the librarie
 python bench/cli_speed.py --check help,cold      # the help in 60 ms; a card, a person, a word search in 120 ms each (medians)
 python bench/cli_speed.py --check cold --beside hph   # on a busy machine: at most 1.35 times as long as hph in the same rounds
 python bench/cli_speed.py --check ci             # part of `make verify`: a card in at most 7 times what Python alone needs to start
+python bench/cli_speed.py --check warm,first    # with the helper process: a card, a person in 40 ms, a search by meaning in 50 ms; the first search by meaning without it in 800 ms
 ```
 
-The benchmark uses a temporary home folder with invented data. Do not run it beside tests or builds.
+The benchmark uses a temporary home folder with invented data. `warm` and `first` need the real model: they copy it from `--models` and never download it. Do not run the benchmark beside tests or builds.
+
+### The helper process
+
+The first reading command starts a helper process, the daemon, which keeps the model and the vectors in memory and answers the next ones. You need not know about it: the output and the exit code are the same with and without it (only `elapsed_ms` differs), and whenever it is missing, busy, too slow or from another version of the code, the command does the work itself.
+
+```bash
+fsh daemon status      # does it run, what has it answered, how much memory does it use, why does none run
+fsh daemon stop        # ends it after the answers it is giving; the next reading command starts a new one
+FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
+```
+
+- **Only reading commands** go to it (`READS` in `fsh/run.py`); every write runs in the command itself. The helper embeds new cards, people and rulebooks of `knowledge.db` in the home folder a few seconds after they were written, and it recounts the common words. It writes nothing else, and it opens no network connection.
+- **One per home folder:** `<home>/run/fsh.sock`, folder 0700, socket 0600. It answers only processes of the same user, whatever the mode of the socket is. There is none on macOS and Windows, and none when the path of the socket is longer than 100 bytes.
+- **It ends** after 30 minutes without a question (`FSH_DAEMON_IDLE_SEC` names other seconds), when the code or the home folder changes, and with `fsh daemon stop`. A killed one leaves nothing that has to be tidied up. A command tries to start one at most every 30 seconds.
+- **Not longer than 10 s:** the command connects within 100 ms or not at all, waits 10 s for the answer, and then does the work itself.
+- **Without it, though they read:** a relative time such as `--since 7d`, `query` with a date or time function of SQL, a `--db` that is shortened to `--d`, and everything while the old `FINSOCNET_ROOT` points to another folder: the helper has another clock reading and environment.
 
 ## Other commands
 
@@ -84,6 +101,7 @@ The benchmark uses a temporary home folder with invented data. Do not run it bes
 | `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source, thin links, people without cards, per-person backlog, todo list) |
 | `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
 | `fsh persons review`, `fsh feedback` | server | resolve uncertain person matches; rate an answer or card |
+| `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
 | `fsh browser doctor` | where the browser runs | starts Chrome once with an empty profile and names what is missing; changes nothing |
 | `fsh browser login [<address> …] [--view]` | the user, in a terminal | opens the window in which the user logs in; `--view` shows it to a VNC viewer when the computer has no screen ([Sessions](sessions.md)) |
 | `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |

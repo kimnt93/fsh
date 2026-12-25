@@ -33,6 +33,8 @@ def test_the_targets_are_those_of_the_package():
     fixed = {name: line.limit_ms for check in ("help", "cold") for name, line in speed.CHECKS[check].items()}
     assert fixed == {"help": 60, "card": 120, "person": 120, "word search": 120} and speed.BESIDE == 1.35
     assert [line.times_python for line in speed.CHECKS["ci"].values()] == [7]
+    assert {name: line.limit_ms for name, line in speed.CHECKS["warm"].items()} == {"warm card": 40, "warm person": 40, "warm search by meaning": 50}
+    assert {name: line.limit_ms for name, line in speed.CHECKS["first"].items()} == {"first search by meaning": 800}
 
 
 def lines(**ms: float) -> dict[str, list[float]]:
@@ -56,6 +58,23 @@ def test_a_missed_target_ends_with_1(tmp_path, fast, capsys):
     slow = program(tmp_path / "slow", "fsh", 'if [ "$1" = --help ]; then sleep 0.2; fi; echo \'{"data": {}}\'\n')
     assert speed.main(["--check", "help", "--rounds", "1", "--fsh", slow]) == 1
     assert "a target is missed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("said, code", [("every one", 0), ("not one", 2)])
+def test_a_warm_time_counts_only_when_the_helper_process_has_answered(said, code, tmp_path, capfd):
+    """A command that ran without the helper would be a wrong time, not a slow one."""
+    count = 'echo x >> "$HOME/asked"' if said == "every one" else ":"
+    fake = program(tmp_path / "helped", "fsh", f"""mkdir -p "$FSH_HOME"
+if [ "$1 $2" = "daemon status" ]; then echo "{{\\"data\\": {{\\"answered\\": $(cat "$HOME/asked" 2>/dev/null | wc -l), \\"models\\": [{{\\"ready\\": true}}]}}}}"; exit; fi
+if [ -z "$FSH_NO_DAEMON" ]; then {count}; fi
+echo '{{"data": {{}}, "mode":"hybrid"}}'
+""")
+    (tmp_path / "models/one").mkdir(parents=True)
+    (tmp_path / "models/one/model.onnx").touch()
+    assert speed.main(["--check", "warm,first", "--rounds", "2", "--fsh", fake, "--models", str(tmp_path / "models")]) == code
+    out, err = capfd.readouterr()
+    assert ("answered 0 of 12 warm commands" in err) is (code == 2) and ("warm search by meaning" in out) is (code == 0)
+    assert speed.main(["--check", "first", "--rounds", "1", "--fsh", fake, "--models", str(tmp_path / "none")]) == 2 and "no model is stored" in capfd.readouterr().err
 
 
 def test_without_hph_or_fsh_it_says_so(tmp_path, fast, monkeypatch, capsys):

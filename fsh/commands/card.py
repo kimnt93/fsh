@@ -14,7 +14,7 @@ def validate(call: Call) -> Result:
 
 def candidates(call: Call) -> Result:
     a = call.args
-    res, warns = cards.candidates(call.conn(), call.json_items(a.file)[0], a.index, a.limit, call.given_run())
+    res, warns = cards.candidates(call.conn(), call.json_items(a.file)[0], a.index, a.limit, call.given_run(), call.vectors)
     return Result({"results": res}, warns)
 
 
@@ -29,7 +29,7 @@ def commit(call: Call) -> Result:
 def search(call: Call) -> Result:
     a = call.args
     qc = call.json(a.query_card) if a.query_card else None
-    res = cards.search_cards(call.conn(), qc, a.text, a.limit, a.mode)
+    res = cards.search_cards(call.conn(), qc, a.text, a.limit, a.mode, vectors=call.vectors)
     cards.attach_people(call.conn(), [r["card"] for r in res["results"] if isinstance(r.get("card"), dict)])
     return Result({"results": res["results"], "terms_used": res["terms_used"], "mode": res["mode"]}, res["warnings"])
 

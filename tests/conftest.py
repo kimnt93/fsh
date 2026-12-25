@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 # No test may see the real home folder: `~` and every setting are taken away before fsh is imported (it reads `.env` then).
@@ -23,18 +25,48 @@ from fsh.core.runs import start_run
 for _name in [n for n in os.environ if n.startswith(OWN_SETTINGS)]:
     del os.environ[_name]
 
+# No test starts the helper process by accident: it is off here and in `clean_env`, and the tests of the daemon switch it on for themselves
+# (`tests/integration/daemon_home.py`). A daemon keeps the PATH of the command that started it, so this entry names the test run it belongs to.
+os.environ["FSH_NO_DAEMON"] = "1"
+RUN_MARK = "/nonexistent/fsh-tests-"
+if "PYTEST_XDIST_WORKER" not in os.environ:
+    os.environ["PATH"] = f"{os.environ.get('PATH', '/usr/bin:/bin')}:{RUN_MARK}{os.getpid()}"
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def pytest_sessionfinish() -> None:
+def daemons_of(mark: str) -> dict[int, str]:
+    """The living helper processes with this entry in their PATH, and their home folders."""
+    found = {}
+    for p in Path("/proc").glob("[0-9]*/environ"):
+        try:
+            env = dict(e.split("=", 1) for e in p.read_bytes().decode("utf-8", "replace").split("\0") if "=" in e)
+        except OSError:  # gone, or of another user
+            continue
+        if "FSH_DAEMON_CODE" in env and mark in env.get("PATH", "").split(":"):
+            found[int(p.parent.name)] = env.get("FSH_HOME", "")
+    return found
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
     shutil.rmtree(os.environ["HOME"], ignore_errors=True)
+    if "PYTEST_XDIST_WORKER" in os.environ:
+        return
+    mark, until = f"{RUN_MARK}{os.getpid()}", time.monotonic() + 5
+    while (left := daemons_of(mark)) and time.monotonic() < until:
+        time.sleep(0.1)
+    if left:  # a test has not stopped the daemon it started: the run fails, and the daemon ends
+        print(f"\nhelper processes that a test left behind: {left}")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        for pid in left:
+            os.kill(pid, signal.SIGTERM)
 
 
 def clean_env(**settings: str) -> dict[str, str]:
     """The environment for a command in a process of its own: no setting of this machine, not even from a `.env` (it never replaces an
     empty value, and an empty value counts as not set)."""
     empty = {n: "" for n in ("FSH_HOME", "FSH_DB", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH", "BROWSER_PROFILE_DIR")}
-    return {**{k: v for k, v in os.environ.items() if not k.startswith(OWN_SETTINGS)}, **empty, "FSH_EMBED_PROVIDER": "hashing", **settings}
+    return {**{k: v for k, v in os.environ.items() if not k.startswith(OWN_SETTINGS)}, **empty, "FSH_EMBED_PROVIDER": "hashing", "FSH_NO_DAEMON": "1", **settings}
 
 
 def old_database(path: Path) -> Path:
