@@ -31,8 +31,11 @@ fsh/                              # Python package (installed by `uv run`, edita
     queue.py                            # explore_queue, knowledge_gaps
     skill_install.py                    # skill-installer: resolve, fetch, scan, verify review, install, lock (07 §5)
     runs.py                             # agent_runs, lessons, feedback
-    budgets.py                          # budget accounting (04 §6)
-    http.py                             # httpx client: retries, backoff, UA
+    sources.py                          # config/sources.yaml: whose address it is, its limits and counts (04 §5)
+    budgets.py                          # the arithmetic of the limits, and their files (04 §5)
+    robots.py                           # what a robots.txt closes (04 §5)
+    http.py                             # the one client for plain requests (04 §5)
+    sites.py                            # sites with a warning: switch, steps, pages, stops (04 §6)
     platform.py                         # PlatformAdapter protocol + run_platform_cli() (05 §1)
     schemas/                            # JSON Schemas (draft 2020-12)
       content_record.schema.json
@@ -50,7 +53,7 @@ fsh/                              # Python package (installed by `uv run`, edita
   scripts/<name>.py                     # thin: parse args, call fsh.core, emit envelope
   references/*.md|json                  # instructions, few-shot examples, seeds
 config/
-  budgets.yaml                          # per-platform rate budgets (04)
+  sources.yaml                          # the one list of open sources and sites with a warning (04 §5)
   forums.yaml                           # known forums and engines (05)
   skills.lock.json                      # third-party skills installed by skill-installer (07 §5); core skills are not listed
 migrations/
@@ -72,7 +75,7 @@ Rules:
 ## 2. Python Conventions
 
 - Python ≥ 3.11, run everything with `uv run`. Dependencies in `pyproject.toml`; optional groups: `ocr` (`ocrmypdf`), `dev` (`pytest`, `pytest-recording` or `respx`).
-- Required dependencies after v2: `yt-dlp`, `faster-whisper`, `playwright` (only in `fsh/browser/`), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `feedparser`, `trafilatura`, `markdownify`, `pymupdf`, `ebooklib`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
+- Required dependencies after v2: `faster-whisper`, `playwright` (only in `fsh/browser/`), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `feedparser`, `trafilatura`, `markdownify`, `pymupdf`, `ebooklib`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
 - Removed: `chromadb`, `sentence-transformers`, `duckduckgo-search`.
 - `from __future__ import annotations` at the top of every module; type hints on public functions; dataclasses for records.
 - Logging goes to **stderr** (`logging`, level from `FSH_LOG_LEVEL`, default `INFO`). Stdout is reserved for the envelope.
@@ -133,11 +136,15 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 0 | — | success | continue |
 | 1 | `INTERNAL` | unexpected exception (traceback on stderr) | log lesson `script_bug`, skip item |
 | 2 | `USAGE`, `RUN_REQUIRED`, `UNSUPPORTED` | bad arguments / subcommand not supported by this platform | fix the call |
-| 3 | `LOGIN_REQUIRED`, `CHECKPOINT` | session missing/expired, CAPTCHA, security checkpoint | follow re-export protocol (04 §5), stop this platform |
+| 2 | `URL_REFUSED`, `CLICK_REFUSED` | fsh does not read this address / does not click this (04 §5) | leave it and say why |
+| 3 | `LOGIN_REQUIRED`, `CHECKPOINT` | the site wants a login or a check | stop this platform, tell the user |
+| 3 | `WITH_USER`, `SITE_OFF`, `SITE_STOPPED`, `HANDOVER` | the login window is open / the user has not turned the site on / it is stopped / the user must go on in the browser (04) | tell the user; stop this site |
 | 4 | `RATE_LIMITED`, `BUDGET_EXHAUSTED` | remote rate limit or local budget used up | requeue with `retry_after_sec` |
+| 4 | `LIMIT_REACHED`, `SITE_BUSY` | the steps of 24 hours are used / the page belongs to another run, or three are open (04 §6) | requeue with `retry_after_sec` |
 | 5 | `NOT_FOUND`, `GONE` | item deleted/private | mark item failed with reason |
 | 6 | `VALIDATION_ERROR`, `VOCAB_UNKNOWN`, `QUOTE_NOT_FOUND`, `GRAMMAR_ERROR`, `REVIEW_INCOMPLETE` | agent JSON failed validation | fix the JSON and retry |
 | 6 | `SKILL_INVALID`, `BLOCKED` | staged skill fails the agentskills.io format or a block rule (07 §5) | report; not installable |
+| 6 | `LAYOUT_CHANGED`, `SESSION_VALUE` | the steps of a site no longer fit its page / a session value was about to leave the browser | report |
 | 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE` | no browser installed / it did not start as the rules say (04) | `fsh browser doctor` names what is missing |
 | 8 | `CONFLICT` | target card merged/retired since candidates were fetched; or skill name already taken | re-run candidates; or install under another name |
 
@@ -195,9 +202,8 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 | `WHISPER_COMPUTE_TYPE` | `int8` | |
 | `BROWSER_PROFILE_DIR` | `data/browser-profile` | the profile of the earlier version; read only to name it |
 | `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | the key of the earlier session bundles; read only to name it |
-| `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional rate-limit keys |
 
-Removed: `X_AUTH_TOKEN`, `X_USERNAME`, `X_PASSWORD`, `X_SESSION_FILE`, `REDDIT_USERNAME`, `REDDIT_PASSWORD`, `REDDIT_SESSION_FILE`, `MEDIUM_SID`, `MEDIUM_UID`, `MEDIUM_SESSION_FILE`, `CHROMA_PERSIST_DIR`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `HEADLESS_BROWSER`.
+Removed: `X_AUTH_TOKEN`, `X_USERNAME`, `X_PASSWORD`, `X_SESSION_FILE`, `REDDIT_USERNAME`, `REDDIT_PASSWORD`, `REDDIT_SESSION_FILE`, `MEDIUM_SID`, `MEDIUM_UID`, `MEDIUM_SESSION_FILE`, `CHROMA_PERSIST_DIR`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `HEADLESS_BROWSER`, `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO`.
 
 ---
 

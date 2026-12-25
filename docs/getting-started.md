@@ -2,7 +2,7 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, `ffmpeg` for transcription, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.5 GB of disk for the embedding model.
+`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, `ffmpeg` for transcription, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.1 GB of disk for the embedding model.
 
 ## Install
 

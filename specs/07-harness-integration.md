@@ -94,7 +94,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 
 ### 5.2 Fetching (never executes anything)
 
-- GitHub: `GET /repos/<o>/<r>/commits/<ref>` → commit SHA; tree via `GET /repos/<o>/<r>/git/trees/<sha>?recursive=1`; files via `https://codeload.github.com/<o>/<r>/tar.gz/<sha>` streamed and filtered to the chosen path. `GITHUB_TOKEN` used if set (rate limit only).
+- GitHub: `GET /repos/<o>/<r>/commits/<ref>` → commit SHA; tree via `GET /repos/<o>/<r>/git/trees/<sha>?recursive=1`; files via `https://codeload.github.com/<o>/<r>/tar.gz/<sha>` streamed and filtered to the chosen path. No token is sent: 60 requests an hour.
 - Other git: `git clone --depth 1 --no-recurse-submodules -c core.hooksPath=/dev/null` with `GIT_LFS_SKIP_SMUDGE=1`, then the `.git` folder is deleted from staging.
 - Archives: Python `zipfile`/`tarfile` with manual member checks before writing (reject links, absolute paths, `..`, device files; enforce B4 limits while streaming). Never `extractall` without filters.
 - Web pages: through `web-reader`; only links are returned.

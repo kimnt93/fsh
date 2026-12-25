@@ -75,7 +75,7 @@ uv run $S discard <staging_id>                              # delete a staging f
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` | fix the call |
-| 4 `RATE_LIMITED` | GitHub API limit: wait `retry_after_sec`, or set the optional `GITHUB_TOKEN` (not a login) |
+| 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | 60 requests an hour to GitHub: wait `retry_after_sec` |
 | 5 `NOT_FOUND` | link wrong, repo private or deleted; private repos are not supported — ask the user to upload the folder or archive to the remote host and give the path |
 | 6 `SKILL_INVALID` / `BLOCKED` | report the block findings; not installable |
 | 6 `REVIEW_INCOMPLETE` | `error.details` lists missing files, hash mismatches or unassessed findings; read them, fix `review.json`, retry. A hash mismatch means the staged file changed after `check`: run `check` again and re-read |

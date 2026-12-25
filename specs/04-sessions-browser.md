@@ -12,6 +12,7 @@ It replaces the session bridge (export of cookies, encrypted transfer, import) a
 |---|---|
 | `fsh/browser/chrome.py` | the profile folder, who has it, and the start for the agent: `start(profile: Path, screen: str) -> BrowserContext` |
 | `fsh/browser/window.py` | the login window: `user_window(profile: Path, urls: list[str], view: bool) -> None`; the private screen; the picture for a VNC viewer |
+| `fsh/core/sites.py`, `fsh/commands/site.py` | the sites with a warning: `fsh site …` (§6) |
 | `fsh/commands/browser.py` | `fsh browser doctor`, `fsh browser login [<address> …] [--view]`; a process of its own, never the helper process |
 | `scripts/setup_browser.sh` | installs Chrome, Xvfb and x11vnc and makes a user name for the browser; only the owner of the computer runs it |
 | `logic.json`, `logic/` | the rules below, a TLA+ model of who has the profile, planted faults |
@@ -47,15 +48,45 @@ Exit codes: `WITH_USER` 3 (the window is open), `BROWSER_MISSING` 7 (no browser 
 
 ## 4. What the rules do not cover
 
-- A program that runs under the user's name can read the folder. A user name of its own for the browser is a lock only when agents can become neither that user nor root: not with `sudo` without a password, nor through the groups `docker` or `lxd`. The setup script warns about these three. fsh does not run the browser under another name yet.
-- The rules say nothing about whether a site may be read. Sites that warn against automated reading are closed (`README.md` §5.2).
+- A program that runs under the user's name can read the folder, write `sites.db`, or imitate a terminal and type the name of a site. A user name of its own for the browser is a lock only when agents can become neither that user nor root: not with `sudo` without a password, nor through the groups `docker` or `lxd`. The setup script warns about these three. fsh does not run the browser under another name yet.
+- The rules say nothing about whether a site may be read. §6 does: a site with a warning is off until the user turns it on (ADR-007).
 
 ---
 
-## 5. Budgets (`config/budgets.yaml`, `fsh.core.budgets`)
+## 5. Plain requests (`config/sources.yaml`, `fsh/core/{sources,budgets,robots,http}.py`)
 
-- `default` applies to a platform without its own entry; each entry has `per_minute`, `per_hour`, `per_day`, `min_delay_ms`, `max_delay_ms`.
-- A "unit" = one page or one API request.
-- `charge(platform)` increments `budget_usage` for minute/hour/day windows in one transaction; if any window is full → `BUDGET_EXHAUSTED` with `retry_after_sec` = seconds to the window end.
-- APIs with their own limits (Stack Exchange `backoff`, HTTP 429 `Retry-After`) are honoured on top: `RATE_LIMITED` with that delay.
-- An answer that asks for a login or a check, or refuses, ends the attempt. fsh tries no other address, network or identity.
+Every plain request goes through `http.get`. It asks four questions, for each step of a redirect again: whose address is it, is it closed or refused, what does robots.txt say, and is it this source's turn. What the user sees of it is in [`docs/exploring.md`](../docs/exploring.md#respectful-by-default).
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `SRC-R1` | Two requests to one source start at least its gap apart, over all processes | 3.000 s | 2.999 s |
+| `SRC-R2` | A source gets at most its requests per UTC day; repeats count | 1,000 of 1,000 | 1,001 |
+| `SRC-R3` | robots.txt is asked before the first page and kept 24 h. A path closed for `fsh`, `*`, `Claude-User` or `ChatGPT-User` is not requested. Answer 400 to 499: open; 500 to 599 or none: closed | robots.txt 404, page read | robots.txt 503, page read |
+| `SRC-R4` | After 401, 403 or 451 to a plain request the source is closed for 24 h | after 24 h 0 min | after 23 h 59 min |
+| `SRC-R5` | No plain request goes to a site with a warning, also not by a redirect | a feed redirects to its file host | a feed redirects to `x.com` |
+| `SRC-R6` | Only public addresses are read, also after a redirect | `https://www.bis.org/` | `http://127.0.0.1:9878/`, `http://10.0.0.5/` |
+
+- **The counts** stand in `~/.local/state/fsh/sources.db`, one file per user of the computer, whatever `FSH_HOME` says. A request is written down in one transaction before it is sent, so a killed one counts. The table `budget_usage` of `knowledge.db` is not used any more.
+- **The clock.** Set back, it frees nothing: a request that seems to lie in the future counts as sent when the clock was seen to be lower. Set ahead, it counts as time that has passed.
+- **A name is looked up once.** fsh checks the numeric addresses it gets and connects to one of them, so a second answer of the name server changes nothing. TLS still checks the name.
+- **Refused as well:** a user name in an address, another port than 80 and 443, a redirect from `https` to `http`, more than ten redirects, and an answer that is longer than its reader wants.
+- `git clone` (skills) is asked for as one request, goes to the checked address and may not be redirected. git sends about three requests for it.
+- The models of the search and of the transcripts come from huggingface.co through their own libraries, not through this client.
+
+---
+
+## 6. Sites with a warning (`fsh/core/sites.py`, `fsh/commands/site.py`)
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `SIT-R1` | No request to a site before the user typed its name under the present warning; a changed warning switches it off | typed in a terminal | piped; warning changed since |
+| `SIT-R2` | At most the site's steps (60, 20) in any 24 h, counted before they are sent; a clock set back frees none | step 60; the next 24 h after the first | step 61; 23 h 59 min after |
+| `SIT-R3` | Two steps on a site start at least 5 s apart | 5.000 s | 4.999 s waits |
+| `SIT-R4` | A site's page belongs to one run until it closes it or takes no step for 10 min; 3 pages in all | run 8 after 10 min 0 s | after 9 min 59 s; a fourth page |
+| `SIT-R5` | After a stop sign 0 requests until the user resumes; anyone may stop | resumed in a terminal | a step the next day; the agent resumes |
+
+`take_step(db, site, run, kind, now)` is asked before every step and answers in one transaction: a `Step`, which is counted already, or a `Refusal` with its code (`SITE_OFF`, `SITE_STOPPED`, `WITH_USER`, `LIMIT_REACHED`, `SITE_BUSY`). Nothing calls it for a real site yet: the commands that open pages come with a later package.
+
+`sites.db` lies in the browser folder (`SES-R2`), mode 0600, never in `knowledge.db`. When it is missing every site is off; when it cannot be read nothing goes out. `fsh site logout` lets the user log out at the site first and then deletes its cookies and storage from the profile; `--all` deletes the profile and keeps `sites.db`.
+
+`logic.json` holds these rules with their tests. `SIT-R2`, `SIT-R3`, `SRC-R1` and `SRC-R2` are proved in Lean for every history of requests (`logic/lean`), and `SIT-R4` is checked in TLA+ (`logic/tla/Pages.tla`); shared cases and recorded runs tie both to the code.

@@ -6,7 +6,10 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 |---|---|---|
 | exit 2 `RUN_REQUIRED` | a write without a run | `kb run start …`, pass `--run <id>` (or `FSH_RUN_ID`) |
 | exit 3 `WITH_USER` | the login window is open, so the agent has no browser | finish and close the window; nothing is lost |
-| exit 4 `RATE_LIMITED` | a budget or the site said slow down | wait `retry_after_sec`; the explore queue defers the item. |
+| exit 2 `URL_REFUSED` | the site has a warning, its robots.txt closes the page, or the address is not a public one; the message says which | leave it, and note it as not readable |
+| exit 3 `SITE_OFF`, `SITE_STOPPED` | the user has not turned the site on, or a check stopped it | tell the user; only they type `fsh site on` or `fsh site resume` |
+| exit 4 `RATE_LIMITED`, `BUDGET_EXHAUSTED` | the source said slow down, or its requests of the hour or day are used ([Exploring](exploring.md#respectful-by-default)) | wait `retry_after_sec`; the explore queue defers the item |
+| exit 8 "the counts and switches in … cannot be used" | the file is damaged, a link, or open to others | fsh sends nothing without it; the owner of the computer looks at the file |
 | exit 5 "cannot reach … ERR_NAME_NOT_RESOLVED" | the host does not resolve | check the URL |
 | exit 6 `VALIDATION_ERROR` | cards, recipes, translations or records failed validation | `error.details` lists every problem with its JSON path; fix them all, then resend (commits are idempotent) |
 | exit 7 `BROWSER_MISSING` | no Chrome, no sandbox or no screen on this computer | `fsh browser doctor` names what is missing and what to do |
@@ -14,12 +17,12 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 8 `CONFLICT` | target merged/retired, skill folder exists, run already claimed | re-run candidates for that card; `--force` for scaffold; stop if another run has the content |
 | search finds nothing by meaning | no embeddings yet, or the content has no language | `kb embed status`; `kb embed sync`; `kb translate detect-pending --by-source` |
 | warning "no card embeddings for model …" | model changed or never synced | `kb embed sync` (the old model's vectors stay) |
-| first semantic query is slow | the ONNX model loads once per process | expected; the web UI keeps nothing between calls, so the first call of a cold server is slowest |
-| model download fails | no network or disk | free ~0.5 GB, set `FSH_EMBED_PROVIDER=hashing` meanwhile (keyword-like, offline) |
+| first semantic query is slow | the model is loaded, which takes under a second | expected; the [helper process](cli.md#the-helper-process) then keeps it in memory for the command line and the web UI, until 30 minutes without a question |
+| model download fails | no network or disk | free ~0.1 GB, set `FSH_EMBED_PROVIDER=hashing` meanwhile (keyword-like, offline) |
 | `no such table: seen_items` / `no such column: avatar_url` | database not migrated | `fsh kb migrate` (backup is taken first) |
 | `kb card commit` item `error` | e.g. a `related` decision without `links` | read every `results[].status`, fix, commit again; only then `kb content done` |
 | platform returns empty lists after a site change | the site changed its pages | record it as a `platform_change` lesson |
 | avatars missing for someone | no own profile was ingested | `profile <handle> --ingest`, link the source to the person, `kb person avatar fetch` |
-| web UI shows "Failed to execute CLI command" | `uv` not on the server's `PATH`, or no database | start the UI from the repo root; `fsh kb doctor` |
+| web UI shows "Failed to execute CLI command" | no `fsh` in `.venv/bin` of the checkout or on the server's `PATH`, or no database | `uv sync` in the checkout; `fsh kb doctor` |
 
 Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/canary/` start the installed Google Chrome with its sandbox on pages of their own; without Chrome, Xvfb or x11vnc they are skipped, and the last line says so.

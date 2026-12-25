@@ -13,7 +13,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 
 ## Rules you must follow
 
-**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, copy a login from another browser or computer, or add username/password login (ADR-010) · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
+**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, copy a login from another browser or computer, or add username/password login (ADR-010) · run `fsh site on|login|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
 
 **Always:** start a workflow with `kb run start` and pass `--run <id>` to every write · validate agent-written JSON with `kb card validate` before committing · read `error.hint` before retrying · keep SKILL.md in step with the CLI.
 
@@ -30,7 +30,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 | Writing | `rss-explorer`, `forum-explorer`, `stackexchange-explorer`, `hackernews-explorer` |
 | Web | `web-reader`, `document-reader` |
 | Research and code | `paper-code-explorer`, `research-explorer`, `github-explorer` |
-| Closed | every skill with `status: closed` in its SKILL.md: sites that warn against automated reading (YouTube, X, Reddit, …), search result pages, SEC data, Anna's Archive, reverse engineering, site recipes, session transfer. There is no other way to them here; what is stored of them stays usable |
+| Closed | every skill with `status: closed` in its SKILL.md: sites that warn against automated reading (YouTube, X, Reddit, …), search result pages, SEC data, Anna's Archive, reverse engineering, site recipes, session transfer. `fsh site list` shows the sites; only the user turns one on, and no command reads one yet. There is no other way to them here; what is stored of them stays usable |
 
 Docs: [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `fsh/adapters/`, the shared library in `fsh/core/`. Read the SKILL.md of a skill before using it.
 
@@ -61,11 +61,11 @@ Evidence over claims. **Never** write a script that holds names, texts, quotes o
 
 ## Sessions and browsing
 
-Only the user logs in, in a real Chrome window: `fsh browser login <address>`, with `--view` on a server without a screen. You never open that window and never ask for a password, cookie or token. The login stays in `~/.local/state/fsh/browser`: never read, copy or change that folder. Exit code 3 means: the window is open (`WITH_USER`; wait until the user has closed it), or a site wants a login or a check (`LOGIN_REQUIRED` / `CHECKPOINT`; stop that platform, tell the user, and look for no other way in). `fsh browser doctor` says what a computer lacks for the browser; only its owner runs `scripts/setup_browser.sh`.
+Only the user logs in, in a real Chrome window: `fsh browser login <address>`, with `--view` on a server without a screen. You never open that window and never ask for a password, cookie or token. The login stays in `~/.local/state/fsh/browser`: never read, copy or change that folder. Exit code 3 means: the window is open (`WITH_USER`; wait until the user has closed it), a site is off or stopped (`SITE_OFF` / `SITE_STOPPED`; tell the user), or it wants a login or a check (`LOGIN_REQUIRED` / `CHECKPOINT`; stop that platform, tell the user, and look for no other way in). `fsh browser doctor` says what a computer lacks for the browser; only its owner runs `scripts/setup_browser.sh`.
 
 ## Output contract and exit codes
 
-Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint", "retry_after_sec"}}`. Exit 0 ok · 2 usage/`RUN_REQUIRED`/`UNSUPPORTED` · 3 login window open, login or check wanted · 4 rate limit/budget · 5 not found · 6 validation (`error.details` lists every problem) · 7 no browser · 8 conflict · 1 internal (log a `script_bug` lesson).
+Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint", "retry_after_sec"}}`. Exit 0 ok · 2 usage/`RUN_REQUIRED`/`UNSUPPORTED`/`URL_REFUSED` · 3 login window open, site off or stopped, login or check wanted · 4 rate limit/budget/steps used/page busy · 5 not found · 6 validation (`error.details` lists every problem) · 7 no browser · 8 conflict · 1 internal (log a `script_bug` lesson).
 
 ## Commands
 
@@ -78,6 +78,9 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
+| `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |
+| `fsh site list\|steps\|warning\|off` | where the browser runs: the sites with a warning (`docs/sessions.md`) |
+| `fsh site on\|login\|logout\|resume\|allow\|add` | the user alone, in a terminal |
 | `fsh browser doctor` | where the browser runs: what is missing for it |
 | `fsh browser login [<address> …] [--view]` | the user alone, in a terminal |
 | `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|shared\|all> [--uninstall]` | where a harness runs |

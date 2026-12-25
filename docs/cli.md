@@ -17,9 +17,9 @@ Logs go to stderr. Read `error.hint` before retrying; `error.details` lists ever
 |---|---|
 | 0 | ok |
 | 1 | internal error: record a `script_bug` lesson |
-| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` |
-| 3 | `WITH_USER`: the login window is open; the user closes it · `LOGIN_REQUIRED` / `CHECKPOINT`: the site wants a login or a check; stop that platform and tell the user |
-| 4 | `RATE_LIMITED` / `BUDGET_EXHAUSTED`: wait `retry_after_sec` |
+| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` · `URL_REFUSED`: fsh does not read this address, and the message says why |
+| 3 | `WITH_USER`: the login window is open; the user closes it · `LOGIN_REQUIRED` / `CHECKPOINT`: the site wants a login or a check; stop that platform and tell the user · `SITE_OFF` / `SITE_STOPPED`: only the user turns a site on or goes on after a stop |
+| 4 | `RATE_LIMITED`: the source said slow down · `BUDGET_EXHAUSTED`: its requests of the hour or day are used · `LIMIT_REACHED`: the steps of 24 hours on a site are used · `SITE_BUSY`: another run has its page, or three are open. Wait `retry_after_sec` |
 | 5 | not found (also: host does not resolve) |
 | 6 | validation failed (cards, recipes, translations…) |
 | 7 | `BROWSER_MISSING`: `fsh browser doctor` names what is missing |
@@ -102,6 +102,9 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
 | `fsh persons review`, `fsh feedback` | server | resolve uncertain person matches; rate an answer or card |
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
+| `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
+| `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |
+| `fsh site on|login|logout|resume|allow|add` | the user, in a terminal | turn a site on under its warning, log in or out, go on after a stop, allow one more address, add a site; each wants the name of the site typed |
 | `fsh browser doctor` | where the browser runs | starts Chrome once with an empty profile and names what is missing; changes nothing |
 | `fsh browser login [<address> …] [--view]` | the user, in a terminal | opens the window in which the user logs in; `--view` shows it to a VNC viewer when the computer has no screen ([Sessions](sessions.md)) |
 | `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |

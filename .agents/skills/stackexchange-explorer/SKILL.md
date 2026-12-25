@@ -2,7 +2,7 @@
 name: stackexchange-explorer
 description: Search and read Stack Exchange Q&A — Quantitative Finance (quant), Personal Finance & Money (money), Stack Overflow (backtesting, pandas, trading APIs), Economics, Cross Validated (stats) and Data Science — questions, all answers with votes and accepted flags, code blocks and comments, plus user profiles, via the official Stack Exchange API. Use for stackoverflow.com or *.stackexchange.com links, quant questions, "how do quants handle …".
 license: MIT
-compatibility: fsh repository with httpx; STACKEXCHANGE_KEY optional (raises quota from 300 to 10,000 requests/day).
+compatibility: fsh repository with httpx.
 metadata:
   author: finsocnet
   version: "2.0.0"

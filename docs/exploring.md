@@ -62,4 +62,27 @@ A later sighting never undoes a decision. `--no-track` disables recording for on
 
 ## Respectful by default
 
-Per-platform budgets (`config/budgets.yaml`: per minute / hour / day and human-like delays) are enforced inside the shared HTTP layer. When a site does not show a page to fsh, or wants a check, fsh leaves it: it works around nothing. Sites that warn against automated reading are closed ([Skills](skills.md#closed)).
+`config/sources.yaml` is the one list of what fsh may read. Every request of a reader, a skill, a picture, an audio file, a document or a skill install goes through one client (`fsh/core/http.py`), and it asks four questions first:
+
+1. **Whose address is it?** The entry that names the host, else `page`, which counts each host by itself. A site with a warning gets no plain request, also not through a redirect; every step of a redirect is asked again.
+2. **Is it a public address?** `http` and `https` on their usual ports, and only addresses of the internet: `127.0.0.1`, `10.0.0.5` and names that lead there are refused. fsh connects to the address it has checked. It never goes from `https` back to `http`.
+3. **Does its robots.txt allow it?** It is asked before the first page and kept for 24 hours. What it closes for `fsh`, for everybody, for `Claude-User` or for `ChatGPT-User` is not read. No robots.txt (400 to 499) means open; an error of the server or no answer means closed, for an hour.
+4. **Is it this source's turn?** The gap from start to start, and the requests of an hour and a UTC day. All processes and home folders of one user share these counts, a repeated request counts too, and each is counted before it is sent. fsh waits out the gap; a full day ends with exit 4 and `retry_after_sec`.
+
+| Source | Gap | At most |
+|---|---|---|
+| arXiv | 3 s | 1,000 a day |
+| Semantic Scholar | 3 s | 500 a day |
+| podcasts (Apple) | 3 s | 1,000 a day |
+| Hugging Face, OpenAlex, Hacker News, Bluesky | 1 s | 1,000 a day each |
+| Stack Exchange | 1 s | 300 a day |
+| GitHub | 1 s | 60 an hour |
+| every other host: pages, feeds, forums, documents, audio | 5 s | 200 a day for each host |
+
+After an answer 401, 403 or 451 the source is closed for 24 hours. An answer 429 ends the command with the time to wait; an error of the server or of the connection is tried again at most twice, and each try waits for its turn. fsh sends no key, no mail address and no cookie, and its user agent says that it is fsh. When a site does not show a page to fsh, or wants a check, fsh leaves it: it works around nothing.
+
+**What this closes today** (robots.txt files as read by hand on 2026-12-26): the search of arXiv (`export.arxiv.org`), the search for podcasts (`itunes.apple.com`; feeds are read), and the install of a skill from gitlab.com or codeberg.org. The search of Bluesky wants a login. When a site changes its robots.txt, fsh follows within a day.
+
+**What the limits do not cover:** `git clone` for a skill counts as one request, but git sends about three; and the embedding and speech models come from huggingface.co through the libraries that load them. A clock that is set back frees nothing; one that is set ahead counts as time that has passed.
+
+Sites with a warning are off until you turn them on ([Sessions](sessions.md#sites-with-a-warning)).

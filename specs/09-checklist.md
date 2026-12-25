@@ -109,7 +109,7 @@ Deviation to review: the spec asks for a card for every legacy rule, "with a leg
 
 > Replaced by the login window (`04-sessions-browser.md`, ADR-010 and ADR-011). The list is the record of what was built.
 
-- [x] `config/platforms.yaml`, `config/budgets.yaml`.
+- [x] `config/platforms.yaml`, `config/budgets.yaml` (both removed since; now `config/sources.yaml`).
 - [x] `fsh/core/browser.py`, `browser_proc.py`, `budgets.py`, `sessions/{formats, bundle, import_remote, export_local, probes}.py`.
 - [x] `agent_browser.py start|stop|status|open|vnc`, `session_bridge.py keygen|import|status|verify|reapply|purge`, local `fsh session init-local|export|push`.
 - [x] Spike table (04 §9): method A verified on Linux; macOS, Windows, cookie names per platform and Discord/Telegram keys are **not verified** (need your machine and accounts).
@@ -188,6 +188,14 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 | Skill installs: every folder is core or locked (hashes match or `locally_modified`) | [x] test + installer tests |
 | Docs describe v2 only | [x] test |
 
+### 2.9d One list of sources (issue 12, ADR-007)
+
+- [x] `config/sources.yaml` with 10 open sources, 17 sites with a warning and one invented site for the tests; `config/budgets.yaml` and yt-dlp removed.
+- [x] One client for plain requests with shared limits, robots.txt and public addresses only; `SRC-R1` to `SRC-R6` (04 §5).
+- [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §6). Tests, Lean and TLA+ in `logic.json`.
+- [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
+- [ ] Reading a site that is on: a later package.
+
 ### 2.9c People first (specs/16)
 
 - [x] Migration 006: `persons.profession`, `affiliation`, `domains`, `homepage`, `relevance`, `external_ids`; `person.schema.json`, `kb person upsert|get|list --profession`; web persons page shows and filters by profession; test.
@@ -205,7 +213,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 |---|---|---|
 | 1 | Approve `specs/improvements/legacy-conversion.md` (rules dropped because no stored source supports them), then delete `legacy/person-skills/`, `legacy/meta-skills/`, `legacy/scripts/`; migration `004_drop_legacy.sql` (drops the `legacy_*` tables except `legacy_id_map`) is **not written yet** (deliberately: it drops data, so it waits for your yes) | destructive; the spec requires your approval |
 | 2 | SPEC §9 Q1 cookie import | closed: no cookie is imported any more (ADR-010) |
-| 3 | SPEC §9 Q2 ToS risk for Discord, Facebook, LinkedIn, Instagram | closed: not read any more (ADR-010) |
+| 3 | SPEC §9 Q2 ToS risk for Discord, Facebook, LinkedIn, Instagram | closed: off until you turn one on under its warning (ADR-007) |
 | 4 | Q3 private-group members as `private_source`, Q4 no UA spoofing (implemented), Q5 English cards with source-language quotes (implemented), Q6 model pinning (not pinned), Q7 bulk ingest of books (supported, not exercised) | defaults were used |
 | 5 | The browser on your computer: `fsh browser doctor`; then `scripts/setup_browser.sh`, first without `--do-it` | only the owner installs a browser |
 | 6 | Review the golden evaluation sets (now at the minimums) and the self-improver branch `self-improve/20261028-commit-status-and-related-links` (merge or reject); the numbers in this file were produced by the same agent that wrote the cases | independent review |

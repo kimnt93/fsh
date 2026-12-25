@@ -17,7 +17,7 @@ The system has **no HTTP API in Python**. The CLI is the interface: JSON by defa
 | `/api/media/<path>` | none (files) | serves only `data/media/**` images; path traversal and non-image extensions return 404 |
 | existing pages | `kb …` | traders show avatars; the person modal too |
 
-Rules: route handlers pass **argument vectors** to `execFile` (never a shell string), validate `mode`, `types`, `limit` (≤ 200), and cap the semantic search at 90 s (the first query loads the model). The first search after a restart is slower (model load); later ones take ~1–2 s.
+Rules: route handlers pass **argument vectors** to `execFile` (never a shell string), validate `mode`, `types`, `limit` (≤ 200), and end a call after 30 s, a search after 90 s. Every call starts `fsh`; the helper process of the CLI (`docs/cli.md`) keeps the model and the vectors in memory between them, so only the first search by meaning loads the model.
 
 ## 3. Acceptance
 

@@ -22,7 +22,7 @@ class PlatformAdapter(Protocol):
 
 def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None = None) -> None:
     """Builds argparse with the standard subcommands, handles --format/--run/--ingest/--limit/--since/--cursor,
-    maps exceptions to error codes (00 §3.3), charges budgets, marks ItemRef.known, emits the envelope."""
+    maps exceptions to error codes (00 §3.3), marks ItemRef.known, emits the envelope."""
 ```
 
 ### 1.2 Standard CLI
@@ -86,7 +86,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/transcribe.py` (not a platform adapter; standard envelope) |
 | Commands | `transcribe <url-or-path> [--language auto] [--content-id ID] [--diarize]` → `{segments:[{start_sec,end_sec,text}], language, model, duration_sec}` |
-| Input | local file or any yt-dlp-supported URL (YouTube, Twitch VOD, Vimeo, Rumble, Kick, X video, TikTok, podcast enclosure) |
+| Input | local file, or the address of an audio file such as a podcast enclosure; a video page is refused |
 | Engine | `faster-whisper` model `WHISPER_MODEL`, `compute_type` `WHISPER_COMPUTE_TYPE`, VAD filter on, `word_timestamps=False` |
 | Cache | `data/transcripts/<sha256(audio)[:16]>.json`; same audio → no re-transcription |
 | Output use | caller builds segments (≤ 45 s windows) into its own ContentRecord |
@@ -274,7 +274,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Script | `scripts/stackexchange.py` |
 | Sites | `--site` key: `quant` (Quantitative Finance), `money` (Personal Finance & Money), `stackoverflow`, `economics`, `stats` (Cross Validated), `datascience`; default `quant` |
 | IDs | content `stackexchange:<site>:<question_id>`; source `stackexchange:site:<site>` / `stackexchange:user:<site>:<user_id>`; tag sources `stackexchange:tag:<site>:<tag>` |
-| API | `https://api.stackexchange.com/2.3/…` with `site=<site>`, `filter=withbody`, optional `key=STACKEXCHANGE_KEY`; honour `backoff` and `quota_remaining` (stop at < 10) |
+| API | `https://api.stackexchange.com/2.3/…` with `site=<site>`, `filter=withbody`, no key; honour `backoff` and `quota_remaining` (stop at < 10) |
 | search | `/search/advanced?q=<q>&sort=votes&order=desc&pagesize=<n>` (`--tagged`, `--accepted`) |
 | profile | `/users/<id>` (+ `/users/<id>/top-answer-tags`) |
 | list | `/questions?tagged=<tag>&sort=votes` or `/users/<id>/answers?sort=votes` |
@@ -352,7 +352,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/research.py` |
 | IDs | `paper:doi:<doi>` or `paper:openalex:<W…>`; arXiv papers keep `arxiv:<id>`; SSRN `paper:ssrn:<abstract_id>` |
-| search | OpenAlex `https://api.openalex.org/works?search=<q>&filter=…&mailto=OPENALEX_MAILTO`; Semantic Scholar `https://api.semanticscholar.org/graph/v1/paper/search?query=<q>&fields=title,abstract,authors,year,openAccessPdf,externalIds`; `--ssrn` → SSRN search via browser |
+| search | OpenAlex `https://api.openalex.org/works?search=<q>&filter=…`, no mail address; Semantic Scholar `https://api.semanticscholar.org/graph/v1/paper/search?query=<q>&fields=title,abstract,authors,year,openAccessPdf,externalIds`; `--ssrn` → SSRN search via browser |
 | profile | author: OpenAlex `/authors/<id>` / S2 `/author/<id>` |
 | fetch | metadata + abstract → `metadata_only`; `--pdf` when an open-access PDF exists → `document-reader` |
 | Use | academic evidence for cards (`evidence_level: backtested` when a paper tests the claim) |
@@ -363,7 +363,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/github.py` |
 | IDs | repo `github:<owner>/<repo>`; file `github:<owner>/<repo>:<path>@<sha7>` |
-| API | `https://api.github.com` with optional `GITHUB_TOKEN`; honour `X-RateLimit-Remaining` / `Retry-After` |
+| API | `https://api.github.com` without a token (60 an hour); honour `X-RateLimit-Remaining` / `Retry-After` |
 | search | `/search/repositories?q=<q>+topic:algorithmic-trading&sort=stars` (`--topic`, `--language`) |
 | profile | `/users/<user>` |
 | list | `tree <repo>` → file list (`/git/trees/<branch>?recursive=1`) with sizes, for the agent to choose files |
@@ -408,7 +408,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 ## 6. Adding a New Platform (checklist for implementing agents)
 
-1. Add the platform key to 00 §4 (+ `config/budgets.yaml` if it needs its own budget). Only a source that may be read by a program (ADR-010).
+1. Add the platform key to 00 §4 and its entry to `config/sources.yaml`: hosts, gap, daily limit, the page of its terms and the day it was read. Only a source that may be read by a program is `open` (ADR-007). Every request goes through `fsh/core/http.py` (04 §5).
 2. Create `.agents/skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
 3. Implement the adapter: at least `fetch`; `list`/`search`/`profile` when the platform supports them.
 4. Record fixtures and write tests (§1.3).

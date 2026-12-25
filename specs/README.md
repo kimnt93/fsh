@@ -129,10 +129,12 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Decision.** One Chrome per remote host, started by `agent_browser.py start` (headed under Xvfb, no automation flags). Every script attaches with `playwright.chromium.connect_over_cdp`. No script calls `chromium.launch()` or `new_context()`.
 **Why.** Imported sessions live in that one profile; launch-time automation flags are what bot detection keys on; one browser makes budgets and checkpoints enforceable.
 
-### ADR-007 — Nothing ignored.
+### ADR-007 — One list of sources; only the user turns on a site with a warning. *(accepted plan v2, issue #1; replaces "Nothing ignored")*
 
-**Decision.** No platform, domain or content is dropped by design. Limits exist only as budgets (rate) and caps (max comments per thread), and caps are logged when hit.
-**Why.** Trading knowledge often appears in unexpected places (a forum reply, a Pine Script description, a Discord thread, a 10-K footnote).
+**Decision.** `config/sources.yaml` alone says what fsh may read, and how fast. An open source is read with plain requests, after its robots.txt, within limits that all processes share. A site that warns against programs, or whose terms nobody could read, is off until the user types its name under its warning in a terminal; no plain request goes there, on or off. fsh works around no limit, check or block, and no error text proposes a way. Everything that is fetched is stored as before, and caps (such as comments per thread) are logged when hit.
+**Why.** "Nothing ignored" let fsh read sites against their word, at the risk of the user's account. Whether to take that risk is the user's choice, one site at a time, with the site's own words in front of them.
+**What it cannot do.** The switch binds fsh and an agent that uses its commands. A program under the user's own name can write `sites.db`, imitate a terminal and type the name, or change the code. Only a browser under a user name that agents cannot become would stop it (04 §4), and fsh does not run one yet.
+**Revisit when** a site gives programs an official way, or fsh runs the browser under another user name.
 
 ### ADR-010 — The user logs in, in a window of fsh; no login is copied. *(accepted plan v2, issue #1)*
 
@@ -204,7 +206,7 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 
 | Skill | P | Status | Platforms / sources | Access method |
 |---|---|---|---|---|
-| `audio-transcriber` | 1 | refactor | Any audio/video file or yt-dlp-supported URL (Twitch, Vimeo, Rumble, Kick, …) | faster-whisper |
+| `audio-transcriber` | 1 | refactor | Any audio/video file on this computer, or the address of an audio file | faster-whisper |
 | `podcast-explorer` | 1 | new | Podcasts (Apple directory, RSS feeds, Podcasting 2.0 transcripts) | iTunes Search API, RSS |
 | `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
 | `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | PyMuPDF, ebooklib, python-docx, ocrmypdf |
@@ -319,19 +321,16 @@ KNOWLEDGE_DB_PATH=data/knowledge.db
 WHISPER_MODEL=openai/whisper-large-v3-turbo
 WHISPER_DEVICE=auto
 WHISPER_COMPUTE_TYPE=int8
-STACKEXCHANGE_KEY=                  # optional, raises quota; not a login
-GITHUB_TOKEN=                       # optional, raises rate limit; not a login
-OPENALEX_MAILTO=                    # optional polite-pool contact
 ```
 
-API keys that only raise public rate limits are allowed. Anything that logs into a user account is not; the user logs in alone (04).
+fsh sends no key, token or mail address to a source. The user logs in to a site alone (04).
 
 ---
 
 ## 9. Open Questions for Review
 
 1. **All-domain cookie import.** Closed: no cookie is imported any more (ADR-010).
-2. **Discord, Facebook, LinkedIn, Instagram ToS.** Closed: these sites are not read any more (ADR-010).
+2. **Discord, Facebook, LinkedIn, Instagram ToS.** Closed: off until the user turns one on under its warning (ADR-007).
 3. **Private-group members.** Spec creates them as persons with `visibility = 'private_source'`, excluded from harness exports by default. Reviewer: confirm.
 4. **User-agent spoofing.** Closed: fsh changes no user agent and uses no other network (`SES-R4`).
 5. **Card language.** Spec: cards in English, quotes in the source language, FTS with diacritics removed so Vietnamese quotes are searchable without accents. Reviewer: or Vietnamese cards for Vietnamese sources?
