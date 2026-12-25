@@ -1,0 +1,9 @@
+name = "logic"
+defaultTargets = ["Limits", "limitsmodel"]
+
+[[lean_lib]]
+name = "Limits"
+
+[[lean_exe]]
+name = "limitsmodel"
+root = "Main"

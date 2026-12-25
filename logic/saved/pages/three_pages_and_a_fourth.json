@@ -1,0 +1,1 @@
+[{"event":"step","run":1,"site":"a","ok":true},{"event":"step","run":1,"site":"b","ok":true},{"event":"step","run":2,"site":"c","ok":true},{"event":"step","run":3,"site":"d","ok":false},{"event":"step","run":2,"site":"c","ok":true},{"event":"close","run":1,"site":"b","ok":true},{"event":"step","run":3,"site":"d","ok":true},{"event":"step","run":2,"site":"b","ok":false}]

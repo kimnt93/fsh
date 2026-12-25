@@ -20,6 +20,7 @@ from fsh.core import budgets, http, robots, sources
 from fsh.core.budgets import DAY, HOUR
 from fsh.core.output import EXIT_CODES, CliError
 from fsh.core.sources import Address, Fast, Place
+from logic import limits_adapter, saved
 from logic.every import every
 from tests.conftest import clean_env
 from tests.net import NOON, Clock
@@ -646,6 +647,12 @@ def test_used_up_sources_are_named_to_the_queue(net, conn):
     assert budgets.exhausted(conn, "github") and not budgets.exhausted(conn, "arxiv") and not budgets.exhausted(conn, "web") and not budgets.exhausted(conn, "youtube")
     net.clock.now += 3600
     assert not budgets.exhausted(conn, "github")
+
+
+def test_saved_requests_answers():
+    with limits_adapter.requests() as real:
+        for case, expected in saved.answers("requests"):
+            assert (got := real(case)) == expected, f"{case}, expected {expected}, got {got}. {saved.ADVICE}"
 
 
 # --- the guard of the tests -------------------------------------------------------------------------------
