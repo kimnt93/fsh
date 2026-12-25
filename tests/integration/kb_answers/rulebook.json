@@ -1,0 +1,160 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.list\",\"data\":{\"skills\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "get",
+   "example-swing-trader"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.skill.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no rulebook for example-swing-trader\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "get",
+   "example-swing-trader",
+   "--render",
+   "markdown"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.skill.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no rulebook for example-swing-trader\",\"hint\":\"build it with the person-skill-synthesizer skill\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.upsert\",\"data\":{\"id\":1,\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.upsert\",\"data\":{\"skills\":[{\"id\":1,\"status\":\"updated\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "k.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.skill.upsert\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"person skill failed validation (6 problem(s))\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/\",\"problem\":\"'person_id' is a required property\"},{\"path\":\"/\",\"problem\":\"'skill_name' is a required property\"},{\"path\":\"/\",\"problem\":\"'category' is a required property\"},{\"path\":\"/\",\"problem\":\"'title' is a required property\"},{\"path\":\"/\",\"problem\":\"'content_markdown' is a required property\"},{\"path\":\"/\",\"problem\":\"'rules' is a required property\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "upsert",
+   "--file",
+   "k.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.skill.upsert\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "list",
+   "--person",
+   "example-swing-trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.list\",\"data\":{\"skills\":[{\"person_id\":\"example-swing-trader\",\"skill_name\":\"trade-management\",\"category\":\"trade_management\",\"title\":\"Trade management\",\"updated_at\":\"<now>\",\"cards\":1}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "get",
+   "example-swing-trader",
+   "--skill-name",
+   "trade-management",
+   "--category",
+   "trade_management"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.get\",\"data\":{\"skills\":[{\"id\":1,\"person_id\":\"example-swing-trader\",\"skill_name\":\"trade-management\",\"category\":\"trade_management\",\"title\":\"Trade management\",\"summary\":\"Sell a part, trail the rest.\",\"content_markdown\":\"# Trade management\\n\\nSell a third after some days [1].\",\"produced_by\":\"manual/none\",\"run_id\":5,\"updated_at\":\"<now>\",\"rules\":[{\"rule\":\"Sell a third after 3-5 days\",\"card_ids\":[1]}],\"source_card_ids\":[1]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "get",
+   "example-swing-trader",
+   "--render",
+   "markdown"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.skill.get\",\"data\":{\"person_id\":\"example-swing-trader\",\"markdown\":\"# Example Swing Trader — rulebook (example-swing-trader)\\n\\n## Trade management\\n_trade-management · trade_management_\\n\\nSell a part, trail the rest.\\n\\n# Trade management\\n\\nSell a third after some days [1].\\n\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "get",
+   "example-swing-trader",
+   "--render",
+   "html"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --render: invalid choice: 'html' (choose from 'markdown')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "trade management",
+   "--types",
+   "skills"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"trade management\",\"mode\":\"hybrid\",\"types\":[\"skills\"],\"filters\":{},\"total\":1,\"facets\":{\"skills\":1},\"results\":[{\"type\":\"skills\",\"id\":\"1\",\"title\":\"Example Swing Trader — Trade management\",\"snippet\":\"Sell a part, trail the rest.\",\"score\":0.016393,\"ranks\":{\"lex\":1},\"meta\":{\"person_id\":\"example-swing-trader\",\"person\":\"Example Swing Trader\",\"category\":\"trade_management\"},\"relevance\":0.92}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

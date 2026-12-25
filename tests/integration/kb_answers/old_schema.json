@@ -1,0 +1,106 @@
+[
+ {
+  "argv": [
+   "stats",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.stats\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"database is not on the v2 schema\",\"hint\":\"Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "doctor",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.doctor\",\"data\":{\"ok\":true,\"sqlite_version\":\"<sqlite>\",\"schema\":\"v1\",\"integrity\":\"ok\",\"fts_integrity\":{},\"orphans\":{},\"migrations\":[{\"version\":1,\"name\":\"initial_schema\",\"filename\":\"001_initial_schema.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":2,\"name\":\"add_skill_classification\",\"filename\":\"002_add_skill_classification.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":3,\"name\":\"v2_schema\",\"filename\":\"003_v2_schema.py\",\"status\":\"pending\",\"applied_at\":null},{\"version\":4,\"name\":\"embeddings_seen_avatars\",\"filename\":\"004_embeddings_seen_avatars.sql\",\"status\":\"pending\",\"applied_at\":null},{\"version\":5,\"name\":\"source_media\",\"filename\":\"005_source_media.sql\",\"status\":\"pending\",\"applied_at\":null},{\"version\":6,\"name\":\"people_profession\",\"filename\":\"006_people_profession.sql\",\"status\":\"pending\",\"applied_at\":null},{\"version\":7,\"name\":\"person_links\",\"filename\":\"007_person_links.sql\",\"status\":\"pending\",\"applied_at\":null}]},\"warnings\":[\"database is on the v1 schema; run `fsh kb migrate`\"],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "doctor",
+   "--repair-fts",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.doctor\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"database is not on the v2 schema\",\"hint\":\"Run `fsh kb migrate` first.\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.card.get\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"database is not on the v2 schema\",\"hint\":\"Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "migrate",
+   "--dry-run",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.migrate\",\"data\":{\"pending\":[\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"applied\":[],\"backups\":[],\"summaries\":{}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT COUNT(*) AS n FROM sqlite_master WHERE 1 = 0"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"n\"],\"rows\":[{\"n\":0}],\"count\":1,\"truncated\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "migrate",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.migrate\",\"data\":{\"pending\":[\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"applied\":[\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"backups\":[\"<dir>/backups/knowledge-<now>-pre-003.db\",\"<dir>/backups/knowledge-<now>-pre-004.db\",\"<dir>/backups/knowledge-<now>-pre-005.db\",\"<dir>/backups/knowledge-<now>-pre-006.db\",\"<dir>/backups/knowledge-<now>-pre-007.db\"],\"summaries\":{\"003_v2_schema\":{\"run_id\":1,\"renamed\":[\"contents\",\"users\",\"hypotheses\",\"skills\",\"persons\",\"person_appearances\"],\"needs_review\":{\"sources\":2,\"contents\":2},\"persons\":3,\"sources\":6,\"contents\":{\"total\":9,\"by_status\":{\"metadata_only\":4,\"new\":3,\"needs_review\":2}},\"person_appearances\":5,\"person_aliases\":5,\"legacy_kept\":[\"legacy_hypotheses\",\"legacy_skills\"]}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "INFO fsh.migrations: applying migration 003_v2_schema.py\nINFO fsh.migrations: applying migration 004_embeddings_seen_avatars.sql\nINFO fsh.migrations: applying migration 005_source_media.sql\nINFO fsh.migrations: applying migration 006_people_profession.sql\nINFO fsh.migrations: applying migration 007_person_links.sql\n"
+ },
+ {
+  "argv": [
+   "stats",
+   "--db",
+   "{dir}/v1.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.stats\",\"data\":{\"tables\":{\"sources\":6,\"contents\":9,\"content_segments\":11,\"knowledge_cards\":0,\"card_citations\":0,\"card_links\":0,\"dedup_decisions\":0,\"vocabulary\":0,\"persons\":3,\"person_aliases\":5,\"person_appearances\":5,\"person_skills\":0,\"explore_queue\":0,\"knowledge_gaps\":0,\"agent_runs\":1,\"lessons\":0,\"feedback\":0,\"browser_sessions\":0},\"contents_by_status\":{\"metadata_only\":4,\"needs_review\":2,\"new\":3},\"contents_by_platform\":{\"arxiv\":1,\"book\":1,\"medium\":1,\"reddit\":1,\"x\":1,\"youtube\":4},\"sources_by_platform\":{\"medium\":1,\"reddit\":1,\"x\":2,\"youtube\":2},\"links_by_platform\":{},\"cards_by_status\":{},\"cards_by_category\":{},\"top_persons\":[{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\",\"cards\":0,\"appearances\":1},{\"id\":\"kristjan-qullamaggie\",\"canonical_name\":\"Kristjan Kullamägi\",\"cards\":0,\"appearances\":2},{\"id\":\"lewis-kelly\",\"canonical_name\":\"Lewis Kelly\",\"cards\":0,\"appearances\":2}],\"open_gaps\":0,\"queue_by_status\":{},\"sessions\":{\"domains\":0,\"by_login_state\":{}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "stats",
+   "--db",
+   "{dir}/broken.db"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.stats\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"database <dir>/broken.db does not exist\",\"hint\":\"Create it with `fsh kb init`.\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "stats",
+   "--db",
+   "{dir}/broken.json"
+  ],
+  "code": 1,
+  "out": "{\"ok\":false,\"command\":\"kb.stats\",\"error\":{\"code\":\"INTERNAL\",\"message\":\"DatabaseError: file is not a database\",\"hint\":\"see traceback on stderr\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "<traceback>\nsqlite3.DatabaseError: file is not a database\n"
+ }
+]

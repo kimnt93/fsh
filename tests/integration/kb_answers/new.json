@@ -1,0 +1,120 @@
+[
+ {
+  "argv": [
+   "init",
+   "--db",
+   "{dir}/new/k.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.init\",\"data\":{\"db\":\"<dir>/new/k.db\",\"applied\":[\"001_initial_schema\",\"002_add_skill_classification\",\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"backups\":[],\"summaries\":{\"003_v2_schema\":{\"run_id\":1,\"renamed\":[\"contents\",\"users\",\"hypotheses\",\"skills\"],\"needs_review\":{},\"persons\":0,\"sources\":0,\"contents\":{\"total\":0,\"by_status\":{}},\"person_appearances\":0,\"person_aliases\":0,\"legacy_kept\":[\"legacy_hypotheses\",\"legacy_skills\"]}},\"vocabulary_seeded\":344},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "INFO fsh.migrations: applying migration 001_initial_schema.sql\nINFO fsh.migrations: applying migration 002_add_skill_classification.sql\nINFO fsh.migrations: applying migration 003_v2_schema.py\nINFO fsh.migrations: applying migration 004_embeddings_seen_avatars.sql\nINFO fsh.migrations: applying migration 005_source_media.sql\nINFO fsh.migrations: applying migration 006_people_profession.sql\nINFO fsh.migrations: applying migration 007_person_links.sql\n"
+ },
+ {
+  "argv": [
+   "stats",
+   "--db",
+   "{dir}/new/k.db"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.stats\",\"data\":{\"tables\":{\"sources\":0,\"contents\":0,\"content_segments\":0,\"knowledge_cards\":0,\"card_citations\":0,\"card_links\":0,\"dedup_decisions\":0,\"vocabulary\":344,\"persons\":0,\"person_aliases\":0,\"person_appearances\":0,\"person_skills\":0,\"explore_queue\":0,\"knowledge_gaps\":0,\"agent_runs\":2,\"lessons\":0,\"feedback\":0,\"browser_sessions\":0},\"contents_by_status\":{},\"contents_by_platform\":{},\"sources_by_platform\":{},\"links_by_platform\":{},\"cards_by_status\":{},\"cards_by_category\":{},\"top_persons\":[],\"open_gaps\":0,\"queue_by_status\":{},\"sessions\":{\"domains\":0,\"by_login_state\":{}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "init"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.init\",\"data\":{\"db\":\"<dir>/named.db\",\"applied\":[\"001_initial_schema\",\"002_add_skill_classification\",\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"backups\":[],\"summaries\":{\"003_v2_schema\":{\"run_id\":1,\"renamed\":[\"contents\",\"users\",\"hypotheses\",\"skills\"],\"needs_review\":{},\"persons\":0,\"sources\":0,\"contents\":{\"total\":0,\"by_status\":{}},\"person_appearances\":0,\"person_aliases\":0,\"legacy_kept\":[\"legacy_hypotheses\",\"legacy_skills\"]}},\"vocabulary_seeded\":344},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "INFO fsh.migrations: applying migration 001_initial_schema.sql\nINFO fsh.migrations: applying migration 002_add_skill_classification.sql\nINFO fsh.migrations: applying migration 003_v2_schema.py\nINFO fsh.migrations: applying migration 004_embeddings_seen_avatars.sql\nINFO fsh.migrations: applying migration 005_source_media.sql\nINFO fsh.migrations: applying migration 006_people_profession.sql\nINFO fsh.migrations: applying migration 007_person_links.sql\n"
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "breakout",
+   "--limit",
+   "2"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.vocab.lookup\",\"data\":{\"matches\":[{\"term\":\"breakout\",\"label\":\"breakout\",\"facet\":\"pattern\",\"aliases\":[\"break out\",\"breaking out\",\"phá vỡ\",\"phá đỉnh\"],\"broader\":\"chart_pattern\",\"match\":\"exact_term\"},{\"term\":\"momentum_breakout\",\"label\":\"momentum breakout\",\"facet\":\"setup\",\"aliases\":[\"momo breakout\"],\"broader\":\"trading_setup\",\"match\":\"fts\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "stats"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.stats\",\"data\":{\"tables\":{\"sources\":0,\"contents\":0,\"content_segments\":0,\"knowledge_cards\":0,\"card_citations\":0,\"card_links\":0,\"dedup_decisions\":0,\"vocabulary\":344,\"persons\":0,\"person_aliases\":0,\"person_appearances\":0,\"person_skills\":0,\"explore_queue\":0,\"knowledge_gaps\":0,\"agent_runs\":2,\"lessons\":0,\"feedback\":0,\"browser_sessions\":0},\"contents_by_status\":{},\"contents_by_platform\":{},\"sources_by_platform\":{},\"links_by_platform\":{},\"cards_by_status\":{},\"cards_by_category\":{},\"top_persons\":[],\"open_gaps\":0,\"queue_by_status\":{},\"sessions\":{\"domains\":0,\"by_login_state\":{}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.list\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"database <dir>/empty/knowledge.db does not exist\",\"hint\":\"Create it with `fsh kb init`.\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--db",
+   "{dir}/missing.db"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.list\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"database <dir>/missing.db does not exist\",\"hint\":\"Create it with `fsh kb init`.\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "init"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.init\",\"data\":{\"db\":\"<dir>/empty/knowledge.db\",\"applied\":[\"001_initial_schema\",\"002_add_skill_classification\",\"003_v2_schema\",\"004_embeddings_seen_avatars\",\"005_source_media\",\"006_people_profession\",\"007_person_links\"],\"backups\":[],\"summaries\":{\"003_v2_schema\":{\"run_id\":1,\"renamed\":[\"contents\",\"users\",\"hypotheses\",\"skills\"],\"needs_review\":{},\"persons\":0,\"sources\":0,\"contents\":{\"total\":0,\"by_status\":{}},\"person_appearances\":0,\"person_aliases\":0,\"legacy_kept\":[\"legacy_hypotheses\",\"legacy_skills\"]}},\"vocabulary_seeded\":344},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "INFO fsh.migrations: applying migration 001_initial_schema.sql\nINFO fsh.migrations: applying migration 002_add_skill_classification.sql\nINFO fsh.migrations: applying migration 003_v2_schema.py\nINFO fsh.migrations: applying migration 004_embeddings_seen_avatars.sql\nINFO fsh.migrations: applying migration 005_source_media.sql\nINFO fsh.migrations: applying migration 006_people_profession.sql\nINFO fsh.migrations: applying migration 007_person_links.sql\n"
+ },
+ {
+  "argv": [
+   "doctor"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.doctor\",\"data\":{\"ok\":true,\"sqlite_version\":\"<sqlite>\",\"schema\":\"v2\",\"integrity\":\"ok\",\"fts_integrity\":{\"segments_fts\":\"ok\",\"person_skills_fts\":\"ok\",\"persons_fts\":\"ok\",\"vocabulary_fts\":\"ok\",\"knowledge_cards_fts\":\"ok\"},\"orphans\":{\"foreign_key_violations\":0,\"active_cards_without_citations\":0,\"processing_contents\":0},\"migrations\":[{\"version\":1,\"name\":\"initial_schema\",\"filename\":\"001_initial_schema.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":2,\"name\":\"add_skill_classification\",\"filename\":\"002_add_skill_classification.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":3,\"name\":\"v2_schema\",\"filename\":\"003_v2_schema.py\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":4,\"name\":\"embeddings_seen_avatars\",\"filename\":\"004_embeddings_seen_avatars.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":5,\"name\":\"source_media\",\"filename\":\"005_source_media.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":6,\"name\":\"people_profession\",\"filename\":\"006_people_profession.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"},{\"version\":7,\"name\":\"person_links\",\"filename\":\"007_person_links.sql\",\"status\":\"applied\",\"applied_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT COUNT(*) AS n FROM persons"
+  ],
+  "code": 1,
+  "out": "{\"ok\":false,\"command\":\"kb.query\",\"error\":{\"code\":\"INTERNAL\",\"message\":\"OperationalError: unable to open database file\",\"hint\":\"see traceback on stderr\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "<traceback>\nsqlite3.OperationalError: unable to open database file\n"
+ },
+ {
+  "argv": [
+   "query",
+   "--db",
+   "{dir}/named.db",
+   "--sql",
+   "SELECT COUNT(*) AS n FROM persons"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.query\",\"data\":{\"columns\":[\"n\"],\"rows\":[{\"n\":1}],\"count\":1,\"truncated\":false},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "schema",
+   "--db",
+   "{dir}/named.db",
+   "--table",
+   "persons"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.schema\",\"data\":{\"tables\":{\"persons\":{\"columns\":[{\"name\":\"id\",\"type\":\"TEXT\",\"pk\":true,\"notnull\":false},{\"name\":\"canonical_name\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"moniker\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"bio\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_url\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"trading_style\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"primary_markets\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"verified_records\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"visibility\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"status\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"merged_into\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"created_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"updated_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true},{\"name\":\"avatar_path\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_sha256\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_mime\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"avatar_fetched_at\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"profession\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"affiliation\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"domains\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"homepage\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"relevance\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":false},{\"name\":\"external_ids\",\"type\":\"TEXT\",\"pk\":false,\"notnull\":true}],\"rows\":1}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

@@ -1,0 +1,204 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "s.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "s.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--file",
+   "s.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.source.upsert\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "s.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.source.upsert\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"source needs an id like '<platform>:<kind>:<native>'\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/id\",\"problem\":\"missing or malformed\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--run",
+   "5",
+   "--file",
+   "nosuch.json"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.source.upsert\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"file nosuch.json not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "upsert",
+   "--run",
+   "5"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --file\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "get",
+   "reddit:subreddit:example"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.get\",\"data\":{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"contents\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "get",
+   "nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.source.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"source nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"social\"},{\"id\":\"rss:feed:0123456789ab\",\"platform\":\"rss\",\"kind\":\"feed\",\"url\":null,\"title\":\"Feed\",\"person_id\":\"example-swing-trader\",\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"article\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "list",
+   "--platform",
+   "reddit",
+   "--no-person"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"social\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "list",
+   "--person",
+   "example-swing-trader",
+   "--kind",
+   "feed"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"platform\":\"rss\",\"kind\":\"feed\",\"url\":null,\"title\":\"Feed\",\"person_id\":\"example-swing-trader\",\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"article\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "list",
+   "--search",
+   "example",
+   "--medium",
+   "social",
+   "--status",
+   "active",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"social\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "cursor",
+   "reddit:subreddit:example",
+   "--set",
+   "t3_x",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.source.cursor\",\"data\":{\"id\":\"reddit:subreddit:example\",\"crawl_cursor\":\"t3_x\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "cursor",
+   "nosuch",
+   "--set",
+   "t3_x",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.source.cursor\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"source nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "source",
+   "cursor",
+   "reddit:subreddit:example",
+   "--set",
+   "t3_x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.source.cursor\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

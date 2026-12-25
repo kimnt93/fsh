@@ -1,0 +1,463 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"pending\",\"attempts\":0,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--run",
+   "5",
+   "--target",
+   "https://example.org/a",
+   "--target-kind",
+   "url",
+   "--platform",
+   "web",
+   "--origin",
+   "user",
+   "--origin-ref",
+   "r",
+   "--reason",
+   "why",
+   "--priority",
+   "0.7"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.add\",\"data\":{\"id\":2,\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--run",
+   "5",
+   "--target",
+   "https://example.org/a",
+   "--target-kind",
+   "url",
+   "--platform",
+   "web",
+   "--origin",
+   "user"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.add\",\"data\":{\"id\":2,\"status\":\"existing\",\"queue_status\":\"pending\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "q.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.add\",\"data\":{\"items\":[{\"id\":3,\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--run",
+   "5",
+   "--file",
+   "q.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.add\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"queue item failed validation\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/target_kind\",\"problem\":\"must be one of url, handle, source, content, query, person, book, paper\"},{\"path\":\"/origin\",\"problem\":\"must be one of user, mention, gap, history, citation, person_crosslink, search_result, source_refresh, retry\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--run",
+   "5"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.add\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"queue item failed validation\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/target_kind\",\"problem\":\"must be one of url, handle, source, content, query, person, book, paper\"},{\"path\":\"/origin\",\"problem\":\"must be one of user, mention, gap, history, citation, person_crosslink, search_result, source_refresh, retry\"},{\"path\":\"/target\",\"problem\":\"required\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "add",
+   "--target",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.add\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "next",
+   "--limit",
+   "2",
+   "--platform",
+   "web"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "next"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\"},{\"id\":3,\"target\":\"size after losses\",\"target_kind\":\"query\",\"platform\":\"\",\"action\":\"search\",\"origin\":\"gap\",\"origin_ref\":null,\"reason\":null,\"priority\":0.5,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "update",
+   "2",
+   "--status",
+   "done",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.update\",\"data\":{\"id\":2,\"status\":\"done\",\"not_before\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "update",
+   "3",
+   "--status",
+   "deferred",
+   "--retry-after",
+   "60",
+   "--error",
+   "later",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.update\",\"data\":{\"id\":3,\"status\":\"pending\",\"not_before\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "update",
+   "99",
+   "--status",
+   "done",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.update\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"queue item 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "update",
+   "2",
+   "--status",
+   "nosuch",
+   "--run",
+   "5"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --status: invalid choice: 'nosuch' (choose from 'pending', 'in_progress', 'done', 'failed', 'deferred', 'skipped')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "list",
+   "--status",
+   "done",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"done\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "remove",
+   "2",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.queue.remove\",\"data\":{\"id\":2,\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "remove",
+   "2",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.remove\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"queue item 2 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "queue",
+   "remove",
+   "1"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.queue.remove\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "add",
+   "--run",
+   "5",
+   "--verdict",
+   "weak_answer",
+   "--query",
+   "How do traders size after losses?"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.gap.add\",\"data\":{\"id\":2,\"status\":\"created\",\"asked_count\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "add",
+   "--run",
+   "5",
+   "--verdict",
+   "no_answer",
+   "--query-card",
+   "q.json",
+   "--query",
+   "how do traders size after losses"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.gap.add\",\"data\":{\"id\":2,\"status\":\"existing\",\"asked_count\":2},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "add",
+   "--verdict",
+   "no_answer",
+   "--query",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.gap.add\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "add",
+   "--run",
+   "5",
+   "--verdict",
+   "nosuch",
+   "--query",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --verdict: invalid choice: 'nosuch' (choose from 'no_answer', 'weak_answer', 'conflicting')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.gap.list\",\"data\":{\"gaps\":[{\"id\":2,\"query\":\"How do traders size after losses?\",\"verdict\":\"no_answer\",\"status\":\"open\",\"asked_count\":2,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"query_card\":null,\"filled_by_cards\":[]},{\"id\":1,\"query\":\"Do traders hold winners overnight?\",\"verdict\":\"no_answer\",\"status\":\"open\",\"asked_count\":1,\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"query_card\":null,\"filled_by_cards\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "list",
+   "--status",
+   "any",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.gap.list\",\"data\":{\"gaps\":[{\"id\":2,\"query\":\"How do traders size after losses?\",\"verdict\":\"no_answer\",\"status\":\"open\",\"asked_count\":2,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"query_card\":null,\"filled_by_cards\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "update",
+   "1",
+   "--status",
+   "filled",
+   "--run",
+   "5"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.gap.update\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"a filled gap needs --filled-by card ids\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "update",
+   "1",
+   "--status",
+   "filled",
+   "--filled-by",
+   "1",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.gap.update\",\"data\":{\"id\":1,\"status\":\"filled\",\"filled_by_cards\":[1]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "update",
+   "99",
+   "--status",
+   "exploring",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.gap.update\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"gap 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "update",
+   "1",
+   "--status",
+   "open"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.gap.update\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "update",
+   "1",
+   "--status",
+   "filled",
+   "--filled-by",
+   "a",
+   "--run",
+   "5"
+  ],
+  "code": 1,
+  "out": "{\"ok\":false,\"command\":\"kb.gap.update\",\"error\":{\"code\":\"INTERNAL\",\"message\":\"ValueError: invalid literal for int() with base 10: 'a'\",\"hint\":\"see traceback on stderr\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": "<traceback>\nValueError: invalid literal for int() with base 10: 'a'\n"
+ },
+ {
+  "argv": [
+   "history",
+   "pending"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.history.pending\",\"data\":{\"entries\":[{\"url\":\"https://example.org/a\",\"title\":\"A\",\"visit_count\":3,\"last_visit_at\":null},{\"url\":\"https://example.org/b\",\"title\":\"B\",\"visit_count\":1,\"last_visit_at\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "history",
+   "pending",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.history.pending\",\"data\":{\"entries\":[{\"url\":\"https://example.org/a\",\"title\":\"A\",\"visit_count\":3,\"last_visit_at\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "history",
+   "mark",
+   "https://example.org/a",
+   "--triage",
+   "queued",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.history.mark\",\"data\":{\"marked\":1,\"triage\":\"queued\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "history",
+   "mark",
+   "https://example.org/a",
+   "--triage",
+   "queued"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.history.mark\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "history",
+   "mark",
+   "--triage",
+   "nosuch",
+   "--run",
+   "5",
+   "a"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --triage: invalid choice: 'nosuch' (choose from 'queued', 'not_relevant', 'pending')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

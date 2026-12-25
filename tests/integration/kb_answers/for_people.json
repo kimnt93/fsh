@@ -1,0 +1,263 @@
+[
+ {
+  "argv": [
+   "stats",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.stats  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n               \n open_gaps   1 \n               \n         tables         \n                        \n sources              0 \n contents             1 \n content_segments     2 \n knowledge_cards      1 \n card_citations       1 \n card_links           0 \n dedup_decisions      1 \n vocabulary           5 \n persons              1 \n person_aliases       1 \n person_appearances   1 \n person_skills        0 \n explore_queue        1 \n knowledge_gaps       1 \n agent_runs           4 \n lessons              0 \n feedback             0 \n browser_sessions     0 \n                        \ncontents_\nby_status\n         \n new   1 \n         \ncontents_by_p\n   latform   \n             \n youtube   1 \n             \ncards_by_sta\n    tus     \n            \n active   1 \n            \n  cards_by_category   \n                      \n trade_management   1 \n                      \n                            top_persons                            \n                                                                   \n id                     canonical_name         cards   appearances \n ───────────────────────────────────────────────────────────────── \n example-swing-trader   Example Swing Trader   1       1           \n                                                                   \nqueue_by_stat\n     us      \n             \n pending   1 \n             \n      sessions      \n                    \n domains          0 \n by_login_state     \n                    \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1",
+   "--citations",
+   "--links",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.card.get  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n╭───────────────────────────────────────────────────────────── card #1 · partial profit then moving-average trailing exit after breakout ──────────────────────────────────────────────────────────────╮\n│ IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10                                                       │\n│                                                                                                                                                                                                      │\n│                                                                                                                                                                                                      │\n│  kind             rule                                                                                                                                                                               │\n│  category         trade_management                                                                                                                                                                   │\n│  action           EXIT_PARTIAL                                                                                                                                                                       │\n│  horizon          swing_weeks                                                                                                                                                                        │\n│  evidence_level   claimed                                                                                                                                                                            │\n│  status           active                                                                                                                                                                             │\n│  terms            breakout, partial_profit, trailing_stop, ma_10 …                                                                                                                                   │\n│  aliases          10-day, sell a third                                                                                                                                                               │\n│  conditions       position entered on breakout, 3-5 trading days since entry                                                                                                                         │\n│  numbers          partial_fraction=1/4-1/3, partial_after_days=3-5                                                                                                                                   │\n│                                                                                                                                                                                                      │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n                                                           citations                                                           \n                                                                                                                               \n who                    role    quote                                                                    from                  \n ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n Example Swing Trader   owner   once it's up like 3, 4 days after the breakout I sell a third, a         Selling into strength \n                                quarter maybe                                                                                  \n                                                                                                                               \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "99",
+   "--ui"
+  ],
+  "code": 5,
+  "out": "╭────────────────────────────────────────────────────────────────────────────────────── kb.card.get · NOT_FOUND ───────────────────────────────────────────────────────────────────────────────────────╮\n│ card 99 not found                                                                                                                                                                                    │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.card.list  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                                                cards                                                                                 \n                                                                                                                                                                      \n id   subject                                    kind   category           status   evidence_level   claim                                                            \n ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    partial profit then moving-average         rule   trade_management   active   claimed          IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL  \n      trailing exi…                                                                                  1/4-1/3 of position THEN …                                       \n                                                                                                                                                                      \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--text",
+   "breakout",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.card.search  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\nmode hybrid · terms breakout\n                                                                                                                        \n id   score   kind   action         subject                                                        who                  \n ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    0.098   rule   EXIT_PARTIAL   partial profit then moving-average trailing exit after brea…   Example Swing Trader \n                                                                                                                        \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "breakout",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.search  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n“breakout”  mode hybrid  cards 1  contents 1  persons 1  skills 0  · 3 hits\n                                                                                                                                                                                                        \n #     type             match         title                                                             snippet                                                                                id       \n ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1     cards/rule       █████ 1.00    partial profit then moving-average trailing exit after breakout   IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position…   1        \n 2     persons          ████░ 0.88    Example Swing Trader                                                                                                                                     example… \n 3     contents/yout…   ████░ 0.80    Selling into strength                                             so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a q…   youtube… \n                                                                                                                                                                                                        \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "get",
+   "example-swing-trader",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.person.get  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n╭──────────────────────────────────────────────────────────────────────────────────────── Example Swing Trader ────────────────────────────────────────────────────────────────────────────────────────╮\n│                                                                                                                                                                                                      │\n│  id           example-swing-trader                                                                                                                                                                   │\n│  visibility   public                                                                                                                                                                                 │\n│  status       active                                                                                                                                                                                 │\n│                                                                                                                                                                                                      │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n      stats      \n                 \n cards         1 \n appearances   1 \n sources       0 \n                 \n             aliases             \n                                 \n platform   alias                \n ─────────────────────────────── \n            Example Swing Trader \n                                 \n                                            appearances                                             \n                                                                                                    \n id   title                   platform   content_id            source_id   role    match_confidence \n ────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    Selling into strength   youtube    youtube:abc123def45   —           owner   0.95             \n                                                                                                    \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.person.list  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                               persons                                               \n                                                                                                     \n id                     canonical_name         status   cards   moniker   visibility   trading_style \n ─────────────────────────────────────────────────────────────────────────────────────────────────── \n example-swing-trader   Example Swing Trader   active   1       —         public       —             \n                                                                                                     \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "content",
+   "view",
+   "youtube:abc123def45",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.content.view  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\nCONTENT youtube:abc123def45 | video | \"Selling into strength\" | \nPEOPLE  example-swing-trader (owner)\nSEGMENTS 0-1 of 0-1\n[#0 | 00:00-00:20 | speaker ?] so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\n[#1 | 00:20-00:40 | speaker ?] and then the rest I just trail with the 10-day, and if it closes below the 10 I'm out. On slower names I use the 20.\n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "content",
+   "get",
+   "youtube:abc123def45",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.content.get  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                                       \n id                        youtube:abc123def45                         \n source_id                 —                                           \n platform                  youtube                                     \n content_type              video                                       \n url                       https://www.youtube.com/watch?v=abc123def45 \n title                     Selling into strength                       \n description               —                                           \n author_handle             —                                           \n author_platform_user_id   —                                           \n person_id                 —                                           \n published_at              —                                           \n language                  —                                           \n duration_sec              —                                           \n parent_content_id         —                                           \n raw_path                  —                                           \n fetch_method              yt-dlp                                      \n fetched_at                2026-12-25T11:27:17Z                        \n duplicate_of              —                                           \n process_status            new                                         \n processed_upto_seq        -1                                          \n cards_count               0                                           \n processed_with            —                                           \n processed_at              —                                           \n process_error             —                                           \n summary                   —                                           \n created_at                2026-12-25T11:27:17Z                        \n updated_at                2026-12-25T11:27:17Z                        \n segment_count             2                                           \n max_seq                   1                                           \n                                                                       \n                             people                             \n                                                                \n person_id              role    match_confidence   match_status \n ────────────────────────────────────────────────────────────── \n example-swing-trader   owner   0.95               confirmed    \n                                                                \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.vocab.list  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                                       terms                                                                       \n                                                                                                                                                   \n status   term             label                                      facet       broader   definition                                 merged_into \n ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n active   partial_profit   partial profit                             concept     —         —                                          —           \n active   ma_10            10-period moving average (type unspecif…   indicator   —         10-period moving average when EMA/SMA i…   —           \n active   breakout         breakout                                   pattern     —         Price moving above resistance or a rang…   —           \n active   trailing_stop    trailing stop                              risk        —         Stop that follows price to lock in gain…   —           \n active   tf_daily         daily chart                                timeframe   —         —                                          —           \n                                                                                                                                                   \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "vocab",
+   "lookup",
+   "breakout",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.vocab.lookup  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                       matches                        \n                                                      \n term       label      facet     broader   match      \n ──────────────────────────────────────────────────── \n breakout   breakout   pattern   —         exact_term \n                                                      \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "gap",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.gap.list  ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                    gaps                                                    \n                                                                                                            \n id   status   updated_at             query                                verdict     asked_count   run_id \n ────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    open     2026-12-25T11:27:18Z   Do traders hold winners overnight?   no_answer   1             3      \n                                                                                                            \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "stats",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.seen.stats  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n               \n items       0 \n sightings   0 \n               \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "skill",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.skill.list  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n(empty)\n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "--ui"
+  ],
+  "code": 2,
+  "out": "╭───────────────────────────────────────────────────────────────────────────────────────────── kb · USAGE ─────────────────────────────────────────────────────────────────────────────────────────────╮\n│ the following arguments are required: cmd                                                                                                                                                            │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--format",
+   "text",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.card.list  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                                                cards                                                                                 \n                                                                                                                                                                      \n id   subject                                    kind   category           status   evidence_level   claim                                                            \n ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    partial profit then moving-average         rule   trade_management   active   claimed          IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL  \n      trailing exi…                                                                                  1/4-1/3 of position THEN …                                       \n                                                                                                                                                                      \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "query",
+   "--sql",
+   "SELECT 1 AS n",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.query  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n               \n count       1 \n truncated   · \n               \ncolumns: n\nrow\n s \n   \n n \n ─ \n 1 \n   \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "content",
+   "add",
+   "--run",
+   "3",
+   "--file",
+   "r.json",
+   "--ui"
+  ],
+  "code": 5,
+  "out": "╭───────────────────────────────────────────────────────────────────────────────────── kb.content.add · NOT_FOUND ─────────────────────────────────────────────────────────────────────────────────────╮\n│ file r.json not found                                                                                                                                                                                │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "classes",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.person.classes  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                        \n note   static list; a person that fits none is `other` \n                                                        \n                                                    classes                                                     \n                                                                                                                \n id                  group                 label               hint                                       count \n ────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n trader              Traders & investors   Trader              trades own or prop capital, publishes h…   0     \n investor            Traders & investors   Investor            long-term or value investor, fund-lette…   0     \n portfolio_manager   Managers & analysts   Portfolio manager   runs a fund or book                        0     \n analyst             Managers & analysts   Analyst             sell-side, buy-side or independent rese…   0     \n strategist          Managers & analysts   Strategist          macro, asset-allocation or market strat…   0     \n executive           Business leaders      Executive           CEO, CFO, CIO of a financial firm or ex…   0     \n founder             Business leaders      Founder             founded a firm, fund, platform or school   0     \n economist           Policy & economics    Economist           professional economist outside a univer…   0     \n central_banker      Policy & economics    Central banker      central bank governor or board member      0     \n regulator           Policy & economics    Regulator           securities, banking or competition regu…   0     \n academic            Academia              Academic            professor or lecturer in finance or eco…   0     \n researcher          Academia              Researcher          quant or institute researcher publishin…   0     \n author              Media & education     Author              books about markets or economics           0     \n journalist          Media & education     Journalist          columnist or reporter on markets           0     \n educator            Media & education     Educator            courses, community or channel mainly fo…   0     \n other               Other                 Other               in scope by what they publish, none of …   1     \n                                                                                                                \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--ui",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": " kb.card.validate  ─────────────────────────────────────────────────────────────────────────────────────────────────────\nerrors \n       \n index \n ───── \n 0     \n       \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1"
+  ],
+  "code": 0,
+  "out": " kb.card.get  ──────────────────────────────────────────────────────────────────────────────────────\n╭─────────── card #1 · partial profit then moving-average trailing exit after breakout ────────────╮\n│ IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT    │\n│ remainder UNTIL first tf_daily close below ma_10                                                 │\n│                                                                                                  │\n│                                                                                                  │\n│  kind             rule                                                                           │\n│  category         trade_management                                                               │\n│  action           EXIT_PARTIAL                                                                   │\n│  horizon          swing_weeks                                                                    │\n│  evidence_level   claimed                                                                        │\n│  status           active                                                                         │\n│  terms            breakout, partial_profit, trailing_stop, ma_10 …                               │\n│  aliases          10-day, sell a third                                                           │\n│  conditions       position entered on breakout, 3-5 trading days since entry                     │\n│  numbers          partial_fraction=1/4-1/3, partial_after_days=3-5                               │\n│                                                                                                  │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────╯\n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--ui"
+  ],
+  "code": 0,
+  "out": " kb.card.list  ─────────────────────────────────────────────────────────────────────────────────────────────────────────\n                                                         cards                                                          \n                                                                                                                        \n id   subject                        kind   category           status   evidence_level   claim                          \n ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── \n 1    partial profit then            rule   trade_management   active   claimed          IF breakout position AND 3-5   \n      moving-average trailing exi…                                                       days since entry THEN          \n                                                                                         EXIT_PARTIAL 1/4-1/3 of        \n                                                                                         position THEN …                \n                                                                                                                        \n<ms>\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "content",
+   "add",
+   "--run",
+   "3",
+   "--ui",
+   "--file",
+   "r.json"
+  ],
+  "code": 6,
+  "out": "╭───────────────────────────────────────── kb.content.add · VALIDATION_ERROR ──────────────────────────────────────────╮\n│ content record failed validation (4 problem(s))                                                                      │\n│   /  'id' is a required property                                                                                     │\n│   /  'platform' is a required property                                                                               │\n│   /  'content_type' is a required property                                                                           │\n│   /  'segments' is a required property                                                                               │\n╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯\n",
+  "err": ""
+ }
+]

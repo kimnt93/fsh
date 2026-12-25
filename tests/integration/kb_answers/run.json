@@ -1,0 +1,378 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "start"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --skill\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.list\",\"data\":{\"runs\":[{\"id\":5,\"skill\":\"demo\",\"goal\":\"g\",\"harness\":\"manual\",\"model\":\"none\",\"parent_run_id\":null,\"started_at\":\"<now>\",\"finished_at\":null,\"outcome\":null,\"stats\":{},\"errors\":[]},{\"id\":4,\"skill\":\"finsocnet-cli\",\"goal\":\"explore add https://www.reddit.com/r/swingtrading\",\"harness\":\"manual\",\"model\":\"user\",\"parent_run_id\":null,\"started_at\":\"2026-12-25T11:27:19Z\",\"finished_at\":\"2026-12-25T11:27:19Z\",\"outcome\":\"success\",\"stats\":{\"queued\":1},\"errors\":[]},{\"id\":3,\"skill\":\"demo\",\"goal\":\"old data\",\"harness\":\"manual\",\"model\":\"none\",\"parent_run_id\":null,\"started_at\":\"2026-12-25T11:27:16Z\",\"finished_at\":\"2026-12-25T11:27:19Z\",\"outcome\":\"success\",\"stats\":{},\"errors\":[]},{\"id\":2,\"skill\":\"init\",\"goal\":\"load vocabulary seed\",\"harness\":\"manual\",\"model\":null,\"parent_run_id\":null,\"started_at\":\"2026-12-25T11:27:16Z\",\"finished_at\":\"2026-12-25T11:27:16Z\",\"outcome\":\"success\",\"stats\":{\"terms\":5},\"errors\":[]},{\"id\":1,\"skill\":\"migration\",\"goal\":\"003_v2_schema\",\"harness\":\"manual\",\"model\":null,\"parent_run_id\":null,\"started_at\":\"2026-12-25T11:27:16Z\",\"finished_at\":null,\"outcome\":\"success\",\"stats\":{},\"errors\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "list",
+   "--skill",
+   "demo",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.list\",\"data\":{\"runs\":[{\"id\":5,\"skill\":\"demo\",\"goal\":\"g\",\"harness\":\"manual\",\"model\":\"none\",\"parent_run_id\":null,\"started_at\":\"<now>\",\"finished_at\":null,\"outcome\":null,\"stats\":{},\"errors\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "list",
+   "--since",
+   "7d",
+   "--skill",
+   "demo",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.list\",\"data\":{\"runs\":[{\"id\":5,\"skill\":\"demo\",\"goal\":\"g\",\"harness\":\"manual\",\"model\":\"none\",\"parent_run_id\":null,\"started_at\":\"<now>\",\"finished_at\":null,\"outcome\":null,\"stats\":{},\"errors\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "list",
+   "--since",
+   "2027-01-01"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.list\",\"data\":{\"runs\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--outcome",
+   "success"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.run.end\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--run",
+   "5",
+   "--outcome",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --outcome: invalid choice: 'nosuch' (choose from 'success', 'partial', 'failed', 'aborted')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--run",
+   "5",
+   "--outcome",
+   "success",
+   "--stats",
+   "{bad"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.run.end\",\"error\":{\"code\":\"USAGE\",\"message\":\"--stats must be valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--run",
+   "99",
+   "--outcome",
+   "success"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.run.end\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"run 99 does not exist\",\"hint\":\"Start a run with `fsh kb run start`.\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--run",
+   "5",
+   "--outcome",
+   "partial",
+   "--stats",
+   "{\"cards\": 1}",
+   "--errors",
+   "[\"one\"]"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.end\",\"data\":{\"run_id\":5,\"outcome\":\"partial\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "run",
+   "end",
+   "--outcome",
+   "success"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.end\",\"data\":{\"run_id\":5,\"outcome\":\"success\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "add",
+   "--skill",
+   "demo",
+   "--kind",
+   "other",
+   "--observation",
+   "text"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.lesson.add\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "add",
+   "--run",
+   "5",
+   "--skill",
+   "demo",
+   "--kind",
+   "other",
+   "--evidence",
+   "e",
+   "--proposal",
+   "p",
+   "--observation",
+   "it was slow"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.lesson.add\",\"data\":{\"lesson_id\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "add",
+   "--run",
+   "5",
+   "--skill",
+   "demo",
+   "--kind",
+   "nosuch",
+   "--observation",
+   "text"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --kind: invalid choice: 'nosuch' (choose from 'data_fix', 'vocabulary', 'few_shot', 'instruction', 'script_bug', 'platform_change', 'other')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.lesson.list\",\"data\":{\"lessons\":[{\"id\":1,\"run_id\":5,\"skill\":\"demo\",\"kind\":\"other\",\"observation\":\"it was slow\",\"evidence\":\"e\",\"proposal\":\"p\",\"status\":\"open\",\"ref\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "list",
+   "--status",
+   "applied",
+   "--skill",
+   "demo",
+   "--limit",
+   "3"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.lesson.list\",\"data\":{\"lessons\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "update",
+   "1",
+   "--run",
+   "5",
+   "--status",
+   "applied",
+   "--ref",
+   "abc"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.lesson.update\",\"data\":{\"id\":1,\"run_id\":5,\"skill\":\"demo\",\"kind\":\"other\",\"observation\":\"it was slow\",\"evidence\":\"e\",\"proposal\":\"p\",\"status\":\"applied\",\"ref\":\"abc\",\"created_at\":\"<now>\",\"updated_at\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "update",
+   "9",
+   "--run",
+   "5",
+   "--status",
+   "applied"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.lesson.update\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"lesson 9 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "lesson",
+   "update",
+   "1",
+   "--status",
+   "applied"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.lesson.update\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "add",
+   "--target-type",
+   "card",
+   "--target-id",
+   "1",
+   "--rating",
+   "1",
+   "--comment",
+   "good"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.feedback.add\",\"data\":{\"feedback_id\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "add",
+   "--target-type",
+   "card",
+   "--target-id",
+   "1",
+   "--rating",
+   "5"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --rating: invalid choice: '5' (choose from '-1', '0', '1')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "add",
+   "--target-type",
+   "card",
+   "--target-id",
+   "1",
+   "--rating",
+   "-1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.feedback.add\",\"data\":{\"feedback_id\":2},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.feedback.list\",\"data\":{\"feedback\":[{\"id\":2,\"target_type\":\"card\",\"target_id\":\"1\",\"rating\":-1,\"comment\":null,\"status\":\"open\",\"created_at\":\"<now>\"},{\"id\":1,\"target_type\":\"card\",\"target_id\":\"1\",\"rating\":1,\"comment\":\"good\",\"status\":\"open\",\"created_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "list",
+   "--status",
+   "handled",
+   "--limit",
+   "2"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.feedback.list\",\"data\":{\"feedback\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "handle",
+   "1",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.feedback.handle\",\"data\":{\"feedback_id\":1,\"status\":\"handled\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "handle",
+   "9",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.feedback.handle\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"feedback 9 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "feedback",
+   "handle",
+   "1"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.feedback.handle\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

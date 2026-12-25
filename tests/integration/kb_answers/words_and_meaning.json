@@ -1,0 +1,517 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"breakout\",\"mode\":\"hybrid\",\"types\":[\"cards\",\"contents\",\"persons\",\"skills\"],\"filters\":{},\"total\":3,\"facets\":{\"cards\":1,\"contents\":1,\"persons\":1,\"skills\":0},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.098361,\"ranks\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_claim\":1,\"q_alias\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"persons\",\"id\":\"example-swing-trader\",\"title\":\"Example Swing Trader\",\"snippet\":\"\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"cards\":1,\"markets\":null,\"avatar_path\":null},\"relevance\":0.88},{\"type\":\"contents\",\"id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"snippet\":\"so what I do is, once it's up like 3, 4 days after the «breakout» I sell a third, a quarter maybe,\",\"score\":0.016393,\"ranks\":{\"lex\":1},\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"meta\":{\"platform\":\"youtube\",\"content_type\":\"video\",\"author\":null,\"published_at\":null,\"segment\":0,\"status\":\"new\"},\"relevance\":0.8}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--mode",
+   "lexical",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"breakout\",\"mode\":\"lexical\",\"types\":[\"cards\",\"contents\",\"persons\",\"skills\"],\"filters\":{},\"total\":2,\"facets\":{\"cards\":1,\"contents\":1,\"persons\":0,\"skills\":0},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.065574,\"ranks\":{\"q_terms\":1,\"q_subject\":1,\"q_claim\":1,\"q_alias\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"contents\",\"id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"snippet\":\"so what I do is, once it's up like 3, 4 days after the «breakout» I sell a third, a quarter maybe,\",\"score\":0.016393,\"ranks\":{\"lex\":1},\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"meta\":{\"platform\":\"youtube\",\"content_type\":\"video\",\"author\":null,\"published_at\":null,\"segment\":0,\"status\":\"new\"},\"relevance\":0.8}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--mode",
+   "semantic",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"breakout\",\"mode\":\"semantic\",\"types\":[\"cards\",\"contents\",\"persons\",\"skills\"],\"filters\":{},\"total\":2,\"facets\":{\"cards\":1,\"contents\":0,\"persons\":1,\"skills\":0},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"persons\",\"id\":\"example-swing-trader\",\"title\":\"Example Swing Trader\",\"snippet\":\"\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"cards\":1,\"markets\":null,\"avatar_path\":null},\"relevance\":0.88}]},\"warnings\":[\"no segment embeddings for model hashing-512: run `fsh kb embed sync --kinds segment`; that type is searched lexically\",\"no skill embeddings for model hashing-512: run `fsh kb embed sync --kinds skill`; that type is searched lexically\"],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--mode",
+   "hybrid",
+   "--types",
+   "cards,contents",
+   "--limit",
+   "2",
+   "sell a third"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"sell a third\",\"mode\":\"hybrid\",\"types\":[\"cards\",\"contents\"],\"filters\":{},\"total\":2,\"facets\":{\"cards\":1,\"contents\":1},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.04918,\"ranks\":{\"vec\":1,\"q_alias\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"contents\",\"id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"snippet\":\"so what I do is, once it's up like 3, 4 days after the breakout I «sell» a «third», a quarter maybe,\",\"score\":0.016393,\"ranks\":{\"lex\":1},\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"meta\":{\"platform\":\"youtube\",\"content_type\":\"video\",\"author\":null,\"published_at\":null,\"segment\":0,\"status\":\"new\"},\"relevance\":0.8}]},\"warnings\":[\"no segment embeddings for model hashing-512: run `fsh kb embed sync --kinds segment`; that type is searched lexically\"],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--types",
+   "nosuch",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.search\",\"error\":{\"code\":\"USAGE\",\"message\":\"unknown type(s) nosuch\",\"hint\":\"one of cards, contents, persons, skills\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--mode",
+   "nosuch",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --mode: invalid choice: 'nosuch' (choose from 'auto', 'lexical', 'semantic', 'hybrid')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   ""
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.search\",\"error\":{\"code\":\"USAGE\",\"message\":\"give a query\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: query\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "breakout",
+   "--kind",
+   "rule",
+   "--category",
+   "trade_management",
+   "--domain",
+   "trading_strategy",
+   "--horizon",
+   "swing_weeks",
+   "--evidence-min",
+   "claimed",
+   "--person",
+   "example-swing-trader",
+   "--instrument",
+   "equities",
+   "--min-persons",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"breakout\",\"mode\":\"hybrid\",\"types\":[\"cards\",\"contents\",\"persons\",\"skills\"],\"filters\":{\"kind\":[\"rule\"],\"category\":[\"trade_management\"],\"domain\":\"trading_strategy\",\"horizon\":\"swing_weeks\",\"evidence_level_min\":\"claimed\",\"person_id\":[\"example-swing-trader\"],\"instruments\":[\"equities\"],\"min_persons\":1},\"total\":2,\"facets\":{\"cards\":1,\"contents\":0,\"persons\":1,\"skills\":0},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.098361,\"ranks\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_claim\":1,\"q_alias\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"persons\",\"id\":\"example-swing-trader\",\"title\":\"Example Swing Trader\",\"snippet\":\"\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"cards\":1,\"markets\":null,\"avatar_path\":null},\"relevance\":0.88}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "trail",
+   "--types",
+   "contents",
+   "--platform",
+   "youtube",
+   "--platform",
+   "reddit",
+   "--content-type",
+   "video",
+   "--since",
+   "2020-01-01",
+   "--language",
+   "en",
+   "--status",
+   "new"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"trail\",\"mode\":\"hybrid\",\"types\":[\"contents\"],\"filters\":{\"platform\":[\"youtube\",\"reddit\"],\"content_type\":[\"video\"],\"since\":\"2020-01-01\",\"language\":\"en\",\"status\":\"new\"},\"total\":0,\"facets\":{\"contents\":0},\"results\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "zzzz"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"zzzz\",\"mode\":\"hybrid\",\"types\":[\"cards\",\"contents\",\"persons\",\"skills\"],\"filters\":{},\"total\":2,\"facets\":{\"cards\":1,\"contents\":0,\"persons\":1,\"skills\":0},\"results\":[{\"type\":\"cards\",\"id\":\"1\",\"title\":\"partial profit then moving-average trailing exit after breakout\",\"snippet\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"kind\":\"rule\",\"category\":\"trade_management\",\"action\":\"EXIT_PARTIAL\",\"evidence_level\":\"claimed\",\"persons\":1,\"citations\":1,\"who\":[\"Example Swing Trader\"]},\"relevance\":1.0},{\"type\":\"persons\",\"id\":\"example-swing-trader\",\"title\":\"Example Swing Trader\",\"snippet\":\"\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"meta\":{\"cards\":1,\"markets\":null,\"avatar_path\":null},\"relevance\":0.88}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "status"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.status\",\"data\":{\"model\":\"hashing-512\",\"provider\":\"hashing\",\"kinds\":{\"card\":{\"embedded\":1,\"pending\":0},\"segment\":{\"embedded\":0,\"pending\":0},\"person\":{\"embedded\":1,\"pending\":0},\"skill\":{\"embedded\":0,\"pending\":0}},\"other_models\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "query",
+   "--text",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.query\",\"data\":{\"model\":\"hashing-512\",\"hits\":[{\"kind\":\"card\",\"ref\":\"1\",\"score\":0.07043606787919998}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "query",
+   "--kinds",
+   "card,person",
+   "--limit",
+   "1",
+   "--text",
+   "swing trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.query\",\"data\":{\"model\":\"hashing-512\",\"hits\":[{\"kind\":\"person\",\"ref\":\"example-swing-trader\",\"score\":0.2309401035308838}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "sync",
+   "--kinds",
+   "card,person,skill,segment"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.sync\",\"data\":{\"model\":\"hashing-512\",\"kinds\":{\"card\":{\"embedded\":0,\"remaining\":0},\"person\":{\"embedded\":0,\"remaining\":0},\"skill\":{\"embedded\":0,\"remaining\":0},\"segment\":{\"embedded\":0,\"remaining\":0}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "sync",
+   "--kinds",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.embed.sync\",\"error\":{\"code\":\"USAGE\",\"message\":\"unknown kind 'nosuch'\",\"hint\":\"one of card, segment, person, skill\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "sync",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.sync\",\"data\":{\"model\":\"hashing-512\",\"kinds\":{\"card\":{\"embedded\":0,\"remaining\":0},\"person\":{\"embedded\":0,\"remaining\":0},\"skill\":{\"embedded\":0,\"remaining\":0}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "query"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --text\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "detect-pending"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.detect-pending\",\"data\":{\"count\":1,\"items\":[{\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"platform\":\"youtube\",\"title\":\"Selling into strength\",\"sample\":[\"so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\",\"and then the rest I just trail with the 10-day, and if it closes below the 10 I'm out. On slower names I use the 20.\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "detect-pending",
+   "--by-source",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.detect-pending\",\"data\":{\"count\":1,\"items\":[{\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"platform\":\"youtube\",\"title\":\"Selling into strength\",\"sample\":[\"so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\",\"and then the rest I just trail with the 10-day, and if it closes below the 10 I'm out. On slower names I use the 20.\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "set-language",
+   "--run",
+   "5",
+   "--file",
+   "l.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.set-language\",\"data\":{\"updated\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "set-language",
+   "--run",
+   "5",
+   "--file",
+   "l.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.translate.set-language\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"2 problem(s)\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/0/language\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"give a BCP-47 tag such as en, vi, pt-BR, or mixed\"},{\"path\":\"/0/content_id\",\"code\":\"NOT_FOUND\",\"problem\":\"content nosuch does not exist\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "set-language",
+   "--file",
+   "l.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.translate.set-language\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "pending"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.pending\",\"data\":{\"count\":2,\"items\":[{\"content_id\":\"youtube:abc123def45\",\"seq\":0,\"language\":\"vi\",\"title\":\"Selling into strength\",\"text\":\"so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\"},{\"content_id\":\"youtube:abc123def45\",\"seq\":1,\"language\":\"vi\",\"title\":\"Selling into strength\",\"text\":\"and then the rest I just trail with the 10-day, and if it closes below the 10 I'm out. On slower names I use the 20.\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "pending",
+   "--content",
+   "youtube:abc123def45",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.pending\",\"data\":{\"count\":1,\"items\":[{\"content_id\":\"youtube:abc123def45\",\"seq\":0,\"language\":\"vi\",\"title\":\"Selling into strength\",\"text\":\"so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "put",
+   "--run",
+   "5",
+   "--file",
+   "t.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.put\",\"data\":{\"stored\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "put",
+   "--run",
+   "5",
+   "--file",
+   "t.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.translate.put\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"1 problem(s) in the translations\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/0\",\"code\":\"NOT_FOUND\",\"problem\":\"segment youtube:abc123def45#9 does not exist\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "put",
+   "--file",
+   "t.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.translate.put\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "get",
+   "youtube:abc123def45"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.get\",\"data\":{\"translations\":[{\"content_id\":\"youtube:abc123def45\",\"seq\":0,\"source_lang\":\"vi\",\"text_en\":\"I sell a third after some days.\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "translate",
+   "get",
+   "youtube:abc123def45",
+   "--seq",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.translate.get\",\"data\":{\"translations\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "embed",
+   "sync",
+   "--kinds",
+   "segment"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.embed.sync\",\"data\":{\"model\":\"hashing-512\",\"kinds\":{\"segment\":{\"embedded\":1,\"remaining\":0}}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "search",
+   "--types",
+   "contents",
+   "--mode",
+   "semantic",
+   "sell a third"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.search\",\"data\":{\"query\":\"sell a third\",\"mode\":\"semantic\",\"types\":[\"contents\"],\"filters\":{},\"total\":1,\"facets\":{\"contents\":1},\"results\":[{\"type\":\"contents\",\"id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"snippet\":\"so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,\",\"score\":0.032787,\"ranks\":{\"vec\":1},\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"meta\":{\"platform\":\"youtube\",\"content_type\":\"video\",\"author\":null,\"published_at\":null,\"segment\":0,\"status\":\"new\"},\"relevance\":0.8}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "check",
+   "youtube:abc123def45",
+   "reddit:zzz999"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.check\",\"data\":{\"items\":[{\"key\":\"youtube:abc123def45\",\"in_contents\":true,\"status\":null},{\"key\":\"reddit:zzz999\",\"in_contents\":false,\"status\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "check"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: keys\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "mark",
+   "--run",
+   "5",
+   "--key",
+   "reddit:zzz999",
+   "--status",
+   "skipped",
+   "--platform",
+   "reddit",
+   "--note",
+   "off topic",
+   "--url",
+   "https://example.org/z",
+   "--title",
+   "Z"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.mark\",\"data\":{\"key\":\"reddit:zzz999\",\"platform\":\"reddit\",\"kind\":null,\"url\":\"https://example.org/z\",\"title\":\"Z\",\"source_id\":null,\"status\":\"skipped\",\"note\":\"off topic\",\"times_seen\":1,\"first_seen\":\"<now>\",\"last_seen\":\"<now>\",\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "mark",
+   "--key",
+   "a",
+   "--status",
+   "skipped"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.seen.mark\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "mark",
+   "--run",
+   "5",
+   "--key",
+   "a",
+   "--status",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --status: invalid choice: 'nosuch' (choose from 'seen', 'queued', 'fetched', 'skipped', 'failed')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.list\",\"data\":{\"items\":[{\"key\":\"reddit:zzz999\",\"platform\":\"reddit\",\"kind\":null,\"url\":\"https://example.org/z\",\"title\":\"Z\",\"source_id\":null,\"status\":\"skipped\",\"note\":\"off topic\",\"times_seen\":1,\"first_seen\":\"<now>\",\"last_seen\":\"<now>\",\"run_id\":5}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "list",
+   "--platform",
+   "reddit",
+   "--status",
+   "skipped",
+   "--source",
+   "s",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.list\",\"data\":{\"items\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "stats"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.stats\",\"data\":{\"items\":1,\"sightings\":1,\"by_platform_status\":[{\"platform\":\"reddit\",\"status\":\"skipped\",\"n\":1}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "seen",
+   "check",
+   "reddit:zzz999"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.seen.check\",\"data\":{\"items\":[{\"key\":\"reddit:zzz999\",\"in_contents\":false,\"status\":\"skipped\",\"times_seen\":1,\"first_seen\":\"<now>\",\"last_seen\":\"<now>\",\"note\":\"off topic\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

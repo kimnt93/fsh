@@ -1,0 +1,731 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.validate\",\"data\":{\"valid\":[0],\"errors\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.validate\",\"data\":{\"valid\":[0],\"errors\":[{\"index\":1,\"details\":[{\"path\":\"/claim\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'sell it' is too short\"},{\"path\":\"/kind\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'nosuch' is not one of ['rule', 'setup', 'observation', 'mechanism', 'definition', 'metric', 'practice']\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--file",
+   "-"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.validate\",\"data\":{\"valid\":[0],\"errors\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--legacy",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.validate\",\"data\":{\"valid\":[],\"errors\":[{\"index\":0,\"details\":[{\"path\":\"/citation/segment_seq\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"content has segments; a citation needs segment_seq (legacy null is only for text-less contents)\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "validate",
+   "--file",
+   "nosuch.json"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.validate\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"file nosuch.json not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "candidates",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.candidates\",\"data\":{\"results\":[{\"index\":0,\"candidates\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.081967,\"score_debug\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_claim\":1}}],\"siblings\":[]},{\"index\":1,\"candidates\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.081967,\"score_debug\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_claim\":1}}],\"siblings\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "candidates",
+   "--index",
+   "1",
+   "--limit",
+   "1",
+   "--run",
+   "5",
+   "--file",
+   "k.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.candidates\",\"data\":{\"results\":[{\"index\":1,\"candidates\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.081967,\"score_debug\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_claim\":1}}],\"siblings\":[]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--run",
+   "5",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.commit\",\"data\":{\"results\":[{\"index\":0,\"status\":\"committed\",\"decision\":\"new\",\"result_card\":2,\"target_card\":null},{\"index\":1,\"status\":\"committed\",\"decision\":\"new\",\"result_card\":3,\"target_card\":null}],\"committed\":2,\"errors\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--file",
+   "d.json"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.card.commit\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--run",
+   "5",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.commit\",\"data\":{\"results\":[{\"index\":0,\"status\":\"already_committed\",\"decision\":\"new\",\"result_card\":2,\"target_card\":null}],\"committed\":0,\"errors\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--run",
+   "5",
+   "--legacy",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.commit\",\"data\":{\"results\":[{\"index\":0,\"status\":\"error\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"decision failed schema validation\",\"details\":[{\"path\":\"/new_card/claim\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'sell it' is too short\"}]}},{\"index\":1,\"status\":\"error\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"decision failed schema validation\",\"details\":[{\"path\":\"/\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'new_card' is a required property\"},{\"path\":\"/\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'candidate_ids' is a required property\"},{\"path\":\"/\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'rationale' is a required property\"},{\"path\":\"/decision\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'nosuch' is not one of ['same', 'refines', 'related', 'contradicts', 'new']\"}]}}],\"committed\":0,\"errors\":2},\"warnings\":[\"decision 0 failed: VALIDATION_ERROR decision failed schema validation\",\"decision 1 failed: VALIDATION_ERROR decision failed schema validation\"],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--run",
+   "5",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.commit\",\"data\":{\"results\":[{\"index\":0,\"status\":\"committed\",\"decision\":\"refines\",\"result_card\":1,\"target_card\":1}],\"committed\":1,\"errors\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.get\",\"data\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1",
+   "--citations",
+   "--links",
+   "--history"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.get\",\"data\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"links\":[],\"history\":[{\"id\":1,\"reason\":\"dedup refines\",\"at\":\"<now>\",\"run_id\":5}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "2",
+   "--citations"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.get\",\"data\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "99"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "x"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument id: invalid int value: 'x'\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.list\",\"data\":{\"cards\":[{\"id\":1,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},{\"id\":2,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},{\"id\":3,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"terms\":[\"breakout\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--person",
+   "example-swing-trader",
+   "--category",
+   "trade_management",
+   "--status",
+   "any",
+   "--limit",
+   "2",
+   "--newest"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.list\",\"data\":{\"cards\":[{\"id\":2,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},{\"id\":1,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--kind",
+   "rule",
+   "--domain",
+   "trading_strategy",
+   "--evidence",
+   "claimed",
+   "--horizon",
+   "swing_weeks",
+   "--action",
+   "EXIT"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.list\",\"data\":{\"cards\":[{\"id\":2,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},{\"id\":3,\"kind\":\"rule\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"terms\":[\"breakout\"],\"evidence_level\":\"claimed\",\"status\":\"active\",\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--since",
+   "2027-01-01"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.list\",\"data\":{\"cards\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "list",
+   "--status",
+   "nosuch"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --status: invalid choice: 'nosuch' (choose from 'active', 'merged', 'retired', 'any')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--text",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.096799,\"score_debug\":{\"vec\":1,\"q_terms\":3,\"q_subject\":3,\"q_claim\":3,\"q_alias\":1}},{\"card\":{\"id\":3,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position is at a loss at the close\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\"],\"aliases\":[\"no overnight losers\"],\"entities\":[],\"numbers\":{},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":3,\"card_id\":3,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":null,\"author_handle\":\"u/x\",\"speaker_role\":\"guest\",\"attribution_confidence\":0.5,\"quote\":\"if it closes below the 10 I'm out\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":null,\"person_avatar\":null,\"person_profession\":null,\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"score\":0.048916,\"score_debug\":{\"q_terms\":1,\"q_subject\":1,\"q_claim\":2}},{\"card\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.048652,\"score_debug\":{\"q_terms\":2,\"q_subject\":2,\"q_claim\":1}}],\"terms_used\":[\"breakout\"],\"mode\":\"hybrid\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--mode",
+   "lexical",
+   "--limit",
+   "2",
+   "--text",
+   "trail the rest"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.032787,\"score_debug\":{\"q_terms\":1,\"q_subject\":1}},{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.032258,\"score_debug\":{\"q_terms\":2,\"q_subject\":2}}],\"terms_used\":[\"trailing_stop\"],\"mode\":\"lexical\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--mode",
+   "semantic",
+   "--text",
+   "partial profit"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.032787,\"score_debug\":{\"vec\":1}}],\"terms_used\":[\"partial_profit\"],\"mode\":\"semantic\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--mode",
+   "hybrid",
+   "--text",
+   "breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.096799,\"score_debug\":{\"vec\":1,\"q_terms\":3,\"q_subject\":3,\"q_claim\":3,\"q_alias\":1}},{\"card\":{\"id\":3,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position is at a loss at the close\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\"],\"aliases\":[\"no overnight losers\"],\"entities\":[],\"numbers\":{},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":3,\"card_id\":3,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":null,\"author_handle\":\"u/x\",\"speaker_role\":\"guest\",\"attribution_confidence\":0.5,\"quote\":\"if it closes below the 10 I'm out\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":null,\"person_avatar\":null,\"person_profession\":null,\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"score\":0.048916,\"score_debug\":{\"q_terms\":1,\"q_subject\":1,\"q_claim\":2}},{\"card\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.048652,\"score_debug\":{\"q_terms\":2,\"q_subject\":2,\"q_claim\":1}}],\"terms_used\":[\"breakout\"],\"mode\":\"hybrid\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--query-card",
+   "q.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.081967,\"score_debug\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_alias\":1}},{\"card\":{\"id\":3,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position is at a loss at the close\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\"],\"aliases\":[\"no overnight losers\"],\"entities\":[],\"numbers\":{},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":3,\"card_id\":3,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":null,\"author_handle\":\"u/x\",\"speaker_role\":\"guest\",\"attribution_confidence\":0.5,\"quote\":\"if it closes below the 10 I'm out\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":null,\"person_avatar\":null,\"person_profession\":null,\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"score\":0.032258,\"score_debug\":{\"q_terms\":2,\"q_subject\":2}},{\"card\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.031746,\"score_debug\":{\"q_terms\":3,\"q_subject\":3}}],\"terms_used\":[\"breakout\",\"partial_profit\"],\"mode\":\"hybrid\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--query-card",
+   "-"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.search\",\"data\":{\"results\":[{\"card\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"2026-12-25T11:27:18Z\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":1,\"card_id\":1,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":0,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":3,\"added_at\":\"2026-12-25T11:27:18Z\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":0,\"end_sec\":20}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.081967,\"score_debug\":{\"vec\":1,\"q_terms\":1,\"q_subject\":1,\"q_alias\":1}},{\"card\":{\"id\":3,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"never hold a losing breakout position overnight\",\"claim\":\"IF breakout position AND loss at close THEN EXIT all\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position is at a loss at the close\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\"],\"aliases\":[\"no overnight losers\"],\"entities\":[],\"numbers\":{},\"people\":[],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":3,\"card_id\":3,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":null,\"author_handle\":\"u/x\",\"speaker_role\":\"guest\",\"attribution_confidence\":0.5,\"quote\":\"if it closes below the 10 I'm out\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":null,\"person_avatar\":null,\"person_profession\":null,\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":0,\"contents\":1,\"contradictions\":0},\"score\":0.032258,\"score_debug\":{\"q_terms\":2,\"q_subject\":2}},{\"card\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\"],\"entities\":[],\"numbers\":{},\"people\":[{\"id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"avatar\":null,\"profession\":\"other\"}],\"source\":{\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\",\"author_handle\":null}},\"citations\":[{\"id\":2,\"card_id\":2,\"content_id\":\"youtube:abc123def45\",\"segment_seq\":1,\"person_id\":\"example-swing-trader\",\"author_handle\":null,\"speaker_role\":\"owner\",\"attribution_confidence\":0.95,\"quote\":\"the rest I just trail with the 10-day\",\"quote_verified\":1,\"stance\":\"supports\",\"run_id\":5,\"added_at\":\"<now>\",\"person_name\":\"Example Swing Trader\",\"person_avatar\":null,\"person_profession\":\"other\",\"content_title\":\"Selling into strength\",\"content_url\":\"https://www.youtube.com/watch?v=abc123def45\",\"content_platform\":\"youtube\",\"locator\":{\"start_sec\":20,\"end_sec\":40}}],\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0},\"score\":0.031746,\"score_debug\":{\"q_terms\":3,\"q_subject\":3}}],\"terms_used\":[\"breakout\",\"partial_profit\"],\"mode\":\"hybrid\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search",
+   "--query-card",
+   "q.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.card.search\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"query card failed validation\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'intent' is a required property\"},{\"path\":\"/\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"'terms' is a required property\"},{\"path\":\"/subject\",\"code\":\"VALIDATION_ERROR\",\"problem\":\"1 is not of type 'string'\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "search"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.card.search\",\"error\":{\"code\":\"USAGE\",\"message\":\"give --query-card or --text\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "update",
+   "2",
+   "--run",
+   "5",
+   "--reason",
+   "better",
+   "--file",
+   "u.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.update\",\"data\":{\"id\":2,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"trail the rest of a breakout position with the ten day average\",\"claim\":\"IF breakout position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":\"checked\",\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"trail with the 10-day\",\"let the rest run\"],\"entities\":[],\"numbers\":{},\"stats\":{\"citations\":1,\"persons\":1,\"contents\":1,\"contradictions\":0}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "update",
+   "2",
+   "--run",
+   "5",
+   "--reason",
+   "better",
+   "--file",
+   "u.json"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.card.update\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"fields not allowed in update: status\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "update",
+   "99",
+   "--run",
+   "5",
+   "--reason",
+   "x",
+   "--file",
+   "u.json"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.update\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "link",
+   "--from",
+   "1",
+   "--to",
+   "2",
+   "--relation",
+   "contradicts",
+   "--reason",
+   "why",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.link\",\"data\":{\"from_card\":1,\"to_card\":2,\"relation\":\"contradicts\",\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "link",
+   "--from",
+   "1",
+   "--to",
+   "1",
+   "--reason",
+   "why",
+   "--run",
+   "5"
+  ],
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.card.link\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"cannot link a card to itself\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "link",
+   "--from",
+   "1",
+   "--to",
+   "2",
+   "--reason",
+   "why"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.card.link\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "unlink",
+   "--from",
+   "1",
+   "--to",
+   "2",
+   "--relation",
+   "contradicts",
+   "--reason",
+   "why",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.unlink\",\"data\":{\"from_card\":1,\"to_card\":2,\"relation\":\"contradicts\",\"status\":\"removed\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "unlink",
+   "--from",
+   "1",
+   "--to",
+   "2",
+   "--relation",
+   "contradicts",
+   "--reason",
+   "why",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.unlink\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no contradicts link 1 -> 2\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "merge",
+   "--from",
+   "2",
+   "--into",
+   "1",
+   "--reason",
+   "same",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.merge\",\"data\":{\"merged\":2,\"into\":1,\"citations_moved\":1,\"citations_skipped\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "merge",
+   "--from",
+   "2",
+   "--into",
+   "1",
+   "--reason",
+   "same",
+   "--run",
+   "5"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.card.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"card 2 is merged\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "retire",
+   "3",
+   "--reason",
+   "old",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.retire\",\"data\":{\"card_id\":3,\"status\":\"retired\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "retire",
+   "99",
+   "--reason",
+   "old",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.retire\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "get",
+   "1",
+   "--history"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.get\",\"data\":{\"id\":1,\"card_version\":1,\"kind\":\"rule\",\"domain\":\"trading_strategy\",\"category\":\"trade_management\",\"subject\":\"partial profit then moving-average trailing exit after breakout\",\"claim\":\"IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position THEN EXIT remainder UNTIL first tf_daily close below ma_10\",\"action\":\"EXIT_PARTIAL\",\"horizon\":\"swing_weeks\",\"evidence_level\":\"claimed\",\"invalidation\":null,\"notes\":null,\"status\":\"active\",\"merged_into\":null,\"transformer_version\":\"kt-1.0\",\"produced_by\":\"manual/none\",\"run_id\":3,\"created_at\":\"2026-12-25T11:27:18Z\",\"updated_at\":\"<now>\",\"conditions\":[\"position entered on breakout\",\"3-5 trading days since entry\"],\"instruments\":[\"equities\"],\"regime\":[],\"terms\":[\"breakout\",\"partial_profit\",\"trailing_stop\",\"ma_10\",\"tf_daily\"],\"aliases\":[\"10-day\",\"sell a third\",\"trail with the 10-day\",\"let the rest run\"],\"entities\":[],\"numbers\":{\"partial_fraction\":\"1/4-1/3\",\"partial_after_days\":\"3-5\"},\"stats\":{\"citations\":2,\"persons\":1,\"contents\":1,\"contradictions\":0},\"history\":[{\"id\":1,\"reason\":\"dedup refines\",\"at\":\"<now>\",\"run_id\":5},{\"id\":3,\"reason\":\"link contradicts -> 2: why\",\"at\":\"<now>\",\"run_id\":5},{\"id\":4,\"reason\":\"unlink contradicts -> 2: why\",\"at\":\"<now>\",\"run_id\":5},{\"id\":6,\"reason\":\"merge from 2: same\",\"at\":\"<now>\",\"run_id\":5}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "undo",
+   "--history-id",
+   "1",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.undo\",\"data\":{\"card_id\":1,\"restored_from\":1,\"citations_moved_back\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "undo",
+   "--history-id",
+   "99",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.card.undo\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"history entry 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "citation",
+   "attribute",
+   "1",
+   "--person",
+   "example-swing-trader",
+   "--role",
+   "guest",
+   "--confidence",
+   "0.8",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.citation.attribute\",\"data\":{\"citation_id\":1,\"person_id\":\"example-swing-trader\",\"role\":\"guest\",\"confidence\":0.8},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "citation",
+   "attribute",
+   "99",
+   "--person",
+   "example-swing-trader",
+   "--role",
+   "guest",
+   "--confidence",
+   "0.8",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.citation.attribute\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"citation 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "citation",
+   "attribute",
+   "1"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: --person, --role, --confidence\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "decision",
+   "list"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.decision.list\",\"data\":{\"decisions\":[{\"id\":4,\"decision\":\"refines\",\"target_card\":1,\"result_card\":1,\"rationale\":\"invented for this test\",\"produced_by\":\"manual/none\",\"run_id\":5,\"reviewed\":null,\"review_note\":null,\"created_at\":\"<now>\"},{\"id\":3,\"decision\":\"new\",\"target_card\":null,\"result_card\":3,\"rationale\":\"invented for this test\",\"produced_by\":\"manual/none\",\"run_id\":5,\"reviewed\":null,\"review_note\":null,\"created_at\":\"<now>\"},{\"id\":2,\"decision\":\"new\",\"target_card\":null,\"result_card\":2,\"rationale\":\"invented for this test\",\"produced_by\":\"manual/none\",\"run_id\":5,\"reviewed\":null,\"review_note\":null,\"created_at\":\"<now>\"},{\"id\":1,\"decision\":\"new\",\"target_card\":null,\"result_card\":1,\"rationale\":\"no candidates\",\"produced_by\":\"manual/none\",\"run_id\":3,\"reviewed\":null,\"review_note\":null,\"created_at\":\"2026-12-25T11:27:18Z\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "decision",
+   "list",
+   "--reviewed",
+   "none",
+   "--since",
+   "2025-01-01",
+   "--limit",
+   "1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.decision.list\",\"data\":{\"decisions\":[{\"id\":4,\"decision\":\"refines\",\"target_card\":1,\"result_card\":1,\"rationale\":\"invented for this test\",\"produced_by\":\"manual/none\",\"run_id\":5,\"reviewed\":null,\"review_note\":null,\"created_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "decision",
+   "review",
+   "1",
+   "--verdict",
+   "agreed",
+   "--note",
+   "fine",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.decision.review\",\"data\":{\"decision_id\":1,\"reviewed\":\"agreed\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "decision",
+   "review",
+   "99",
+   "--verdict",
+   "agreed",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.decision.review\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"decision 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "decision",
+   "review",
+   "1",
+   "--verdict",
+   "agreed"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.decision.review\",\"error\":{\"code\":\"RUN_REQUIRED\",\"message\":\"this command writes to the database and needs a run id\",\"hint\":\"Start one with `fsh kb run start --skill <skill> --goal <goal>` and pass `--run <id>` (or set FSH_RUN_ID).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]
