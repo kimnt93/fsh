@@ -97,7 +97,7 @@ SCENARIOS: dict[str, list[Case]] = {
         c("query --sql", "SELECT COUNT(*) AS n FROM sqlite_master WHERE 1 = 0", env={"FSH_DB": "{dir}/v1.db"}), c("migrate --db {dir}/v1.db"), c("stats --db {dir}/v1.db"),
         c("stats --db {dir}/broken.db", broken="no database"), c("stats --db {dir}/broken.json")],
     "run": [
-        START, c("run start"), c("run list"), c("run list --skill demo --limit 1"), c("run list --since 7d --skill demo --limit 1"), c("run list --since 2027-01-01"),
+        START, c("run start"), c("run list"), c("run list --skill demo --limit 1"), c("run list --since 7d --skill demo --limit 1"), c("run list --since 2999-01-01"),
         c("run end --outcome success"), c("run end --run 5 --outcome nosuch"), c("run end --run 5 --outcome success --stats {bad"), c("run end --run 99 --outcome success"),
         c("run end --run 5 --outcome partial", "--stats", '{"cards": 1}', "--errors", '["one"]'), c("run end --outcome success", env={"FSH_RUN_ID": "5"}),
         c("lesson add --skill demo --kind other --observation text"), c("lesson add --run 5 --skill demo --kind other --evidence e --proposal p --observation", "it was slow"),
@@ -141,7 +141,7 @@ SCENARIOS: dict[str, list[Case]] = {
                                                              citation={**SECOND["citation"], "segment_seq": 0, "quote": "I sell a third, a quarter maybe"}), decision="refines", target_card_id=1)]),
         c("card get 1"), c("card get 1 --citations --links --history"), c("card get 2 --citations"), c("card get 99"), c("card get x"),
         c("card list"), c("card list --person example-swing-trader --category trade_management --status any --limit 2 --newest"), c("card list --kind rule --domain trading_strategy --evidence claimed --horizon swing_weeks --action EXIT"),
-        c("card list --since 2027-01-01"), c("card list --status nosuch"),
+        c("card list --since 2999-01-01"), c("card list --status nosuch"),
         c("card search --text breakout"), c("card search --mode lexical --limit 2 --text", "trail the rest"), c("card search --mode semantic --text", "partial profit"), c("card search --mode hybrid --text breakout"),
         c("card search --query-card q.json", q=QUERY_CARD), c("card search --query-card -", stdin=QUERY_CARD), c("card search --query-card q.json", q={"subject": 1}), c("card search"),
         c("card update 2 --run 5 --reason better --file u.json", u={"notes_append": "checked", "aliases_add": ["let the rest run"]}), c("card update 2 --run 5 --reason better --file u.json", u={"status": "retired"}), c("card update 99 --run 5 --reason x --file u.json", u={}),
