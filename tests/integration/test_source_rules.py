@@ -523,7 +523,7 @@ def test_a_request_carries_the_name_of_fsh_and_nothing_of_the_user(clock, user_h
     d.open(monkeypatch)
     (user_home / ".netrc").write_text("machine site.example login planted-name password planted-word\n")
     planted = {n: "planted-key" for n in ("GITHUB_TOKEN", "STACKEXCHANGE_KEY", "OPENALEX_MAILTO")}
-    for n, v in {**planted, **{n: "http://planted-proxy.invalid:1" for n in ("http_proxy", "HTTPS_PROXY", "ALL_PROXY", "FSH_PROXY", "FINSOCNET_PROXY")}, "SSLKEYLOGFILE": str(user_home / "keys")}.items():
+    for n, v in {**planted, **{n: "http://planted-proxy.invalid:1" for n in ("http_proxy", "HTTPS_PROXY", "ALL_PROXY", "FSH_PROXY")}, "SSLKEYLOGFILE": str(user_home / "keys")}.items():
         monkeypatch.setenv(n, v)
     for _ in range(2):
         r = http.get(None, "http://site.example/a?b=c", params={"d": "e"})

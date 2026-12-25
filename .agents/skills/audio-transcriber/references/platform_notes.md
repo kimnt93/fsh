@@ -5,7 +5,7 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 ## Endpoints and methods
 
 - faster-whisper WhisperModel(WHISPER_MODEL, device=WHISPER_DEVICE, compute_type=WHISPER_COMPUTE_TYPE)
-- yt-dlp `-x --audio-format wav`
+- An address is loaded as an audio file by `fsh/core/http.py`: the type in the answer decides, the file name comes from fsh
 
 ## Verify in the Phase spike
 

@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> None:
     p = _Parser(prog="transcribe.py")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     t = sub.add_parser("transcribe")
-    t.add_argument("source", help="local audio/video file or any yt-dlp-supported URL")
+    t.add_argument("source", help="local audio/video file, or the address of an audio file such as a podcast enclosure")
     t.add_argument("--language", default="auto")
     t.add_argument("--content-id")
     t.add_argument("--diarize", action="store_true", help="reserved (whisperX/pyannote); not available in v2")

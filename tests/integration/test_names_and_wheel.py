@@ -6,6 +6,7 @@ import argparse
 import json
 import re
 import shutil
+import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -125,6 +126,28 @@ def test_installed_wheel_holds_every_migration_setting_command_and_skill(install
     for part in ("migrations", "config", "commands", ".agents/skills"):
         tracked = subprocess.run(["git", "ls-files", part], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
         assert tracked and [f for f in tracked if (bundle / f).read_bytes() != (ROOT / f).read_bytes()] == []
+
+
+@one_worker
+def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed, tmp_path):
+    """The tests reach their local server by replacing functions of the client. Nothing that is installed can do that: no setting, no file."""
+    with socket.create_server(("127.0.0.1", 0)) as door:
+        door.settimeout(0.5)
+        port = door.getsockname()[1]
+        settings = {n: f"http://127.0.0.1:{port}" for n in ("http_proxy", "HTTPS_PROXY", "ALL_PROXY", "FSH_PROXY")}
+        for folder in (tmp_path, tmp_path / ".local/share/fsh"):  # a list of one's own is not looked at
+            (folder / "config").mkdir(parents=True)
+            (folder / "migrations").mkdir()
+            (folder / "config/sources.yaml").write_text('page: {class: open, hosts: ["*"], per: host, robots: true, fast: {min_gap_ms: 1, per_day: 9}}')
+        for address in (f"http://127.0.0.1:{port}/", "http://127.0.0.1/", f"http://localhost:{port}/", "https://invented.localhost/", "https://x.com/"):
+            code, out = run([str(installed / "fsh"), "read", "page", "fetch", address], tmp_path, FINSOCNET_ROOT=str(tmp_path), FSH_TEST="1", **settings)
+            assert (code, json.loads(out)["error"]["code"]) == (2, "URL_REFUSED"), address
+        code, out = run([str(installed / "fsh"), "site", "on", "x"], tmp_path, FINSOCNET_ROOT=str(tmp_path))
+        assert code == 2 and "in a terminal" in out
+        code, out = run([str(installed / "fsh"), "site", "list"], tmp_path)
+        assert code == 0 and {s["state"] for s in json.loads(out)["data"]["sites"]} == {"off"} and len(json.loads(out)["data"]["sites"]) == 18
+        with pytest.raises(TimeoutError):
+            door.accept()
 
 
 @one_worker

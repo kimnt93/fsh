@@ -1,8 +1,8 @@
 ---
 name: audio-transcriber
-description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or an open media URL, such as a podcast enclosure or a Vimeo video. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
+description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or the address of an audio file, such as a podcast enclosure. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
 license: MIT
-compatibility: fsh repository with uv, faster-whisper, yt-dlp and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
+compatibility: fsh repository with uv, faster-whisper and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -29,14 +29,16 @@ The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning
 
 ```bash
 S=.agents/skills/audio-transcriber/scripts/transcribe.py
-uv run $S transcribe <url-or-path> [--language auto|en|vi|…] [--content-id ID]
+uv run $S transcribe <path-or-audio-url> [--language auto|en|vi|…] [--content-id ID]
 ```
 
 | Command | Returns |
 |---|---|
-| `transcribe <url-or-path>` | `{segments:[{start_sec,end_sec,text}], language, model, duration_sec, cache_path}` |
+| `transcribe <path-or-audio-url>` | `{segments:[{start_sec,end_sec,text}], language, model, duration_sec, cache_path}` |
 
 Not a platform adapter: it returns segments and does not write to the database itself. Output is the JSON envelope `{ok, command, data, warnings, meta}`.
+
+An address must lead to an audio file; at most 500 MB are loaded. A web page, also one with a video on it, is refused (`UNSUPPORTED`): leave it and tell the user. The request goes through the client of fsh with its limits (`docs/exploring.md`), so it can wait for its turn, and sites with a warning are refused (`URL_REFUSED`).
 
 ## Procedure
 
@@ -54,7 +56,8 @@ Not a platform adapter: it returns segments and does not write to the database i
 
 | Exit · code | Do |
 |---|---|
-| 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R` |
+| 2 `USAGE` / `RUN_REQUIRED` | fix the call; writes need `--run R` |
+| 2 `UNSUPPORTED` / `URL_REFUSED` | the address is no audio file, or fsh does not read it: leave it, and tell the user |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
 | 1 `INTERNAL` | `kb lesson add --skill audio-transcriber --kind script_bug …` with the error, then report |
