@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   BookOpen,
   Filter,
@@ -11,38 +11,31 @@ import {
 } from "lucide-react";
 import { FilterChips } from "@/components/FilterChips";
 import { useTaxonomy } from "@/lib/taxonomy";
+import { useList } from "@/lib/useList";
 import { Badge } from "@/components/Badge";
 import type { VocabTerm } from "@/lib/types";
 
 export default function VocabPage() {
-  const [terms, setTerms] = useState<VocabTerm[]>([]);
   const [facet, setFacet] = useState("all");
   const tax = useTaxonomy();
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [asked, setAsked] = useState({ search: "", round: 0 });
 
-  const fetchTerms = (f = facet, q = search) => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (f !== "all") params.set("facet", f);
-    if (q.trim()) params.set("query", q.trim());
+  const params = new URLSearchParams();
+  if (facet !== "all") params.set("facet", facet);
+  if (asked.search.trim()) params.set("query", asked.search.trim());
+  const { items: terms, loading } = useList<VocabTerm>(`/api/vocab?${params.toString()}`, "terms", asked.round);
 
-    fetch(`/api/vocab?${params.toString()}`)
-      .then((r) => r.json())
-      .then((r) => {
-        if (r.ok) setTerms(r.terms || []);
-      })
-      .finally(() => setLoading(false));
+  const ask = (text: string) => setAsked((old) => ({ search: text, round: old.round + 1 }));
+  // a filter also sends what stands in the search field
+  const choose = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setAsked((old) => ({ ...old, search }));
   };
-
-  useEffect(() => {
-    fetchTerms(facet, search);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facet]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchTerms(facet, search);
+    ask(search);
   };
 
   return (
@@ -82,7 +75,7 @@ export default function VocabPage() {
                 type="button"
                 onClick={() => {
                   setSearch("");
-                  fetchTerms(facet, "");
+                  ask("");
                 }}
                 className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-300"
               >
@@ -98,7 +91,7 @@ export default function VocabPage() {
           </button>
         </form>
 
-        <FilterChips label="Facet" items={tax?.["vocab.facet"]?.items} value={facet} onChange={setFacet} grouped total={tax?.["vocab.facet"]?.items.reduce((a, i) => a + i.count, 0)} />
+        <FilterChips label="Facet" items={tax?.["vocab.facet"]?.items} value={facet} onChange={choose(setFacet)} grouped total={tax?.["vocab.facet"]?.items.reduce((a, i) => a + i.count, 0)} />
       </div>
 
       {/* Terms Grid */}
