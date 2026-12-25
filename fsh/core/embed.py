@@ -374,21 +374,20 @@ class Vectors:
         return sorted(hits, key=lambda h: -h["score"])[:limit]
 
     def _current(self, conn: sqlite3.Connection, kind: str, dim: int) -> _Loaded:
-        """The vectors as `conn` sees them now. `data_version` moves when another connection has written, `total_changes` when this one
-        has, and the newest mark also when a backup was restored through this one. The first two count per connection, so they are kept
-        with it, and say only that nothing has to be looked up. What has changed, the numbers in the database say, which are the same for all."""
-        moved = (conn.execute("PRAGMA data_version").fetchone()[0], conn.total_changes, conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
+        """The vectors as `conn` sees them now. When neither `data_version` (another connection wrote) nor the newest mark (this one wrote,
+        rolled back, or had a backup restored into it) has moved, nothing has to be looked up. `data_version` counts per connection, so it
+        is kept with it; what has changed, the numbers in the database say, which are the same for all."""
+        moved = (conn.execute("PRAGMA data_version").fetchone()[0], conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
         checked = self._checked.__dict__.setdefault("kinds", {})
         with self._kinds_lock:
             have = self._kinds.get(kind)
             last_conn, last_moved, last_seen = checked.get(kind, (None, None, None))
-            if have is not None and have.dim == dim and last_seen is have and last_conn is conn and last_moved == moved and not conn.in_transaction:
+            if have is not None and have.dim == dim and last_seen is have and last_conn is conn and last_moved == moved:
                 return have
             with _one_view(conn):
                 now = self._read(conn, kind, dim, have)
             self._kinds[kind] = now
-        # inside a transaction the rows read may still be rolled back, which neither number would show
-        checked[kind] = (None, None, None) if conn.in_transaction else (conn, moved, now)
+        checked[kind] = (conn, moved, now)
         return now
 
     def _read(self, conn: sqlite3.Connection, kind: str, dim: int, have: _Loaded | None) -> _Loaded:
