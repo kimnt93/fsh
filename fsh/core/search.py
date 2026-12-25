@@ -52,20 +52,21 @@ def _rrf(lex: list[str], vec: list[str]) -> dict[str, tuple[float, dict[str, int
     return out
 
 
-def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors) -> bool:
+def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors | None) -> embed.Vectors | None:
+    """The vectors to search in; None when this type is searched by words. The mode comes first: a search by words loads nothing for vectors."""
     if mode == "lexical":
-        return False
-    have = embed.has_vectors(conn, kind, vectors)
-    if not have:
-        why = embed.why_words_only(conn, kind, vectors)
-        if why:
-            warnings.append(why)
-        elif mode in ("semantic", "hybrid"):
-            warnings.append(f"no {kind} embeddings for model {vectors.model}: run `fsh kb embed sync --kinds {kind}`; that type is searched lexically")
-    return have
+        return None
+    if cards_mod.have_vectors(conn, kind, vectors):
+        return vectors or embed.shared()
+    why = cards_mod.why_words_only(conn, kind, vectors)
+    if why:
+        warnings.append(why)
+    elif mode in ("semantic", "hybrid"):
+        warnings.append(f"no {kind} embeddings for model {embed.model_id(vectors)}: run `fsh kb embed sync --kinds {kind}`; that type is searched lexically")
+    return None
 
 
-def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     flt = {k: v for k, v in f.items() if k in FILTERS["cards"] and v not in (None, [], "")}
     for k in ("kind", "category", "domain", "horizon", "instruments", "person_id"):
         if k in flt and not isinstance(flt[k], list):
@@ -81,7 +82,7 @@ def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit
     return out
 
 
-def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     where, args = _content_filter(f)
     few = None if where is None else [r[0] for r in conn.execute(f"SELECT c.id FROM contents c WHERE {where} LIMIT ?", (*args, FEW_CONTENTS + 1))]
     if few == []:
@@ -97,12 +98,12 @@ def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], li
         for cid, seg_id, seq in found:
             lex_seq.setdefault(cid, (seg_id, seq))
     vec_seq: dict[str, int] = {}
-    if _use_vectors(conn, mode, "segment", warnings, vectors):
+    if use := _use_vectors(conn, mode, "segment", warnings, vectors):
         only = None if where is None else {r[0] for r in conn.execute(
             f"SELECT s.content_id || '#' || s.seq FROM content_segments s WHERE s.content_id IN (SELECT c.id FROM contents c WHERE {where})", args)}
         depth = max(200, limit)
         while True:
-            hits = vectors.search(conn, q, ("segment",), depth, only)
+            hits = use.search(conn, q, ("segment",), depth, only)
             for h in hits:
                 cid, _, seq = h["ref"].rpartition("#")
                 vec_seq.setdefault(cid, int(seq))
@@ -203,17 +204,17 @@ def _as_list(v: Any) -> list[Any]:
     return v if isinstance(v, list) else [v]
 
 
-def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
         lex = [r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ? AND +person_id NOT IN (SELECT id FROM persons WHERE status <> 'active') "
                                           "ORDER BY bm25(persons_fts), rowid LIMIT ?", (expr, max(OTHER_DEPTH, limit)))]
     vec = []
-    if _use_vectors(conn, mode, "person", warnings, vectors):
+    if use := _use_vectors(conn, mode, "person", warnings, vectors):
         merged = conn.execute("SELECT 1 FROM persons WHERE status <> 'active' LIMIT 1").fetchone()
         only = {r[0] for r in conn.execute("SELECT id FROM persons WHERE status = 'active'")} if merged else None
-        vec = [h["ref"] for h in vectors.search(conn, q, ("person",), max(OTHER_DEPTH, limit), only)]
+        vec = [h["ref"] for h in use.search(conn, q, ("person",), max(OTHER_DEPTH, limit), only)]
     out = []
     for pid, (score, ranks) in sorted(_rrf(lex, vec).items(), key=lambda kv: -kv[1][0]):
         p = conn.execute("SELECT p.id, p.canonical_name, p.bio, p.trading_style, p.primary_markets, p.avatar_path, COALESCE(s.cards, 0) AS cards FROM persons p "
@@ -227,7 +228,7 @@ def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], lim
     return out
 
 
-def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors) -> list[dict[str, Any]]:
+def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     where, args = [], []
     for key in ("person_id", "category"):
         if f.get(key):
@@ -241,8 +242,9 @@ def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limi
     if mode != "semantic" and expr:
         lex = [str(r[0]) for r in conn.execute(f"SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ?{'' if allowed is None else f' AND +rowid {AMONG}'} "
                                                "ORDER BY bm25(person_skills_fts), rowid LIMIT ?", (expr, *([] if allowed is None else [dumps(allowed)]), max(OTHER_DEPTH, limit)))]
-    vec = [h["ref"] for h in vectors.search(conn, q, ("skill",), max(OTHER_DEPTH, limit), None if allowed is None else {str(i) for i in allowed})] \
-        if _use_vectors(conn, mode, "skill", warnings, vectors) else []
+    vec = []
+    if use := _use_vectors(conn, mode, "skill", warnings, vectors):
+        vec = [h["ref"] for h in use.search(conn, q, ("skill",), max(OTHER_DEPTH, limit), None if allowed is None else {str(i) for i in allowed})]
     out = []
     for sid, (score, ranks) in sorted(_rrf(lex, vec).items(), key=lambda kv: -kv[1][0]):
         s = conn.execute("SELECT k.id, k.person_id, k.category, k.title, k.summary, p.canonical_name FROM person_skills k JOIN persons p ON p.id = k.person_id WHERE k.id = ?", (int(sid),)).fetchone()
@@ -262,7 +264,6 @@ def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = No
            limit: int = 30, per_type: int | None = None, vectors: embed.Vectors | None = None) -> dict[str, Any]:
     """Search `types` (default: all), merge and rank. `mode`: auto | lexical | semantic | hybrid. Returns `{results, facets, mode, warnings}`.
     `vectors`: the ones a long-running process holds; without it those of this process."""
-    vectors = vectors or embed.shared()
     query = (query or "").strip()
     if not query:
         raise CliError("USAGE", "give a query")
@@ -288,5 +289,5 @@ def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = No
             h["score"] = round(h["score"], 6)
         merged.extend(hits)
     merged.sort(key=lambda h: (-h["relevance"], h["type"], h["id"]))
-    effective = mode if mode != "auto" else ("hybrid" if embed.has_vectors(conn, "card", vectors) or embed.has_vectors(conn, "segment", vectors) else "lexical")
+    effective = mode if mode != "auto" else ("hybrid" if cards_mod.have_vectors(conn, "card", vectors) or cards_mod.have_vectors(conn, "segment", vectors) else "lexical")
     return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": merged[:limit], "warnings": list(dict.fromkeys(warnings))}

@@ -420,23 +420,24 @@ def test_vectors_of_an_old_model_stay_and_search_says_what_to_do(two):
     assert embed.status(b, v)["other_models"] == [{"model": "old-model", "kind": "card", "n": 1}]
 
 
-def test_a_database_that_is_not_migrated_yet_is_searched_by_words(tmp_path):
+def test_a_database_that_is_not_migrated_yet_works_as_before(tmp_path):
     seven = tmp_path / "migrations"
     shutil.copytree(ROOT / "migrations", seven, ignore=shutil.ignore_patterns("008*", "__pycache__"))
     c = connect(tmp_path / "seven.db")
     migrations.migrate(c, seven)
     start_run(c, "test", "pytest", "manual", "none")
-    new_card(c, "gap breakout")
+    for w in ("gap breakout", "margin yield"):
+        new_card(c, w)
     v = hashing()
-    assert search.search(c, "gap breakout", vectors=v)["total"] == 1
-    c.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('card', '1', ?, 512, 'x', ?)", (MODEL, v.embed(["gap"])[0].tobytes()))
+    assert search.search(c, "gap breakout", vectors=v)["mode"] == "lexical"
+    assert v.sync(c, ["card"])["kinds"]["card"] == {"embedded": 2, "remaining": 0}
+    agree(c, v)
+    c.execute("UPDATE embeddings SET vector = ? WHERE ref = '1'", (v.embed(["yield"])[0].tobytes(),))
+    agree(c, v)  # nothing tells what changed, so everything is loaded again
     r = search.search(c, "gap breakout", vectors=v)
-    assert r["total"] == 1 and r["mode"] == "lexical" and any("fsh kb migrate" in w for w in r["warnings"])
-    with pytest.raises(CliError, match="kb migrate") as e:
-        v.sync(c, ["card"])
-    assert e.value.code == "CONFLICT"
+    assert r["mode"] == "hybrid" and r["warnings"] == []
     migrations.migrate(c, ROOT / "migrations")
-    assert search.search(c, "gap breakout", vectors=v)["mode"] == "hybrid"
+    agree(c, v)
     c.close()
 
 

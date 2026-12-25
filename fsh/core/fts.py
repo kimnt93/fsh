@@ -125,9 +125,14 @@ def _count(conn: sqlite3.Connection, word: str, after: int = 0, limit: int = -1)
     return conn.execute("SELECT COUNT(*) FROM (SELECT 1 FROM segments_fts WHERE segments_fts MATCH ? AND rowid > ? LIMIT ?)", (quote_token(word), after, limit)).fetchone()[0]
 
 
+def _has_list(conn: sqlite3.Connection) -> bool:
+    """False before migration 008."""
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'common_words'").fetchone() is not None
+
+
 def _listed(conn: sqlite3.Connection, total: int, days: int, growth: int) -> tuple[dict[str, int], int] | None:
     """The stored counts and the last segment they cover; None when the list is missing, old, outgrown, or segments went away since."""
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'common_words'").fetchone() is None:
+    if not _has_list(conn):
         return None
     head = conn.execute("SELECT segments, upto_id FROM common_words WHERE word = '' AND julianday('now') - julianday(counted_at) BETWEEN 0 AND ?", (days,)).fetchone()
     if head is None or (total - head[0]) * growth > total:
@@ -159,6 +164,8 @@ def segment_counts(conn: sqlite3.Connection, words: Sequence[str]) -> tuple[dict
 def count_common_words(conn: sqlite3.Connection) -> bool:
     """Write the list of common words when it is due (called by `embed sync`). It reads the whole index once, about a second per
     40 million words, and holds the write lock only to store the result. Returns whether it counted."""
+    if not _has_list(conn):
+        return False
     conn.execute("BEGIN")
     try:
         total = conn.execute("SELECT COUNT(*) FROM content_segments").fetchone()[0]

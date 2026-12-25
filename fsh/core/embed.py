@@ -5,8 +5,8 @@ corpus is cards, not billions of chunks. Scripts never call an LLM: the embeddin
 translation into English is done by the agent (skill `translator`) before anything is embedded.
 
 `Vectors` holds the model and the vectors of one process. It loads nothing before it is used, and then only what changed since:
-each write of a vector has a number (`embeddings.seq`, `vector_log`, migration 008). Every command imports this file, so numpy, yaml and
-fastembed are imported where they are used.
+each write of a vector has a number (`embeddings.seq`, `vector_log`, migration 008). The commands load this file only when they search by
+meaning (`fsh/commands/_late.py`), and it loads yaml, httpx and fastembed only where they are used.
 """
 
 from __future__ import annotations
@@ -14,9 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import shutil
 import sqlite3
-import tempfile
 import threading
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -25,13 +23,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Collection, Iterable, Iterator, NamedTuple, Sequence
 from urllib.parse import urljoin, urlsplit
 
+import numpy as np
+
 from fsh.core import config, fts
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.output import CliError
 
 if TYPE_CHECKING:
     import httpx
-    import numpy as np
 
 KINDS = ("card", "segment", "person", "skill")
 HASH_DIM = 512
@@ -103,6 +102,9 @@ def _download(client: httpx.Client, url: str, dest: Path) -> str | None:
 def _fetch_model(repo: str, files: Sequence[str], optional: Collection[str], dest: Path) -> None:
     """The model's files into `dest`, which appears only when all are there. The requests name the model and nothing else: no stored
     login, no cookie, no usage data (huggingface_hub would add the libraries and the agent program in use, so it is not used here)."""
+    import shutil
+    import tempfile
+
     import httpx
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = Path(tempfile.mkdtemp(prefix=f".{dest.name}-", dir=dest.parent))
@@ -158,7 +160,6 @@ _TOKEN = re.compile(r"[a-z0-9_]+")
 
 def _hash_vec(text: str) -> np.ndarray:
     """Signed feature hashing over unigrams and bigrams: deterministic, offline, no model download."""
-    import numpy as np
     v = np.zeros(HASH_DIM, dtype=np.float32)
     toks = _TOKEN.findall(text.lower().replace("_", " "))
     grams = toks + [f"{a} {b}" for a, b in zip(toks, toks[1:])]
@@ -169,7 +170,6 @@ def _hash_vec(text: str) -> np.ndarray:
 
 
 def _normalize(m: np.ndarray) -> np.ndarray:
-    import numpy as np
     n = np.linalg.norm(m, axis=1, keepdims=True)
     n[n == 0] = 1.0
     return (m / n).astype(np.float32)
@@ -243,10 +243,10 @@ def _texts(conn: sqlite3.Connection, kind: str, refs: Sequence[str] | None = Non
 # --- the stored vectors ------------------------------------------------------------------------------------------------
 
 LIVE = "length(vector) > 0"  # a row that is no longer active stays, with an empty vector
-MIGRATE = "the database has no change counter for vectors yet: run `fsh kb migrate`"
 
 
 def _has_counter(conn: sqlite3.Connection) -> bool:
+    """False before migration 008."""
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vector_log'").fetchone() is not None
 
 
@@ -282,7 +282,6 @@ def _one_view(conn: sqlite3.Connection) -> Iterator[None]:
 
 def _dot(m: np.ndarray, q: np.ndarray) -> np.ndarray:
     """`m @ q` in this thread. BLAS would share each block among all processors, and on a busy machine wait ten times as long for them."""
-    import numpy as np
     return np.einsum("ij,j->i", m, q)
 
 
@@ -298,7 +297,6 @@ class _Loaded(NamedTuple):
     blocks: tuple[tuple[np.ndarray, np.ndarray], ...]  # vectors and which of them are live
 
     def closest(self, q: np.ndarray, limit: int, only: Collection[str] | None) -> list[tuple[float, str]]:
-        import numpy as np
         if only is None:
             scores = [np.where(live, _dot(m, q), -np.inf) for m, live in self.blocks]
             sims = np.concatenate(scores)[:self.count] if scores else np.zeros(0, dtype=np.float32)
@@ -336,7 +334,6 @@ class Vectors:
 
     def embed(self, texts: list[str], *, query: bool = False) -> np.ndarray:
         """L2-normalised float32 matrix, one row per text. `query=True` applies the model's query prefix."""
-        import numpy as np
         if not texts:
             return np.zeros((0, 0), dtype=np.float32)
         s = settings()
@@ -377,6 +374,8 @@ class Vectors:
         """The vectors as `conn` sees them now. When neither `data_version` (another connection wrote) nor the newest mark (this one wrote,
         rolled back, or had a backup restored into it) has moved, nothing has to be looked up. `data_version` counts per connection, so it
         is kept per thread; what has changed, the numbers in the database say, which are the same for all."""
+        if not _has_counter(conn):
+            return self._read_all(conn, kind, dim, 0, 0)  # nothing tells what has changed, so nothing is kept
         moved = (conn.execute("PRAGMA data_version").fetchone()[0], conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
         checked = self._checked.__dict__.setdefault("kinds", {})
         with self._kinds_lock:
@@ -399,15 +398,14 @@ class Vectors:
                 have = None
             elif have.last == last:
                 return have
-        since = have.last if have else -1
-        refs, slots, blocks = (have.refs, have.slots, list(have.blocks)) if have else ([], {}, [])
-        changes = _Changes(dim, refs, slots, blocks)
-        if have:
-            changes.put([(r[0], b"") for r in conn.execute("SELECT ref FROM vector_log WHERE seq > ? AND kind = ? AND model = ?", (since, kind, self.model)) if r[0] in slots])
-        rows = conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ? AND seq > ?", (self.model, kind, since))
-        while part := rows.fetchmany(BLOCK):
-            changes.put(part)
-        return _Loaded(last, mark, dim, refs, slots, len(refs), tuple(blocks))
+        if have is None:
+            return self._read_all(conn, kind, dim, last, mark)
+        changes = _Changes(dim, have.refs, have.slots, list(have.blocks))
+        changes.put([(r[0], b"") for r in conn.execute("SELECT ref FROM vector_log WHERE seq > ? AND kind = ? AND model = ?", (have.last, kind, self.model)) if r[0] in have.slots])
+        return changes.loaded(conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ? AND seq > ?", (self.model, kind, have.last)), last, mark)
+
+    def _read_all(self, conn: sqlite3.Connection, kind: str, dim: int, last: int, mark: int) -> _Loaded:
+        return _Changes(dim, [], {}, []).loaded(conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ?", (self.model, kind)), last, mark)
 
     def sync(self, conn: sqlite3.Connection, kinds: Sequence[str], limit: int | None = None) -> dict[str, Any]:
         """Embed every row without an up-to-date vector, empty the vectors of rows that are no longer active, and count the common words
@@ -416,8 +414,6 @@ class Vectors:
         for kind in kinds:
             if kind not in KINDS:
                 raise CliError("USAGE", f"unknown kind {kind!r}", f"one of {', '.join(KINDS)}")
-        if not _has_counter(conn):
-            raise CliError("CONFLICT", MIGRATE, "a backup is taken first")
         report = {}
         for kind in kinds:
             todo, gone = _plan(conn, kind, self.model)
@@ -455,9 +451,13 @@ class _Changes:
         self.dim, self.refs, self.slots, self.blocks = dim, refs, slots, blocks
         self.mine: set[int] = set()
 
+    def loaded(self, rows: sqlite3.Cursor, last: int, mark: int) -> _Loaded:
+        while part := rows.fetchmany(BLOCK):
+            self.put(part)
+        return _Loaded(last, mark, self.dim, self.refs, self.slots, len(self.refs), tuple(self.blocks))
+
     def put(self, rows: Sequence[Sequence[Any]]) -> None:
         """(ref, blob) rows; a blob that is empty or of another length makes the row dead."""
-        import numpy as np
         if not rows:
             return
         at = np.empty(len(rows), dtype=np.int64)
@@ -484,15 +484,15 @@ class _Changes:
 
 # --- the same for callers that hold no `Vectors` -------------------------------------------------------------------------
 
-@lru_cache(maxsize=4)
-def _shared(provider: str, model: str, cache_dir: str) -> Vectors:
-    return Vectors(provider, model, cache_dir)
+_shared: dict[tuple[str, str, str], Vectors] = {}
+_shared_lock = threading.Lock()
 
 
 def shared() -> Vectors:
-    """The `Vectors` of this process for the configured model."""
+    """The `Vectors` of this process for the configured model, one for all threads."""
     s = settings()
-    return _shared(s["provider"], s["model"], s["cache_dir"])
+    with _shared_lock:
+        return _shared.setdefault((s["provider"], s["model"], s["cache_dir"]), Vectors(s["provider"], s["model"], s["cache_dir"]))
 
 
 def model_id(vectors: Vectors | None = None) -> str:
@@ -528,15 +528,4 @@ def vector_search(conn: sqlite3.Connection, query: str, kinds: Iterable[str] = (
 
 
 def has_vectors(conn: sqlite3.Connection, kind: str = "card", vectors: Vectors | None = None) -> bool:
-    return _has_counter(conn) and conn.execute(f"SELECT 1 FROM embeddings WHERE kind = ? AND model = ? AND {LIVE} LIMIT 1", (kind, model_id(vectors))).fetchone() is not None
-
-
-def why_words_only(conn: sqlite3.Connection, kind: str, vectors: Vectors | None = None) -> str | None:
-    """Why vectors that are there cannot be used: they are of another model, or the database is not migrated. None when there are none at all."""
-    other = conn.execute(f"SELECT model FROM embeddings WHERE kind = ? AND {LIVE} LIMIT 1", (kind,)).fetchone()
-    if other is None:
-        return None
-    if not _has_counter(conn):
-        return f"{MIGRATE}; until then search uses words only"
-    command = "fsh kb embed sync" + (" --kinds segment" if kind == "segment" else "")
-    return f"the stored {kind} vectors are of the model {other[0]}, not {model_id(vectors)}: run `{command}`; until then search uses words only"
+    return conn.execute(f"SELECT 1 FROM embeddings WHERE kind = ? AND model = ? AND {LIVE} LIMIT 1", (kind, model_id(vectors))).fetchone() is not None
