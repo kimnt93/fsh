@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import {
   AlertTriangle,
   Brain,
@@ -14,6 +14,7 @@ import {
 import { Badge, CategoryBadge } from "@/components/Badge";
 import { FilterChips } from "@/components/FilterChips";
 import { useTaxonomy } from "@/lib/taxonomy";
+import { useList } from "@/lib/useList";
 import { CardModal } from "@/components/CardModal";
 import { CardGridSkeleton } from "@/components/Loading";
 import { PeopleStack } from "@/components/PeopleStack";
@@ -26,44 +27,36 @@ function CardsContent() {
   const initialSearch = searchParams.get("search") || "";
   const initialCategory = searchParams.get("category") || "all";
 
-  const [cards, setCards] = useState<KnowledgeCard[]>([]);
   const [search, setSearch] = useState(initialSearch);
+  const [asked, setAsked] = useState({ search: initialSearch, round: 0 });
   const [category, setCategory] = useState(initialCategory);
   const [status, setStatus] = useState("all");
   const [kind, setKind] = useState("all");
   const [domain, setDomain] = useState("all");
   const [evidence, setEvidence] = useState("all");
   const tax = useTaxonomy();
-  const [loading, setLoading] = useState(true);
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
 
-  const fetchCards = (s = search, cat = category, st = status) => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (s.trim()) params.set("search", s.trim());
-    if (cat !== "all") params.set("category", cat);
-    if (st !== "all") params.set("status", st);
-    if (kind !== "all") params.set("kind", kind);
-    if (domain !== "all") params.set("domain", domain);
-    if (evidence !== "all") params.set("evidence", evidence);
-    params.set("limit", "150");
+  const params = new URLSearchParams();
+  if (asked.search.trim()) params.set("search", asked.search.trim());
+  if (category !== "all") params.set("category", category);
+  if (status !== "all") params.set("status", status);
+  if (kind !== "all") params.set("kind", kind);
+  if (domain !== "all") params.set("domain", domain);
+  if (evidence !== "all") params.set("evidence", evidence);
+  params.set("limit", "150");
+  const { items: cards, loading } = useList<KnowledgeCard>(`/api/cards?${params.toString()}`, "cards", asked.round);
 
-    fetch(`/api/cards?${params.toString()}`)
-      .then((r) => r.json())
-      .then((r) => {
-        if (r.ok) setCards(r.cards || []);
-      })
-      .finally(() => setLoading(false));
+  const ask = (text: string) => setAsked((old) => ({ search: text, round: old.round + 1 }));
+  // a filter also sends what stands in the search field
+  const choose = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setAsked((old) => ({ ...old, search }));
   };
-
-  useEffect(() => {
-    fetchCards(search, category, status);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, status, kind, domain, evidence]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchCards(search, category, status);
+    ask(search);
   };
 
   return (
@@ -103,7 +96,7 @@ function CardsContent() {
                 type="button"
                 onClick={() => {
                   setSearch("");
-                  fetchCards("", category, status);
+                  ask("");
                 }}
                 className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-300"
               >
@@ -120,10 +113,10 @@ function CardsContent() {
         </form>
 
         <div className="space-y-2.5 pt-1">
-          <FilterChips label="Category" items={tax?.["cards.category"]?.items} value={category} onChange={setCategory} grouped total={tax?.["cards.category"]?.items.reduce((a, i) => a + i.count, 0)} />
-          <FilterChips label="Kind" items={tax?.["cards.kind"]?.items} value={kind} onChange={setKind} />
-          <FilterChips label="Domain" items={tax?.["cards.domain"]?.items} value={domain} onChange={setDomain} hideEmpty catchAll={tax?.["cards.domain"]?.catch_all} />
-          <FilterChips label="Evidence" items={tax?.["cards.evidence_level"]?.items} value={evidence} onChange={setEvidence} />
+          <FilterChips label="Category" items={tax?.["cards.category"]?.items} value={category} onChange={choose(setCategory)} grouped total={tax?.["cards.category"]?.items.reduce((a, i) => a + i.count, 0)} />
+          <FilterChips label="Kind" items={tax?.["cards.kind"]?.items} value={kind} onChange={choose(setKind)} />
+          <FilterChips label="Domain" items={tax?.["cards.domain"]?.items} value={domain} onChange={choose(setDomain)} hideEmpty catchAll={tax?.["cards.domain"]?.catch_all} />
+          <FilterChips label="Evidence" items={tax?.["cards.evidence_level"]?.items} value={evidence} onChange={choose(setEvidence)} />
         </div>
       </div>
 

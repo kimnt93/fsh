@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import {
   Calendar,
   Clock,
@@ -16,39 +16,24 @@ import { Badge, PlatformBadge } from "@/components/Badge";
 import { ContentViewerModal } from "@/components/ContentViewerModal";
 import { FilterChips } from "@/components/FilterChips";
 import { useTaxonomy } from "@/lib/taxonomy";
+import { useList } from "@/lib/useList";
 import type { ContentItem } from "@/lib/types";
 
 const PLATFORMS = ["all", "youtube", "substack", "podcast", "book", "medium", "x", "reddit", "arxiv"];
 const STATUSES = ["all", "metadata_only", "needs_review", "new", "processed"];
 
 function ContentPageInner() {
-  const [contents, setContents] = useState<ContentItem[]>([]);
   const [medium, setMedium] = useState(useSearchParams().get("medium") || "all");
   const [status, setStatus] = useState("all");
     const tax = useTaxonomy();
   const [search, setSearch] = useState("");
   const [selectedContentId, setSelectedContentId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  const fetchContents = (m = medium, st = status) => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (m !== "all") params.set("medium", m);
-    if (st !== "all") params.set("status", st);
-    params.set("limit", "100");
-
-    fetch(`/api/content?${params.toString()}`)
-      .then((r) => r.json())
-      .then((r) => {
-        if (r.ok) setContents(r.contents || []);
-      })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    fetchContents(medium, status);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [medium, status]);
+  const params = new URLSearchParams();
+  if (medium !== "all") params.set("medium", medium);
+  if (status !== "all") params.set("status", status);
+  params.set("limit", "100");
+  const { items: contents, loading } = useList<ContentItem>(`/api/content?${params.toString()}`, "contents");
 
   const filtered = contents.filter((c) => {
     if (!search.trim()) return true;
