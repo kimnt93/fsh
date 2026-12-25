@@ -140,6 +140,16 @@ def test_a_branch_rebases_first_when_main_changed_a_renamed_line_again(scratch):
     assert not (scratch / "finsocnet").exists()
 
 
+def test_a_migration_changes_only_its_imports(scratch):
+    (scratch / "migrations").mkdir()
+    (scratch / "migrations/003_v2.py").write_text('"""FinSocNet v2, see `finsocnet kb init`."""\nfrom finsocnet.core import config\n')
+    (scratch / "migrations/001_first.sql").write_text("-- FinSocNet\n")
+    commit(scratch, "migrations")
+    assert move(scratch).returncode == 0
+    assert (scratch / "migrations/003_v2.py").read_text() == '"""FinSocNet v2, see `finsocnet kb init`."""\nfrom fsh.core import config\n'
+    assert (scratch / "migrations/001_first.sql").read_text() == "-- FinSocNet\n"
+
+
 def test_two_different_versions_of_a_file_stop_it_before_any_change(scratch):
     (scratch / "fsh/core").mkdir(parents=True)
     (scratch / "fsh/core/embed.py").write_text("MODEL = 'two'\n")
