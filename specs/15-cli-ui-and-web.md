@@ -4,7 +4,7 @@ The system has **no HTTP API in Python**. The CLI is the interface: JSON by defa
 
 ## 1. `--ui` (terminal view)
 
-- Global flag, accepted by every command of `finsocnet` and by every platform script (`output.take_ui` strips it from `argv`; `output.begin()` strips it from `sys.argv`). `FSH_UI=1` turns it on for a session.
+- Global flag, accepted by every command of `fsh` and by every platform script (`output.take_ui` strips it from `argv`; `output.begin()` strips it from `sys.argv`). `FSH_UI=1` turns it on for a session.
 - Without it every command prints exactly one JSON envelope (00 §3). With it the same `data` is drawn by `fsh/core/ui.py` (rich): a ranked table for `kb search`, tables for `card search`, `list`, `items`, panels for `card get` and `person get`, key/value blocks for stats, a generic table/tree for anything else; warnings in yellow; failures in a red panel with the hint. **Exit codes are unchanged.**
 - `fsh search "<english text>" --ui` is the shortcut for `kb search`.
 

@@ -4,9 +4,11 @@
 
 ```bash
 fsh kb doctor [--repair-fts]       # integrity, FTS, foreign keys, orphans, migrations
-fsh kb backup [--to path]          # a consistent copy (data/backups/knowledge-<UTC>.db)
+fsh kb backup [--to path]          # a consistent copy (backups/ in the home folder)
 fsh kb migrate [--dry-run]         # applies pending migrations; a backup is taken first
 fsh kb stats --ui
+fsh home                           # which folder and database are used, and why
+fsh home move --to <folder>        # copies them; the old files stay (Configuration, "Home folder")
 ```
 
 Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one transaction with a foreign-key check, never edited after release. The current set: `001`–`003` (v1 → v2 schema and legacy mapping), `004` (embeddings, translations, visited items, person images), `005` (source pictures). The v1 data is kept in `legacy_*` tables until you approve dropping them ([`specs/09-checklist.md`](../specs/09-checklist.md) §3).

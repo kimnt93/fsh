@@ -2,7 +2,7 @@
 name: session-bridge
 description: Move the user's logged-in browser sessions from their local machine to the remote fsh host — export cookies (all domains), localStorage and optional history into an age-encrypted bundle, push it, import it into the agent browser profile, verify logins per platform, re-apply after restarts, and purge. Use when a platform says login required or checkpoint, when setting up a new remote host, when the user mentions cookies, sessions, logging in, a folder of exported cookies, or /finsocnet:sessions. Never handles passwords.
 license: MIT
-compatibility: Remote side needs the fsh repository, the agent-browser skill and pyrage; local side needs `finsocnet` installed with the `local` extra (install.sh --local) and ssh/scp access to the remote.
+compatibility: Remote side needs the fsh repository, the agent-browser skill and pyrage; local side needs `fsh` installed with the `local` extra (install.sh --local) and ssh/scp access to the remote.
 metadata:
   author: finsocnet
   version: "2.0.0"

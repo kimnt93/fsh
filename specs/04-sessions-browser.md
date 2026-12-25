@@ -8,7 +8,7 @@ fsh runs on a remote host. The user's logged-in browser is on their local machin
 
 ```
 LOCAL (user's machine)                                   REMOTE (fsh host)
-  finsocnet (installed by install.sh)                      repo checkout + uv env
+  fsh (installed by install.sh)                            repo checkout + uv env
   ├─ session init-local --recipient age1… --remote …       ├─ session_bridge.py keygen       (once)
   ├─ session export  → bundle (age-encrypted)              ├─ session_bridge.py import       (each push)
   ├─ session push    → scp → remote:data/sessions/inbox/   ├─ agent_browser.py start|stop|status|reapply
@@ -32,7 +32,7 @@ uv run .agents/skills/agent-browser/scripts/agent_browser.py start
 ### 2.2 Local
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh | bash   # installs `finsocnet`
+curl -fsSL https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh | bash   # installs `fsh`
 fsh session init-local --recipient age1qxyz… --remote user@host --remote-path /srv/finsocnet
 # → ~/.config/finsocnet/remote.toml  {recipient, remote, remote_path}
 ```
