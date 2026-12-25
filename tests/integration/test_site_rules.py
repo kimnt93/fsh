@@ -177,13 +177,12 @@ def play(db, events, limit: int) -> list[tuple]:
     return out
 
 
-@pytest.fixture(scope="module")
-def fast_db(memory_home):  # noqa: F811
-    with pytest.MonkeyPatch.context() as m:
-        m.setenv("HOME", str(memory_home))
-        m.setattr(sites, "with_user", lambda db: False)  # it looks at every process of this computer; `test_sit_r5_…` tests it
-        with sites.opened() as d:
-            yield d
+@pytest.fixture
+def fast_db(memory_home, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("HOME", str(memory_home))
+    monkeypatch.setattr(sites, "with_user", lambda db: False)
+    with sites.opened() as d:
+        yield d
 
 
 CASES = st.tuples(EVENTS, st.integers(1, 4))

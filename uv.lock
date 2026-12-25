@@ -740,11 +740,14 @@ name = "fsh"
 version = "2.0.0.dev0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "ebooklib" },
     { name = "fastembed" },
     { name = "faster-whisper" },
     { name = "feedparser" },
+    { name = "httpcore" },
     { name = "httpx" },
+    { name = "idna" },
     { name = "jsonschema" },
     { name = "markdownify" },
     { name = "pillow" },
@@ -755,8 +758,8 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "textual" },
+    { name = "tld" },
     { name = "trafilatura" },
-    { name = "yt-dlp" },
 ]
 
 [package.optional-dependencies]
@@ -774,11 +777,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024.2.2" },
     { name = "ebooklib", specifier = ">=0.18" },
     { name = "fastembed", specifier = ">=0.9.1" },
     { name = "faster-whisper", specifier = ">=1.0.0" },
     { name = "feedparser", specifier = ">=6.0.0" },
+    { name = "httpcore", specifier = ">=1.0.0" },
     { name = "httpx", specifier = ">=0.27.0" },
+    { name = "idna", specifier = ">=3.6" },
     { name = "jsonschema", specifier = ">=4.18.0" },
     { name = "markdownify", specifier = ">=0.13.0" },
     { name = "ocrmypdf", marker = "extra == 'ocr'", specifier = ">=16.0.0" },
@@ -790,8 +796,8 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "textual", specifier = ">=8.2.8" },
+    { name = "tld", specifier = ">=0.13" },
     { name = "trafilatura", specifier = ">=1.12.0" },
-    { name = "yt-dlp", specifier = ">=2024.1.0" },
 ]
 provides-extras = ["ocr"]
 
@@ -3021,13 +3027,4 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1a/e4/f0f252c65f9bf7c4042b1f707ef338d49f799da582234e1d3e6e2cfca291/win32_setctime-1.2.1.tar.gz", hash = "sha256:077b35471bf1ff1d71e165c919ddc0cecf51b8e1802f5d820d33a96e2f6717dd", size = 4983, upload-time = "2026-10-25T18:21:32.318Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bd/df/5593480bc1e932eeae28e4fa182ab68174edd0d77409ced3b6491d02d1d5/win32_setctime-1.2.1-py3-none-any.whl", hash = "sha256:a9edc685b35414bec69392c866ed82456ad125ac4a6a4b703ec1d8b462d4f477", size = 4215, upload-time = "2026-10-25T18:21:30.939Z" },
-]
-
-[[package]]
-name = "yt-dlp"
-version = "2026.10.26"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/83/31/4be3987022a6244550ab6a3afe45ad10ac10b5e5ab8874bd8eecc7f8b937/yt_dlp-2026.10.26.tar.gz", hash = "sha256:abe5c6b94c3b2f0560500add1c42e0a97641752743a5b65588ac2007a6e23eb6", size = 3048880, upload-time = "2026-10-26T22:25:26.931Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7f/3d/16ea7d5638cf585991f2c5705e8083688dde633d32d0871f2404e0f4d827/yt_dlp-2026.10.26-py3-none-any.whl", hash = "sha256:a05c5b5d8562f7e8a62f5334348b406af4930d56d3a65f8021d14af0e22339ae", size = 3186201, upload-time = "2026-10-26T22:25:24.877Z" },
 ]
