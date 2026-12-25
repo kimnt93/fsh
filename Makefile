@@ -1,7 +1,7 @@
 # fsh Makefile
 # Multi-Platform Financial Intelligence & Strategy Network
 
-.PHONY: help install install-local web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
+.PHONY: help verify install install-local web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
 
 SHELL := /bin/bash
 
@@ -10,6 +10,9 @@ help:
 	@echo "=================================================================="
 	@echo "    fsh: Multi-Platform Intelligence & Strategy Stack       "
 	@echo "=================================================================="
+	@echo "Checks:"
+	@echo "  make verify         - Lock file and all tests, as CI runs them (PYTEST_JOBS=3 at a time)"
+	@echo ""
 	@echo "Local Installation:"
 	@echo "  make install        - Install Python CLI, register harnesses, and install web deps"
 	@echo "  make install-local  - Install local session bridge prerequisites only"
@@ -21,7 +24,7 @@ help:
 	@echo "  make web-start      - Start Next.js production server on port 3000"
 	@echo ""
 	@echo "Docker Stack:"
-	@echo "  make docker-build   - Build container image (finsocnet:latest)"
+	@echo "  make docker-build   - Build container image (fsh:latest)"
 	@echo "  make docker-up      - Start the full stack in background via docker compose"
 	@echo "  make docker-down    - Stop and remove containers"
 	@echo "  make docker-logs    - Follow container logs"
@@ -29,11 +32,21 @@ help:
 	@echo "  make docker-ps      - Check status of running containers"
 	@echo ""
 	@echo "Database & Knowledge Engine:"
-	@echo "  make db-init        - Initialize SQLite database & migrations (data/knowledge.db)"
+	@echo "  make db-init        - Initialize the SQLite database in the home folder (fsh home)"
 	@echo "  make db-stats       - Display database statistics and metrics"
 	@echo "  make db-doctor      - Run database integrity and health check"
 	@echo "  make clean          - Remove temporary caches and build artifacts"
 	@echo "=================================================================="
+
+# -------------------------------------------------------------
+# Checks
+# -------------------------------------------------------------
+
+PYTEST_JOBS ?= 3
+
+verify:
+	uv lock --check
+	uv run --locked pytest -n $(PYTEST_JOBS)
 
 # -------------------------------------------------------------
 # Local Installation

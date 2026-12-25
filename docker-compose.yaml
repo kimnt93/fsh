@@ -5,38 +5,38 @@
 #   docker compose exec worker uv run .agents/skills/youtube-extractor/scripts/youtube.py list @Qullamaggie --tab all
 #
 # data/ is a bind mount, never part of the image (and is git-ignored).
-x-finsocnet: &finsocnet
+x-fsh: &fsh
   build:
     context: .
     dockerfile: Dockerfile
-  image: finsocnet:latest
-  # Run as the host user so files in ./data stay writable from the host (export FINSOCNET_UID/GID if yours is not 1000).
-  user: "${FINSOCNET_UID:-1000}:${FINSOCNET_GID:-1000}"
+  image: fsh:latest
+  # Run as the host user so files in ./data stay writable from the host (export FSH_UID/FSH_GID if yours is not 1000).
+  user: "${FSH_UID:-${FINSOCNET_UID:-1000}}:${FSH_GID:-${FINSOCNET_GID:-1000}}"
   environment:
     HOME: /tmp
-    KNOWLEDGE_DB_PATH: /app/data/knowledge.db
-    FINSOCNET_HOME: /app
-    FINSOCNET_EMBED_PROVIDER: ${FINSOCNET_EMBED_PROVIDER:-fastembed}
+    FSH_HOME: /app/data # the mounted folder: database, models, pictures, backups
+    FINSOCNET_HOME: /app # the code, for the slash commands
+    FSH_EMBED_PROVIDER: ${FSH_EMBED_PROVIDER:-${FINSOCNET_EMBED_PROVIDER:-fastembed}}
   volumes:
     - ./data:/app/data
   restart: unless-stopped
 
 services:
   web:
-    <<: *finsocnet
+    <<: *fsh
     ports:
       - "${PORT:-3001}:3000"
     environment:
       HOME: /tmp
-      KNOWLEDGE_DB_PATH: /app/data/knowledge.db
-      FINSOCNET_HOME: /app
-      FINSOCNET_EMBED_PROVIDER: ${FINSOCNET_EMBED_PROVIDER:-fastembed}
+      FSH_HOME: /app/data # the mounted folder: database, models, pictures, backups
+      FINSOCNET_HOME: /app # the code, for the slash commands
+      FSH_EMBED_PROVIDER: ${FSH_EMBED_PROVIDER:-${FINSOCNET_EMBED_PROVIDER:-fastembed}}
       PORT: "3000"
       HOST: 0.0.0.0
 
   # Idle container to run the CLI and platform skills in: docker compose exec worker <command>
   worker:
-    <<: *finsocnet
+    <<: *fsh
     command: ["sleep", "infinity"]
     healthcheck:
       test: ["CMD-SHELL", "uv run fsh kb doctor >/dev/null"]
