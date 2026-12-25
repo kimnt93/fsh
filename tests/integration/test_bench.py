@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -26,10 +27,18 @@ def test_size_s_meets_every_target(tmp_path):
 
 def test_the_whole_command_is_measured(tmp_path):
     r = run(tmp_path, "--check", "command")
-    rows = [line for line in r.stdout.splitlines() if line.startswith("command: word search, new process")]
-    assert r.returncode in (0, 1) and len(rows) == 2, r.stdout + r.stderr
-    for row in rows:
-        assert "hits, lexical" in row and " 120 " in row and " 25 " in row and " 0 hits" not in row
+    lines = r.stdout.splitlines()
+    rows = [i for i, line in enumerate(lines) if line.startswith("command: word search, new process")]
+    assert r.returncode in (0, 1) and len(rows) == 3, r.stdout + r.stderr
+    for i in rows:
+        assert "hits, lexical" in lines[i] and " 120 " in lines[i] and " 25 " in lines[i] and " 0 hits" not in lines[i]
+        assert lines[i + 1].startswith("  info: Python alone, in the same rounds") and lines[i + 1].split()[-2:] == ["25", "-"]
+
+
+def test_the_targets_of_the_command_depend_on_the_size():
+    scale = runpy.run_path(BENCH[1])
+    targets, sizes = scale["COMMAND_TARGETS"], scale["SIZES"]
+    assert targets == {sizes["S"]: (120, 120), sizes["L"]: (250, 700)}, "issue 4, Notes; size M has none"
 
 
 def test_a_missed_target_is_exit_code_1(tmp_path):
