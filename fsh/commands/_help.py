@@ -1,8 +1,20 @@
-"""The help text of argparse without colours."""
+"""The help text of argparse without colours, and the width of the terminal. `fsh --help` loads this, so it imports next to nothing."""
 
 from __future__ import annotations
 
 import argparse
+import os
+import sys
+
+
+def terminal_width() -> int:
+    """`COLUMNS`, else the width of the terminal, else 0."""
+    try:
+        if (given := int(os.getenv("COLUMNS") or 0)) > 0:
+            return given
+        return os.get_terminal_size(sys.__stdout__.fileno()).columns if sys.__stdout__ else 0
+    except (ValueError, OSError):
+        return 0
 
 
 class _NoColours:

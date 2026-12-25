@@ -188,16 +188,6 @@ def begin() -> None:
         sys.argv[:] = [sys.argv[0], *take_ui(sys.argv[1:])]
 
 
-def terminal_width() -> int:
-    """`COLUMNS`, else the width of the terminal, else 0."""
-    try:
-        if (given := int(os.getenv("COLUMNS") or 0)) > 0:
-            return given
-        return os.get_terminal_size(sys.__stdout__.fileno()).columns if sys.__stdout__ else 0
-    except (ValueError, OSError):
-        return 0
-
-
 def for_stdout(text: str) -> str:
     """The text of an answer as this process prints it: colours only on a terminal that shows them, or when `FSH_UI_COLOR` is set."""
     if "\x1b" not in text:
@@ -207,6 +197,7 @@ def for_stdout(text: str) -> str:
 
 
 def _look(fmt: str) -> Look:
+    from fsh.commands._help import terminal_width
     return Look(fmt, _UI, terminal_width() if _UI else 0)
 
 
