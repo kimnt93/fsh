@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import logging
-import os
 import time
 from typing import Any
 
 import httpx
 
-from fsh.core import budgets
+from fsh.core import budgets, config
 from fsh.core.db import connect
 from fsh.core.output import CliError
 

@@ -11,7 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / ".agents" / "skills"
-PY = [p for d in ("finsocnet", ".agents") for p in (ROOT / d).rglob("*.py") if "__pycache__" not in p.parts]
+PY = [p for d in ("fsh", ".agents") for p in (ROOT / d).rglob("*.py") if "__pycache__" not in p.parts]
 
 
 def frontmatter(p: Path) -> dict:

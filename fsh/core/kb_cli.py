@@ -35,7 +35,7 @@ class Ctx:
 
     @property
     def db_path(self) -> Path:
-        return config.resolve_path(self.args.db) if getattr(self.args, "db", None) else config.db_path()
+        return config.db_path(getattr(self.args, "db", None))
 
     def conn(self, create: bool = False, require_v2: bool = True) -> sqlite3.Connection:
         if self._conn is None:
@@ -705,7 +705,7 @@ def cmd_history_mark(ctx: Ctx) -> Result:
 
 def _common() -> argparse.ArgumentParser:
     p = _Parser(add_help=False)
-    p.add_argument("--db", help="database path (default: KNOWLEDGE_DB_PATH)")
+    p.add_argument("--db", help="database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)")
     p.add_argument("--run", type=int, help="run id (or env FSH_RUN_ID); required by write commands")
     p.add_argument("--format", choices=["json", "text"], default="json")
     return p

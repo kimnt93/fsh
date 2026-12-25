@@ -119,7 +119,7 @@ def run_rea(args: list[str], timeout: int = TIMEOUT_S) -> Any:
     """Run one REA CLI command (argument list, no shell, no stdin, scratch working directory) and parse its JSON."""
     cmd = [*rea_command(), *args, "--json"]
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "TMPDIR") or k.startswith("REA_")}
-    with tempfile.TemporaryDirectory(prefix="finsocnet-rea-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="fsh-rea-") as tmp:
         try:
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=tmp, env=env, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired as e:

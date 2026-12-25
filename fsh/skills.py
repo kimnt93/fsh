@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional
 
-from fsh.core import skill_install
+from fsh.core import config, skill_install
 
-SKILLS_DIR = Path(__file__).resolve().parent.parent / ".agents" / "skills"
+SKILLS_DIR = config.PACKAGE_ROOT / ".agents" / "skills"
 
 
 def parse_skill_md(skill_md_path: Path) -> dict[str, Any]:

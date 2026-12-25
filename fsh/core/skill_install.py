@@ -360,7 +360,7 @@ def fetch(link: str, skill: str | None = None) -> dict[str, Any]:
         _store(skill_dir, "SKILL.md", text.encode(), limits)
     elif spec["kind"] == "git":
         import tempfile
-        tmp = Path(tempfile.mkdtemp(prefix="finsocnet-clone-")) / "clone"  # outside staging: no staged path ever reaches a subprocess
+        tmp = Path(tempfile.mkdtemp(prefix="fsh-clone-")) / "clone"  # outside staging: no staged path ever reaches a subprocess
         env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
         cp = subprocess.run(["git", "clone", "--depth", "1", "--no-recurse-submodules", "-c", "core.hooksPath=/dev/null", spec["url"], str(tmp)], capture_output=True, text=True, env=env, timeout=180)
         if cp.returncode != 0:
@@ -386,7 +386,7 @@ def fetch(link: str, skill: str | None = None) -> dict[str, Any]:
     manifest = {"staging_id": sid, "source": source, "fetched_at": ids.utc_now(), "block_findings": limits.blocks,
                 "files": {rel: {"sha256": h, "bytes": (skill_dir / rel).stat().st_size, "type": "text" if (skill_dir / rel).suffix.lower() in TEXT_EXT else "other"} for rel, h in hash_dir(skill_dir).items()}}
     (root / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-    return {"staging_id": sid, "files": len(manifest["files"]), "block_findings": limits.blocks, "dir": str(skill_dir.relative_to(config.repo_root())), "source": source}
+    return {"staging_id": sid, "files": len(manifest["files"]), "block_findings": limits.blocks, "dir": config.shown_path(skill_dir), "source": source}
 
 
 def _flatten_single_dir(skill_dir: Path) -> None:
@@ -428,9 +428,11 @@ def _stdlib() -> set[str]:
 def _project_deps() -> set[str]:
     try:
         import tomllib
-        d = tomllib.loads((config.repo_root() / "pyproject.toml").read_text())
-        names = {re.split(r"[<>=!\[ ;]", x)[0].lower().replace("-", "_") for x in d["project"]["dependencies"]}
-        return names | {"finsocnet", "yaml" if "pyyaml" in names else "", "dotenv" if "python_dotenv" in names else "", "fitz", "pymupdf", "docx", "ebooklib", "lxml", "bs4"}
+        from importlib import metadata
+        project = config.repo_root() / "pyproject.toml"  # an installed package has none
+        deps = tomllib.loads(project.read_text())["project"]["dependencies"] if project.is_file() else metadata.requires("fsh") or []
+        names = {re.split(r"[<>=!\[ ;]", x)[0].lower().replace("-", "_") for x in deps}
+        return names | {"fsh", "finsocnet", "yaml" if "pyyaml" in names else "", "dotenv" if "python_dotenv" in names else "", "fitz", "pymupdf", "docx", "ebooklib", "lxml", "bs4"}
     except Exception:  # noqa: BLE001
         return set()
 
@@ -644,7 +646,7 @@ def install(sid: str, review: dict[str, Any], user_confirmed: bool, as_name: str
                                                                   "summary": review["summary"], "reviewed_by": reviewed_by or {}}, "dependencies": review.get("dependencies", [])}
     write_lock(lock)
     shutil.rmtree(root, ignore_errors=True)
-    return {"installed": name, "path": str(target.relative_to(config.repo_root())), "backup": str(backup.relative_to(config.repo_root())) if backup else None, "dependencies": review.get("dependencies", []),
+    return {"installed": name, "path": config.shown_path(target), "backup": config.shown_path(backup) if backup else None, "dependencies": review.get("dependencies", []),
             "note": "not committed: review `git status`, then commit the new folder and config/skills.lock.json"}
 
 
@@ -661,7 +663,7 @@ def remove(name: str, user_confirmed: bool) -> dict[str, Any]:
         shutil.move(str(target), str(backup))
     del lock["skills"][name]
     write_lock(lock)
-    return {"removed": name, "backup": str(backup.relative_to(config.repo_root()))}
+    return {"removed": name, "backup": config.shown_path(backup)}
 
 
 def list_skills(installed_only: bool = False) -> list[dict[str, Any]]:

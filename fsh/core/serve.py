@@ -21,7 +21,7 @@ _lock = threading.Lock()
 
 
 def run_cli(args: list[str]) -> tuple[str, int]:
-    """Run `finsocnet <args>` in this process; return (stdout, exit code)."""
+    """Run `fsh <args>` in this process; return (stdout, exit code)."""
     if not args or args[0] not in ALLOWED:
         return json.dumps({"ok": False, "command": " ".join(args[:2]), "error": {"code": "UNSUPPORTED", "message": f"only {', '.join(sorted(ALLOWED))} are served", "hint": None, "retry_after_sec": None}}), 2
     from fsh import cli
@@ -29,7 +29,7 @@ def run_cli(args: list[str]) -> tuple[str, int]:
     code = 0
     with _lock, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         old = sys.argv
-        sys.argv = ["finsocnet", *args]
+        sys.argv = ["fsh", *args]
         try:
             cli.main()
         except SystemExit as e:

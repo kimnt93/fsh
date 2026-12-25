@@ -40,7 +40,7 @@ def card_detail(conn: sqlite3.Connection, card_id: int) -> str:
     return "\n".join(out)
 
 
-class FinSocNetApp(App):
+class FshApp(App):
     CSS = "DataTable { height: 1fr; } #detail { padding: 1 2; } Input { margin: 0 0 1 0; }"
     BINDINGS = [("q", "quit", "Quit"), ("r", "refresh", "Refresh"), ("s", "focus_search", "Search cards")]
 
@@ -126,4 +126,4 @@ class FinSocNetApp(App):
 
 
 def run_tui() -> None:
-    FinSocNetApp().run()
+    FshApp().run()

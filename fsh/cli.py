@@ -1,4 +1,4 @@
-"""`finsocnet`: entry point (specs/07 §1). Heavy commands live in `fsh.core.*_cli` and are dispatched before argparse so
+"""`fsh` (and the old name `finsocnet`): entry point (specs/07 §1). Heavy commands live in `fsh.core.*_cli` and are dispatched before argparse so
 that their own parsers (and one-envelope output) stay in charge."""
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ PASSTHROUGH = {
     "persons": ("fsh.core.user_cli", "persons_main"),
     "feedback": ("fsh.core.user_cli", "feedback_main"),
     "serve": ("fsh.core.serve", "main"),
+    "home": ("fsh.core.home", "main"),
 }
 
 
@@ -95,11 +96,12 @@ def main() -> None:
         getattr(importlib.import_module(mod), fn)(sys.argv[2:])
         return
 
-    parser = argparse.ArgumentParser(prog="finsocnet", description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.")
+    parser = argparse.ArgumentParser(prog="fsh", description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.")
     sub = parser.add_subparsers(dest="cmd")
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("session", "Local session bridge: init-local | export | push"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
-                        ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI")]:
+                        ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI"),
+                        ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
     sub.add_parser("tui", help="Terminal UI over the v2 data")
     sub.add_parser("stats", help="Knowledge base summary (text)")

@@ -6,11 +6,14 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import sys
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from fsh.core import config
+
+REPO_ROOT = config.PACKAGE_ROOT
 CONFIG = Path("~/.config/finsocnet").expanduser()
 MANIFEST = CONFIG / "installed.json"
 HARNESSES = ["claude", "omp", "pi", "hermes", "codex", "openclaw", "shared"]
@@ -20,8 +23,17 @@ def home() -> Path:
     return Path(config.setting("INSTALL_HOME") or Path.home())
 
 
+def _with_paths(text: str) -> str:
+    """`$FINSOCNET_HOME` resolved. An installed package is no uv project, so its commands run without `uv run --project`."""
+    if config.CHECKOUT is None:
+        python = shlex.quote(sys.executable)
+        for a, b in (("fsh ", "fsh "), (".agents/", f"{python} {REPO_ROOT}/.agents/"), ("…", "fsh …")):
+            text = text.replace(f"uv run --project $FINSOCNET_HOME {a}", b)
+    return text.replace("$FINSOCNET_HOME", str(REPO_ROOT))
+
+
 def load_commands() -> dict[str, dict[str, str]]:
-    """`commands/<name>.md` -> {name: {description, argument_hint, body}} with $FINSOCNET_HOME resolved."""
+    """`commands/<name>.md` -> {name: {description, argument_hint, body}} with $FINSOCNET_HOME, the folder of the package, resolved."""
     out: dict[str, dict[str, str]] = {}
     for p in sorted((REPO_ROOT / "commands").glob("*.md")):
         text = p.read_text(encoding="utf-8")
@@ -30,7 +42,7 @@ def load_commands() -> dict[str, dict[str, str]]:
         for line in fm.strip().splitlines():
             k, _, v = line.partition(":")
             meta[k.strip()] = v.strip().strip('"')
-        out[p.stem] = {"description": meta.get("description", ""), "argument_hint": meta.get("argument-hint", ""), "body": body.strip().replace("$FINSOCNET_HOME", str(REPO_ROOT))}
+        out[p.stem] = {"description": meta.get("description", ""), "argument_hint": meta.get("argument-hint", ""), "body": _with_paths(body.strip())}
     return out
 
 
@@ -119,7 +131,7 @@ def render_bridge_skill() -> str:
     src = (REPO_ROOT / ".agents" / "skills" / "finsocnet" / "SKILL.md").read_text(encoding="utf-8")
     cmds = load_commands()
     table = "\n".join(f"| `/finsocnet:{k}` {v['argument_hint']} | {v['description']} |" for k, v in cmds.items() if k != "finsocnet")
-    return src.replace("$FINSOCNET_HOME", str(REPO_ROOT)) + f"\n\n## Installed commands (generated)\n\n| Command | What it does |\n|---|---|\n{table}\n\nFINSOCNET_HOME = `{REPO_ROOT}`; run commands with `uv run --project {REPO_ROOT} …`.\n"
+    return _with_paths(src) + f"\n\n## Installed commands (generated)\n\n| Command | What it does |\n|---|---|\n{table}\n\nFINSOCNET_HOME = `{REPO_ROOT}`; run commands with `" + _with_paths("uv run --project $FINSOCNET_HOME …") + "`.\n"
 
 
 def install_one(name: str) -> dict[str, Any]:

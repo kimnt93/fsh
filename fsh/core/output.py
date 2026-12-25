@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
-import os
 import logging
 import sys
 import time
 import traceback
 from dataclasses import dataclass, field
 from typing import Any, Callable
+
+from fsh.core import config
 
 EXIT_CODES: dict[str, int] = {
     "INTERNAL": 1,

@@ -102,7 +102,7 @@ def _has_user_tables(conn: sqlite3.Connection) -> bool:
 
 
 def _load_py(path: Path):
-    spec = importlib.util.spec_from_file_location(f"finsocnet_migration_{path.stem}", path)
+    spec = importlib.util.spec_from_file_location(f"fsh_migration_{path.stem}", path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
