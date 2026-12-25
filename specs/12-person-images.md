@@ -1,6 +1,6 @@
 # 12 — Person images
 
-Code: `finsocnet/core/media.py`, `persons.image_add|image_fetch|image_list`, `kb person avatar …`, `profile --ingest`. Migrations `004` (`person_images`, `persons.avatar_*`) and `005` (`sources.avatar_*`). Skill: `person-matcher` §Pictures.
+Code: `fsh/core/media.py`, `persons.image_add|image_fetch|image_list`, `kb person avatar …`, `profile --ingest`. Migrations `004` (`person_images`, `persons.avatar_*`) and `005` (`sources.avatar_*`). Skill: `person-matcher` §Pictures.
 
 ## 1. Data
 

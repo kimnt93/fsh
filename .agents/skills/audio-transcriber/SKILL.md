@@ -2,7 +2,7 @@
 name: audio-transcriber
 description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or any yt-dlp-supported URL — YouTube, podcast enclosures, Twitch VODs, Vimeo, Rumble, Kick, X/TikTok/Instagram videos. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
 license: MIT
-compatibility: FinSocNet repository with uv, faster-whisper, yt-dlp and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
+compatibility: fsh repository with uv, faster-whisper, yt-dlp and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -14,7 +14,7 @@ metadata:
 
 # Audio Transcriber
 
-The only model FinSocNet scripts run (ADR-002 exception: speech-to-text, not reasoning). Other skills call it and build their own ContentRecord from its segments.
+The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning). Other skills call it and build their own ContentRecord from its segments.
 
 ## When to use
 

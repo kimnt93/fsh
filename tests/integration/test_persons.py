@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from finsocnet.core import cards, person_skills, persons
-from finsocnet.core.output import CliError
+from fsh.core import cards, person_skills, persons
+from fsh.core.output import CliError
 from tests.conftest import make_card, make_decision
 from tests.integration.test_cards import commit
 from tests.integration.test_kb_content import kb

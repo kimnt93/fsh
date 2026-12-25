@@ -12,10 +12,10 @@
 import argparse
 import sys
 
-from finsocnet.adapters import site_recipe, site_tools
-from finsocnet.core import config, output
-from finsocnet.core.output import CliError, Result
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters import site_recipe, site_tools
+from fsh.core import config, output
+from fsh.core.output import CliError, Result
+from fsh.core.platform import run_platform_cli
 
 
 def main() -> None:

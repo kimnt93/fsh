@@ -48,10 +48,10 @@ Bottom line: **all eight phases are implemented on `main`**, 45 skills, 181 offl
 - [x] 9 person rulebook folders moved to `legacy/person-skills/` (not deleted: they had uncommitted edits).
 - [x] `hypothesis-miner`, `user-skill-synthesizer`, `skill-curator`, `skill-explorer` moved to `legacy/meta-skills/`.
 - [x] `scripts/{batch_pipeline, deep_crawl, rebuild_skills_data}.py`, `data/rebuild_all_person_skills.py`, old guides and v1 schema docs moved to `legacy/`; `legacy/README.md` explains each.
-- [x] `finsocnet strategy <name>` reads `legacy/person-skills/` (verified: `uv run finsocnet strategy dante`).
+- [x] `fsh strategy <name>` reads `legacy/person-skills/` (verified: `uv run fsh strategy dante`).
 
 ### 1.4 v1 that still runs (verified 2026-10-28 unless noted)
-- [x] `uv run finsocnet stats`, `strategy`, `skills` (but see 2.0 #3), `match_person.py list`.
+- [x] `uv run fsh stats`, `strategy`, `skills` (but see 2.0 #3), `match_person.py list`.
 - [~] v1 platform scripts present, not re-run in this review: `youtube-extractor` (2), `audio-transcriber` (2), `x-explorer` (3), `reddit-explorer` (4), `medium-explorer` (4), `web-searcher` (1), `web-reader` (2), `annas-archive-explorer` (3), `paper-code-explorer` (3).
 - [x] Data in `data/knowledge.db` (v1 schema, migrations 001–002): contents 5636, users 22, hypotheses 66, skills 22, persons 9, person_appearances 18; `data/transcripts/` 16 files. No `data/chroma_db/`.
 
@@ -62,7 +62,7 @@ Bottom line: **all eight phases are implemented on `main`**, 45 skills, 181 offl
 ### 2.0 Known problems in the current tree (fix in the phase shown)
 1. [x] **Vector code removed** (ADR-001): `finsocnet/search.py`, `knowledge-db/scripts/{db.py, vector_store.py, ingest_idea.py}`, `scripts/embed_server.py` deleted in Phase 0 (the tree was clean, so no uncommitted work was lost; they stay in git history). Side effect: the v1 `search`/`rag` CLI commands and the TUI's semantic search are gone, and `--ingest-db` in 6 v1 platform scripts is broken until Phase 4.
 2. [x] **`pyproject.toml`** v2 dependencies; `chromadb`, `sentence-transformers`, `duckduckgo-search` removed; groups `local`, `ocr`, `dev`. `ccl_chromium_reader` is not on PyPI and is left out of `local` (decide in Phase 3, 04 §9).
-3. [ ] **`finsocnet skills` misclassifies** new core skills (agent-browser, discord-explorer, …) as `IMPROVED`, because `finsocnet/skills.py` `SYSTEM_SKILL_NAMES` is the v1 list — Phase 5 task 6 (core vs installed).
+3. [ ] **`fsh skills` misclassifies** new core skills (agent-browser, discord-explorer, …) as `IMPROVED`, because `fsh/skills.py` `SYSTEM_SKILL_NAMES` is the v1 list — Phase 5 task 6 (core vs installed).
 4. [ ] **38 `chromium.launch` / `new_context(` calls** in v1 skill scripts (ADR-006) — Phase 4.
 5. [ ] **Password login scripts** `login_x.py`, `login_reddit.py`, `login_medium.py` still present (ADR-005) — Phase 3/4. Still the only v1 login path, so they stay until session-bridge works.
 6. [ ] **Stale docs**: `README.md`, `AGENTS.md` (Chroma, hypothesis-miner, password login, `vector-search`/`rag-search`), `commands/claude/finsocnet.md` — Phase 8.
@@ -71,7 +71,7 @@ Bottom line: **all eight phases are implemented on `main`**, 45 skills, 181 offl
 9. [x] Spec paths for legacy files fixed: 08 Phase 2 task 4 and 00 §8 now point to `legacy/`.
 
 ### 2.1 Phase 0 — Foundation
-- [x] `finsocnet/core/`: `config`, `db`, `output`, `ids`, `normalize`, `records`, `migrations`, `runs`, plus `content`, `fts`, `kb_cli`.
+- [x] `fsh/core/`: `config`, `db`, `output`, `ids`, `normalize`, `records`, `migrations`, `runs`, plus `content`, `fts`, `kb_cli`.
 - [x] JSON Schemas: `content_record`, `card`, `query_card`, `decision`, `person`, `person_skill`, `eval_case` (`skill_review` comes with Phase 5).
 - [x] `migrations/003_v2_schema.sql` + `003_v2_schema.py`.
 - [x] `kb` admin and content commands (`init, migrate, backup, doctor [--repair-fts], stats, prune, run, lesson, feedback, source, content …`).
@@ -86,9 +86,9 @@ Deviations to review: (a) the runner ignores FK violations in `legacy_*` tables 
 
 ### 2.2 Phase 1 — Knowledge core
 - [x] Skill docs and references (see 1.2); statuses set to `ready`.
-- [x] `finsocnet/core/vocab.py`, `cards.py`, `fts.py`; `kb vocab|card|citation|decision …`; the 344-term seed loads on `kb init`.
+- [x] `fsh/core/vocab.py`, `cards.py`, `fts.py`; `kb vocab|card|citation|decision …`; the 344-term seed loads on `kb init`.
 - [x] `--legacy` flag on `kb card commit` and `kb card validate` (relaxes only the quote check, only for contents without text).
-- [x] `evals/transform` (10 cases), `evals/dedup` (15 cases), `evals/README.md`; `finsocnet eval prepare|score|run` for transform, dedup, attribution and search (search needs `evals/search/fixture_db.sql`, Phase 5).
+- [x] `evals/transform` (10 cases), `evals/dedup` (15 cases), `evals/README.md`; `fsh eval prepare|score|run` for transform, dedup, attribution and search (search needs `evals/search/fixture_db.sql`, Phase 5).
 - [x] Tests: grammar per kind, vocabulary (add/merge/lookup), quote check, candidate determinism, siblings, commit for every decision type, idempotent re-commit, CONFLICT and batch isolation, FTS triggers (insert, update, citation add/move, delete), merge/undo, legacy commit, eval scoring, CLI flow.
 - [~] Acceptance: all 14 of 15 spec example cards validate (the 15th, E12, adds its own vocabulary term first). Initial eval run by the same agent that wrote the cases: transform validity 1.0 / recall 1.0 / precision 1.0, dedup accuracy 1.0 / wrong-merge 0.0 (not independent evidence; the user should review the golden cases). The `market-idea-miner` run on 3 legacy transcripts, the re-run without duplicates, and the 5 cited answers + 1 gap are done with the Phase 2 conversion on the migrated DB.
 
@@ -96,9 +96,9 @@ Deviations to review: (a) the tag-stuffing check also looks at `subject` (spec e
 
 ### 2.3 Phase 2 — Persons and legacy conversion
 - [x] Skill docs; the v1 `match_person.py` is removed (`kb person candidates` replaces it).
-- [x] `finsocnet/core/persons.py`, `person_skills.py`; `kb person|skill …`.
+- [x] `fsh/core/persons.py`, `person_skills.py`; `kb person|skill …`.
 - [x] The real `data/knowledge.db` is migrated to v2 (backup: `data/backups/knowledge-20261028T034532Z-pre-003.db`); vocabulary seed (344 terms) plus 7 terms added during the conversion.
-- [x] Legacy conversion: 58 cards (66 hypotheses: 46 converted, 11 duplicates, 9 not converted), 9 rulebooks in `person_skills`; `specs/improvements/legacy-conversion.md`. `finsocnet strategy <name>` now reads `person_skills`.
+- [x] Legacy conversion: 58 cards (66 hypotheses: 46 converted, 11 duplicates, 9 not converted), 9 rulebooks in `person_skills`; `specs/improvements/legacy-conversion.md`. `fsh strategy <name>` now reads `person_skills`.
 - [ ] **Waiting on you:** approve the comparison (lost rules, hypotheses that the source does not support), then delete `legacy/person-skills/`, `legacy/meta-skills/`, `legacy/scripts/` and apply migration `004_drop_legacy.sql` (not written yet; it needs your OK first).
 - [x] `evals/attribution` (12 cases); agent accuracy 1.0 on the set (author-scored, not independent).
 
@@ -106,8 +106,8 @@ Deviation to review: the spec asks for a card for every legacy rule, "with a leg
 
 ### 2.4 Phase 3 — Agent browser and session bridge
 - [x] `config/platforms.yaml`, `config/budgets.yaml`.
-- [x] `finsocnet/core/browser.py`, `browser_proc.py`, `budgets.py`, `sessions/{formats, bundle, import_remote, export_local, probes}.py`.
-- [x] `agent_browser.py start|stop|status|open|vnc`, `session_bridge.py keygen|import|status|verify|reapply|purge`, local `finsocnet session init-local|export|push`.
+- [x] `fsh/core/browser.py`, `browser_proc.py`, `budgets.py`, `sessions/{formats, bundle, import_remote, export_local, probes}.py`.
+- [x] `agent_browser.py start|stop|status|open|vnc`, `session_bridge.py keygen|import|status|verify|reapply|purge`, local `fsh session init-local|export|push`.
 - [x] Spike table (04 §9): method A verified on Linux; macOS, Windows, cookie names per platform and Discord/Telegram keys are **not verified** (need your machine and accounts).
 - [x] Acceptance in tests: fixture `cookies.txt` + Cookie-Editor JSON + storage_state + HAR + Firefox DB imported; cookies present in a real headless Chromium (count per domain via CDP); `stop && start` then `reapply` restores them; secret-leak test (stdout, stderr, logs, DB file, `data/work`, `store.age`) passes; logged-out/checkpoint pages raise exit 3; an exhausted budget raises exit 4 with `retry_after_sec`.
 - [ ] **Needs you:** real export on your machine -> `push` -> `verify --all` shows `logged_in` for your platforms; SPEC §9 Q1 (banking denylist) and Q4 (no UA spoofing; implemented as specified: no override).
@@ -116,16 +116,16 @@ Deviation to review: the spec asks for a card for every legacy rule, "with a leg
 Notes: `session_bridge.py keygen` was run once while testing and created `~/.config/finsocnet/age_identity.txt` on this machine (chmod 600); reuse or delete it. Chrome hangs on the first cookie operation when no desktop keyring exists, so the agent browser passes `--password-store=basic --use-mock-keychain` on Linux.
 
 ### 2.5 Phase 4 — P1 platform skills
-- [x] `finsocnet/core/platform.py` (adapter contract, standard CLI: `--ingest`, `--enqueue`, `--save-cursor`, `known`, session guard), `http.py` (budgeted client), `segments.py`, `legacy.py`.
-- [x] Adapters in `finsocnet/adapters/` (the skill scripts are thin wrappers; deviation from the spec's "adapter inside the script"): `youtube, web_search, web, google, document, annas, papers, reddit, x, medium, substack, podcast` and `core/transcribe.py`.
+- [x] `fsh/core/platform.py` (adapter contract, standard CLI: `--ingest`, `--enqueue`, `--save-cursor`, `known`, session guard), `http.py` (budgeted client), `segments.py`, `legacy.py`.
+- [x] Adapters in `fsh/adapters/` (the skill scripts are thin wrappers; deviation from the spec's "adapter inside the script"): `youtube, web_search, web, google, document, annas, papers, reddit, x, medium, substack, podcast` and `core/transcribe.py`.
 - [x] Old script names kept as wrappers (`core/legacy.py`); the password-login scripts `login_x/reddit/medium.py` and `session_manager.py` are deleted (ADR-005). `grep -rn "chromium.launch\|new_context(\|launch_persistent_context" .agents finsocnet` -> 0 matches outside `core/browser*`.
 - [x] Fixture tests for every supported subcommand; ContentRecords validate. Real recordings for hackernews, stackexchange, bluesky, github, openalex, itunes + podcast feed, rss, telegram preview, substack, sec; hand-written fixtures (documented shape, not recorded) for reddit, x, google, medium, annas, and every session-gated platform.
 - [~] **Not done:** the "live smoke test with your sessions" and `fetch --ingest -> market-idea-miner` end-to-end per skill. Plain HTTP to reddit.com, stocktwits.com and medium.com feeds was refused from this network, so those adapters rely on the agent browser and were not run against the real sites.
 
 ### 2.6 Phase 5 — Explore, self-improve, eval, skill installer
-- [x] `core/queue.py` and `kb queue|gap|history`, `kb feedback`; `finsocnet explore add|show`, `finsocnet persons review`, `finsocnet feedback`; URL dispatch rules (`core/dispatch.py`, 06 §1.3).
+- [x] `core/queue.py` and `kb queue|gap|history`, `kb feedback`; `fsh explore add|show`, `fsh persons review`, `fsh feedback`; URL dispatch rules (`core/dispatch.py`, 06 §1.3).
 - [x] `evals/search/fixture_db.sql` (68 fictional cards) and `eval prepare|score` for transform, dedup, search and attribution; `kb ... --since 7d` accepted.
-- [x] Skill installer: `core/skill_install.py` (B1-B6, H1-H8, M1-M4 scanner, safe archive extraction, review verification, lock file, update/remove/outdated), `skill_installer.py`, `skill_review.schema.json`, `config/skills.lock.json`, `finsocnet/skills.py` core/installed split, 18 offline tests (no staged file is ever passed to a subprocess; test-enforced).
+- [x] Skill installer: `core/skill_install.py` (B1-B6, H1-H8, M1-M4 scanner, safe archive extraction, review verification, lock file, update/remove/outdated), `skill_installer.py`, `skill_review.schema.json`, `config/skills.lock.json`, `fsh/skills.py` core/installed split, 18 offline tests (no staged file is ever passed to a subprocess; test-enforced).
 - [x] Eval sets at the 06 §3.1 minimums: transform 30, dedup 40, search 30, attribution 15. Baseline outputs `evals/baseline/2026-10-28/`, scores `specs/improvements/eval-2026-10-28/`: transform 1.0/1.0/1.0, dedup 1.0 (wrong-merge 0.0), attribution 1.0, search recall@10 0.956 (4 misses kept, not tuned away). The author of the cases also wrote the outputs, so this is a regression baseline, not independent evidence.
 - [x] **Demonstrated on the real database (2026-10-28):**
   - Gap loop: search on pairs trading found only generic stop cards (run 28) -> `gap add` (gap 1) -> queue item from the gap -> StackExchange search and 3 fetches (run 29) -> 9 cards, 4 new vocabulary terms -> the re-run query ranks them (run 30) -> gap `filled` by cards 59-67.
@@ -141,9 +141,9 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `hackernews, stocktwits, tiktok, instagram, threads, seekingalpha, linkedin`.
 
 ### 2.9 Phase 8 — Harness integration and docs
-- [x] `commands/*.md` (15 slash commands, single source) rendered by `finsocnet install <harness|all> [--uninstall]`: Claude Code commands + skill symlinks, OMP/Pi extension (generated TypeScript), Hermes/Codex/OpenClaw/shared bridge skill + symlinks; manifest in `~/.config/finsocnet/installed.json`; tested in a temp home (idempotent, uninstall leaves nothing).
+- [x] `commands/*.md` (15 slash commands, single source) rendered by `fsh install <harness|all> [--uninstall]`: Claude Code commands + skill symlinks, OMP/Pi extension (generated TypeScript), Hermes/Codex/OpenClaw/shared bridge skill + symlinks; manifest in `~/.config/finsocnet/installed.json`; tested in a temp home (idempotent, uninstall leaves nothing).
 - [~] **Not tested** against a real Claude Code / OMP / Pi / Hermes / Codex / OpenClaw installation (none available here); path conventions follow the spec.
-- [x] `finsocnet tui` on v2 data (stats, card search, persons with rulebooks, gaps and queue, sessions; tested headless with Textual's pilot).
+- [x] `fsh tui` on v2 data (stats, card search, persons with rulebooks, gaps and queue, sessions; tested headless with Textual's pilot).
 - [x] `AGENTS.md`, `README.md`, `.env.example` rewritten for v2; `install.sh` gets `--local`.
 - [x] Removed: v1 CLI commands (`search`, `rag`, `view`, `list`, `creators`, `contents`, `explore <platform>`, `migrate`), `finsocnet/db.py`, the v1 script-name wrappers and `core/legacy.py`.
 - [x] Final acceptance as tests (`tests/unit/test_repo_invariants.py`).
@@ -204,4 +204,4 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 | 4 | Q3 private-group members as `private_source`, Q4 no UA spoofing (implemented), Q5 English cards with source-language quotes (implemented), Q6 model pinning (not pinned), Q7 bulk ingest of books (supported, not exercised) | defaults were used |
 | 5 | A real run with your accounts: `session export` -> `push` -> `verify --all`; then one `fetch --ingest` per platform; correct `config/platforms.yaml` cookie names and the selectors listed in each `references/platform_notes.md` | needs your browser sessions |
 | 6 | Review the golden evaluation sets (now at the minimums) and the self-improver branch `self-improve/20261028-commit-status-and-related-links` (merge or reject); the numbers in this file were produced by the same agent that wrote the cases | independent review |
-| 7 | Try `finsocnet install <your harness>` | no harness available here |
+| 7 | Try `fsh install <your harness>` | no harness available here |

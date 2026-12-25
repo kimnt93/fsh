@@ -57,7 +57,7 @@ SEGMENTS 40-61 of 0-212
 
 ---
 
-## 2. Candidate Retrieval Algorithm (`finsocnet.core.cards.candidates`, `fts.py`)
+## 2. Candidate Retrieval Algorithm (`fsh.core.cards.candidates`, `fts.py`)
 
 Deterministic for a given database and model: BM25 sub-queries plus, when card embeddings exist, the cosine ranking (ADR-009), fused with RRF. Used by both `kb card candidates` (dedup) and `kb card search` (search).
 
@@ -220,7 +220,7 @@ Returns the top 5 with `reasons`.
 2. Score ≥ 0.9 with consistent evidence → confirm. 0.6–0.9 → confirm only with a second independent signal. Otherwise → new person or `needs_review`.
 3. A new person is created only if they state knowledge (would receive at least one citation) or own a source being crawled.
 4. Write `person.json` (schema below) → `kb person upsert`; add aliases for every handle seen; `kb person appearance add` with `role`, `match_confidence`, `evidence`.
-5. Confidence < 0.7 → `match_status = 'needs_review'`. The user reviews with `finsocnet persons review`.
+5. Confidence < 0.7 → `match_status = 'needs_review'`. The user reviews with `fsh persons review`.
 
 ### 5.3 `person.schema.json`
 

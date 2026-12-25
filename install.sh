@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# FinSocNet Installer
-# Installs finsocnet CLI and registers plugins across all AI harnesses
+# fsh Installer
+# Installs fsh CLI and registers plugins across all AI harnesses
 # (Claude Code, OMP, Pi, Hermes, OpenAI Codex, OpenClaw, DeepSeek Harness)
 
 RED='\033[0;31m'
@@ -15,7 +15,7 @@ NC='\033[0m' # No Color
 
 echo -e "${CYAN}${BOLD}"
 echo "=================================================================="
-echo "    FinSocNet: Multi-Platform Intelligence & Strategy Terminal    "
+echo "    fsh: Multi-Platform Intelligence & Strategy Terminal    "
 echo "=================================================================="
 echo -e "${NC}"
 
@@ -38,14 +38,14 @@ if [ -f "$SCRIPT_DIR/pyproject.toml" ] && grep -q 'name = "finsocnet"' "$SCRIPT_
     INSTALL_DIR="$SCRIPT_DIR"
     echo -e "${BLUE}[1/4]${NC} Using local repository at ${BOLD}$INSTALL_DIR${NC}"
 else
-    echo -e "${BLUE}[1/4]${NC} Setting up FinSocNet repository at ${BOLD}$INSTALL_DIR${NC}..."
+    echo -e "${BLUE}[1/4]${NC} Setting up fsh repository at ${BOLD}$INSTALL_DIR${NC}..."
     if [ -d "$INSTALL_DIR/.git" ]; then
         echo "      Updating existing repository..."
         (cd "$INSTALL_DIR" && git pull --quiet 2>/dev/null || true)
     else
         mkdir -p "$(dirname "$INSTALL_DIR")"
-        echo "      Cloning from https://github.com/recursive-alpha/finsocnet.git..."
-        git clone --depth 1 https://github.com/recursive-alpha/finsocnet.git "$INSTALL_DIR"
+        echo "      Cloning from https://github.com/kimnt93/fsh.git..."
+        git clone --depth 1 https://github.com/kimnt93/fsh.git "$INSTALL_DIR"
     fi
 fi
 
@@ -73,23 +73,23 @@ fi
 
 # Register Plugins across AI Harnesses (not needed on the machine that only exports browser sessions)
 if [ "$LOCAL_ONLY" = "1" ]; then
-    echo -e "${BLUE}[3/4]${NC} --local: skipping harness registration. Next: finsocnet session init-local --recipient age1… --remote user@host --remote-path /srv/finsocnet"
+    echo -e "${BLUE}[3/4]${NC} --local: skipping harness registration. Next: fsh session init-local --recipient age1… --remote user@host --remote-path /srv/finsocnet"
 else
-    echo -e "${BLUE}[3/4]${NC} Registering FinSocNet plugins across AI Harnesses..."
+    echo -e "${BLUE}[3/4]${NC} Registering fsh plugins across AI Harnesses..."
     "$TARGET_BIN" install all
 fi
 
 # Verification
 echo -e "${BLUE}[4/4]${NC} Verifying installation..."
 "$TARGET_BIN" stats >/dev/null 2>&1 || true
-echo -e "${GREEN}      ✓ FinSocNet CLI and database verified!${NC}"
+echo -e "${GREEN}      ✓ fsh CLI and database verified!${NC}"
 
 echo -e "\n${CYAN}${BOLD}Installation Complete!${NC}\n"
 echo -e "You can now run:"
-echo -e "  ${BOLD}finsocnet kb init${NC}                      # Create data/knowledge.db (v2 schema, vocabulary seed)"
+echo -e "  ${BOLD}fsh kb init${NC}                      # Create data/knowledge.db (v2 schema, vocabulary seed)"
 echo -e "  ${BOLD}finsocnet${NC}                              # Knowledge base summary"
-echo -e "  ${BOLD}finsocnet tui${NC}                          # Terminal UI: cards, persons, gaps, sessions"
-echo -e "  ${BOLD}finsocnet strategy minervini${NC}           # A person's rulebook"
-echo -e "  ${BOLD}finsocnet session export${NC}               # (your own machine) export logged-in browser sessions"
+echo -e "  ${BOLD}fsh tui${NC}                          # Terminal UI: cards, persons, gaps, sessions"
+echo -e "  ${BOLD}fsh strategy minervini${NC}           # A person's rulebook"
+echo -e "  ${BOLD}fsh session export${NC}               # (your own machine) export logged-in browser sessions"
 echo -e "  ${BOLD}/finsocnet:search <question>${NC}           # Slash command inside Claude Code, OMP, Pi, Codex, Hermes, OpenClaw"
 echo ""

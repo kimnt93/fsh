@@ -5,7 +5,7 @@ Three ways to look things up, from precise to broad.
 | Want | Use |
 |---|---|
 | a cited answer to a question | skill `knowledge-search` (the agent) → `kb card search` |
-| the best matches across everything stored, ranked, with filters | `finsocnet search` / `kb search` / the [web UI](web-ui.md#search) |
+| the best matches across everything stored, ranked, with filters | `fsh search` / `kb search` / the [web UI](web-ui.md#search) |
 | one exact thing by id | `kb card get`, `kb content view`, `kb person get` |
 
 ## How matching works
@@ -24,9 +24,9 @@ On the 30-case evaluation set, recall@10: keyword 0.956 → semantic 0.967 → *
 ## Make things searchable
 
 ```bash
-finsocnet kb embed status            # what is embedded, what is pending, other models present
-finsocnet kb embed sync              # incremental: only new or edited rows (cards, persons, rulebooks)
-finsocnet kb embed sync --kinds segment    # content text (English only, see Languages)
+fsh kb embed status            # what is embedded, what is pending, other models present
+fsh kb embed sync              # incremental: only new or edited rows (cards, persons, rulebooks)
+fsh kb embed sync --kinds segment    # content text (English only, see Languages)
 ```
 
 The `market-idea-miner` procedure runs `embed sync` after committing cards. The first sync downloads the model (once, into `data/models/`).
@@ -34,11 +34,11 @@ The `market-idea-miner` procedure runs `embed sync` after committing cards. The 
 ## Unified search
 
 ```bash
-finsocnet search "how to size a position after a losing streak" --ui
-finsocnet search "options theta" --types cards,skills --kind rule --evidence-min claimed
-finsocnet search "breakout failure" --types contents --platform youtube --platform reddit --since 2026-01-01
-finsocnet search "defense first" --types persons
-finsocnet search "stop placement" --person tom-dante --mode semantic --limit 20
+fsh search "how to size a position after a losing streak" --ui
+fsh search "options theta" --types cards,skills --kind rule --evidence-min claimed
+fsh search "breakout failure" --types contents --platform youtube --platform reddit --since 2026-01-01
+fsh search "defense first" --types persons
+fsh search "stop placement" --person tom-dante --mode semantic --limit 20
 ```
 
 | Flag | Meaning |
@@ -70,6 +70,6 @@ All embedded text is English. Cards already are. For other content:
 2. For non-English contents the agent translates segments and stores them: `kb translate pending`, `kb translate put --file translations.json --run R`.
 3. `kb embed sync --kinds segment` embeds the English text. Original text and quotes are never replaced.
 
-Queries typed into the web UI or `finsocnet search` are matched as typed: write them in English (or let the agent translate).
+Queries typed into the web UI or `fsh search` are matched as typed: write them in English (or let the agent translate).
 
 Details: [`specs/10-semantic-search.md`](../specs/10-semantic-search.md).

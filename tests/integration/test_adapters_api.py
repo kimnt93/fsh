@@ -8,8 +8,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from finsocnet.core import http
-from finsocnet.core.records import schema_errors
+from fsh.core import http
+from fsh.core.records import schema_errors
 from tests.integration.test_kb_content import kb
 
 FX = Path(__file__).resolve().parents[1] / "fixtures"
@@ -52,7 +52,7 @@ def valid(rec):
 
 
 def test_hackernews(mock_http):
-    from finsocnet.adapters import hackernews as hn
+    from fsh.adapters import hackernews as hn
     mock_http({"/search?": fixture("hackernews", "search.json"), "/items/8863": fixture("hackernews", "item.json")})
     items = hn.HackerNews().search("momentum trading", limit=3)
     assert items and items[0]["id"].startswith("hn:") and items[0]["ref"].startswith("https://news.ycombinator.com/item?id=")
@@ -64,7 +64,7 @@ def test_hackernews(mock_http):
 
 
 def test_stackexchange(mock_http):
-    from finsocnet.adapters import stackexchange as se
+    from fsh.adapters import stackexchange as se
     qid = json.loads(fixture("stackexchange", "search.json"))["items"][0]["question_id"]
     mock_http({f"/questions/{qid}/answers": fixture("stackexchange", "answers.json"), f"/questions/{qid}": fixture("stackexchange", "question.json"),
                "/search/advanced": fixture("stackexchange", "search.json"), "/users/2114": fixture("stackexchange", "user.json")})
@@ -80,14 +80,14 @@ def test_stackexchange(mock_http):
 
 
 def test_stackexchange_code_blocks_become_code_segments():
-    from finsocnet.adapters import stackexchange as se
+    from fsh.adapters import stackexchange as se
     segs = se.body_segments("<p>Use this:</p><pre><code>import pandas as pd\nprint(1)</code></pre><p>Done.</p>", {"post_id": 5}, "answer", 3)
     assert [s["kind"] for s in segs] == ["answer", "code"] and segs[1]["text"].startswith("import pandas") and segs[0]["seq"] == 3 and segs[1]["seq"] == 4
 
 
 def test_stackexchange_backoff_and_quota(mock_http, monkeypatch):
-    from finsocnet.adapters import stackexchange as se
-    from finsocnet.core.output import CliError
+    from fsh.adapters import stackexchange as se
+    from fsh.core.output import CliError
     mock_http({"/search/advanced": json.dumps({"items": [], "quota_remaining": 3}).encode()})
     with pytest.raises(CliError) as e:
         se.StackExchange().search("x")
@@ -95,7 +95,7 @@ def test_stackexchange_backoff_and_quota(mock_http, monkeypatch):
 
 
 def test_bluesky(mock_http):
-    from finsocnet.adapters import bluesky as bs
+    from fsh.adapters import bluesky as bs
     mock_http({"getPostThread": fixture("bluesky", "thread.json"), "getAuthorFeed": fixture("bluesky", "feed.json"), "getProfile": fixture("bluesky", "profile.json"),
                "searchPosts": fixture("bluesky", "search.json")})
     prof = bs.Bluesky().profile("bsky.app")
@@ -109,7 +109,7 @@ def test_bluesky(mock_http):
 
 
 def test_github(mock_http):
-    from finsocnet.adapters import github as gh
+    from fsh.adapters import github as gh
     mock_http({"/readme": fixture("github", "readme.json"), "/git/trees/main": fixture("github", "tree.json"), "/search/repositories": fixture("github", "search.json"),
                "/repos/psf/requests": fixture("github", "repo.json"), "/users/psf": fixture("github", "user.json")})
     s = gh.GitHub().search("algorithmic trading backtest", limit=2)
@@ -124,7 +124,7 @@ def test_github(mock_http):
 
 
 def test_research_openalex(mock_http):
-    from finsocnet.adapters import research as rs
+    from fsh.adapters import research as rs
     mock_http({"/works/doi:10.1111/1540-6261.00502": fixture("research", "openalex_search.json").replace(b'"results"', b'"results"'), "/works": fixture("research", "openalex_search.json")})
     items = rs.Research().search("momentum trading", limit=2)
     assert items[0]["id"].startswith(("paper:doi:", "paper:openalex:", "arxiv:")) and items[0]["title"]
@@ -135,7 +135,7 @@ def test_research_openalex(mock_http):
 
 
 def test_research_s2_and_id_rules(mock_http):
-    from finsocnet.adapters import research as rs
+    from fsh.adapters import research as rs
     mock_http({"/paper/search": json.dumps({"data": [{"paperId": "abc", "title": "T", "abstract": "A" * 20, "year": 2020, "authors": [{"name": "X"}], "externalIds": {"ArXiv": "2401.01234"}}]}).encode()})
     assert rs.Research().search("q", provider="s2")[0]["id"] == "arxiv:2401.01234"
     assert rs.paper_id({"id": "https://openalex.org/W1", "doi": "https://doi.org/10.1/ABC", "ids": {}}) == "paper:doi:10.1/abc"
@@ -143,7 +143,7 @@ def test_research_s2_and_id_rules(mock_http):
 
 
 def test_papers_hf_and_arxiv(mock_http):
-    from finsocnet.adapters import papers as pp
+    from fsh.adapters import papers as pp
     hf = json.loads(fixture("paper", "hf_search.json"))
     hf[0]["paper"]["githubRepo"] = "https://github.com/x/y"
     mock_http({"/papers/search": json.dumps(hf).encode(), "/daily_papers": fixture("paper", "hf_daily.json"), "/api/query": fixture("paper", "arxiv.xml"), "/papers/2401.01234": json.dumps({"githubRepo": "https://github.com/example/momentum-vol"}).encode()})
@@ -155,7 +155,7 @@ def test_papers_hf_and_arxiv(mock_http):
 
 
 def test_podcast(mock_http):
-    from finsocnet.adapters import podcast as pc
+    from fsh.adapters import podcast as pc
     feed = "https://feeds.megaphone.fm/CWT9205947236"
     mock_http({"/search": fixture("podcast", "search.json"), "megaphone.fm": fixture("podcast", "feed.xml")})
     shows = pc.Podcast().search("chat with traders", limit=2)
@@ -169,7 +169,7 @@ def test_podcast(mock_http):
 
 
 def test_podcast_transcripts_vtt_and_json():
-    from finsocnet.adapters import podcast as pc
+    from fsh.adapters import podcast as pc
     vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nHello and welcome.\n\n00:00:05.500 --> 00:00:09.000\nToday we talk <v Guest>risk</v>.\n"
     e = pc.parse_vtt_srt(vtt)
     assert e == [{"start": 1.0, "end": 5.0, "text": "Hello and welcome."}, {"start": 5.5, "end": 9.0, "text": "Today we talk risk."}]
@@ -179,7 +179,7 @@ def test_podcast_transcripts_vtt_and_json():
 
 
 def test_rss_list_fetch_discover(mock_http):
-    from finsocnet.adapters import rss
+    from fsh.adapters import rss
     feed = "https://www.federalreserve.gov/feeds/press_monetary.xml"
     mock_http({"press_monetary.xml": fixture("rss", "feed.xml"), "federalreserve.gov/": b"<html><head><link rel='alternate' type='application/rss+xml' href='/feeds/press_all.xml' title='All'></head></html>"})
     lst = rss.RSS().list(feed, limit=5)
@@ -191,7 +191,7 @@ def test_rss_list_fetch_discover(mock_http):
 
 
 def test_rss_entry_with_full_content_becomes_a_record():
-    from finsocnet.adapters import rss
+    from fsh.adapters import rss
     import feedparser
     xml = """<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>Blog</title><item><title>Trail stops</title><link>https://b.org/p/1</link>
     <guid>g1</guid><pubDate>Tue, 28 Oct 2026 10:00:00 GMT</pubDate><content:encoded><![CDATA[<p>%s</p><p>Second paragraph with $SPY and https://example.com/x</p>]]></content:encoded></item></channel></rss>""" % ("word " * 120)
@@ -201,13 +201,13 @@ def test_rss_entry_with_full_content_becomes_a_record():
 
 
 def test_sec(mock_http, monkeypatch):
-    from finsocnet.adapters import sec
-    from finsocnet.core.output import CliError
+    from fsh.adapters import sec
+    from fsh.core.output import CliError
     mock_http({"submissions/CIK0001067983.json": fixture("sec", "submissions.json")})
     with pytest.raises(CliError) as e:
         sec.SEC().profile("1067983")
     assert e.value.code == "USAGE" and "SEC_USER_AGENT" in e.value.message
-    monkeypatch.setenv("SEC_USER_AGENT", "FinSocNet test@example.com")
+    monkeypatch.setenv("SEC_USER_AGENT", "fsh test@example.com")
     assert sec.SEC().profile("1067983")["source_id"] == "sec:cik:0001067983"
     lst = sec.SEC().list("1067983", limit=3)
     assert lst["items"][0]["id"].startswith("sec:") and lst["source"]["id"] == "sec:cik:0001067983"
@@ -221,7 +221,7 @@ def test_sec(mock_http, monkeypatch):
 
 
 def test_telegram_preview_parser(mock_http):
-    from finsocnet.adapters import telegram as tg
+    from fsh.adapters import telegram as tg
     html = fixture("telegram", "channel.html").decode()
     p = tg.parse_channel(html)
     assert len(p["messages"]) == 20 and p["info"]["title"].startswith("Pavel Durov") and p["info"]["more"].startswith("/s/durov?before=")
@@ -237,7 +237,7 @@ def test_telegram_preview_parser(mock_http):
 
 
 def test_substack(mock_http):
-    from finsocnet.adapters import substack as sb
+    from fsh.adapters import substack as sb
     arch = json.loads(fixture("substack", "archive.json"))
     post = json.loads(fixture("substack", "post.json"))
     mock_http({"/api/v1/archive": fixture("substack", "archive.json"), f"/api/v1/posts/{post['slug']}": fixture("substack", "post.json"), f"/post/{post['id']}/comments": fixture("substack", "comments.json")})
@@ -253,8 +253,8 @@ def test_substack(mock_http):
 
 def test_web_search_backend_failure_is_rate_limited(monkeypatch):
     import sys, types
-    from finsocnet.adapters import web_search as ws
-    from finsocnet.core.output import CliError
+    from fsh.adapters import web_search as ws
+    from fsh.core.output import CliError
 
     class Boom:
         def text(self, *a, **k):
@@ -268,8 +268,8 @@ def test_web_search_backend_failure_is_rate_limited(monkeypatch):
 
 
 def test_stackexchange_tag_url_lists_and_dispatches(monkeypatch):
-    from finsocnet.adapters import stackexchange as se
-    from finsocnet.core import dispatch
+    from fsh.adapters import stackexchange as se
+    from fsh.core import dispatch
 
     assert dispatch.classify("https://quant.stackexchange.com/questions/tagged/risk-management")["action"] == "list"
     assert dispatch.classify("https://quant.stackexchange.com/questions/1234/some-title")["action"] == "fetch"
@@ -285,7 +285,7 @@ def test_stackexchange_tag_url_lists_and_dispatches(monkeypatch):
 
 
 def test_profile_avatar_extractors():
-    from finsocnet.adapters import reddit, telegram, youtube
+    from fsh.adapters import reddit, telegram, youtube
     thumbs = [{"id": "0", "url": "https://yt/banner.jpg", "width": 1060, "height": 175}, {"id": "avatar_uncropped", "url": "https://yt/avatar.jpg"}]
     assert youtube.channel_avatar(thumbs) == "https://yt/avatar.jpg"
     assert youtube.channel_avatar([{"url": "https://yt/a.jpg", "width": 88, "height": 88}, {"url": "https://yt/b.jpg", "width": 176, "height": 176}]) == "https://yt/b.jpg"
@@ -297,7 +297,7 @@ def test_profile_avatar_extractors():
 
 
 def test_youtube_channel_ids_are_not_treated_as_handles():
-    from finsocnet.adapters import youtube
+    from fsh.adapters import youtube
     assert youtube.channel_url("UCLn8btkaQ5hVWNMt9TxQtsQ") == "https://www.youtube.com/channel/UCLn8btkaQ5hVWNMt9TxQtsQ"
     assert youtube.channel_url("@qullamaggie") == "https://www.youtube.com/@qullamaggie" and youtube.channel_url("qullamaggie") == "https://www.youtube.com/@qullamaggie"
     assert youtube.channel_url("UCsomething") == "https://www.youtube.com/@UCsomething"  # too short for an id
@@ -305,8 +305,8 @@ def test_youtube_channel_ids_are_not_treated_as_handles():
 
 
 def test_youtube_bot_check_is_a_checkpoint_not_an_internal_error(monkeypatch):
-    from finsocnet.adapters import youtube
-    from finsocnet.core.output import CliError
+    from fsh.adapters import youtube
+    from fsh.core.output import CliError
 
     class Boom:
         def __enter__(self):

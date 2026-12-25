@@ -6,7 +6,7 @@ SQLite only (ADR-001). This document is the normative schema. Migration `003_v2_
 
 ## 1. Connection Rules
 
-`finsocnet.core.db.connect()` must, on every connection:
+`fsh.core.db.connect()` must, on every connection:
 
 ```sql
 PRAGMA journal_mode = WAL;
@@ -495,7 +495,7 @@ FROM persons p WHERE p.status = 'active';
 
 ---
 
-## 3. Write Semantics (implemented in `finsocnet.core`, exposed by `kb`)
+## 3. Write Semantics (implemented in `fsh.core`, exposed by `kb`)
 
 ### 3.1 `add_content(record, run_id)`
 
@@ -541,7 +541,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 
 ## 5. Migration `003_v2_schema` (from the current v1 database)
 
-### 5.1 Runner changes (`finsocnet/core/migrations.py`)
+### 5.1 Runner changes (`fsh/core/migrations.py`)
 
 - Discover `migrations/NNN_name.sql` **and** `migrations/NNN_name.py`. A `.py` migration defines `def up(conn: sqlite3.Connection) -> None`.
 - Before applying any pending migration: `kb backup` to `data/backups/knowledge-<UTC>-pre-NNN.db` (SQLite backup API). Abort if the backup fails.
@@ -613,7 +613,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 
 ## 6. `kb` CLI Reference
 
-`uv run finsocnet kb <group> <command> …` (wrapper: `.agents/skills/knowledge-db/scripts/kb.py`). All output uses the envelope. `W` = write command, requires `--run`.
+`uv run fsh kb <group> <command> …` (wrapper: `.agents/skills/knowledge-db/scripts/kb.py`). All output uses the envelope. `W` = write command, requires `--run`.
 
 ### 6.1 Admin
 | Command | Data returned |

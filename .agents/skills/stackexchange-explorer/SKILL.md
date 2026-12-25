@@ -2,7 +2,7 @@
 name: stackexchange-explorer
 description: Search and read Stack Exchange Q&A — Quantitative Finance (quant), Personal Finance & Money (money), Stack Overflow (backtesting, pandas, trading APIs), Economics, Cross Validated (stats) and Data Science — questions, all answers with votes and accepted flags, code blocks and comments, plus user profiles, via the official Stack Exchange API. Use for stackoverflow.com or *.stackexchange.com links, quant questions, "how do quants handle …".
 license: MIT
-compatibility: FinSocNet repository with httpx; STACKEXCHANGE_KEY optional (raises quota from 300 to 10,000 requests/day).
+compatibility: fsh repository with httpx; STACKEXCHANGE_KEY optional (raises quota from 300 to 10,000 requests/day).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -45,11 +45,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill stackexchange-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill stackexchange-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Topic: `search --site quant` → fetch the top questions `--ingest --run R` → market-idea-miner.
 3. High-reputation answerer with many relevant answers → `profile` → person-matcher.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

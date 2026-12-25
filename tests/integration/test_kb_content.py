@@ -7,10 +7,10 @@ import json
 
 import pytest
 
-from finsocnet.core import config, content, runs
-from finsocnet.core.db import connect
-from finsocnet.core.kb_cli import main as kb_main
-from finsocnet.core.output import CliError
+from fsh.core import config, content, runs
+from fsh.core.db import connect
+from fsh.core.kb_cli import main as kb_main
+from fsh.core.output import CliError
 
 
 def kb(capsys, *argv):

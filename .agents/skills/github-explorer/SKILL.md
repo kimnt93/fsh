@@ -1,8 +1,8 @@
 ---
 name: github-explorer
-description: Explore GitHub repositories on any topic (trading strategies, backtests and quant research included) — search by optional topic and language, read READMEs, list a repository's files, read selected source files as code segments — and store them as FinSocNet content so strategy logic becomes Knowledge Cards. Use for github.com links, "code for this strategy", repos linked from papers or creators.
+description: Explore GitHub repositories on any topic (trading strategies, backtests and quant research included) — search by optional topic and language, read READMEs, list a repository's files, read selected source files as code segments — and store them as fsh content so strategy logic becomes Knowledge Cards. Use for github.com links, "code for this strategy", repos linked from papers or creators.
 license: MIT
-compatibility: FinSocNet repository with httpx; GITHUB_TOKEN optional (rate limit).
+compatibility: fsh repository with httpx; GITHUB_TOKEN optional (rate limit).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -47,10 +47,10 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill github-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill github-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Repo: `fetch <repo> --ingest` → `tree` → pick strategy files → `fetch <repo>:<path> --ingest --run R` → market-idea-miner (`--max-chars 6000`).
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

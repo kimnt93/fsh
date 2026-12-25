@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Telegram adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.telegram import Telegram
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.telegram import Telegram
+from fsh.core.platform import run_platform_cli
 
 
 if __name__ == "__main__":

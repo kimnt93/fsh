@@ -96,13 +96,13 @@ def test_slash_command_sources_are_complete():
 
 def test_schema_files_are_valid_json_schema():
     from jsonschema import Draft202012Validator
-    for p in (ROOT / "finsocnet" / "core" / "schemas").glob("*.schema.json"):
+    for p in (ROOT / "fsh" / "core" / "schemas").glob("*.schema.json"):
         Draft202012Validator.check_schema(json.loads(p.read_text()))
 
 
 def test_installer_renders_every_harness_and_uninstalls_cleanly(tmp_path, monkeypatch):
-    from finsocnet import installer
-    monkeypatch.setenv("FINSOCNET_INSTALL_HOME", str(tmp_path))
+    from fsh import installer
+    monkeypatch.setenv("FSH_INSTALL_HOME", str(tmp_path))
     monkeypatch.setattr(installer, "CONFIG", tmp_path / "cfg")
     monkeypatch.setattr(installer, "MANIFEST", tmp_path / "cfg" / "installed.json")
     res = installer.install_harness("all")

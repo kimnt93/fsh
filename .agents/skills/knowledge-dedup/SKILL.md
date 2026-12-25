@@ -2,7 +2,7 @@
 name: knowledge-dedup
 description: Decide whether a new Knowledge Card is the same as, refines, relates to, or contradicts existing cards, and commit the decision atomically so the knowledge base keeps exactly one card per idea with all its citations. Use after knowledge-transformer produced validated cards, during market-idea-miner runs, for periodic re-dedup sweeps, or when the user asks to "merge duplicates", "check if we already have this idea", or "find contradictions". The script retrieves candidates lexically; the agent judges.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI).
+compatibility: Requires the fsh repository (fsh kb CLI).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -24,7 +24,7 @@ metadata:
 
 ## Procedure
 
-1. `uv run finsocnet kb card candidates --file chunk_NNN.cards.json --limit 10`
+1. `uv run fsh kb card candidates --file chunk_NNN.cards.json --limit 10`
    → for each new card `index`: `candidates[]` with the full card, `stats` (citations, persons, contradictions), top citations and `score_debug`.
 2. For each new card, compare it with each candidate and label the candidate:
 
@@ -41,7 +41,7 @@ metadata:
    - else any `refines` → `"decision": "refines"`, `target_card_id`, plus `updates`
    - else → `new`, or `related` / `contradicts` (the card is inserted) with a `links` entry for **every** related/contradicting candidate
 4. Write all decisions for the chunk to `data/work/<run>/<content>/chunk_NNN.decisions.json` (format below).
-5. `uv run finsocnet kb card commit --file chunk_NNN.decisions.json --run <R>`.
+5. `uv run fsh kb card commit --file chunk_NNN.decisions.json --run <R>`.
 6. Per item results: `committed`, `already_committed` (safe retry), or `error`. On `CONFLICT` (target was merged/retired since step 1): rerun step 1 for that card only and decide again.
 
 ## Decision rules

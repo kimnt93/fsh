@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FinSocNet — Financial Social Intelligence Network",
+  title: "fsh — Financial Social Intelligence Network",
   description:
     "The people who publish knowledge about financial markets and economics, what they said (Knowledge Cards with citations), and where to find them.",
 };
@@ -35,7 +35,7 @@ export default function RootLayout({
         <Header />
         <main className="flex-1 pb-16">{children}</main>
         <footer className="border-t border-zinc-900 bg-zinc-950 py-6 px-4 text-center text-xs font-mono text-zinc-600">
-          FinSocNet v2 • SQLite FTS5 + Knowledge Cards • Agent Skills Specification
+          fsh v2 • SQLite FTS5 + Knowledge Cards • Agent Skills Specification
         </footer>
       </body>
     </html>

@@ -1,8 +1,8 @@
 ---
 name: sec-edgar-explorer
-description: Read SEC EDGAR filings — company and fund filings index by CIK, full-text search, 10-K/10-Q/8-K text, 13F-HR holdings of fund managers, N-CSR fund letters — and store them as FinSocNet content, so fund managers' holdings become audited evidence and shareholder letters become knowledge. Use for sec.gov links, CIKs, "what does <fund> hold", "<manager>'s 13F", fund letters.
+description: Read SEC EDGAR filings — company and fund filings index by CIK, full-text search, 10-K/10-Q/8-K text, 13F-HR holdings of fund managers, N-CSR fund letters — and store them as fsh content, so fund managers' holdings become audited evidence and shareholder letters become knowledge. Use for sec.gov links, CIKs, "what does <fund> hold", "<manager>'s 13F", fund letters.
 license: MIT
-compatibility: FinSocNet repository with httpx; SEC_USER_AGENT must be set (name + email), ≤ 10 requests/second.
+compatibility: fsh repository with httpx; SEC_USER_AGENT must be set (name + email), ≤ 10 requests/second.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -45,10 +45,10 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill sec-edgar-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill sec-edgar-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Fund manager person: `profile <fund cik> --ingest` → link the source to the person → `list --forms 13F-HR --limit 8 --enqueue` → fetch → market-idea-miner (holdings become metric cards; update `persons.verified_records`).
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

@@ -1,6 +1,6 @@
 # Recipe reference (`config/sites/<name>.yaml`)
 
-One file per site; its stem is the **platform name** (letters, digits, dashes; 2-25 chars; starts with a letter). Content ids become `<name>:<native id>`. Having the file makes the platform known to ids, schema validation, `finsocnet explore add` dispatch and the standard CLI.
+One file per site; its stem is the **platform name** (letters, digits, dashes; 2-25 chars; starts with a letter). Content ids become `<name>:<native id>`. Having the file makes the platform known to ids, schema validation, `fsh explore add` dispatch and the standard CLI.
 
 ## Top level
 
@@ -14,7 +14,7 @@ One file per site; its stem is the **platform name** (letters, digits, dashes; 2
 | `language` | BCP-47 if the whole site is in one language, else leave out (the translator decides per content) |
 | `id.from_url` | regex with ONE group that extracts the native id from an item URL; without it a hash of host+path+query is used |
 | `budget` | `{per_minute, per_hour, per_day, min_delay_ms, max_delay_ms}` written to budgets.yaml (default for unknown platforms: 20/min); copy `crawl-delay` from robots.txt |
-| `dispatch` | `[{pattern, action: fetch\|list\|profile}]`; `finsocnet explore add <url>` routes matching URLs to this skill. A catch-all for the domain (action `default_action`, default `list`) is added automatically |
+| `dispatch` | `[{pattern, action: fetch\|list\|profile}]`; `fsh explore add <url>` routes matching URLs to this skill. A catch-all for the domain (action `default_action`, default `list`) is added automatically |
 | `refresh_hours` | how often an active source is re-crawled (default 168) |
 
 ## Operations (all optional, define what the site supports)

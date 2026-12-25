@@ -8,9 +8,9 @@ import sys
 
 import pytest
 
-from finsocnet.core import config, migrations
-from finsocnet.core.db import connect
-from finsocnet.core.normalize import clean_text
+from fsh.core import config, migrations
+from fsh.core.db import connect
+from fsh.core.normalize import clean_text
 from tests.fixtures.legacy.make_v1_db import CHANNEL, make_v1_db
 
 

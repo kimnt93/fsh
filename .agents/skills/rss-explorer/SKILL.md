@@ -1,8 +1,8 @@
 ---
 name: rss-explorer
-description: Follow any RSS or Atom feed on any topic — trader blogs, Ghost/WordPress/Beehiiv newsletters, news sites (CafeF, Vietstock, Reuters sections), YouTube channel feeds — discover a site's feeds, list new entries since the last check, and fetch full entries (from the feed or via web-reader) as FinSocNet content. Use for blogs and news sites, "follow this blog", cheap new-upload checks, or forwarding email newsletters through a feed.
+description: Follow any RSS or Atom feed on any topic — trader blogs, Ghost/WordPress/Beehiiv newsletters, news sites (CafeF, Vietstock, Reuters sections), YouTube channel feeds — discover a site's feeds, list new entries since the last check, and fetch full entries (from the feed or via web-reader) as fsh content. Use for blogs and news sites, "follow this blog", cheap new-upload checks, or forwarding email newsletters through a feed.
 license: MIT
-compatibility: FinSocNet repository with feedparser; web-reader for entries without full content.
+compatibility: fsh repository with feedparser; web-reader for entries without full content.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -45,10 +45,10 @@ Implements only `list,fetch,profile` of the adapter contract; other subcommands 
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill rss-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill rss-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Site: `profile <site> --ingest` (finds the feed) → `list --enqueue --save-cursor --run R`.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

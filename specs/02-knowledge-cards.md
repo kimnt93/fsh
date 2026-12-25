@@ -1,6 +1,6 @@
 # 02 — Knowledge Cards, Vocabulary and the Transformer
 
-A Knowledge Card is the only form in which FinSocNet stores knowledge (ADR-003). The `knowledge-transformer` skill teaches the harness agent to write cards. Scripts only validate and store them.
+A Knowledge Card is the only form in which fsh stores knowledge (ADR-003). The `knowledge-transformer` skill teaches the harness agent to write cards. Scripts only validate and store them.
 
 ---
 
@@ -24,7 +24,7 @@ Not cards: greetings, sponsor reads, life stories without a lesson, pure predict
 
 ## 2. Card JSON (input to `kb card validate/commit`)
 
-### 2.1 Schema (`finsocnet/core/schemas/card.schema.json`, normative)
+### 2.1 Schema (`fsh/core/schemas/card.schema.json`, normative)
 
 ```json
 {

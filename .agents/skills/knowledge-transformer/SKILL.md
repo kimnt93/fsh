@@ -2,7 +2,7 @@
 name: knowledge-transformer
 description: Rewrite financial and trading knowledge from any text (video transcripts, podcasts, posts, comments, chat messages, articles, books, papers, filings, Pine Script or code) into canonical Knowledge Cards with the same meaning, a fixed claim grammar and a controlled vocabulary; and rewrite user questions into Query Cards for search. Use when mining content, when another skill asks for cards or a Query Card, or when the user asks to "extract rules", "turn this into knowledge", or "normalize this idea".
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI). No scripts of its own; the harness agent does the transformation.
+compatibility: Requires the fsh repository (fsh kb CLI). No scripts of its own; the harness agent does the transformation.
 metadata:
   author: finsocnet
   version: "kt-1.0"
@@ -40,13 +40,13 @@ Input: a chunk view from `kb content view <content_id> --from-seq A --to-seq B`.
 2. Merge repeats of the same statement inside the chunk into one card; cite the clearest occurrence.
 3. Split compound statements: one idea per card.
 4. For each card fill `kind`, `domain`, `category`, `subject`, `claim` (grammar!), `conditions`, `action`, `horizon`, `instruments`, `regime`.
-5. Vocabulary: for each concept run `uv run finsocnet kb vocab lookup "<phrase>"`. Use the returned term. If nothing fits, write the new term to `vocab_new.json` (term, label, facet, aliases, broader, definition) and run `kb vocab add --file vocab_new.json --run <R>` **before** validating cards. Never invent a near-duplicate (`ema10` when `ema_10` exists).
+5. Vocabulary: for each concept run `uv run fsh kb vocab lookup "<phrase>"`. Use the returned term. If nothing fits, write the new term to `vocab_new.json` (term, label, facet, aliases, broader, definition) and run `kb vocab add --file vocab_new.json --run <R>` **before** validating cards. Never invent a near-duplicate (`ema10` when `ema_10` exists).
 6. `aliases`: the source's own phrases for the concepts ("the 10", "sell a third"). They let users' words find the card later.
 7. `numbers`: only explicit numbers; ranges stay ranges.
 8. `evidence_level`: personal experience → `anecdotal`; stated as fact → `claimed`; cites a test with method → `backtested`; independently verified → `audited`.
 9. `citation`: `content_id`, `segment_seq` where the quote starts, `quote` copied **word for word** from the segment (case and punctuation may differ, words may not), `speaker` (`person_id` or `handle`, `role`, `confidence`). For interviews: questions are the host's and are not knowledge; answers are the guest's.
 10. Write the array to `data/work/<run_id>/<content-id-safe>/chunk_<NNN>.cards.json`.
-11. `uv run finsocnet kb card validate --file <that file>`. Fix every reported error (each has a JSON pointer and a suggestion). Repeat until valid.
+11. `uv run fsh kb card validate --file <that file>`. Fix every reported error (each has a JSON pointer and a suggestion). Repeat until valid.
 12. If the chunk has no knowledge, write `[]` and `chunk_<NNN>.skip.json` with `{"skip_reason": "promotion|chit_chat|story_without_lesson|single_ticker_prediction|off_topic|unreadable"}`.
 
 ## Procedure: question → Query Card

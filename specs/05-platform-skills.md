@@ -6,7 +6,7 @@ Every platform skill turns a platform into `ItemRef`, `ProfileRecord` and `Conte
 
 ## 1. Platform Adapter Contract
 
-### 1.1 Python interface (`finsocnet/core/platform.py`)
+### 1.1 Python interface (`fsh/core/platform.py`)
 
 ```python
 class PlatformAdapter(Protocol):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import eval_cli
+from fsh.core import eval_cli
 from tests.conftest import make_card, make_decision
 from tests.integration.test_kb_content import kb
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Web adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.web import Web
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.web import Web
+from fsh.core.platform import run_platform_cli
 
 
 def _setup(p):

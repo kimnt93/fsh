@@ -1,8 +1,8 @@
 ---
 name: finsocnet
-description: Entry point to FinSocNet, the financial social intelligence system — database stats, cited answers from trading knowledge, trader rulebooks and comparisons, exploration of new creators and sources across YouTube, podcasts, X, Reddit, Discord, Telegram, Substack, Medium, forums, Stack Exchange, TradingView, Facebook, SEC filings, papers and books, session status, feedback, and self-improvement. Use for /finsocnet commands, when the user asks what FinSocNet knows about a trading topic or trader, or how to use the system; it routes to the specialised skills.
+description: Entry point to fsh, the financial social intelligence system — database stats, cited answers from trading knowledge, trader rulebooks and comparisons, exploration of new creators and sources across YouTube, podcasts, X, Reddit, Discord, Telegram, Substack, Medium, forums, Stack Exchange, TradingView, Facebook, SEC filings, papers and books, session status, feedback, and self-improvement. Use for /finsocnet commands, when the user asks what fsh knows about a trading topic or trader, or how to use the system; it routes to the specialised skills.
 license: MIT
-compatibility: Requires the FinSocNet repository (uv) on the host where the harness runs; local machines only need `finsocnet session` commands.
+compatibility: Requires the fsh repository (uv) on the host where the harness runs; local machines only need `fsh session` commands.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -12,25 +12,25 @@ metadata:
   spec: specs/07-harness-integration.md
 ---
 
-# FinSocNet
+# fsh
 
 ## Route the request
 
 | User wants | Use |
 |---|---|
-| numbers: how much do we know | `/finsocnet` → `uv run finsocnet kb stats` |
+| numbers: how much do we know | `/finsocnet` → `uv run fsh kb stats` |
 | an answer about trading/finance | `knowledge-search` |
-| a trader's strategy | `person-skills-explorer` (`uv run finsocnet strategy <name>`) |
+| a trader's strategy | `person-skills-explorer` (`uv run fsh strategy <name>`) |
 | compare traders | `person-skills-explorer` compare procedure |
-| a specific card | `uv run finsocnet kb card get <id> --citations --links` |
+| a specific card | `uv run fsh kb card get <id> --citations --links` |
 | who is this person | `person-matcher` |
-| add / explore a creator, URL, book or topic | `finsocnet explore add <target>` then `source-explorer` |
+| add / explore a creator, URL, book or topic | `fsh explore add <target>` then `source-explorer` |
 | mine a stored item | `market-idea-miner` |
 | login problems on a platform | `session-bridge` |
 | browser problems | `agent-browser` |
 | improve the system, clean duplicates | `self-improver` |
 | install / update / remove a skill from a link | `skill-installer` |
-| report a wrong answer/card | `uv run finsocnet feedback <type> <id> -1 "<comment>"` |
+| report a wrong answer/card | `uv run fsh feedback <type> <id> -1 "<comment>"` |
 
 ## Slash commands
 
@@ -56,11 +56,11 @@ metadata:
 
 | Command | Where |
 |---|---|
-| `finsocnet kb …`, `finsocnet eval …` | remote host |
-| `finsocnet explore add`, `finsocnet persons review`, `finsocnet feedback` | remote host |
-| `finsocnet session init-local\|export\|push` | user's local machine |
-| `finsocnet install <claude\|omp\|pi\|hermes\|codex\|openclaw\|all>` | where the harness runs |
-| `finsocnet tui` | remote host |
+| `fsh kb …`, `fsh eval …` | remote host |
+| `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
+| `fsh session init-local\|export\|push` | user's local machine |
+| `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|all>` | where the harness runs |
+| `fsh tui` | remote host |
 
 ## Principles to respect in every answer
 

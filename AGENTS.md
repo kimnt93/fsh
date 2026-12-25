@@ -1,6 +1,6 @@
 # Agent Operating Guide
 
-FinSocNet is an agent-operated knowledge network. **You are the only model in it**: scripts fetch, store, validate, search and score; you read, judge and write. The spec is the source of truth: [`specs/README.md`](specs/README.md) and [`specs/`](specs/). If code and spec disagree, the spec wins; if the spec is ambiguous, ask.
+fsh is an agent-operated knowledge network. **You are the only model in it**: scripts fetch, store, validate, search and score; you read, judge and write. The spec is the source of truth: [`specs/README.md`](specs/README.md) and [`specs/`](specs/). If code and spec disagree, the spec wins; if the spec is ambiguous, ask.
 
 ## What it does
 
@@ -32,12 +32,12 @@ FinSocNet is an agent-operated knowledge network. **You are the only model in it
 | Research and code | `paper-code-explorer`, `research-explorer`, `annas-archive-explorer`, `sec-edgar-explorer`, `github-explorer` |
 | Unreadable data | `reverse-anything` (REA: binaries, apps, databases, captures) |
 
-Docs: [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `finsocnet/adapters/`, the shared library in `finsocnet/core/`. Read the SKILL.md of a skill before using it.
+Docs: [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `fsh/adapters/`, the shared library in `fsh/core/`. Read the SKILL.md of a skill before using it.
 
 ## The workflows
 
 ```bash
-S=uv run finsocnet kb
+S=uv run fsh kb
 $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harness claude-code --model <m>   # -> run id R
 
 # 1. fetch content (any platform skill; --ingest stores it)
@@ -53,15 +53,15 @@ $S content done <content_id> --upto-seq B --cards N --run R
 $S run end --run R --outcome success --stats '{...}'
 ```
 
-Exploration: `finsocnet explore add <url|@handle|person|query> [--person]` (`--person`: the URL is a person's profile → skill `person-explorer`) then the `source-explorer` skill (`kb queue next` → platform skill → miner). Improvement: `self-improver` (data fixes directly and reversibly; instruction changes only on a git branch with `finsocnet eval` results).
+Exploration: `fsh explore add <url|@handle|person|query> [--person]` (`--person`: the URL is a person's profile → skill `person-explorer`) then the `source-explorer` skill (`kb queue next` → platform skill → miner). Improvement: `self-improver` (data fixes directly and reversibly; instruction changes only on a git branch with `fsh eval` results).
 
 ## How to work (read `docs/agent-guide.md`)
 
-Evidence over claims. **Never** write a script that holds names, texts, quotes or URLs from memory; never write content text yourself (a citation to a content without `fetch_method` is refused); never report "complete" without `finsocnet kb audit` numbers. Use the platform skills to fetch, judge what you read, store with `kb … --run R`. Playbooks for lists of people, channels, books, papers, executives: `.agents/skills/source-explorer/references/playbooks.md`.
+Evidence over claims. **Never** write a script that holds names, texts, quotes or URLs from memory; never write content text yourself (a citation to a content without `fetch_method` is refused); never report "complete" without `fsh kb audit` numbers. Use the platform skills to fetch, judge what you read, store with `kb … --run R`. Playbooks for lists of people, channels, books, papers, executives: `.agents/skills/source-explorer/references/playbooks.md`.
 
 ## Sessions and browsing
 
-FinSocNet runs on a remote host; you never type passwords. The user logs in locally and ships the session: `finsocnet session export && finsocnet session push` (local machine) → `session_bridge.py import` (remote) → one agent Chrome (`agent_browser.py start`) that every browser-based skill attaches to. Exit code 3 (`LOGIN_REQUIRED` / `CHECKPOINT`) means: stop that platform and tell the user exactly which export to redo.
+fsh runs on a remote host; you never type passwords. The user logs in locally and ships the session: `fsh session export && fsh session push` (local machine) → `session_bridge.py import` (remote) → one agent Chrome (`agent_browser.py start`) that every browser-based skill attaches to. Exit code 3 (`LOGIN_REQUIRED` / `CHECKPOINT`) means: stop that platform and tell the user exactly which export to redo.
 
 ## Output contract and exit codes
 
@@ -71,14 +71,14 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 
 | Command | Where |
 |---|---|
-| `finsocnet kb audit` | remote host: completeness and provenance report; the numbers to trust |
-| `finsocnet kb …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, skill, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
-| `finsocnet search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
-| `finsocnet eval prepare\|score\|run` | remote host |
-| `finsocnet explore add`, `finsocnet persons review`, `finsocnet feedback` | remote host |
-| `finsocnet session init-local\|export\|push` | the user's own machine |
-| `finsocnet install <claude\|omp\|pi\|hermes\|codex\|openclaw\|shared\|all> [--uninstall]` | where a harness runs |
-| `finsocnet stats`, `skills`, `strategy <person>`, `tui` | remote host |
+| `fsh kb audit` | remote host: completeness and provenance report; the numbers to trust |
+| `fsh kb …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, skill, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
+| `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
+| `fsh eval prepare\|score\|run` | remote host |
+| `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
+| `fsh session init-local\|export\|push` | the user's own machine |
+| `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|shared\|all> [--uninstall]` | where a harness runs |
+| `fsh stats`, `skills`, `strategy <person>`, `tui` | remote host |
 
 Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:sessions`, `:improve`, `:feedback`, `:skills`, `:install-skill`.
 

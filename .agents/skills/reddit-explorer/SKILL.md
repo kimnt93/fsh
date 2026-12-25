@@ -1,8 +1,8 @@
 ---
 name: reddit-explorer
-description: Explore any Reddit community or user, on any topic (finance examples such as r/RealDayTrading, r/Daytrading, r/algotrading, r/options, r/vietnamstocks) — search posts and subreddits, list hot/new/top posts, read full threads with every comment level, read user histories, and store threads as FinSocNet content. Use for reddit.com links, r/ and u/ names, "what does Reddit say about …".
+description: Explore any Reddit community or user, on any topic (finance examples such as r/RealDayTrading, r/Daytrading, r/algotrading, r/options, r/vietnamstocks) — search posts and subreddits, list hot/new/top posts, read full threads with every comment level, read user histories, and store threads as fsh content. Use for reddit.com links, r/ and u/ names, "what does Reddit say about …".
 license: MIT
-compatibility: FinSocNet repository, agent-browser running (JSON endpoints are loaded through it); reddit session optional.
+compatibility: fsh repository, agent-browser running (JSON endpoints are loaded through it); reddit session optional.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,12 +46,12 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill reddit-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill reddit-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Community: `profile r/<sub> --ingest`, `list r/<sub> --sort top --t year --enqueue --save-cursor --run R`.
 3. Thread: `fetch <url> --ingest --run R` → `market-idea-miner`.
 4. Prolific user (e.g. a mentor in a sub): `list u/<user> --kind comments` → person-matcher.
 5. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-6. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+6. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

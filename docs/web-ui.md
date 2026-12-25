@@ -7,7 +7,7 @@ A Next.js app in [`web/`](../web/) for people who prefer a browser. It contains 
 ```bash
 make web-install && make web-build && make web-start      # http://localhost:3000
 # development: make web-dev
-# Docker: make docker-build && make docker-up              # web on http://localhost:3001; CLI: docker compose exec worker uv run finsocnet ...
+# Docker: make docker-build && make docker-up              # web on http://localhost:3001; CLI: docker compose exec worker uv run fsh ...
 ```
 
 It runs from the repository root (it finds `pyproject.toml`) and uses `data/knowledge.db`. `uv` must be on `PATH` for the server process.
@@ -24,7 +24,7 @@ It runs from the repository root (it finds `pyproject.toml`) and uses `data/know
 | Skills | the catalogue and each SKILL.md |
 | Vocabulary | the controlled terms |
 | Operations | runs, dedup decisions, gaps, the explore queue |
-| Terminal | run `finsocnet` commands and see the JSON |
+| Terminal | run `fsh` commands and see the JSON |
 
 ## Search
 
@@ -36,7 +36,7 @@ One query over **cards, content text, traders and rulebooks**, ranked in one lis
 - Each hit shows a relevance bar, `meaning #n` / `keyword #n` badges (where it ranked in each index), a highlighted snippet and metadata; click to open the card, the content viewer or the trader.
 - The URL holds the query, mode and types, so searches can be shared.
 
-The first semantic query after a restart loads the model (a few seconds); later ones take 1–2 s. Queries are matched as typed: use English ([Search → Languages](search.md#languages)). Run `finsocnet kb embed sync` after new content so it shows up by meaning.
+The first semantic query after a restart loads the model (a few seconds); later ones take 1–2 s. Queries are matched as typed: use English ([Search → Languages](search.md#languages)). Run `fsh kb embed sync` after new content so it shows up by meaning.
 
 ## API routes (all call the CLI)
 
@@ -46,7 +46,7 @@ Design and acceptance: [`specs/15-cli-ui-and-web.md`](../specs/15-cli-ui-and-web
 
 ## Speed: the warm runner
 
-The web UI does not spawn `uv run finsocnet …` per request. The container starts `finsocnet serve` (127.0.0.1:8787, `kb`/`search`/`strategy` only) which keeps Python, the database code and the embedding model loaded, so a call costs tens of milliseconds instead of 1+ s, and the first semantic search no longer reloads the model. Read results are also cached while `data/knowledge.db` and its WAL are unchanged (an agent's write shows on the next request). If the runner is down the UI falls back to spawning the CLI. Run it yourself with `uv run finsocnet serve`; set `FINSOCNET_SERVE=0` to disable it in the container.
+The web UI does not spawn `uv run fsh …` per request. The container starts `fsh serve` (127.0.0.1:8787, `kb`/`search`/`strategy` only) which keeps Python, the database code and the embedding model loaded, so a call costs tens of milliseconds instead of 1+ s, and the first semantic search no longer reloads the model. Read results are also cached while `data/knowledge.db` and its WAL are unchanged (an agent's write shows on the next request). If the runner is down the UI falls back to spawning the CLI. Run it yourself with `uv run fsh serve`; set `FSH_SERVE=0` to disable it in the container.
 
 ## What the pages show
 

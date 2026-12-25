@@ -2,7 +2,7 @@
 name: people-discoverer
 description: Discover and create the people who publish knowledge about financial markets, investing and economics — traders, portfolio managers, investors, CEOs and founders, economists, professors and researchers, analysts, authors, journalists, regulators — before crawling their content. Finds who is notable on a topic or in a field, checks they really are about markets or economics, creates the person with profession, affiliation and external ids, then finds their channels, accounts, blogs, papers and talks on every platform and queues them. Use for "who are the leading people on <topic>", "find famous PMs / professors / CEOs in finance", "discover people before exploring", "add <name> and everything they publish", or when a seed is a person rather than a channel.
 license: MIT
-compatibility: FinSocNet repository (finsocnet kb CLI); web-searcher, research-explorer and the platform skills; person-matcher for identity decisions.
+compatibility: fsh repository (fsh kb CLI); web-searcher, research-explorer and the platform skills; person-matcher for identity decisions.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -36,9 +36,9 @@ Read `docs/agent-guide.md` first. For a **list** of people (Nobel laureates, cen
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill people-discoverer --goal "<topic or names>" --harness <h> --model <m>` → `R` (reuse the parent's `R` when called by source-explorer).
+1. `uv run fsh kb run start --skill people-discoverer --goal "<topic or names>" --harness <h> --model <m>` → `R` (reuse the parent's `R` when called by source-explorer).
 2. **Find candidates** (any language, no topic limit). Pick the recipes that fit the seed from `references/discovery.md`: web search for "leading X", Wikipedia and Wikidata lists, conference speaker pages, book authors, fund and university staff pages, OpenAlex top authors for a topic, Hacker News / Reddit / YouTube authors who recur across communities, guests of podcasts already stored (`kb person list`, `kb content search`).
-3. **Check what we know**: `uv run finsocnet kb person candidates --name "<name>" --handle "<handle>" --context "<what you found>"`. A confident match: add the new handle or profession to the existing person (step 5), do not create a second one.
+3. **Check what we know**: `uv run fsh kb person candidates --name "<name>" --handle "<handle>" --context "<what you found>"`. A confident match: add the new handle or profession to the existing person (step 5), do not create a second one.
 4. **Gate**: one sentence of `relevance` + at least one verifiable fact (employer, role, publication, book, channel). If you cannot state both, do not create the person.
 5. **Create or update** the person (`kb person upsert --file person.json --run R`):
    ```json
@@ -70,4 +70,4 @@ Read `docs/agent-guide.md` first. For a **list** of people (Nobel laureates, cen
 
 ## After discovery
 
-Run `finsocnet kb person list --profession <p>`; a person with sources but no cards is the explorer's backlog: `source-explorer` → `market-idea-miner`.
+Run `fsh kb person list --profession <p>`; a person with sources but no cards is the explorer's backlog: `source-explorer` → `market-idea-miner`.

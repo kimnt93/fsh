@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Forum adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.forum import Forum
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.forum import Forum
+from fsh.core.platform import run_platform_cli
 
 
 def _setup(p):

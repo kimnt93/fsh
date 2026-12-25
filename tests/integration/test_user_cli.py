@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from finsocnet.core import dispatch, persons, queue, runs
-from finsocnet.core.user_cli import explore_main, feedback_main, persons_main
+from fsh.core import dispatch, persons, queue, runs
+from fsh.core.user_cli import explore_main, feedback_main, persons_main
 from tests.conftest import make_card, make_decision
 from tests.integration.test_cards import commit
 
@@ -63,7 +63,7 @@ def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys):
     assert env["data"]["needs_review"][0]["appearance_id"] == a
     code, env = run(capsys, persons_main, "review", "--reassign", str(a), "--to", "example-owner")
     assert code == 0
-    from finsocnet.core.db import connect
+    from fsh.core.db import connect
     c = connect()
     assert c.execute("SELECT match_status FROM person_appearances WHERE id = ?", (a,)).fetchone()[0] == "rejected"
     assert c.execute("SELECT person_id FROM card_citations WHERE id = 1").fetchone()[0] == "example-owner"

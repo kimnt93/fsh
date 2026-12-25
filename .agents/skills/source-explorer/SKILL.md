@@ -1,8 +1,8 @@
 ---
 name: source-explorer
-description: Run the FinSocNet exploration loop — take the next items from the explore queue (user seeds, knowledge gaps, people and books mentioned in content, browser history, cross-platform links, search results, source refreshes), dispatch each URL, handle or query to the right platform skill, ingest and mine what is fetched, and enqueue what it discovers. Use for "explore <trader/channel/url>", "find more sources about …", "keep crawling", scheduled /finsocnet:explore-step runs, or to fill open knowledge gaps.
+description: Run the fsh exploration loop — take the next items from the explore queue (user seeds, knowledge gaps, people and books mentioned in content, browser history, cross-platform links, search results, source refreshes), dispatch each URL, handle or query to the right platform skill, ingest and mine what is fetched, and enqueue what it discovers. Use for "explore <trader/channel/url>", "find more sources about …", "keep crawling", scheduled /finsocnet:explore-step runs, or to fill open knowledge gaps.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI), the platform skills, and the agent browser for session platforms.
+compatibility: Requires the fsh repository (fsh kb CLI), the platform skills, and the agent browser for session platforms.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -17,7 +17,7 @@ metadata:
 ## One explore step (safe to repeat and to run in parallel)
 
 1. `kb run start --skill source-explorer --goal "explore step" …` → `R`.
-2. `uv run finsocnet kb queue next --limit 5` → items (now `in_progress`). The script already skips items whose `not_before` is in the future, platforms with no budget left, and session platforms that are not `logged_in`.
+2. `uv run fsh kb queue next --limit 5` → items (now `in_progress`). The script already skips items whose `not_before` is in the future, platforms with no budget left, and session platforms that are not `logged_in`.
 3. For each item:
    a. Choose the skill with `references/dispatch.md` (URL pattern → skill · subcommand).
    b. Run the action (`fetch` with `--ingest --run R`, `list` with `--enqueue --save-cursor --run R`, `profile --ingest`, or `search`).
@@ -36,7 +36,7 @@ Task-shaped recipes (list of people, channel, books, papers, executives, "find 2
 
 ## A person's profile URL
 
-A queue item with `origin_ref=person-explore` (added by `finsocnet explore add <profile url> --person`), or a user message such as "explore this person: <url>", is not a single fetch: hand it to the skill `person-explorer`, which resolves the profile, creates or matches the person, profiles them, lists everything they published, mines the most important content and reports. Mark the queue item `done` when it reports.
+A queue item with `origin_ref=person-explore` (added by `fsh explore add <profile url> --person`), or a user message such as "explore this person: <url>", is not a single fetch: hand it to the skill `person-explorer`, which resolves the profile, creates or matches the person, profiles them, lists everything they published, mines the most important content and reports. Mark the queue item `done` when it reports.
 
 ## People first
 
@@ -46,10 +46,10 @@ Content is explored because of who publishes it. When a seed is (or reveals) a p
 
 | Source | How |
 |---|---|
-| user | `finsocnet explore add <url\|handle\|query\|person> [--priority 0.95]` |
+| user | `fsh explore add <url\|handle\|query\|person> [--priority 0.95]` |
 | gaps | `kb gap list --status open` → write 1–3 search queries per gap → `kb queue add --target-kind query --origin gap --origin-ref gap:<id>`; `kb gap update <id> --status exploring` |
 | history | `kb history pending --limit 200` → triage: creator pages, communities, articles → `kb queue add --origin history`, `kb history mark … --triage queued`; others → `--triage not_relevant` |
-| person profile | `finsocnet explore add <profile url> --person` → `person-explorer` |
+| person profile | `fsh explore add <profile url> --person` → `person-explorer` |
 | people | `people-discoverer` for a field, profession or name → `--origin person_crosslink --origin-ref person:<id>` |
 | crosslinks | links in known persons' bios/descriptions → `--origin person_crosslink` |
 | refresh | `kb source list --status active` older than `refresh_hours` → platform `list --enqueue --save-cursor` |

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """GitHub adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.github import GitHub
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.github import GitHub
+from fsh.core.platform import run_platform_cli
 
 
 def _setup(p):

@@ -1,6 +1,6 @@
 # 14 — Platform skill builder
 
-Code: `finsocnet/adapters/site_recipe.py` (adapter), `site_tools.py` (probe, check, scaffold), skill `platform-skill-builder` (`scripts/site.py`). Config: `config/sites/<name>.yaml` (one recipe per custom platform).
+Code: `fsh/adapters/site_recipe.py` (adapter), `site_tools.py` (probe, check, scaffold), skill `platform-skill-builder` (`scripts/site.py`). Config: `config/sites/<name>.yaml` (one recipe per custom platform).
 
 ## 1. Idea
 
@@ -8,7 +8,7 @@ Code: `finsocnet/adapters/site_recipe.py` (adapter), `site_tools.py` (probe, che
 
 ## 2. Custom platforms in the core
 
-A file `config/sites/<name>.yaml` makes `<name>` a known platform for: content ids (`ids.known_platforms`), ContentRecord validation (the `platform` enum became a pattern plus a runtime check), `finsocnet explore add` dispatch (`dispatch.custom_rules`: the recipe's `dispatch:` rules, then a catch-all for the domain), and skill/platform config (`config/platforms.yaml`, `config/budgets.yaml` blocks written by scaffold). Content ids may contain dashes in the platform part.
+A file `config/sites/<name>.yaml` makes `<name>` a known platform for: content ids (`ids.known_platforms`), ContentRecord validation (the `platform` enum became a pattern plus a runtime check), `fsh explore add` dispatch (`dispatch.custom_rules`: the recipe's `dispatch:` rules, then a catch-all for the domain), and skill/platform config (`config/platforms.yaml`, `config/budgets.yaml` blocks written by scaffold). Content ids may contain dashes in the platform part.
 
 ## 3. Recipe
 

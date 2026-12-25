@@ -1,8 +1,8 @@
 ---
 name: telegram-explorer
-description: Read Telegram channels and groups on any topic — public channels through the t.me/s web preview without login (posts, views, forwards, media), and private channels or groups through Telegram Web with the user's imported session — and store posts and messages as FinSocNet content. Use for t.me links, @channel names, signal/analysis channels, Vietnamese or international trading groups on Telegram.
+description: Read Telegram channels and groups on any topic — public channels through the t.me/s web preview without login (posts, views, forwards, media), and private channels or groups through Telegram Web with the user's imported session — and store posts and messages as fsh content. Use for t.me links, @channel names, signal/analysis channels, Vietnamese or international trading groups on Telegram.
 license: MIT
-compatibility: FinSocNet repository; browser mode needs agent-browser and an imported web.telegram.org session.
+compatibility: fsh repository; browser mode needs agent-browser and an imported web.telegram.org session.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,11 +46,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill telegram-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill telegram-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Public channel: `profile --ingest` → `list --enqueue --save-cursor --run R` → fetch posts → market-idea-miner.
 3. Discover channels: web-searcher `--site t.me "<topic>"`.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

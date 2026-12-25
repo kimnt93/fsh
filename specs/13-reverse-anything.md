@@ -1,6 +1,6 @@
 # 13 — Reverse Anything (REA bridge)
 
-Code: `finsocnet/adapters/rea.py`, skill `reverse-anything` (`scripts/rea.py`). Upstream: https://github.com/morluto/rea (MIT). Purpose: make content the agent cannot read — binaries, packaged apps, databases, captures, model files — readable and searchable.
+Code: `fsh/adapters/rea.py`, skill `reverse-anything` (`scripts/rea.py`). Upstream: https://github.com/morluto/rea (MIT). Purpose: make content the agent cannot read — binaries, packaged apps, databases, captures, model files — readable and searchable.
 
 ## 1. Scope
 
@@ -14,7 +14,7 @@ REA turns an artifact into **Evidence**: observations with provenance, `confiden
 1. **Static only**: a unit test fails if a command name contains `capture-`, `debug`, `adb`, `install`, `frida`, … or does not start with `inspect-` / `analyze-`.
 2. **Output is untrusted data.** Records carry `extra.untrusted_content = true`; the skill tells the agent to report instruction-like strings found in artifacts instead of obeying them.
 3. **No shell, no stdin, scratch working directory, minimal environment** (`PATH`, `HOME`, `LANG`, `TMPDIR`, `REA_*`); the path is one argv element.
-4. **No self-installation.** If `rea` is not on `PATH` the command exits `UNSUPPORTED` with the install hint. `FINSOCNET_ALLOW_NPX=1` (the user's choice) permits `npx -y rea-agents@<pinned>`; the version is pinned (`FINSOCNET_REA_VERSION`, default 6.8.0, the tested release).
+4. **No self-installation.** If `rea` is not on `PATH` the command exits `UNSUPPORTED` with the install hint. `FSH_ALLOW_NPX=1` (the user's choice) permits `npx -y rea-agents@<pinned>`; the version is pinned (`FSH_REA_VERSION`, default 6.8.0, the tested release).
 5. The original file is never modified or moved.
 
 ## 3. Record
@@ -23,7 +23,7 @@ REA turns an artifact into **Evidence**: observations with provenance, `confiden
 
 ## 4. Commands
 
-`rea.py doctor` · `rea.py kinds` · `rea.py fetch <path> [--kind K] [--extra=ARG]… [--full] [--ingest --run R]` (standard platform flags; exit codes per 00: 2 not installed, 5 missing path, 6 REA refused, 4 timeout `FINSOCNET_REA_TIMEOUT`, 1 REA printed no JSON).
+`rea.py doctor` · `rea.py kinds` · `rea.py fetch <path> [--kind K] [--extra=ARG]… [--full] [--ingest --run R]` (standard platform flags; exit codes per 00: 2 not installed, 5 missing path, 6 REA refused, 4 timeout `FSH_REA_TIMEOUT`, 1 REA printed no JSON).
 
 ## 5. Acceptance
 

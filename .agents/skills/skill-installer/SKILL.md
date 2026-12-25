@@ -1,8 +1,8 @@
 ---
 name: skill-installer
-description: Install a new agent skill into FinSocNet from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a GitLab/other git URL, a .zip/.skill/.tar.gz archive, a skill directory page, or an uploaded folder. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
+description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a GitLab/other git URL, a .zip/.skill/.tar.gz archive, a skill directory page, or an uploaded folder. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
 license: MIT
-compatibility: Requires the FinSocNet repository with uv and git; web-reader (agent browser) only for links to web pages that are not GitHub, git or archive URLs.
+compatibility: Requires the fsh repository with uv and git; web-reader (agent browser) only for links to web pages that are not GitHub, git or archive URLs.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -14,7 +14,7 @@ metadata:
 
 # Skill Installer
 
-Installs third-party skills into `.agents/skills/<name>/` (the system skills every harness sees) and records them in `config/skills.lock.json`. Core FinSocNet skills are never touched by this skill.
+Installs third-party skills into `.agents/skills/<name>/` (the system skills every harness sees) and records them in `config/skills.lock.json`. Core fsh skills are never touched by this skill.
 
 ## Hard rules
 
@@ -42,19 +42,19 @@ uv run $S discard <staging_id>                              # delete a staging f
 
 ## Procedure: install from a link
 
-1. `uv run finsocnet kb run start --skill skill-installer --goal "install <link>" --harness <h> --model <m>` → `R`.
+1. `uv run fsh kb run start --skill skill-installer --goal "install <link>" --harness <h> --model <m>` → `R`.
 2. `resolve <link>` (formats: `references/link_formats.md`).
    - several candidates → show name + description of each and ask which (unless the link or the user already named one);
    - only `links` (a web page) → show them, ask which;
-   - `conflict.with = core` → tell the user the name is taken by a FinSocNet skill; offer `--as <name>-ext` or cancel;
+   - `conflict.with = core` → tell the user the name is taken by an fsh skill; offer `--as <name>-ext` or cancel;
    - `conflict.with = installed` → switch to the update procedure.
 3. `fetch <link> [--skill …]` → `staging_id`.
 4. `check <staging_id>`. Any **block** finding (B1–B6) → stop: report the reasons, `discard`, end the run. Not installable.
-5. Read every file in `files_to_read` (Read tool on `data/skill-staging/<id>/skill/<path>`). Follow `references/review_checklist.md` §2: purpose match, instruction safety, data flow, each high finding, your own findings, overlap with existing FinSocNet skills.
+5. Read every file in `files_to_read` (Read tool on `data/skill-staging/<id>/skill/<path>`). Follow `references/review_checklist.md` §2: purpose match, instruction safety, data flow, each high finding, your own findings, overlap with existing fsh skills.
 6. Write `data/skill-staging/<id>/review.json` (`references/review_checklist.md` §3).
 7. Show the report (`references/review_checklist.md` §4) and ask: install / don't / install under another name. For `reject`, say it is not installed and why; do not offer a way around the checks.
 8. On yes: `install <staging_id> --review …/review.json --user-confirmed [--as …] --run R`. The script re-hashes every file against the review, copies to `.agents/skills/<name>/`, writes the lock entry, deletes staging.
-9. `uv run finsocnet install all` (idempotent) so harnesses that link skills one by one see the new one.
+9. `uv run fsh install all` (idempotent) so harnesses that link skills one by one see the new one.
 10. `kb run end --run R --outcome success --stats '{"installed": "<name>", "commit": "<sha7>"}'`.
 11. Tell the user: where it is, that it is not committed (`git status` shows the new folder and `config/skills.lock.json`; review and commit), any dependencies they must install themselves (M2), and that some harnesses load skills only at session start.
 
@@ -68,7 +68,7 @@ uv run $S discard <staging_id>                              # delete a staging f
 
 ## Procedure: remove
 
-`list --installed` → confirm the name with the user → `remove <name> --user-confirmed --run R` → `finsocnet install all`. Core skills cannot be removed with this skill (exit 8 `CONFLICT`).
+`list --installed` → confirm the name with the user → `remove <name> --user-confirmed --run R` → `fsh install all`. Core skills cannot be removed with this skill (exit 8 `CONFLICT`).
 
 ## Errors
 

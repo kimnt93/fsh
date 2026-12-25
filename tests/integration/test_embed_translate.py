@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from finsocnet.core import cards, embed, translate
-from finsocnet.core.output import CliError
+from fsh.core import cards, embed, translate
+from fsh.core.output import CliError
 from tests.conftest import make_card, make_decision
 from tests.integration.test_cards import commit, second_card
 
 
 @pytest.fixture
 def hashing(monkeypatch):
-    monkeypatch.setenv("FINSOCNET_EMBED_PROVIDER", "hashing")
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
 
 
 def test_sync_is_incremental_and_status_counts(seeded, run_id, hashing):
@@ -55,8 +55,8 @@ def test_modes_auto_degrades_and_explicit_warns(seeded, run_id, hashing):
 def test_vectors_are_per_model(seeded, run_id, hashing, monkeypatch):
     commit(seeded, run_id, make_decision())
     embed.sync(seeded, ["card"])
-    monkeypatch.setenv("FINSOCNET_EMBED_PROVIDER", "fastembed")
-    monkeypatch.setenv("FINSOCNET_EMBED_MODEL", "some/other-model")
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "fastembed")
+    monkeypatch.setenv("FSH_EMBED_MODEL", "some/other-model")
     assert embed.status(seeded)["kinds"]["card"] == {"embedded": 0, "pending": 1}
     assert embed.status(seeded)["other_models"][0]["model"] == "hashing-512"
 

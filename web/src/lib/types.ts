@@ -337,7 +337,7 @@ export interface SkillItem {
   categoryGroup?: string;
 }
 
-// ---- unified search (finsocnet kb search) ----
+// ---- unified search (fsh kb search) ----
 
 export type SearchType = "cards" | "contents" | "persons" | "skills";
 export type SearchMode = "auto" | "hybrid" | "semantic" | "lexical";

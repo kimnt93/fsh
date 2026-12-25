@@ -1,6 +1,6 @@
 # 11 — Visited items and open-topic exploration
 
-Code: `finsocnet/core/seen.py`, hooks in `finsocnet/core/platform.py`, `kb seen …`. Migration `004` (`seen_items`). Skills: `source-explorer` (discovery recipe), every platform skill (`--new-only`, `--no-track`).
+Code: `fsh/core/seen.py`, hooks in `fsh/core/platform.py`, `kb seen …`. Migration `004` (`seen_items`). Skills: `source-explorer` (discovery recipe), every platform skill (`--new-only`, `--no-track`).
 
 ## 1. Visited-item tracking
 
@@ -19,7 +19,7 @@ Code: `finsocnet/core/seen.py`, hooks in `finsocnet/core/platform.py`, `kb seen 
 A later `seen` never lowers a status (`fetched > skipped > failed > queued > seen`).
 
 **Behavior in every platform skill** (shared `run_platform_cli`):
-- When the call has a run (`--run` or `FINSOCNET_RUN_ID`) the returned items are recorded; ad-hoc looks leave no trace; `--no-track` disables recording.
+- When the call has a run (`--run` or `FSH_RUN_ID`) the returned items are recorded; ad-hoc looks leave no trace; `--no-track` disables recording.
 - Items carry `visited` (`null` or a status) and `seen_count`; `known` is true for stored contents and for `fetched` / `skipped` items.
 - `search --new-only` and `list --new-only` drop known items and report `hidden_known`.
 - `list --enqueue` queues only items that are neither known nor already `queued`, and marks them `queued`.

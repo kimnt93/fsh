@@ -1,7 +1,7 @@
-# FinSocNet stack: the web UI and a worker container with the CLI and skills, sharing ./data.
+# fsh stack: the web UI and a worker container with the CLI and skills, sharing ./data.
 #
 #   docker compose up -d --build
-#   docker compose exec worker uv run finsocnet kb stats
+#   docker compose exec worker uv run fsh kb stats
 #   docker compose exec worker uv run .agents/skills/youtube-extractor/scripts/youtube.py list @Qullamaggie --tab all
 #
 # data/ is a bind mount, never part of the image (and is git-ignored).
@@ -39,7 +39,7 @@ services:
     <<: *finsocnet
     command: ["sleep", "infinity"]
     healthcheck:
-      test: ["CMD-SHELL", "uv run finsocnet kb doctor >/dev/null"]
+      test: ["CMD-SHELL", "uv run fsh kb doctor >/dev/null"]
       interval: 60s
       timeout: 30s
       retries: 3

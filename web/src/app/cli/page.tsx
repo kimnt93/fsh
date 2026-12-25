@@ -76,7 +76,7 @@ export default function CliPage() {
             </h1>
           </div>
           <p className="text-xs text-zinc-400 font-mono mt-1">
-            Execute any finsocnet kb command directly against the SQLite knowledge engine
+            Execute any fsh kb command directly against the SQLite knowledge engine
           </p>
         </div>
       </div>

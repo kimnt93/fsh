@@ -55,7 +55,7 @@ function toEnvelope<T>(args: string[], stdout: string, stderr = ""): Envelope<T>
   }
 }
 
-// `finsocnet serve` keeps Python and the embedding model warm (about 50 ms per call instead of 1+ s with `uv run`).
+// `fsh serve` keeps Python and the embedding model warm (about 50 ms per call instead of 1+ s with `uv run`).
 let serveDown = 0;
 async function viaServe(args: string[], timeoutMs: number): Promise<string | null> {
   if (Date.now() < serveDown) return null;
@@ -94,7 +94,7 @@ function dbStamp(): string {
 }
 
 /**
- * Execute a finsocnet CLI command and parse the JSON envelope
+ * Execute a fsh CLI command and parse the JSON envelope
  */
 export async function runCliCommand<T = unknown>(
   args: string[],
@@ -113,7 +113,7 @@ export async function runCliCommand<T = unknown>(
     if (warm !== null) {
       env = toEnvelope<T>(args, warm);
     } else {
-      const { stdout, stderr } = await execFileAsync("uv", ["run", "finsocnet", ...args], {
+      const { stdout, stderr } = await execFileAsync("uv", ["run", "fsh", ...args], {
         cwd: repoRoot,
         timeout: timeoutMs,
         maxBuffer: 32 * 1024 * 1024,
@@ -148,7 +148,7 @@ export async function runCliCommand<T = unknown>(
 }
 
 /**
- * Run a finsocnet kb subcommand
+ * Run a fsh kb subcommand
  */
 export async function runKbCommand<T = unknown>(
   args: string[],

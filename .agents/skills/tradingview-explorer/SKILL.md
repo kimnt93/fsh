@@ -1,8 +1,8 @@
 ---
 name: tradingview-explorer
-description: Explore TradingView — trade ideas with descriptions, symbol, timeframe and long/short labels, open-source Pine Script indicators and strategies with their code, author profiles and comments — and store them as FinSocNet content so strategy logic in Pine code becomes Knowledge Cards. Use for tradingview.com links, "Pine script for …", "ideas by <author>", "TradingView ideas on <symbol>".
+description: Explore TradingView — trade ideas with descriptions, symbol, timeframe and long/short labels, open-source Pine Script indicators and strategies with their code, author profiles and comments — and store them as fsh content so strategy logic in Pine code becomes Knowledge Cards. Use for tradingview.com links, "Pine script for …", "ideas by <author>", "TradingView ideas on <symbol>".
 license: MIT
-compatibility: FinSocNet repository, agent-browser running.
+compatibility: fsh repository, agent-browser running.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,11 +46,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill tradingview-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill tradingview-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Author: `profile --ingest` → person-matcher → `list --scripts --enqueue` and `list --ideas --enqueue`.
 3. Script: `fetch --ingest --run R` → market-idea-miner with `--max-chars 6000`.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

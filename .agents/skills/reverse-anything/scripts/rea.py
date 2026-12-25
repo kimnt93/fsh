@@ -3,8 +3,8 @@
 
 import json
 
-from finsocnet.adapters import rea
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters import rea
+from fsh.core.platform import run_platform_cli
 
 
 def _doctor_setup(p):

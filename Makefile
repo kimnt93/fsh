@@ -1,4 +1,4 @@
-# FinSocNet Makefile
+# fsh Makefile
 # Multi-Platform Financial Intelligence & Strategy Network
 
 .PHONY: help install install-local web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
@@ -8,7 +8,7 @@ SHELL := /bin/bash
 # Default target
 help:
 	@echo "=================================================================="
-	@echo "    FinSocNet: Multi-Platform Intelligence & Strategy Stack       "
+	@echo "    fsh: Multi-Platform Intelligence & Strategy Stack       "
 	@echo "=================================================================="
 	@echo "Local Installation:"
 	@echo "  make install        - Install Python CLI, register harnesses, and install web deps"
@@ -40,7 +40,7 @@ help:
 # -------------------------------------------------------------
 
 install: web-install
-	@echo "==> Running FinSocNet installer..."
+	@echo "==> Running fsh installer..."
 	./install.sh
 	@echo "==> Local installation complete."
 
@@ -77,19 +77,19 @@ docker-build:
 	docker compose build
 
 docker-up:
-	@echo "==> Starting FinSocNet stack in detached mode..."
+	@echo "==> Starting fsh stack in detached mode..."
 	docker compose up -d
 	@echo "==> Stack is up! Web terminal available at http://localhost:$${PORT:-3001}"
 
 docker-down:
-	@echo "==> Stopping FinSocNet stack..."
+	@echo "==> Stopping fsh stack..."
 	docker compose down
 
 docker-logs:
 	docker compose logs -f
 
 docker-restart:
-	@echo "==> Restarting FinSocNet stack..."
+	@echo "==> Restarting fsh stack..."
 	docker compose restart
 
 docker-ps:
@@ -101,19 +101,19 @@ docker-ps:
 
 db-init:
 	@echo "==> Initializing SQLite knowledge base..."
-	uv run finsocnet kb init
+	uv run fsh kb init
 
 db-stats:
 	@echo "==> Fetching database statistics..."
-	uv run finsocnet kb stats
+	uv run fsh kb stats
 
 db-doctor:
 	@echo "==> Running database doctor diagnostic check..."
-	uv run finsocnet kb doctor
+	uv run fsh kb doctor
 
 clean:
 	@echo "==> Cleaning cache directories and build artifacts..."
 	rm -rf web/.next web/out web/node_modules/.cache
-	rm -rf __pycache__ finsocnet/__pycache__
+	rm -rf __pycache__ fsh/__pycache__
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	@echo "==> Clean complete."

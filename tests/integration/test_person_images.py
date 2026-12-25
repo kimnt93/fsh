@@ -7,8 +7,8 @@ import io
 import httpx
 import pytest
 
-from finsocnet.core import content, http, persons
-from finsocnet.core.output import CliError
+from fsh.core import content, http, persons
+from fsh.core.output import CliError
 
 
 def png(color=(200, 30, 30), size=(64, 48)) -> bytes:
@@ -96,7 +96,7 @@ def test_merge_moves_images_and_the_avatar(conn, run_id, person, web):
 
 
 def test_persons_carry_profession_affiliation_and_external_ids(conn, run_id):
-    from finsocnet.core import persons
+    from fsh.core import persons
     persons.upsert(conn, {"id": "jane-professor", "canonical_name": "Jane Professor", "profession": "academic", "affiliation": "Example University", "domains": "asset pricing, macro",
                           "relevance": "publishes on the equity premium", "external_ids": {"orcid": "0000-0000-0000-0001", "openalex": "A1"}}, run_id)
     persons.upsert(conn, {"id": "pat-pm", "canonical_name": "Pat PM", "profession": "portfolio_manager"}, run_id)
@@ -104,7 +104,7 @@ def test_persons_carry_profession_affiliation_and_external_ids(conn, run_id):
     assert got["profession"] == "academic" and got["external_ids"] == {"orcid": "0000-0000-0000-0001", "openalex": "A1"} and got["affiliation"] == "Example University"
     assert [p["id"] for p in persons.list_persons(conn, profession="academic")] == ["jane-professor"]
     assert {p["id"] for p in persons.list_persons(conn)} == {"jane-professor", "pat-pm"}
-    from finsocnet.core.output import CliError
+    from fsh.core.output import CliError
     import pytest
     with pytest.raises(CliError):
         persons.upsert(conn, {"id": "bad-one", "canonical_name": "Bad One", "profession": "wizard"}, run_id)
@@ -113,7 +113,7 @@ def test_persons_carry_profession_affiliation_and_external_ids(conn, run_id):
 
 
 def test_person_links_need_evidence_dedupe_by_url_and_feed_aliases(conn, run_id):
-    from finsocnet.core import persons
+    from fsh.core import persons
     persons.upsert(conn, {"id": "ann-analyst", "canonical_name": "Ann Analyst"}, run_id)
     persons.upsert(conn, {"id": "bob-other", "canonical_name": "Bob Other", "aliases": [{"alias": "@taken", "platform": "x"}]}, run_id)
     with pytest.raises(CliError) as e:

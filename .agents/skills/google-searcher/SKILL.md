@@ -2,7 +2,7 @@
 name: google-searcher
 description: Search Google (web and news) through the agent browser with the user's Google session, using advanced operators (site:, inurl:, intitle:, filetype:, date ranges) to find creator discussions, interviews, PDFs, forum threads and Facebook/Substack/Discord pages that DuckDuckGo misses. Use when web-searcher results are thin, for operator-heavy queries, Google News, or gap exploration.
 license: MIT
-compatibility: FinSocNet repository, agent-browser running; google session optional.
+compatibility: fsh repository, agent-browser running; google session optional.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -42,11 +42,11 @@ Implements only `search` of the adapter contract; other subcommands exit 2 `UNSU
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill google-searcher --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill google-searcher --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Run the search, judge results, enqueue promising ones with a reason and priority.
 3. `CHECKPOINT` (Google /sorry/) → stop Google for this run; continue with web-searcher.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

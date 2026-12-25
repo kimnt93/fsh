@@ -353,7 +353,7 @@ export default function OperationsPage() {
             <div className="space-y-4">
               {queue.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-zinc-800 p-12 text-center text-xs font-mono text-zinc-500">
-                  Exploration queue is empty. Use finsocnet explore add &lt;target&gt; to enqueue sources.
+                  Exploration queue is empty. Use fsh explore add &lt;target&gt; to enqueue sources.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3">

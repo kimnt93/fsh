@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import browser, browser_proc, budgets, config
-from finsocnet.core.output import CliError
-from finsocnet.core.sessions import bundle, formats, import_remote, probes
+from fsh.core import browser, browser_proc, budgets, config
+from fsh.core.output import CliError
+from fsh.core.sessions import bundle, formats, import_remote, probes
 
 SECRET = "SECRETVALUE-9f8e7d"
 FUTURE = datetime(2030, 1, 1, tzinfo=timezone.utc).timestamp()
@@ -210,12 +210,12 @@ class FakePage:
 def test_logged_out_and_checkpoint_pages_raise_exit_3(repo):
     with pytest.raises(CliError) as e:
         browser.check_page("x", FakePage("https://x.com/i/flow/login", "Sign in"))
-    assert e.value.code == "LOGIN_REQUIRED" and "finsocnet session export" in e.value.hint
+    assert e.value.code == "LOGIN_REQUIRED" and "fsh session export" in e.value.hint
     with pytest.raises(CliError) as e:
         browser.check_page("facebook", FakePage("https://www.facebook.com/checkpoint/123", "Confirm your identity"))
     assert e.value.code == "CHECKPOINT"
     browser.check_page("x", FakePage("https://x.com/home", "Home timeline"))  # no error
-    from finsocnet.core.output import EXIT_CODES
+    from fsh.core.output import EXIT_CODES
     assert EXIT_CODES["LOGIN_REQUIRED"] == EXIT_CODES["CHECKPOINT"] == 3
 
 
@@ -240,7 +240,7 @@ def test_budget_exhaustion_returns_exit_4_with_retry_after(conn, repo):
     with pytest.raises(CliError) as e:
         budgets.charge(conn, "x", now=now)
     assert e.value.code == "BUDGET_EXHAUSTED" and 29 <= e.value.retry_after_sec <= 32
-    from finsocnet.core.output import EXIT_CODES
+    from fsh.core.output import EXIT_CODES
     assert EXIT_CODES["BUDGET_EXHAUSTED"] == 4 and budgets.exhausted(conn, "x", now)
     assert not budgets.exhausted(conn, "reddit", now)
     later = datetime(2026, 10, 28, 9, 16, 1, tzinfo=timezone.utc)  # next minute window
@@ -295,7 +295,7 @@ def test_browser_unavailable_exit_7(monkeypatch):
     with pytest.raises(CliError) as e:
         browser.attach()
     assert e.value.code == "BROWSER_UNAVAILABLE"
-    from finsocnet.core.output import EXIT_CODES
+    from fsh.core.output import EXIT_CODES
     assert EXIT_CODES["BROWSER_UNAVAILABLE"] == 7
 
 

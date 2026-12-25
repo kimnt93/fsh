@@ -1,6 +1,6 @@
 # Exploring: discovery, visited items, new sites
 
-FinSocNet finds people, communities, channels and threads on **any topic**. Finance is the miner's interest (it writes cards where there is finance knowledge), not a filter on what explorers may find, store or follow. Everything fetched is stored, searchable by text and, once translated and embedded, by meaning ([Search](search.md)).
+fsh finds people, communities, channels and threads on **any topic**. Finance is the miner's interest (it writes cards where there is finance knowledge), not a filter on what explorers may find, store or follow. Everything fetched is stored, searchable by text and, once translated and embedded, by meaning ([Search](search.md)).
 
 ## People first
 
@@ -9,12 +9,12 @@ Exploration starts from **who** publishes, not from what an algorithm shows. A s
 ## The explore queue
 
 ```bash
-finsocnet explore add "pairs trading"                         # a query (any topic, any language)
-finsocnet explore add https://quant.stackexchange.com/questions/tagged/risk-management
-finsocnet explore add @qullamaggie
-finsocnet explore add https://www.youtube.com/@Qullamaggie --person    # a person's profile: the agent explores the whole person
-finsocnet explore add https://news.ycombinator.com/item?id=44180862 --priority 0.8 --reason "quant discussion"
-finsocnet kb queue list
+fsh explore add "pairs trading"                         # a query (any topic, any language)
+fsh explore add https://quant.stackexchange.com/questions/tagged/risk-management
+fsh explore add @qullamaggie
+fsh explore add https://www.youtube.com/@Qullamaggie --person    # a person's profile: the agent explores the whole person
+fsh explore add https://news.ycombinator.com/item?id=44180862 --priority 0.8 --reason "quant discussion"
+fsh kb queue list
 ```
 
 `explore add` classifies the target with `core/dispatch.py` (URL pattern → platform skill and action; your own sites from `config/sites/` first). One **explore step** (skill `source-explorer`; `/finsocnet:explore-step`): take the next queue items, run the platform script (`search`, `list`, `profile`, `fetch --ingest`), mine what was fetched, enqueue what it discovered, update the item (`done` / `failed` / `deferred`), end the run. Safe to repeat and to run in parallel; schedule with `/loop 30m /finsocnet:explore-step`.
@@ -56,10 +56,10 @@ uv run .agents/skills/reddit-explorer/scripts/reddit.py list r/Daytrading --limi
 Each item has `visited` (`null`, `seen`, `queued`, `fetched`, `skipped`, `failed`), `seen_count` and `known` (true for stored, fetched or skipped items). `--new-only` hides known items (`hidden_known` tells how many). `list --enqueue` queues only unseen items. `list --catalog` stores every unseen listed item as a metadata-only content (title, url, kind, duration, views), which discovers a whole channel or archive (YouTube: long videos, shorts and streams with `--tab all`) in one call. Decisions you make stick:
 
 ```bash
-finsocnet kb seen mark --key reddit:1xg9xq1 --status skipped --note "off topic" --run $R
-finsocnet kb seen check youtube:dQw4w9WgXcQ reddit:1xg9xq1
-finsocnet kb seen list --status skipped --platform reddit
-finsocnet kb seen stats
+fsh kb seen mark --key reddit:1xg9xq1 --status skipped --note "off topic" --run $R
+fsh kb seen check youtube:dQw4w9WgXcQ reddit:1xg9xq1
+fsh kb seen list --status skipped --platform reddit
+fsh kb seen stats
 ```
 
 A later sighting never undoes a decision. `--no-track` disables recording for one call. Details: [`specs/11-explore-visited-open-topics.md`](../specs/11-explore-visited-open-topics.md).
@@ -73,7 +73,7 @@ S=.agents/skills/platform-skill-builder/scripts/site.py
 uv run $S probe https://xyz.org                 # robots.txt, feeds, APIs, forum engine, bot walls, login form, candidate selectors, strategy
 # the agent asks you what to collect and about any login or terms concern, then writes config/sites/xyz.yaml
 uv run $S check xyz --query pairs --source news  # live test: items found, titles/authors/dates, body length, problems
-uv run $S scaffold xyz                           # skill folder + platform/budget config; `finsocnet explore add <xyz url>` now routes to it
+uv run $S scaffold xyz                           # skill folder + platform/budget config; `fsh explore add <xyz url>` now routes to it
 ```
 
 The probe's `strategy` is `existing` (a skill already covers it), `api`, `feed`, `http`, `browser` or **`blocked`** (robots.txt disallows generic crawlers: no scraper is built; you decide). A recipe (`config/sites/<name>.yaml`) declares lists, search, profile and fetch with CSS selectors, JSON paths or a feed, plus an id regex, a rate budget and dispatch rules; the shared adapter gives it the standard contract, visited tracking, budgets and `--ingest`. Format and examples: [`recipe.md`](../.agents/skills/platform-skill-builder/references/recipe.md). Design: [`specs/14-platform-skill-builder.md`](../specs/14-platform-skill-builder.md).

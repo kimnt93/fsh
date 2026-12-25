@@ -1,7 +1,7 @@
 import pytest
 
-from finsocnet.core import vocab
-from finsocnet.core.output import CliError
+from fsh.core import vocab
+from fsh.core.output import CliError
 
 
 def test_seed_loads_and_lookup_orders_matches(seeded):
@@ -34,7 +34,7 @@ def test_add_with_broader_in_same_batch_and_fts_sync(seeded, run_id):
 
 def test_merge_rewrites_cards_and_suggest_follows_merge(seeded, run_id):
     from tests.conftest import make_card, make_decision
-    from finsocnet.core import cards
+    from fsh.core import cards
     vocab.add(seeded, [{"term": "trail_stop_dup", "label": "trail stop dup", "facet": "order_type", "aliases": ["trail dup"]}], run_id)
     res = cards.commit_decisions(seeded, [make_decision()], run_id)
     assert res[0]["status"] == "committed"

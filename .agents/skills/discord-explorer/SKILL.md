@@ -1,8 +1,8 @@
 ---
 name: discord-explorer
-description: Read Discord servers on any topic — list servers and channels, read text, forum and announcement channels and threads by day, search a server, and store messages as FinSocNet content — either through the agent browser with the user's imported Discord session (read-only) or with an official bot in servers the user administers. Use for discord.com/channels links, discord.gg invites, "what do people in <server> say about …".
+description: Read Discord servers on any topic — list servers and channels, read text, forum and announcement channels and threads by day, search a server, and store messages as fsh content — either through the agent browser with the user's imported Discord session (read-only) or with an official bot in servers the user administers. Use for discord.com/channels links, discord.gg invites, "what do people in <server> say about …".
 license: MIT
-compatibility: FinSocNet repository; user mode needs agent-browser and an imported discord.com session; bot mode needs DISCORD_BOT_TOKEN for servers where the bot was added.
+compatibility: fsh repository; user mode needs agent-browser and an imported discord.com session; bot mode needs DISCORD_BOT_TOKEN for servers where the bot was added.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -50,11 +50,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill discord-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill discord-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. New server: `list servers` → `list <guild>` → pick channels with trading content (education, trade-ideas, recaps) → `fetch <channel> --since <30-90 days> --ingest --run R` → market-idea-miner per day window.
 3. Refetching the same day appends new messages (incremental).
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 
