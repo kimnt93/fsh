@@ -10,7 +10,7 @@ make web-install && make web-build && make web-start      # http://localhost:300
 # Docker: make docker-build && make docker-up              # web on http://localhost:3001; CLI: docker compose exec worker uv run fsh ...
 ```
 
-It runs from the repository root (it finds `pyproject.toml`) and uses the database that `fsh home` names; restart it after a change of the home folder. `uv` must be on `PATH` for the server process.
+It runs from the repository root (it finds `pyproject.toml`) and uses the database that `fsh home` names; restart it after a change of the home folder. `uv sync` puts the `fsh` command it starts into `.venv`; without a checkout `fsh` must be on `PATH`.
 
 ## Pages
 
@@ -24,7 +24,6 @@ It runs from the repository root (it finds `pyproject.toml`) and uses the databa
 | Skills | the catalogue and each SKILL.md |
 | Vocabulary | the controlled terms |
 | Operations | runs, dedup decisions, gaps, the explore queue |
-| Terminal | run `fsh` commands and see the JSON |
 
 ## Search
 
@@ -36,7 +35,7 @@ One query over **cards, content text, traders and rulebooks**, ranked in one lis
 - Each hit shows a relevance bar, `meaning #n` / `keyword #n` badges (where it ranked in each index), a highlighted snippet and metadata; click to open the card, the content viewer or the trader.
 - The URL holds the query, mode and types, so searches can be shared.
 
-The first semantic query after a restart loads the model (a few seconds); later ones take 1–2 s. Queries are matched as typed: use English ([Search → Languages](search.md#languages)). Run `fsh kb embed sync` after new content so it shows up by meaning.
+The first semantic query after a pause loads the model (about a second); later ones are answered from memory. Queries are matched as typed: use English ([Search → Languages](search.md#languages)). Run `fsh kb embed sync` after new content so it shows up by meaning.
 
 ## API routes (all call the CLI)
 
@@ -44,9 +43,11 @@ The first semantic query after a restart loads the model (a few seconds); later 
 
 Design and acceptance: [`specs/15-cli-ui-and-web.md`](../specs/15-cli-ui-and-web.md). The UI needs the Node version of your Next.js install; `web/AGENTS.md` notes that this Next.js differs from older versions, so read `web/node_modules/next/dist/docs/` before changing it.
 
-## Speed: the warm runner
+## Speed
 
-The web UI does not spawn `uv run fsh …` per request. The container starts `fsh serve` (127.0.0.1:8787, `kb`/`search`/`strategy` only) which keeps Python, the database code and the embedding model loaded, so a call costs tens of milliseconds instead of 1+ s, and the first semantic search no longer reloads the model. Read results are also cached while the database and its WAL are unchanged (an agent's write shows on the next request). If the runner is down the UI falls back to spawning the CLI. Run it yourself with `uv run fsh serve` (`FSH_SERVE_URL` names another address); set `FSH_SERVE=0` to disable it in the container.
+The web UI starts the `fsh` command for every request (`.venv/bin/fsh` of the checkout, else the one on `PATH`); the [helper process](cli.md#the-helper-process) of the CLI keeps the model and the vectors in memory and gives the answer. Read results are also cached while the database and its WAL are unchanged (an agent's write shows on the next request). No route takes a command: what comes from a request reaches `fsh` only as the value of a fixed option or as a word behind `--`.
+
+The page loads nothing from other hosts: fonts are those of the system, and the telemetry of Next.js is off. `npm install` and `npm run build` ask registry.npmjs.org only.
 
 ## What the pages show
 
