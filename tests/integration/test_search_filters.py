@@ -57,7 +57,7 @@ class Base:
         # `few` has exactly 200 contents and `many` 201
         owners = ["few"] * 200 + ["many"] * 201 + ["p2"] * 30 + ["p3"] * 5
         for i in range(150):
-            c.execute("INSERT INTO persons (id, canonical_name, trading_style, status) VALUES (?, ?, ?, ?)", (f"p{i}", f"Person {i}", text(), "merged" if i % 40 == 9 else "active"))
+            c.execute("INSERT INTO persons (id, canonical_name, trading_style, bio) VALUES (?, ?, ?, ?)", (f"p{i}", f"Person {i}", text(), text()))
         c.executemany("INSERT INTO persons (id, canonical_name) VALUES (?, ?)", [("few", "Few"), ("many", "Many")])
         self.contents, self.segments = {}, []
         for i, p in enumerate(owners):
@@ -84,6 +84,7 @@ class Base:
             self.skills[str(sid)] = row
         c.execute("COMMIT")
         self.vectors.sync(c, embed.KINDS)
+        c.execute("UPDATE persons SET status = 'merged' WHERE CAST(substr(id, 2) AS INTEGER) % 40 = 9")  # their vectors are still there
         self.persons = [r[0] for r in c.execute("SELECT id FROM persons WHERE status = 'active'")]
 
     def ask(self, type_: str, words: list[str], mode: str, filters: dict, limit: int, fast: bool = False) -> list[dict]:
@@ -147,6 +148,7 @@ ALL_COMMON = ["market", "trend", "price", "volume"]
 @example(words=[*ALL_COMMON, "gamma", "vega", "carry"], filters={"person_id": ["few"]}, mode="lexical", limit=5000, fast=False)
 @example(words=[*ALL_COMMON, "gamma", "vega", "carry"], filters={"person_id": ["many"]}, mode="lexical", limit=5000, fast=False)
 @example(words=ALL_COMMON, filters={}, mode="hybrid", limit=5000, fast=True)
+@example(words=ALL_COMMON, filters={"since": "2026-05-10"}, mode="lexical", limit=5000, fast=False)
 @given(words=QUERY, filters=CONTENT_FILTERS, mode=MODES, limit=LIMITS, fast=st.booleans())
 def test_srh_r5_r6_contents(base, words, filters, mode, limit, fast):
     allowed = {i for i, row in base.contents.items() if passes(row, filters)}
@@ -170,7 +172,11 @@ def test_srh_r5_r6_contents(base, words, filters, mode, limit, fast):
 def test_srh_r6_the_border_of_200_contents(base, person, contents, found):
     """`market` is in 40 % of the segments and three rarer words remain: looked up in 200 contents, left out for 201."""
     assert sum(r["person_id"] == person for r in base.contents.values()) == contents
+    asked: list[str] = []
+    base.conn.set_trace_callback(asked.append)
     hits = {h["id"] for h in base.ask("contents", ["market", "gamma", "vega", "carry"], "lexical", {"person_id": [person]}, 5000)}
+    base.conn.set_trace_callback(None)
+    assert any("bm25(segments_fts)" in q for q in asked) is not found, "200 contents: the matches of all others must not be scored"
     only_market = {cid for cid, row in base.contents.items() if row["person_id"] == person
                    and any("market" in t.split() for _, c, _, t in base.segments if c == cid)
                    and not any({"gamma", "vega", "carry"} & set(t.split()) for _, c, _, t in base.segments if c == cid)}
@@ -256,11 +262,16 @@ def test_srh_r5_skills(base, words, filters, mode, limit):
 
 
 @settings(max_examples=CASES // 3, deadline=None)
+@example(words=["market", "trend"], mode="lexical", limit=5000)
+@example(words=["market", "trend"], mode="semantic", limit=5000)
 @given(words=QUERY, mode=MODES, limit=LIMITS)
 def test_srh_r5_persons(base, words, mode, limit):
     active = set(base.persons)
     by_word = {r[0] for r in base.conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ?", (" OR ".join(words),))} & active
-    check_first(base.ask("persons", words, mode, {}, limit), by_word if mode == "lexical" else active, limit)
+    assert len(base.persons) > 100 and base.conn.execute("SELECT COUNT(*) FROM persons WHERE status = 'merged'").fetchone()[0] == 4
+    ids = check_first(base.ask("persons", words, mode, {}, limit), by_word if mode == "lexical" else active, limit)
+    if mode == "semantic":
+        check_closest(ids, {i: s for i, s in base.cosines("person", words).items() if i in active})
 
 
 # --- the counts and the fast word search ------------------------------------------------------------------------------
@@ -324,8 +335,15 @@ def test_srh_r7_an_old_or_outgrown_list_is_not_used(texts):
     assert fts.count_common_words(c) and fts._listed(c, 106, 7, 20)
     c.execute("UPDATE common_words SET counted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-8 days')")
     assert fts._listed(c, 106, 7, 20) is None and fts.count_common_words(c)
+    # a list with a wrong number shows when it is used: up to a week, and with the newer segments added
+    add(c, ["a"] * 2)
+    c.execute("UPDATE common_words SET segments = 77 WHERE word = 'a'")
+    for age, count in (("-6.9 days", 79), ("-7.1 days", 6), ("+1 days", 6)):
+        c.execute("UPDATE common_words SET counted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)", (age,))
+        assert fts.segment_counts(c, ["a"]) == ({"a": count}, 108), age
+    assert fts.count_common_words(c) and fts.segment_counts(c, ["a"]) == ({"a": 12}, 108)
     c.execute("DELETE FROM content_segments WHERE id = 1")
-    assert fts._listed(c, 105, 7, 20) is None and fts.segment_counts(c, ["a", "x"])[1] == 105
+    assert fts._listed(c, 107, 7, 20) is None and fts.segment_counts(c, ["a", "x"])[1] == 107
     c.close()
 
 

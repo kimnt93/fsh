@@ -183,9 +183,12 @@ WITH RECURSIVE near(id, step) AS (
     SELECT CASE WHEN l.from_card = n.id THEN l.to_card ELSE l.from_card END, n.step + 1
     FROM near n JOIN card_links l ON (l.from_card = n.id OR l.to_card = n.id) WHERE n.step < 2
 ), nodes AS (SELECT id, MIN(step) AS step FROM near GROUP BY id ORDER BY step, id LIMIT 500)
-SELECT k.id, n.step, k.subject, s.citations, s.persons, s.contradictions
-FROM nodes n JOIN knowledge_cards k ON k.id = n.id JOIN card_stats s ON s.card_id = k.id
-"""
+SELECT k.id, n.step, k.subject,
+       (SELECT COUNT(*) FROM card_citations c WHERE c.card_id = k.id) AS citations,
+       (SELECT COUNT(DISTINCT c.person_id) FROM card_citations c WHERE c.card_id = k.id) AS persons,
+       (SELECT COUNT(*) FROM card_links l WHERE l.relation = 'contradicts' AND (l.from_card = k.id OR l.to_card = k.id)) AS contradictions
+FROM nodes n JOIN knowledge_cards k ON k.id = n.id
+"""  # the counts of the view `card_stats`; joined, SQLite works out that view for all cards first (1.3 s)
 
 
 class Row(NamedTuple):
@@ -200,6 +203,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     from fsh.core import embed, fts, persons, search
     from fsh.core.db import connect
     conn = connect(db)
+    sys.stdout.reconfigure(line_buffering=True)
     s = embed.settings()
     vectors = embed.Vectors(provider, s["model"], s["cache_dir"])
     order = random.Random(SEED)
