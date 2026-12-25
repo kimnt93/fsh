@@ -40,7 +40,7 @@ export function getRepoRoot(): string {
   return process.cwd();
 }
 
-const SERVE_URL = process.env.FINSOCNET_SERVE_URL || "http://127.0.0.1:8787";
+const SERVE_URL = process.env.FSH_SERVE_URL || process.env.FINSOCNET_SERVE_URL || "http://127.0.0.1:8787";
 
 /** Parse what the CLI printed: a JSON envelope, or plain text wrapped in a synthetic one. */
 function toEnvelope<T>(args: string[], stdout: string, stderr = ""): Envelope<T> {
@@ -82,8 +82,23 @@ const cache = new Map<string, { at: number; value: Envelope<unknown> }>();
 const CACHE_MAX = 300;
 const READ_ONLY = /^(stats|doctor|audit|taxonomy|person classes|person coverage|query|schema|card (list|get|search)|person (list|get|cards|link list)|skill get|source (list|get)|content (list|get|view)|vocab (list|lookup)|run list|decision list|gap list|queue list|embed status|search)\b/;
 
-function dbStamp(): string {
-  const base = process.env.KNOWLEDGE_DB_PATH || path.join(getRepoRoot(), "data", "knowledge.db");
+/** Where the data is: `fsh home` decides, also from `.env`. Kept for ten minutes, so a page seldom waits for it. */
+interface Places {
+  home: string;
+  db: string;
+}
+let places: { at: number; value: Promise<Places> } | null = null;
+export function getPlaces(): Promise<Places> {
+  if (!places || Date.now() - places.at > 600_000) {
+    const value = spawnCli(["home"], 30000).then(({ stdout }) => toEnvelope<Places>(["home"], stdout).data);
+    places = { at: Date.now(), value };
+    value.catch(() => (places = null));
+  }
+  return places.value;
+}
+
+async function dbStamp(): Promise<string> {
+  const { db: base } = await getPlaces();
   return ["", "-wal"].map((suffix) => {
     try {
       return String(fs.statSync(base + suffix).mtimeMs);
@@ -93,6 +108,16 @@ function dbStamp(): string {
   }).join(":");
 }
 
+function spawnCli(args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string }> {
+  const repoRoot = getRepoRoot();
+  return execFileAsync("uv", ["run", "fsh", ...args], {
+    cwd: repoRoot,
+    timeout: timeoutMs,
+    maxBuffer: 32 * 1024 * 1024,
+    env: { ...process.env, FINSOCNET_HOME: repoRoot, PYTHONUNBUFFERED: "1" },
+  });
+}
+
 /**
  * Execute a fsh CLI command and parse the JSON envelope
  */
@@ -100,9 +125,9 @@ export async function runCliCommand<T = unknown>(
   args: string[],
   timeoutMs: number = 30000
 ): Promise<Envelope<T>> {
-  const repoRoot = getRepoRoot();
-  const cacheable = args[0] === "kb" && READ_ONLY.test(args.slice(1).join(" "));
-  const key = cacheable ? `${dbStamp()}|${args.join("\u0000")}` : "";
+  const stamp = args[0] === "kb" && READ_ONLY.test(args.slice(1).join(" ")) ? await dbStamp().catch(() => null) : null;
+  const cacheable = stamp !== null;
+  const key = `${stamp}|${args.join("\u0000")}`;
   if (cacheable) {
     const hit = cache.get(key);
     if (hit) return hit.value as Envelope<T>;
@@ -113,12 +138,7 @@ export async function runCliCommand<T = unknown>(
     if (warm !== null) {
       env = toEnvelope<T>(args, warm);
     } else {
-      const { stdout, stderr } = await execFileAsync("uv", ["run", "fsh", ...args], {
-        cwd: repoRoot,
-        timeout: timeoutMs,
-        maxBuffer: 32 * 1024 * 1024,
-        env: { ...process.env, FINSOCNET_HOME: repoRoot, PYTHONUNBUFFERED: "1" },
-      });
+      const { stdout, stderr } = await spawnCli(args, timeoutMs);
       env = toEnvelope<T>(args, stdout, stderr);
     }
     if (cacheable && env.ok) {

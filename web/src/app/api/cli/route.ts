@@ -15,10 +15,8 @@ export async function POST(request: NextRequest) {
 
     // Split args while respecting quotes
     const trimmed = command.trim();
-    // Safety check: only allow finsocnet subcommands
-    const parts = trimmed.startsWith("finsocnet ")
-      ? trimmed.slice("finsocnet ".length).trim().split(/\s+/)
-      : trimmed.split(/\s+/);
+    // Safety check: only allow fsh subcommands (finsocnet is the old name of the same program)
+    const parts = trimmed.replace(/^(fsh|finsocnet)\s+/, "").split(/\s+/);
 
     if (parts.length === 0 || parts[0].length === 0) {
       return NextResponse.json(

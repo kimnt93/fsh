@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { getRepoRoot } from "@/lib/cli";
+import { getPlaces } from "@/lib/cli";
 
-// Serves the pictures fsh stored under data/media/ (person avatars, source icons). Nothing else on disk is reachable.
+// Serves the pictures fsh stored under media/ in the home folder (person avatars, source icons). Nothing else on disk is reachable.
 const TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -16,7 +16,7 @@ export async function GET(_request: NextRequest, segmentData: { params: Promise<
   const { path: parts } = await segmentData.params;
   // the stored path looks like "data/media/persons/<id>/<hash>.png"; accept it with or without the "data/media" prefix
   const rel = parts.join("/").replace(/^data\/media\//, "");
-  const root = path.resolve(getRepoRoot(), "data", "media");
+  const root = path.resolve((await getPlaces()).home, "media");
   const file = path.resolve(root, rel);
   const type = TYPES[path.extname(file).toLowerCase()];
   if (!file.startsWith(root + path.sep) || !type || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
