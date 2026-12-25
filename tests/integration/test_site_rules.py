@@ -191,7 +191,7 @@ CASES = st.tuples(EVENTS, st.integers(1, 4))
 
 
 def test_sit_r2_any_history_of_steps(fast_db):
-    @every(CASES)
+    @every(CASES, at_once=1)
     def check(events, limit):
         out = play(fast_db, events, limit)
         for s in range(5):
@@ -201,7 +201,7 @@ def test_sit_r2_any_history_of_steps(fast_db):
 
 
 def test_sit_r3_any_history_of_steps(fast_db):
-    @every(CASES)
+    @every(CASES, at_once=1)
     def check(events, limit):
         out = play(fast_db, events, limit)
         for s in range(5):
@@ -211,7 +211,7 @@ def test_sit_r3_any_history_of_steps(fast_db):
 
 
 def test_sit_r4_any_history_of_runs(fast_db):
-    @every(CASES)
+    @every(CASES, at_once=1)
     def check(events, limit):
         pages: dict[int, tuple[int, int]] = {}  # site -> run, time of its last step
         for t, what, site, run in play(fast_db, events, limit):

@@ -85,7 +85,7 @@ def _set_up(monkeypatch, home):
 
 def test_src_r1_any_history_of_requests(memory_home):
     """Whatever the clock does: no two requests start less than the gap apart, by a watch that nobody can set."""
-    @every(st.tuples(FASTS, EVENTS))
+    @every(st.tuples(FASTS, EVENTS), at_once=1)
     def check(fast, events):
         sent = History(fast, memory_home).play(events).sent
         assert all(b[0] - a[0] >= fast.min_gap_ms for a, b in zip(sent, sent[1:])), (fast, events, sent)
@@ -145,7 +145,7 @@ def test_src_r1_two_processes_at_once(user_home):
 
 def test_src_r2_any_history_of_requests(memory_home):
     """No UTC day of the clock gets more than its requests, and a clock set back gives none again within 24 real hours."""
-    @every(st.tuples(FASTS, EVENTS))
+    @every(st.tuples(FASTS, EVENTS), at_once=1)
     def check(fast, events):
         sent = History(fast, memory_home).play(events).sent
         days = Counter(said // DAY for _, said in sent)
@@ -163,7 +163,7 @@ def test_src_r2_what_it_says_to_wait_is_enough(memory_home):
     back, the days that it shows a second time are used up already (SRC-R2), so these are waited for too."""
     over_two_days = (Fast(1, 1), [("ask", 0), ("pass", DAY // 2), ("ask", 0), ("back", 25 * HOUR + 1)], 0)
 
-    @every(st.tuples(FASTS, EVENTS, st.sampled_from([0, HOUR, 400 * DAY])), over_two_days)
+    @every(st.tuples(FASTS, EVENTS, st.sampled_from([0, HOUR, 400 * DAY])), over_two_days, at_once=1)
     def check(fast, events, ahead):
         h = History(fast, memory_home).play(events)
         behind = max([0, *(said - budgets.ms(h.clock()) for _, said in h.sent)])
