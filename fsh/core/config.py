@@ -9,8 +9,6 @@ import os
 from pathlib import Path
 from typing import Mapping, NamedTuple
 
-from dotenv import load_dotenv
-
 
 def _checkout() -> Path | None:
     """The checkout this code lies in; None in an installed package. Never the current folder."""
@@ -21,7 +19,8 @@ def _checkout() -> Path | None:
 CHECKOUT = _checkout()
 PACKAGE_ROOT = CHECKOUT or Path(__file__).resolve().parents[1] / "_bundle"  # filled by the wheel build, see pyproject.toml
 
-if CHECKOUT:
+if CHECKOUT and (CHECKOUT / ".env").exists():
+    from dotenv import load_dotenv
     load_dotenv(CHECKOUT / ".env")
 
 

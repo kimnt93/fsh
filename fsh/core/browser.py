@@ -14,8 +14,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-import yaml
-
 from fsh.core import budgets, config
 from fsh.core.db import connect
 from fsh.core.output import CliError
@@ -33,6 +31,7 @@ def profile_dir() -> Path:
 
 @lru_cache(maxsize=4)
 def _platforms(path: str) -> dict[str, Any]:
+    import yaml
     return yaml.safe_load(open(path, encoding="utf-8")) or {}
 
 

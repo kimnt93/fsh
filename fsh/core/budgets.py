@@ -7,8 +7,6 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
 
-import yaml
-
 from fsh.core import config
 from fsh.core.db import transaction
 from fsh.core.output import CliError
@@ -18,6 +16,7 @@ WINDOWS = {"minute": ("per_minute", timedelta(minutes=1)), "hour": ("per_hour", 
 
 @lru_cache(maxsize=4)
 def _load(path: str) -> dict[str, Any]:
+    import yaml
     return yaml.safe_load(open(path, encoding="utf-8")) or {}
 
 

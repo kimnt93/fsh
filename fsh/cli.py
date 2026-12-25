@@ -1,17 +1,23 @@
-"""`fsh` (and the old name `finsocnet`): entry point (specs/07 §1). Heavy commands live in `fsh.core.*_cli` and are dispatched before argparse so
-that their own parsers (and one-envelope output) stay in charge."""
+"""`fsh` (and the old name `finsocnet`): entry point (specs/07 §1).
+
+`fsh <group> <verb>` and `fsh kb <group> <verb>` are the commands of the database: `kb` describes the caller and lets the helper process
+(`fsh/daemon.py`) or this one (`fsh/run.py`) answer. The other commands have parsers of their own. Nothing is imported before it is needed."""
 
 from __future__ import annotations
 
-import argparse
+import os
 import signal
 import sys
+import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fsh.run import Ctx
 
 if hasattr(signal, "SIGPIPE"):
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
 PASSTHROUGH = {
-    "kb": ("fsh.core.kb_cli", "main"),
     "eval": ("fsh.core.eval_cli", "main"),
     "session": ("fsh.core.session_cli", "local_main"),
     "explore": ("fsh.core.user_cli", "explore_main"),
@@ -20,7 +26,67 @@ PASSTHROUGH = {
     "serve": ("fsh.core.serve", "main"),
     "home": ("fsh.core.home", "main"),
 }
+# The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
+GROUPS = ("init migrate backup doctor stats audit query taxonomy schema prune run lesson feedback source content vocab card citation decision "
+          "person rulebook queue search seen embed translate gap history").split()
 
+
+# --- the commands of the database -----------------------------------------------------------------------
+
+def _is_kb(words: list[str]) -> bool:
+    if words[:1] == ["feedback"]:  # `fsh feedback card 12 +1` is the short form
+        return words[1:2] in (["add"], ["list"], ["handle"])
+    return bool(words) and (words[0] == "kb" or words[0] in GROUPS)
+
+
+def _with_full_db(argv: list[str]) -> list[str]:
+    """`--db` as a full path: what a relative one counts from depends on settings of this process."""
+    from fsh.core import config
+    out = list(argv)
+    for i, a in enumerate(out):
+        if a.startswith("--db="):
+            out[i] = f"--db={config.db_path(a[5:])}"
+        elif a == "--db" and out[i + 1:] and not out[i + 1].startswith("-"):
+            out[i + 1] = str(config.db_path(out[i + 1]))
+    return out
+
+
+def _stdin() -> str:
+    if sys.stdin is None:  # closed by the caller
+        return ""
+    raw = getattr(sys.stdin, "buffer", None)
+    return raw.read().decode("utf-8", "surrogateescape") if raw else sys.stdin.read()
+
+
+def caller(argv: list[str], ui: bool) -> Ctx:
+    """What `argv` may know of this process. The one place that reads the environment for the commands of the database."""
+    from fsh.core import config, output
+    from fsh.run import Ctx, wants_stdin
+    return Ctx(db=str(config.db_path()), home=str(config.data_dir()), cwd=os.getcwd(), provider=config.setting("EMBED_PROVIDER") or "",
+               model=config.setting("EMBED_MODEL") or "", run_id=config.env_run_id(), ui=ui, width=output.terminal_width(),
+               now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=_stdin() if wants_stdin(argv) else None)
+
+
+def kb(argv: list[str]) -> None:
+    """Answer a command of the database and leave with its exit code."""
+    from fsh import daemon
+    from fsh.core import config, output
+    from fsh.run import reads, run
+    ui = "--ui" in argv or output.ui_enabled()  # global: any command can print for humans instead of JSON
+    argv = _with_full_db([a for a in argv if a != "--ui"])
+    ctx = caller(argv, ui)
+    reads_only = reads(argv)
+    if not reads_only:
+        output.setup_logging(config.log_level())  # migrations and downloads say what they do
+    reply = (daemon.ask(argv, ctx) if reads_only else None) or run(argv, ctx)
+    sys.stderr.write(reply.err)
+    sys.stdout.write(output.for_stdout(reply.out))
+    sys.stdout.flush()
+    if reply.code:
+        sys.exit(reply.code)
+
+
+# --- the others -----------------------------------------------------------------------------------------
 
 def print_stats() -> None:
     from fsh.core import config
@@ -86,25 +152,31 @@ def print_strategy(name: str) -> int:
 
 
 def main() -> None:
-    from fsh.core import output
-    sys.argv[:] = [sys.argv[0], *output.take_ui(sys.argv[1:])]  # `--ui` is global: any command can print for humans instead of JSON
-    if len(sys.argv) > 1 and sys.argv[1] == "search":  # shortcut for `kb search`
-        sys.argv[1:2] = ["kb", "search"]
-    if len(sys.argv) > 1 and sys.argv[1] in PASSTHROUGH:
+    words = [a for a in sys.argv[1:] if a != "--ui"]
+    if _is_kb(words):
+        return kb(sys.argv[1:])
+    if "--ui" in sys.argv:
+        from fsh.core import output
+        sys.argv[:] = [sys.argv[0], *output.take_ui(sys.argv[1:])]
+    if words and words[0] in PASSTHROUGH:
         import importlib
-        mod, fn = PASSTHROUGH[sys.argv[1]]
-        getattr(importlib.import_module(mod), fn)(sys.argv[2:])
+        mod, fn = PASSTHROUGH[words[0]]
+        getattr(importlib.import_module(mod), fn)(words[1:])
         return
 
-    parser = argparse.ArgumentParser(prog="fsh", description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.")
-    sub = parser.add_subparsers(dest="cmd")
+    import argparse
+
+    from fsh.commands._help import PlainHelp
+    parser = argparse.ArgumentParser(prog="fsh", formatter_class=PlainHelp, description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.",
+                                     epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
+    sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(formatter_class=PlainHelp, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("session", "Local session bridge: init-local | export | push"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
     sub.add_parser("tui", help="Terminal UI over the v2 data")
-    sub.add_parser("stats", help="Knowledge base summary (text)")
+    sub.add_parser("stats", help="Counts and distributions (alias of kb stats); add --ui for tables")
     sk = sub.add_parser("skills", help="Core vs installed skills")
     sk.add_argument("--type", choices=["core", "installed"])
     st = sub.add_parser("strategy", help="Print a person's rulebook")
@@ -117,7 +189,7 @@ def main() -> None:
     if args.cmd == "tui":
         from fsh.tui import run_tui
         run_tui()
-    elif args.cmd in (None, "stats"):
+    elif args.cmd is None:
         print_stats()
     elif args.cmd == "skills":
         print_skills(args.type)

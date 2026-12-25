@@ -33,12 +33,13 @@ def plain(text: str, home: Path) -> str:
 
 
 def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
+    """`fsh stats` is `fsh kb stats` now; its old text is what `fsh` alone prints."""
     def ask(case: dict) -> tuple[dict, list[tuple[int, str]]]:
         answers = []
         for name in ("fsh", "finsocnet"):
             cwd = tmp_path / f"{RECORDED.index(case)}-{name}"
             old_database(cwd / "home/knowledge.db")
-            code, out = run([str(BIN / name), *case["argv"]], cwd, FSH_HOME=str(cwd / "home"))
+            code, out = run([str(BIN / name), *(case["argv"] if case["argv"] != ["stats"] else [])], cwd, FSH_HOME=str(cwd / "home"))
             answers.append((code, plain(out, cwd / "home")))
         return case, answers
 
