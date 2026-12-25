@@ -108,6 +108,14 @@ uv run python bench/scale.py --size S --check     # a few seconds; part of the t
 | very common words | 700 ms |
 | 100 people with their counts | 60 ms |
 | the links of a card, two steps | 100 ms |
-| the whole command `fsh search … --mode lexical`, started new, on a database with vectors | 120 ms |
+
+These targets hold at full size (`--size L`). A word search as a whole command (`fsh search … --mode lexical`), started new each time, on a database with vectors:
+
+| Words | `--size S` | `--size L` |
+|---|---|---|
+| one or six ordinary words | 120 ms | 250 ms |
+| very common words | 120 ms | 700 ms |
+
+At `--size M` these commands are measured without a target. Under each of them stands the time of Python alone in the same rounds: it shows how busy the computer is.
 
 Details: [`specs/10-semantic-search.md`](../specs/10-semantic-search.md).

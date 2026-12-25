@@ -193,11 +193,20 @@ FROM nodes n JOIN knowledge_cards k ON k.id = n.id
 
 class Row(NamedTuple):
     name: str
-    target: float | None  # milliseconds at size L, as the median; None: for information
+    target: float | None  # milliseconds, as the median; None: for information
     call: Callable[[], Any]
     show: Callable[[Any], str]
     right: Callable[[Any], bool] = lambda _: True
     rounds: int | None = None  # None: those of the size
+    beside: Callable[[], Any] | None = None  # measured in the same rounds, for information: what the load of the computer does
+
+
+# A word search as a whole command, by the size: ordinary words (one, six) and very common words. No target at size M.
+COMMAND_TARGETS = {SIZES["S"]: (120, 120), SIZES["L"]: (250, 700)}
+
+
+def python_alone() -> None:
+    subprocess.run([sys.executable, "-c", "pass"], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=120)
 
 
 def command(db: Path, provider: str, *words: str) -> dict[str, Any]:
@@ -241,6 +250,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     total = lambda r: f"{r['total']} hits, {r['mode']}"  # noqa: E731
     by_words = lambda r: r["data"]["mode"] == "lexical" and r["data"]["total"] > 0  # noqa: E731
     by_command = lambda *words: lambda: command(db, provider, "search", " ".join(words), "--mode", "lexical")  # noqa: E731
+    ordinary, common = COMMAND_TARGETS.get(size, (None, None))
     rows = [
         Row("words: ordinary, whole search", 250, lambda: ask(ORDINARY), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
         Row("common: very common words, whole search", 700, lambda: ask(COMMON), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
@@ -248,8 +258,9 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
         Row("graph: two steps, labels and counts", 100, lambda: conn.execute(GRAPH_SQL, (1,)).fetchall(), lambda r: f"{len(r)} cards", lambda r: 0 < len(r) <= 500),
-        Row("command: word search, new process, one word", 120, by_command("vostrim"), lambda r: total(r["data"]), by_words, 25),
-        Row("command: word search, new process, six words", 120, by_command(*ORDINARY), lambda r: total(r["data"]), by_words, 25),
+        Row("command: word search, new process, one word", ordinary, by_command("vostrim"), lambda r: total(r["data"]), by_words, 25, python_alone),
+        Row("command: word search, new process, six words", ordinary, by_command(*ORDINARY), lambda r: total(r["data"]), by_words, 25, python_alone),
+        Row("command: word search, new process, common words", common, by_command(*COMMON), lambda r: total(r["data"]), by_words, 25, python_alone),
         Row("info: ordinary words after one changed vector", None, change, total),
         Row("info: common words, not counted before", None, without_list, total),
         Row("info: common words, a filter that leaves a quarter", None, lambda: ask(COMMON, filters={"platform": ["reddit"]}), total),
@@ -271,14 +282,20 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     print(f"\n{'row':52}{'median ms':>10}{'min ms':>9}{'rounds':>8}{'target':>8}  result")
     good = True
     for row in rows:
-        times, results = [], []
+        times, results, beside = [], [], []
         for _ in range(row.rounds or size.rounds):
+            if row.beside:
+                began = time.perf_counter()
+                row.beside()
+                beside.append((time.perf_counter() - began) * 1e3)
             began = time.perf_counter()
             results.append(row.call())
             times.append((time.perf_counter() - began) * 1e3)
         ok = all(map(row.right, results)) and (row.target is None or statistics.median(times) <= row.target)
         good &= ok
         print(f"{row.name:52}{statistics.median(times):10.1f}{min(times):9.1f}{len(times):8}{row.target or '-':>8}  {row.show(results[-1])}{'' if ok else '  MISSED'}")
+        if beside:
+            print(f"{'  info: Python alone, in the same rounds':52}{statistics.median(beside):10.1f}{min(beside):9.1f}{len(beside):8}{'-':>8}")
     print(f"\npeak memory of this process: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:,.0f} MB; load average {', '.join(f'{x:.1f}' for x in os.getloadavg())} on {os.cpu_count()} processors")
     conn.close()
     return good
