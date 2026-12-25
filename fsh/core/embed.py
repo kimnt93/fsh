@@ -376,18 +376,18 @@ class Vectors:
     def _current(self, conn: sqlite3.Connection, kind: str, dim: int) -> _Loaded:
         """The vectors as `conn` sees them now. When neither `data_version` (another connection wrote) nor the newest mark (this one wrote,
         rolled back, or had a backup restored into it) has moved, nothing has to be looked up. `data_version` counts per connection, so it
-        is kept with it; what has changed, the numbers in the database say, which are the same for all."""
+        is kept per thread; what has changed, the numbers in the database say, which are the same for all."""
         moved = (conn.execute("PRAGMA data_version").fetchone()[0], conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
         checked = self._checked.__dict__.setdefault("kinds", {})
         with self._kinds_lock:
             have = self._kinds.get(kind)
-            last_conn, last_moved, last_seen = checked.get(kind, (None, None, None))
-            if have is not None and have.dim == dim and last_seen is have and last_conn is conn and last_moved == moved:
+            last_moved, last_seen = checked.get(kind, (None, None))
+            if have is not None and have.dim == dim and last_seen is have and last_moved == moved:
                 return have
             with _one_view(conn):
                 now = self._read(conn, kind, dim, have)
             self._kinds[kind] = now
-        checked[kind] = (conn, moved, now)
+        checked[kind] = (moved, now)
         return now
 
     def _read(self, conn: sqlite3.Connection, kind: str, dim: int, have: _Loaded | None) -> _Loaded:
