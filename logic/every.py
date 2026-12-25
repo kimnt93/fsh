@@ -34,9 +34,13 @@ def known_broken(link: str) -> pytest.MarkDecorator:
     )
 
 
-def every(cases: st.SearchStrategy, *fixed: tuple) -> Callable:
+def every(
+    cases: st.SearchStrategy, *fixed: tuple, at_once: int = AT_ONCE
+) -> Callable:
     """`cases` draws the arguments of the test as a tuple; `fixed` are cases
-    that always run."""
+    that always run. `at_once` cases are drawn together, which is quick. Take 1
+    for long cases, such as histories: 25 at once are more than Hypothesis
+    draws, and it repeats short ones (3000 cases, only about 400 different)."""
 
     def decorate(test: Callable) -> Callable:
         def run(drawn: list[tuple]) -> None:
@@ -45,11 +49,11 @@ def every(cases: st.SearchStrategy, *fixed: tuple) -> Callable:
 
         run.__name__, run.__doc__ = test.__name__, test.__doc__
         run.__module__ = test.__module__
-        run = given(st.lists(cases, min_size=AT_ONCE, max_size=AT_ONCE))(run)
+        run = given(st.lists(cases, min_size=at_once, max_size=at_once))(run)
         for case in fixed:
             run = example([case])(run)
         return settings(
-            max_examples=math.ceil(CASES / AT_ONCE),
+            max_examples=math.ceil(CASES / at_once),
             deadline=None,
             database=None,
             phases=PHASES,
