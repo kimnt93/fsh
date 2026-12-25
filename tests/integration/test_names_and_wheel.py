@@ -128,6 +128,7 @@ def test_installed_wheel_uses_the_data_of_an_old_checkout(installed, tmp_path):
 
 def test_an_installed_slash_command_of_the_old_version_still_works(tmp_path):
     """The old installer wrote `uv run --project <checkout> finsocnet …`, and FINSOCNET_HOME names the checkout, never the data."""
+    assert (BIN / "finsocnet").is_file()  # else uv would look for one on the PATH
     code, out = run(["uv", "run", "--no-sync", "--project", str(ROOT), "finsocnet", "home"], tmp_path, FINSOCNET_HOME=str(ROOT), VIRTUAL_ENV="")
     said = json.loads(out)["data"]
     assert code == 0 and said["home"] in (str(ROOT / "data"), str(tmp_path / ".local/share/fsh")) and said["package"] == str(ROOT)

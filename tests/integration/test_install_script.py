@@ -111,6 +111,13 @@ def test_a_failed_update_leaves_the_old_command_and_the_data(home, fault):
     assert fault == "uv fails" or (log(home, "uv.log") == [] and (clone / "pyproject.toml").read_text() == "my edit\n")
 
 
+def test_the_environment_of_an_old_clone_keeps_the_old_command(home):
+    clone = old_clone(home)
+    (clone / ".venv/lib/python3.12/site-packages/finsocnet-2.0.0.dist-info").mkdir(parents=True)
+    assert install(home).returncode == 0
+    assert log(home, "uv.log")[1:] == [f"pip uninstall --quiet --python {clone}/.venv finsocnet", f"sync --quiet --project {clone} --inexact --reinstall-package fsh"]
+
+
 def test_a_folder_that_holds_data_but_is_no_clone_is_left_alone(home):
     old = home / ".local/share/finsocnet"
     old_database(old / "data/knowledge.db")

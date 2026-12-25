@@ -123,6 +123,23 @@ def test_a_branch_with_edits_at_the_old_paths_moves_twice_and_rebases(scratch):
     assert after["fsh/core/embed.py"] == first["fsh/core/embed.py"] and after["fsh/core/vectors.py"] == first["fsh/core/vectors.py"] and b"HAND_EDIT" in after["fsh/cli.py"]
 
 
+def test_a_branch_rebases_first_when_main_changed_a_renamed_line_again(scratch):
+    git(scratch, "checkout", "-qb", "work")
+    (scratch / "finsocnet/core/vectors.py").write_text("from finsocnet.core import embed\n" + BODY)
+    commit(scratch, "a new file at the old path")
+    git(scratch, "checkout", "-q", "main")
+    assert move(scratch).returncode == 0
+    commit(scratch, "move on main")
+    (scratch / "README.md").write_text("# fsh, edited by hand\n")
+    commit(scratch, "a hand edit of a renamed line")
+    git(scratch, "checkout", "-q", "work")
+    git(scratch, "-c", "merge.directoryRenames=true", "rebase", "-q", "main")
+    assert move(scratch).returncode == 0
+    after = tree(scratch)
+    assert after["fsh/core/vectors.py"] == b"from fsh.core import embed\n" + BODY.encode() and after["README.md"] == b"# fsh, edited by hand\n"
+    assert not (scratch / "finsocnet").exists()
+
+
 def test_two_different_versions_of_a_file_stop_it_before_any_change(scratch):
     (scratch / "fsh/core").mkdir(parents=True)
     (scratch / "fsh/core/embed.py").write_text("MODEL = 'two'\n")
