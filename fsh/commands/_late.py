@@ -4,7 +4,7 @@ its code when something of it is used for the first time."""
 from __future__ import annotations
 
 import sys
-import threading
+from _thread import RLock  # as `functools` does: `threading` is slow to load
 from importlib.machinery import ModuleSpec, PathFinder
 from types import ModuleType
 from typing import Any
@@ -13,7 +13,7 @@ import fsh.core
 
 NAME = "fsh.core.embed"
 _AS_IT_IS = frozenset({"__class__", "__dict__", "__spec__", "__loader__", "__name__", "__package__", "__file__", "__path__"})  # what the import system asks for
-_lock = threading.RLock()
+_lock = RLock()
 
 
 class _Waiting(ModuleType):

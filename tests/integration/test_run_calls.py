@@ -178,6 +178,8 @@ def test_nothing_heavy_is_loaded_for_a_small_answer(argv, tmp_path):
     said = p.stderr.splitlines()[-1].split()
     assert said[:2] == ["LOADED", "0"] and p.stdout, p.stderr
     assert not set(HEAVY) & set(said), argv
+    if argv == ["--help"]:  # half of its time is the start of Python itself
+        assert not {"json", "pathlib", "shutil", "sqlite3", "typing"} & set(said)
 
 
 def test_the_late_module_is_the_real_one_after_its_first_use(tmp_path):

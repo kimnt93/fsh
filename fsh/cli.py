@@ -9,8 +9,8 @@ import os
 import signal
 import sys
 import time
-from typing import TYPE_CHECKING
 
+TYPE_CHECKING = False  # as in `typing`, which `fsh --help` does without
 if TYPE_CHECKING:
     from fsh.run import Ctx
 
@@ -60,10 +60,11 @@ def _stdin() -> str:
 
 def caller(argv: list[str], ui: bool) -> Ctx:
     """What `argv` may know of this process. The one place that reads the environment for the commands of the database."""
-    from fsh.core import config, output
+    from fsh.commands._help import terminal_width
+    from fsh.core import config
     from fsh.run import Ctx, wants_stdin
     return Ctx(db=str(config.db_path()), home=str(config.data_dir()), cwd=os.getcwd(), provider=config.setting("EMBED_PROVIDER") or "",
-               model=config.setting("EMBED_MODEL") or "", run_id=config.env_run_id(), ui=ui, width=output.terminal_width(),
+               model=config.setting("EMBED_MODEL") or "", run_id=config.env_run_id(), ui=ui, width=terminal_width(),
                now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=_stdin() if wants_stdin(argv) else None)
 
 
@@ -166,10 +167,11 @@ def main() -> None:
 
     import argparse
 
-    from fsh.commands._help import PlainHelp
-    parser = argparse.ArgumentParser(prog="fsh", formatter_class=PlainHelp, description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.",
+    from fsh.commands._help import PlainHelp, terminal_width
+    look = {"formatter_class": lambda prog: PlainHelp(prog, width=(terminal_width() or 80) - 2)}
+    parser = argparse.ArgumentParser(prog="fsh", **look, description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.",
                                      epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
-    sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(formatter_class=PlainHelp, **kw))
+    sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("session", "Local session bridge: init-local | export | push"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI"),
