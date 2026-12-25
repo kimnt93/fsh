@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import signal
 import subprocess
@@ -61,15 +62,17 @@ def test_a_login_is_found_by_the_agent_and_nowhere_else(with_chrome):
         assert tools.in_processes(PLANTED) == []
         site.close.set()
         said = ended(window)
+        # It tells the value as a hash: in the words of its command, every test that searches the processes would find it.
         agent = c.python(AGENT + f"""
+import hashlib
 page.goto({site.url + '/home'!r})
-print(json.dumps({{"cookies": [x["name"] for x in context.cookies()], "token": page.evaluate("localStorage.getItem('token')") == {PLANTED['token']!r}}}), flush=True)
+print(json.dumps({{"cookies": [x["name"] for x in context.cookies()], "token": hashlib.sha256(page.evaluate("localStorage.getItem('token')").encode()).hexdigest()}}), flush=True)
 time.sleep(1)
 context.close()
 """, DEBUG="pw:*", DEBUGP="1")
         out, err = agent.communicate(timeout=90)
         assert agent.returncode == 0, "the agent's browser failed"  # not its text: a value could be in it
-        assert json.loads(out) == {"cookies": ["sid"], "token": True}
+        assert json.loads(out) == {"cookies": ["sid"], "token": hashlib.sha256(PLANTED["token"].encode()).hexdigest()}
         assert any(path == "/home" and PLANTED["cookie"] in cookie for path, cookie in site.requests)
     (c.folder / "printed").write_text(said + out + err)
     found = tools.places(c.folder, PLANTED, leave_out=c.profile)
