@@ -1,4 +1,4 @@
-"""Every command imports cards, search and embed, so the heavy libraries wait until they are used."""
+"""The heavy libraries wait until they are used: every command imports `cards.py`, and through it `embed.py`."""
 
 from __future__ import annotations
 
@@ -16,9 +16,11 @@ def loaded_after(code: str) -> set[str]:
     return set(json.loads(out.stdout.splitlines()[-1]))
 
 
-def test_importing_search_loads_no_heavy_library():
-    assert loaded_after("import fsh.core.search, fsh.core.cards, fsh.core.embed") & HEAVY == set()
+def test_the_search_of_a_command_loads_no_heavy_library():
+    """In any order: `_late` stands in the place of `embed` as soon as `fsh.run` is imported."""
+    for order in ("fsh.core.cards, fsh.core.search, fsh.core.eval_cli", "fsh.core.eval_cli, fsh.core.search, fsh.core.cards", "fsh.core.search, fsh.core.embed, fsh.core.cards"):
+        assert loaded_after(f"import fsh.run, {order}") & HEAVY == set(), order
 
 
-def test_a_new_vectors_loads_nothing_yet():
-    assert loaded_after("from fsh.core.embed import Vectors\nVectors('fastembed', 'BAAI/bge-small-en-v1.5', 'data/models')") & HEAVY == set()
+def test_a_new_vectors_loads_only_numpy():
+    assert loaded_after("from fsh.core.embed import Vectors\nVectors('fastembed', 'BAAI/bge-small-en-v1.5', 'data/models')") & HEAVY == {"numpy"}

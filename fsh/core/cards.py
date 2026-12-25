@@ -16,12 +16,8 @@ from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
 from fsh.core.output import CliError
+from fsh.core.records import schema_errors
 from fsh.core.runs import produced_by
-
-
-def schema_errors(name: str, instance: Any) -> list[dict[str, str]]:
-    from fsh.core import records  # late: it loads jsonschema, which reading and searching do not need
-    return records.schema_errors(name, instance)
 
 
 GRAMMAR = {
@@ -340,12 +336,28 @@ def _closest(conn: sqlite3.Connection, vectors: embed.Vectors, text: str, depth:
 VEC_WEIGHT = 2.0
 
 
+def have_vectors(conn: sqlite3.Connection, kind: str, vectors: embed.Vectors | None) -> bool:
+    """Without `vectors` the question must not name them: `fsh/commands/_late.py` answers it, and loads `embed` only when there are any."""
+    return embed.has_vectors(conn, kind, vectors) if vectors else embed.has_vectors(conn, kind)
+
+
+def why_words_only(conn: sqlite3.Connection, kind: str, vectors: embed.Vectors | None) -> str | None:
+    """Why the vectors that are there cannot be used: they are of another model. None when there are none at all."""
+    other = conn.execute("SELECT model FROM embeddings WHERE kind = ? AND length(vector) > 0 LIMIT 1", (kind,)).fetchone()
+    if other is None:
+        return None
+    command = "fsh kb embed sync" + (" --kinds segment" if kind == "segment" else "")
+    return f"the stored {kind} vectors are of the model {other[0]}, not {embed.model_id(vectors)}: run `{command}`; until then search uses words only"
+
+
 def resolve_mode(conn: sqlite3.Connection, mode: str, vector_text: str | None, warnings: list[str], vectors: embed.Vectors | None = None) -> str:
     """`auto` = hybrid when card vectors exist for the configured model, else lexical. Semantic/hybrid without vectors degrades with a
     warning, and so does `auto` when the vectors that are there belong to another model."""
-    if mode == "lexical" or (vector_text and embed.has_vectors(conn, "card", vectors)):
+    if mode == "lexical":  # first: a search by words asks for no vector and loads nothing for them
+        return mode
+    if vector_text and have_vectors(conn, "card", vectors):
         return "hybrid" if mode == "auto" else mode
-    why = embed.why_words_only(conn, "card", vectors) if vector_text else None
+    why = why_words_only(conn, "card", vectors) if vector_text else None
     if why:
         warnings.append(why)
     elif mode != "auto":
