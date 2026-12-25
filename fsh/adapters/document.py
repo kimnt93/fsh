@@ -20,6 +20,7 @@ from fsh.core.segments import html_to_markdown, paragraph_segments, refs, transc
 TEXT_EXT = {".txt", ".md", ".markdown", ".rst", ".csv"}
 HTML_EXT = {".html", ".htm", ".xhtml"}
 BOOK_PAGES = 80
+LARGEST = 100 * 1024 * 1024  # of a document that is loaded
 MIN_PAGE_CHARS = 50
 
 
@@ -120,13 +121,17 @@ def build_record(path: Path, source_id: str | None = None, title: str | None = N
 
 
 def download(url: str) -> Path:
-    r = http.request("GET", url, platform="web", timeout=120)
-    ext = Path(urlsplit(url).path).suffix or (".pdf" if "pdf" in r.headers.get("content-type", "") else ".html")
     d = config.data_dir() / "papers"
     d.mkdir(parents=True, exist_ok=True)
-    p = d / (hashlib.sha1(url.encode()).hexdigest()[:16] + ext)
-    p.write_bytes(r.content)
-    return p
+    with tempfile.NamedTemporaryFile(dir=d, prefix="load-", delete=False) as f:
+        part = Path(f.name)
+        try:
+            r = http.get(None, url, limit=LARGEST, seconds=600, into=f)
+            f.close()
+            ext = Path(urlsplit(url).path).suffix or (".pdf" if "pdf" in r.headers.get("content-type", "") else ".html")
+            return part.replace(d / (hashlib.sha1(url.encode()).hexdigest()[:16] + ext))
+        finally:
+            part.unlink(missing_ok=True)
 
 
 class Document(PlatformAdapter):

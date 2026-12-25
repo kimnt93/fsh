@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html
-import os
 import re
 import time
 from datetime import datetime, timezone
@@ -88,14 +87,11 @@ class StackExchange(PlatformAdapter):
     }
 
     def _get(self, path: str, site: str, **params: Any) -> dict[str, Any]:
-        p = {"site": site, **params}
-        if os.getenv("STACKEXCHANGE_KEY"):
-            p["key"] = os.environ["STACKEXCHANGE_KEY"]
-        data = http.get_json(f"{API}{path}", platform="stackexchange", params=p)
+        data = http.get_json("stackexchange", f"{API}{path}", params={"site": site, **params})
         if data.get("backoff"):
             time.sleep(min(int(data["backoff"]), 30))
         if data.get("quota_remaining", 999) < 10:
-            raise CliError("RATE_LIMITED", "Stack Exchange quota almost used up", "set STACKEXCHANGE_KEY or wait until tomorrow", retry_after_sec=3600)
+            raise CliError("RATE_LIMITED", "Stack Exchange quota almost used up", "wait until tomorrow", retry_after_sec=3600)
         return data
 
     def search(self, query, *, limit=20, since=None, site="quant", tagged=None, accepted=False, **_):

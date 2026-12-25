@@ -8,7 +8,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-from fsh.core import http
 from fsh.core.records import schema_errors
 from tests.integration.test_kb_content import kb
 
@@ -36,13 +35,12 @@ class Router:
 
 
 @pytest.fixture
-def mock_http(repo):
+def mock_http(repo, net):
     def install(routes):
         r = Router(routes)
-        http.set_transport(httpx.MockTransport(r))
+        net.answer(r)
         return r
-    yield install
-    http.set_transport(None)
+    return install
 
 
 def valid(rec):

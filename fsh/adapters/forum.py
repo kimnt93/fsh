@@ -28,10 +28,7 @@ def host_of(url: str) -> str:
 
 
 def load_json(url: str) -> Any:
-    try:
-        return http.get_json(url, platform="forum")
-    except ValueError:
-        raise CliError("UNSUPPORTED", f"{url} did not answer with JSON") from None
+    return http.get_json(None, url)
 
 
 def detect_engine(html: str, url: str = "") -> str:
@@ -127,7 +124,7 @@ class Forum(PlatformAdapter):
     opts = {"fetch": [(("--max-pages",), {"type": int, "default": MAX_PAGES})], "search": [(("--host",), {"required": True})]}
 
     def detect(self, url: str) -> dict[str, Any]:
-        _f, html = web.load_html("forum", url)
+        _f, html = web.load_html(url)
         return {"url": url, "host": host_of(url), "engine": detect_engine(html, url), "known": next((f for f in known_forums() if f["host"] == host_of(url)), None)}
 
     def search(self, query, *, limit=20, since=None, host=None, **_):
@@ -136,7 +133,7 @@ class Forum(PlatformAdapter):
         if engine == "discourse":
             d = load_json(f"{base}/search.json?q={quote_plus(query)}")
             return [item_ref(f"{base}/t/{t['slug']}/{t['id']}", content_id(host, str(t["id"])), "thread", t.get("title"), None, t.get("created_at"), None, {"posts": t.get("posts_count")}) for t in d.get("topics", [])][:limit]
-        _f, html = web.load_html("forum", f"{base}/search/search?keywords={quote_plus(query)}&type=post" if engine == "xenforo" else f"{base}/search?q={quote_plus(query)}")
+        _f, html = web.load_html(f"{base}/search/search?keywords={quote_plus(query)}&type=post" if engine == "xenforo" else f"{base}/search?q={quote_plus(query)}")
         root = lhtml.fromstring(html)
         out, seen = [], set()
         for a in root.xpath("//a[contains(@href,'/threads/') or contains(@href,'/t/') or contains(@href,'showthread')]"):
@@ -155,7 +152,7 @@ class Forum(PlatformAdapter):
         engine = next((f["engine"] for f in known_forums() if f["host"] == host), "generic")
         html = None
         if engine == "generic":  # host not in forums.yaml: detect the engine from the page itself
-            _f, html = web.load_html("forum", re.sub(r"/page-\d+$", "", source.rstrip("/")) + (f"/page-{int(cursor)}" if cursor and int(cursor) > 1 else ""))
+            _f, html = web.load_html(re.sub(r"/page-\d+$", "", source.rstrip("/")) + (f"/page-{int(cursor)}" if cursor and int(cursor) > 1 else ""))
             engine = detect_engine(html, source)
         if engine == "discourse":
             d = load_json(source.rstrip("/") + (".json" if not source.endswith(".json") else "") + (f"?page={cursor}" if cursor else ""))
@@ -164,7 +161,7 @@ class Forum(PlatformAdapter):
             return list_result(items[:limit], str(int(cursor or 0) + 1) if topics else None, {"id": f"forum:board:{host}:{source.rstrip('/').split('/')[-1]}"})
         page = int(cursor or 1)
         if html is None:
-            _f, html = web.load_html("forum", re.sub(r"/page-\d+$", "", source.rstrip("/")) + (f"/page-{page}" if page > 1 else ""))
+            _f, html = web.load_html(re.sub(r"/page-\d+$", "", source.rstrip("/")) + (f"/page-{page}" if page > 1 else ""))
         root = lhtml.fromstring(html)
         items, seen = [], set()
         for a in root.xpath("//a[contains(@href,'/threads/')]"):
@@ -181,7 +178,7 @@ class Forum(PlatformAdapter):
     def fetch(self, item, *, max_pages=MAX_PAGES, **_):
         host = host_of(item)
         tid = thread_id_of(item)
-        final, html = web.load_html("forum", item)
+        final, html = web.load_html(item)
         engine = detect_engine(html, item)
         if engine == "discourse":
             d = load_json(f"https://{host}/t/{tid}.json")
@@ -203,7 +200,7 @@ class Forum(PlatformAdapter):
             if first["last_page"] > max_pages:
                 warnings.append(f"page cap {max_pages} reached; {first['last_page'] - max_pages} pages not fetched")
             for n in range(2, last + 1):
-                _f, h2 = web.load_html("forum", f"{base}/page-{n}")
+                _f, h2 = web.load_html(f"{base}/page-{n}")
                 pages.append(parse_xenforo_page(h2, n))
             rec = xenforo_record(host, tid, first["title"], pages, base, warnings)
             rec["raw_path"] = save_raw("forum", f"{host}_{tid}", html, "html")

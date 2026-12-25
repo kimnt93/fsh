@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import os
 import re
 from typing import Any
 
@@ -14,13 +13,6 @@ from fsh.core.segments import code_segments, paragraph_segments, refs
 
 API = "https://api.github.com"
 CODE_EXT = {".py", ".pine", ".js", ".ts", ".rs", ".go", ".cpp", ".c", ".java", ".r", ".jl", ".ipynb", ".md", ".txt", ".yaml", ".yml", ".json", ".toml", ".sql", ".mq4", ".mq5", ".cs"}
-
-
-def headers() -> dict[str, str]:
-    h = {"Accept": "application/vnd.github+json"}
-    if os.getenv("GITHUB_TOKEN"):
-        h["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
-    return h
 
 
 def parse_ref(item: str) -> tuple[str, str, str | None]:
@@ -60,7 +52,7 @@ class GitHub(PlatformAdapter):
     opts = {"search": [(("--topic",), {"help": "optional GitHub topic filter, e.g. algorithmic-trading; none by default"}), (("--language",), {})]}
 
     def _get(self, path: str, **params: Any) -> Any:
-        return http.get_json(f"{API}{path}", platform="github", params=params or None, headers=headers())
+        return http.get_json("github", f"{API}{path}", params=params or None, accept="application/vnd.github+json")
 
     def search(self, query, *, limit=20, since=None, topic=None, language=None, **_):
         q = f"{query} topic:{topic}" if topic else query

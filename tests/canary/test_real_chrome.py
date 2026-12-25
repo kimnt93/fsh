@@ -78,6 +78,36 @@ context.close()
     assert {name for name in PLANTED if any(f": {name}, " in p for p in inside)} == set(PLANTED), "the search does not find what is there"
 
 
+def test_logging_out_deletes_one_site_and_nothing_else(with_chrome):
+    """`fsh site logout`, after the window: cookies, local storage and IndexedDB of every host of the site are gone, those of another site stay,
+    and no value is told. The invented site and the other one are both this computer."""
+    c = with_chrome
+    with Site() as site:
+        port = site.url.rpartition(":")[2]
+        mine, below, other = (f"http://{host}:{port}" for host in ("invented.localhost", "files.invented.localhost", "127.0.0.1"))
+        look = """
+def look():
+    out = {}
+    for name, url in ADDRESSES.items():
+        page.goto(url + "/home")
+        out[name] = [len(context.cookies(url)), page.evaluate("localStorage.length"), page.evaluate("indexedDB.databases().then(d => d.length)")]
+    return out
+""".replace("ADDRESSES", repr({"mine": mine, "below": below, "other": other}))
+        before = json.loads(ended(c.python(AGENT + look + f"""
+for url in {[mine, below, other]!r}:
+    with page.expect_response(url + "/ready"):
+        page.goto(url + "/")
+print(json.dumps(look()), flush=True)
+context.close()
+"""), 90))
+        assert before == {"mine": [1, 1, 1], "below": [1, 1, 1], "other": [1, 1, 1]}
+        said = ended(c.python("print(chrome.forget(chrome.profile_folder(), ('invented.localhost',), os.environ['DISPLAY']))"), 90)
+        assert said == "2\n"
+        assert json.loads(ended(c.python(AGENT + look + "print(json.dumps(look()), flush=True)\ncontext.close()\n"), 90)) == {"mine": [0, 0, 0], "below": [0, 0, 0], "other": [1, 1, 1]}
+    ended(c.python("chrome.forget_all(chrome.profile_folder(), ('sites.db',))"))
+    assert [p.name for p in c.profile.iterdir()] == [chrome.LOCK]
+
+
 def test_how_the_agents_chrome_runs(with_chrome):
     """SES-R4, looked at from the running processes."""
     said = json.loads(ended(with_chrome.python(AGENT + """

@@ -501,7 +501,7 @@ def image_add(conn: sqlite3.Connection, person_id: str, run_id: int, *, url: str
     pid = resolve_id(conn, person_id)
     if (url is None) == (file is None):
         raise CliError("USAGE", "give exactly one of --url or --file")
-    img = media.download_image(url, f"persons/{pid}", platform or "default") if url else media.read_file_image(file, f"persons/{pid}")
+    img = media.download_image(url, f"persons/{pid}") if url else media.read_file_image(file, f"persons/{pid}")
     return _record_image(conn, pid, img, kind, platform, primary, run_id)
 
 

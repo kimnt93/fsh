@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -21,6 +22,7 @@ import pytest
 from fsh.core import config, migrations
 from fsh.core.db import connect
 from fsh.core.runs import start_run
+from tests.net import clock, net, user_home  # noqa: F401 - fixtures
 
 for _name in [n for n in os.environ if n.startswith(OWN_SETTINGS)]:
     del os.environ[_name]
@@ -31,6 +33,14 @@ os.environ["FSH_NO_DAEMON"] = "1"
 RUN_MARK = "/nonexistent/fsh-tests-"
 if "PYTEST_XDIST_WORKER" not in os.environ:
     os.environ["PATH"] = f"{os.environ.get('PATH', '/usr/bin:/bin')}:{RUN_MARK}{os.getpid()}"
+
+# No test leaves this machine: neither this process nor a Python that it starts (`tests/guard/sitecustomize.py`).
+GUARD = Path(__file__).parent / "guard"
+os.environ["FSH_TEST_GUARD"] = os.path.join(os.environ["HOME"], "left-this-machine.txt")
+os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(GUARD), os.environ.get("PYTHONPATH", "")) if p)
+_spec = importlib.util.spec_from_file_location("fsh_test_guard", GUARD / "sitecustomize.py")
+_guard = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_guard)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -77,6 +87,21 @@ def old_database(path: Path) -> Path:
     c.execute("PRAGMA journal_mode = WAL")
     c.close()
     return path
+
+
+def left_this_machine() -> list[str]:
+    """What the guard has stopped since the last call."""
+    log = Path(os.environ["FSH_TEST_GUARD"])
+    found = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    log.unlink(missing_ok=True)
+    return found
+
+
+@pytest.fixture(autouse=True)
+def _nothing_leaves_this_machine():
+    yield
+    if found := left_this_machine():
+        pytest.fail(f"this test wanted to leave the machine: {found}")
 
 
 @pytest.fixture(autouse=True)

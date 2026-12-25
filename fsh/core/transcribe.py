@@ -13,6 +13,9 @@ from typing import Any, Callable
 from fsh.core import config
 from fsh.core.output import CliError
 
+LARGEST_AUDIO = 500 * 1024 * 1024  # about nine hours of a podcast
+AUDIO_TYPES = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/wav": ".wav", "audio/x-wav": ".wav",
+               "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/ogg": ".ogg", "audio/opus": ".opus", "application/ogg": ".ogg"}
 AUDIO_EXT = {".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma"}
 VIDEO_EXT = {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".flv"}
 _model_factory: Callable[[], Any] | None = None  # tests inject a fake model
@@ -44,13 +47,32 @@ def is_url(x: str) -> bool:
 
 
 def download_audio(url: str) -> Path:
-    """Any yt-dlp-supported URL (YouTube, Twitch VOD, Vimeo, Rumble, Kick, X video, TikTok, podcast enclosure)."""
-    import yt_dlp
-    audio_dir().mkdir(parents=True, exist_ok=True)
-    opts: dict[str, Any] = {"format": "bestaudio/best", "outtmpl": str(audio_dir() / "%(extractor)s_%(id)s.%(ext)s"), "quiet": True, "no_warnings": True, "noprogress": True}
-    with yt_dlp.YoutubeDL(opts) as y:
-        info = y.extract_info(url, download=True)
-        return Path(y.prepare_filename(info))
+    """The audio file at this address, such as the enclosure of a podcast. The client asks its questions first; a page is refused before it is
+    loaded. The name of the file comes from the address, never from the server."""
+    from fsh.core import http
+    folder = audio_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    name = hashlib.sha256(url.encode()).hexdigest()[:20]
+    if known := next((p for p in sorted(folder.glob(f"{name}.*"))), None):
+        return known
+
+    def ending(r: Any) -> str:
+        kind = r.headers.get("content-type", "").split(";")[0].strip().lower()
+        path = Path(r.url.path).suffix.lower()
+        if kind in AUDIO_TYPES:
+            return AUDIO_TYPES[kind]
+        if kind.startswith("audio/") or path in AUDIO_EXT and kind in ("", "application/octet-stream", "binary/octet-stream", "video/mp4"):
+            return path if path in AUDIO_EXT else ".audio"
+        raise CliError("UNSUPPORTED", f"{url[:200]} is {kind or 'of no known kind'}, not an audio file")
+
+    with tempfile.NamedTemporaryFile(dir=folder, prefix="load-", delete=False) as f:
+        part = Path(f.name)
+        try:
+            r = http.get(None, url, accept="audio/*, application/ogg, application/octet-stream;q=0.5", limit=LARGEST_AUDIO, seconds=1800, into=f, look=ending)
+            f.close()
+            return part.replace(folder / f"{name}{ending(r)}")
+        finally:
+            part.unlink(missing_ok=True)
 
 
 def load_model() -> Any:

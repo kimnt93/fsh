@@ -47,11 +47,11 @@ def store_image_bytes(data: bytes, subdir: str, source: str = "") -> dict[str, A
     return {"path": rel.as_posix(), "sha256": sha, "mime": mime, "width": w, "height": h, "bytes": len(data)}
 
 
-def download_image(url: str, subdir: str, platform: str = "default") -> dict[str, Any]:
-    """GET `url` (budgeted, retried, mapped to exit codes) and store it. Raises CliError."""
+def download_image(url: str, subdir: str) -> dict[str, Any]:
+    """GET `url` with the client and its limits and store it. Raises CliError."""
     if not url.startswith(("http://", "https://")):
         raise CliError("VALIDATION_ERROR", f"not an http(s) url: {url[:80]}")
-    r = http.request("GET", url, platform=platform, headers={"Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8"}, retries=1)
+    r = http.get(None, url, accept="image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", retries=1)
     ctype = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
     if ctype and not ctype.startswith(("image/", "application/octet-stream", "binary/")):
         raise CliError("VALIDATION_ERROR", f"{url[:80]} answered {ctype}, not an image")

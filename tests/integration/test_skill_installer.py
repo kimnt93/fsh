@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from fsh.core import config, http, skill_install as si
+from fsh.core import config, skill_install as si
 from fsh.core.output import CliError
 
 GOOD_MD = """---
@@ -228,52 +228,49 @@ def github_transport(files: dict[str, str], commit="3f2a1bc" + "0" * 33):
         if "codeload.github.com" in u:
             return httpx.Response(200, content=tar)
         return httpx.Response(404)
-    return httpx.MockTransport(handler), commit
+    return handler, commit
 
 
-def test_github_repo_with_three_skills_and_shorthand(home, tmp_path):
+def test_github_repo_with_three_skills_and_shorthand(home, tmp_path, net):
     def md(n):
         return GOOD_MD.replace("pdf-tools", n)
     files = {f"skills/{n}/SKILL.md": md(n) for n in ("alpha-skill", "beta-skill", "gamma-skill")} | {"skills/alpha-skill/scripts/a.py": GOOD_PY, "README.md": "repo"}
     tr, commit = github_transport(files)
-    http.set_transport(tr)
-    try:
-        r = si.resolve("https://github.com/o/r")
-        assert [c["name"] for c in r["candidates"]] == ["alpha-skill", "beta-skill", "gamma-skill"] and r["candidates"][0]["source"]["commit"] == commit and r["candidates"][0]["files"] == 2
-        only = si.resolve("o/r@beta-skill")
-        assert [c["name"] for c in only["candidates"]] == ["beta-skill"]
-        with pytest.raises(CliError) as e:
-            si.fetch("https://github.com/o/r")
-        assert e.value.code == "USAGE"
-        f = si.fetch("https://github.com/o/r/tree/main/skills/alpha-skill")
-        assert f["files"] == 2 and f["source"]["commit"] == commit and f["source"]["repo"] == "o/r"
-        chk = si.check(f["staging_id"])
-        assert chk["name"] == "alpha-skill" and chk["installable"]
-        out = si.install(f["staging_id"], review_for(f["staging_id"], chk), True, None, False, 3)
-        entry = si.read_lock()["skills"]["alpha-skill"]
-        assert entry["source"]["commit"] == commit and entry["source"]["path"] == "skills/alpha-skill"
-        # update flow: upstream moved, local edit present
-        tr2, commit2 = github_transport({**files, "skills/alpha-skill/SKILL.md": md("alpha-skill") + "\nv2\n"}, commit="9" * 40)
-        http.set_transport(tr2)
-        o = si.outdated("alpha-skill")[0]
-        assert o["upstream_changed"] is True and o["upstream_commit"] == "9" * 40
-        f2 = si.fetch("https://github.com/o/r/tree/main/skills/alpha-skill")
-        d = si.diff(f2["staging_id"], "alpha-skill")
-        assert d["changed"] == ["SKILL.md"] and "+v2" in d["diffs"]["SKILL.md"]
-        chk2 = si.check(f2["staging_id"])
-        assert [f["unchanged"] for f in chk2["files_to_read"] if f["path"] == "scripts/a.py"] == [True]
-        with pytest.raises(CliError) as e:
-            si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, False, 4)
-        assert e.value.code == "CONFLICT"
-        res = si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, True, 4)
-        assert res["backup"].startswith("data/skill-backups/alpha-skill-") and "v2" in (home / ".agents/skills/alpha-skill/SKILL.md").read_text()
-        rm = si.remove("alpha-skill", True)
-        assert "alpha-skill" not in si.read_lock()["skills"] and not (home / ".agents/skills/alpha-skill").exists() and Path(config.repo_root() / rm["backup"]).exists()
-        with pytest.raises(CliError) as e:
-            si.remove("web-reader", True)
-        assert e.value.code == "CONFLICT"
-    finally:
-        http.set_transport(None)
+    net.answer(tr)
+    r = si.resolve("https://github.com/o/r")
+    assert [c["name"] for c in r["candidates"]] == ["alpha-skill", "beta-skill", "gamma-skill"] and r["candidates"][0]["source"]["commit"] == commit and r["candidates"][0]["files"] == 2
+    only = si.resolve("o/r@beta-skill")
+    assert [c["name"] for c in only["candidates"]] == ["beta-skill"]
+    with pytest.raises(CliError) as e:
+        si.fetch("https://github.com/o/r")
+    assert e.value.code == "USAGE"
+    f = si.fetch("https://github.com/o/r/tree/main/skills/alpha-skill")
+    assert f["files"] == 2 and f["source"]["commit"] == commit and f["source"]["repo"] == "o/r"
+    chk = si.check(f["staging_id"])
+    assert chk["name"] == "alpha-skill" and chk["installable"]
+    out = si.install(f["staging_id"], review_for(f["staging_id"], chk), True, None, False, 3)
+    entry = si.read_lock()["skills"]["alpha-skill"]
+    assert entry["source"]["commit"] == commit and entry["source"]["path"] == "skills/alpha-skill"
+    # update flow: upstream moved, local edit present
+    tr2, commit2 = github_transport({**files, "skills/alpha-skill/SKILL.md": md("alpha-skill") + "\nv2\n"}, commit="9" * 40)
+    net.answer(tr2)
+    o = si.outdated("alpha-skill")[0]
+    assert o["upstream_changed"] is True and o["upstream_commit"] == "9" * 40
+    f2 = si.fetch("https://github.com/o/r/tree/main/skills/alpha-skill")
+    d = si.diff(f2["staging_id"], "alpha-skill")
+    assert d["changed"] == ["SKILL.md"] and "+v2" in d["diffs"]["SKILL.md"]
+    chk2 = si.check(f2["staging_id"])
+    assert [f["unchanged"] for f in chk2["files_to_read"] if f["path"] == "scripts/a.py"] == [True]
+    with pytest.raises(CliError) as e:
+        si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, False, 4)
+    assert e.value.code == "CONFLICT"
+    res = si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, True, 4)
+    assert res["backup"].startswith("data/skill-backups/alpha-skill-") and "v2" in (home / ".agents/skills/alpha-skill/SKILL.md").read_text()
+    rm = si.remove("alpha-skill", True)
+    assert "alpha-skill" not in si.read_lock()["skills"] and not (home / ".agents/skills/alpha-skill").exists() and Path(config.repo_root() / rm["backup"]).exists()
+    with pytest.raises(CliError) as e:
+        si.remove("web-reader", True)
+    assert e.value.code == "CONFLICT"
 
 
 def test_git_clone_with_hooks_disabled_and_never_executes(home, tmp_path):

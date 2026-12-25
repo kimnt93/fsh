@@ -81,19 +81,12 @@ class Bluesky(PlatformAdapter):
     capabilities = frozenset({"search", "profile", "list", "fetch"})
 
     def search(self, query, *, limit=20, since=None, **_):
-        params: dict[str, Any] = {"q": query, "limit": min(limit, 100)}
-        if since:
-            params["since"] = f"{since}T00:00:00Z"
-        try:
-            return feed_refs(http.get_json(f"{API}/app.bsky.feed.searchPosts", platform="bluesky", params=params).get("posts", []))[:limit]
-        except CliError as e:
-            if e.code == "LOGIN_REQUIRED":  # verified 2026-10-28: the public AppView answers 403 to searchPosts
-                raise CliError("LOGIN_REQUIRED", "Bluesky post search needs an authenticated AppView", "`list` a known profile") from e
-            raise
+        # Not asked: the public AppView answers 403 (verified 2026-10-28), and a refusal closes the whole source for 24 hours.
+        raise CliError("LOGIN_REQUIRED", "Bluesky shows its post search only to accounts that are logged in", "`list` a known profile")
 
     def profile(self, target, **_):
         h = target.rsplit("/", 1)[-1].lstrip("@")
-        p = http.get_json(f"{API}/app.bsky.actor.getProfile", platform="bluesky", params={"actor": h})
+        p = http.get_json("bluesky", f"{API}/app.bsky.actor.getProfile", params={"actor": h})
         return profile_record("bluesky", f"bluesky:user:{p['handle'].lower()}", p["handle"], display_name=p.get("displayName"), bio=p.get("description"), followers=p.get("followersCount"),
                               avatar_url=p.get("avatar"), profile_url=f"https://bsky.app/profile/{p['handle']}", joined_at=(p.get("createdAt") or "")[:10] or None,
                               links=refs(p.get("description") or "")["links"])
@@ -103,12 +96,12 @@ class Bluesky(PlatformAdapter):
         params: dict[str, Any] = {"actor": h, "limit": min(limit, 100), "filter": "posts_no_replies"}
         if cursor:
             params["cursor"] = cursor
-        d = http.get_json(f"{API}/app.bsky.feed.getAuthorFeed", platform="bluesky", params=params)
+        d = http.get_json("bluesky", f"{API}/app.bsky.feed.getAuthorFeed", params=params)
         posts = [f["post"] for f in d.get("feed", []) if not f.get("reason")]
         items = [i for i in feed_refs(posts) if (not since or (i["published_at"] or "")[:10] >= since)]
         return list_result(items, d.get("cursor"), {"id": f"bluesky:user:{h.lower()}"})
 
     def fetch(self, item, **_):
         uri = parse_ref(item)
-        d = http.get_json(f"{API}/app.bsky.feed.getPostThread", platform="bluesky", params={"uri": uri, "depth": 10})
+        d = http.get_json("bluesky", f"{API}/app.bsky.feed.getPostThread", params={"uri": uri, "depth": 10})
         return build_record(d["thread"], save_raw("bluesky", rkey(uri), d))

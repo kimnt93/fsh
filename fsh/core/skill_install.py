@@ -18,14 +18,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import httpcore
 import yaml
 
-from fsh.core import config, http, ids
+from fsh.core import config, http, ids, sources
 from fsh.core.output import CliError
 from fsh.core.records import schema_errors
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MAX_FILES, MAX_TOTAL, MAX_FILE, MAX_ARCHIVE, MAX_RATIO = 200, 10 * 2**20, 2 * 2**20, 20 * 2**20, 100
+LARGEST = 100 * 2**20  # of a whole repository, before its skill is taken out
 STAGING_TTL = timedelta(days=7)
 BIN_MAGIC = [(b"\x7fELF", "ELF"), (b"MZ", "PE"), (b"\xfe\xed\xfa\xce", "Mach-O"), (b"\xfe\xed\xfa\xcf", "Mach-O"), (b"\xca\xfe\xba\xbe", "Mach-O/class"), (b"\xcf\xfa\xed\xfe", "Mach-O")]
 BIN_EXT = {".so", ".dll", ".dylib", ".exe", ".pyc", ".whl", ".jar"}
@@ -251,10 +253,7 @@ def parse_link(link: str) -> dict[str, Any]:
 
 
 def gh_get(path: str) -> Any:
-    h = {"Accept": "application/vnd.github+json"}
-    if os.getenv("GITHUB_TOKEN"):
-        h["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
-    return http.get_json(f"https://api.github.com{path}", platform="github", headers=h)
+    return http.get_json("github", f"https://api.github.com{path}", accept="application/vnd.github+json")
 
 
 def gh_resolve_commit(repo: str, ref: str | None) -> tuple[str, str]:
@@ -303,7 +302,7 @@ def resolve(link: str) -> dict[str, Any]:
             fm = None
             if md:
                 try:
-                    raw = http.get_text(f"https://raw.githubusercontent.com/{spec['repo']}/{commit}/{md['path']}", platform="github")
+                    raw = http.get_text("github", f"https://raw.githubusercontent.com/{spec['repo']}/{commit}/{md['path']}")
                     fm = frontmatter_of(raw)
                 except CliError:
                     fm = None
@@ -326,6 +325,30 @@ def resolve(link: str) -> dict[str, Any]:
     return out
 
 
+def clone(url: str, to: Path) -> subprocess.CompletedProcess[str]:
+    """`git clone`. Git sends its requests itself, so the questions of the client are asked here, for the addresses that git will use: whose they
+    are, robots.txt, the gap and the day. Git may follow no redirect, connects to the address that was checked, and learns nothing of the user:
+    no settings, no stored login, no proxy. What the client cannot see: git sends about three requests, and they count as one."""
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(to.parent), "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
+    how = {"core.hooksPath": "/dev/null", "http.followRedirects": "false", "protocol.allow": "never"}
+    if url.startswith("file://"):
+        how["protocol.file.allow"] = "always"
+    else:
+        at = sources.address(url)
+        base = at.path.partition("?")[0].rstrip("/")
+        for path in ("/info/refs?service=git-upload-pack", "/git-upload-pack"):
+            where = http.allowed(at._replace(path=base + path))
+        port = 443 if at.scheme == "https" else 80
+        try:
+            numbers = [ip for ip, _ in http.public_addresses(at.host, port)]
+        except httpcore.ConnectError:
+            raise CliError("NOT_FOUND", f"{at.host} has no address") from None
+        http.turn(where)
+        how |= {f"protocol.{at.scheme}.allow": "always", "http.curloptResolve": f"{at.host}:{port}:{','.join(numbers)}"}
+        url = f"{at.origin}{base}"
+    return subprocess.run(["git", *(x for k, v in how.items() for x in ("-c", f"{k}={v}")), "clone", "--depth", "1", "--no-recurse-submodules", "--", url, str(to)], capture_output=True, text=True, env=env, timeout=180)
+
+
 # --- fetch -----------------------------------------------------------------------------------------------
 
 def fetch(link: str, skill: str | None = None) -> dict[str, Any]:
@@ -346,23 +369,27 @@ def fetch(link: str, skill: str | None = None) -> dict[str, Any]:
             raise CliError("USAGE", f"{len(cands)} candidates match; pass --skill <name|path>", "use `resolve` to list them")
         c = cands[0]
         source = {**c["source"]}
-        r = http.request("GET", f"https://codeload.github.com/{spec['repo']}/tar.gz/{c['source']['commit']}", platform="github", timeout=120)
+        r = http.get("github", f"https://codeload.github.com/{spec['repo']}/tar.gz/{c['source']['commit']}", limit=LARGEST)
         limits = safe_extract_tar(r.content, skill_dir, prefix=(c["path"] + "/") if c["path"] else "", strip=1)
     elif spec["kind"] == "local":
         limits = copy_local(Path(spec["path"]), skill_dir)
         source = {"kind": "local", "url": spec["path"]}
     elif spec["kind"] == "archive":
-        data = http.request("GET", spec["url"], platform="web", timeout=120).content
+        data = http.get(None, spec["url"], limit=LARGEST).content
         limits = safe_extract_zip(data, skill_dir) if spec["url"].split("?")[0].endswith((".zip", ".skill")) else safe_extract_tar(data, skill_dir)
         _flatten_single_dir(skill_dir)
     elif spec["kind"] == "skill_md":
-        text = http.get_text(spec["url"], platform="web")
+        text = http.get_text(None, spec["url"])
         _store(skill_dir, "SKILL.md", text.encode(), limits)
     elif spec["kind"] == "git":
         import tempfile
         tmp = Path(tempfile.mkdtemp(prefix="fsh-clone-")) / "clone"  # outside staging: no staged path ever reaches a subprocess
-        env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
-        cp = subprocess.run(["git", "clone", "--depth", "1", "--no-recurse-submodules", "-c", "core.hooksPath=/dev/null", spec["url"], str(tmp)], capture_output=True, text=True, env=env, timeout=180)
+        try:
+            cp = clone(spec["url"], tmp)
+        except BaseException:
+            shutil.rmtree(root, ignore_errors=True)
+            shutil.rmtree(tmp.parent, ignore_errors=True)
+            raise
         if cp.returncode != 0:
             shutil.rmtree(root, ignore_errors=True)
             shutil.rmtree(tmp.parent, ignore_errors=True)
