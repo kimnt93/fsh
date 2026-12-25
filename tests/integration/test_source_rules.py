@@ -161,22 +161,26 @@ def test_src_r2_any_history_of_requests(memory_home):
 
 
 def test_src_r2_what_it_says_to_wait_is_enough(memory_home):
-    """Nobody is locked out: who waits as long as fsh says gets a turn, also after the clock was set far ahead and corrected."""
-    @every(st.tuples(FASTS, EVENTS, st.sampled_from([0, HOUR, 400 * DAY])))
+    """Nobody is locked out: who waits as long as fsh says gets a turn, also after the clock was set far ahead and corrected. After a clock was set
+    back, the days that it shows a second time are used up already (SRC-R2), so these are waited for too."""
+    over_two_days = (Fast(1, 1), [("ask", 0), ("pass", DAY // 2), ("ask", 0), ("back", 25 * HOUR + 1)], 0)
+
+    @every(st.tuples(FASTS, EVENTS, st.sampled_from([0, HOUR, 400 * DAY])), over_two_days)
     def check(fast, events, ahead):
         h = History(fast, memory_home).play(events)
+        behind = max([0, *(said - budgets.ms(h.clock()) for _, said in h.sent)])
         h.clock.now += ahead / 1000
         sources.reserve(h.place)
         h.clock.now -= ahead / 1000
         waited = 0
-        for _ in range(6):
+        for _ in range(20):
             if (wait := sources.reserve(h.place)) is None:
                 break
             waited += wait.ms
             h.clock.now += wait.ms / 1000
         else:
             pytest.fail(f"still waiting: {fast} {events} {ahead}")
-        assert waited <= 2 * DAY + HOUR
+        assert waited <= behind + 2 * DAY + HOUR, (fast, events, ahead)
     with pytest.MonkeyPatch.context() as m:
         _set_up(m, memory_home)
         check()
