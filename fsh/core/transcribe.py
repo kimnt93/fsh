@@ -56,6 +56,7 @@ def download_audio(url: str) -> Path:
 def load_model() -> Any:
     if _model_factory:
         return _model_factory()
+    os.environ["ORT_DISABLE_TELEMETRY"] = "1"  # read when the ONNX runtime loads
     from faster_whisper import WhisperModel
     name = os.getenv("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
     device = os.getenv("WHISPER_DEVICE", "auto")
