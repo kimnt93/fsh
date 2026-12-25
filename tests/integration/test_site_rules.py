@@ -86,7 +86,7 @@ def terminal(*argv: str, home: Path, types: str = "", stdin: bool = True, stdout
                          env=clean_env(HOME=str(home), PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{Path(__file__).resolve().parents[2]}", **env), start_new_session=True,
                          preexec_fn=own_terminal if stdin else None)
     os.close(theirs)
-    said, sent = b"", False
+    said, sent = b"", 0.0
     try:
         if not stdin:
             p.stdin.write(types.encode())
@@ -105,9 +105,10 @@ def terminal(*argv: str, home: Path, types: str = "", stdin: bool = True, stdout
                 if not part:
                     break
                 said += part
-            if stdin and not sent and b"to go on" in said:
+            # Python's `input` misses a Ctrl-C that comes between its question and its first look at the keys, and hears the next one.
+            if stdin and b"to go on" in said and (not sent or types == "\x03" and time.monotonic() > sent + 0.5):
                 os.write(ours, types.encode())
-                sent = True
+                sent = time.monotonic()
         return p.wait(10), said.decode().replace("\r\n", "\n")
     finally:
         os.close(ours)
