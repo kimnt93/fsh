@@ -97,7 +97,7 @@ def test_git_gets_only_an_address_that_passed_the_questions(net, home, tmp_path,
     assert said == {"core.hooksPath=/dev/null", "http.followRedirects=false", "protocol.allow=never", "protocol.https.allow=always", "http.curloptResolve=code.example:443:93.184.216.34,2606:4700::1111"}
     assert "planted" not in str(env) and env["HOME"] == str(tmp_path / "t") and env["GIT_CONFIG_GLOBAL"] == "/dev/null"
     net.robots = lambda r: httpx.Response(200, text="User-agent: *\nDisallow: /*/*.git/")
-    for url in ("https://closed.example/a/b.git", "https://x.com/a/b.git", "https://10.0.0.5/a.git", "https://user:word@code.example/a.git", "ssh://code.example/a.git", "ext::sh -c id"):
+    for url in ("https://closed.example/a/b.git", "https://x.com/a/b.git", "https://10.0.0.5/a.git", "https://user@code.example/a.git", "ssh://code.example/a.git", "ext::sh -c id"):
         assert pytest.raises(CliError, skill_install.clone, url, tmp_path / "clone").value.code == "URL_REFUSED"
     assert len(ran) == 1
 
