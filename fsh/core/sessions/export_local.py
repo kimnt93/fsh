@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from fsh.core import browser, ids
+from fsh.core import browser, config, ids
 from fsh.core.output import CliError
 from fsh.core.sessions import bundle, formats
 
@@ -80,7 +80,7 @@ def free_port() -> int:
 
 def method_a(profile: Path, chrome_bin: str, origins: list[str], extra_flags: list[str] | None = None) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]], str]:
     """Copy the profile into a temp user-data-dir, start the same Chrome on it with a debugging port, read cookies over CDP."""
-    tmp = Path(tempfile.mkdtemp(prefix="finsocnet-export-"))
+    tmp = Path(tempfile.mkdtemp(prefix="fsh-export-"))
     try:
         dest = tmp / "Default"
         dest.mkdir()

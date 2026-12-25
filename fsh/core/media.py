@@ -40,7 +40,7 @@ def store_image_bytes(data: bytes, subdir: str, source: str = "") -> dict[str, A
     ext, mime = _EXT[fmt]
     sha = hashlib.sha256(data).hexdigest()
     rel = Path("data") / "media" / subdir / f"{sha[:20]}.{ext}"
-    dest = config.repo_root() / rel
+    dest = config.resolve_path(rel)
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.exists():
         dest.write_bytes(data)

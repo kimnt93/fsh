@@ -4,6 +4,8 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.hypothesis/
+dist/
 *.log
 
 # Runtime data (specs/00-conventions.md §8): everything under data/ except the placeholder

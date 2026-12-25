@@ -56,7 +56,7 @@ def save_raw(platform: str, native_id: str, data: Any, ext: str = "json") -> str
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in native_id)[:120] or hashlib.sha1(native_id.encode()).hexdigest()[:12]
     p = d / f"{safe}.{ext}"
     p.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    return str(p.relative_to(config.repo_root()))
+    return config.stored_path(p)
 
 
 def since_ok(published_at: str | None, since: str | None) -> bool:
@@ -207,7 +207,7 @@ def write_record(rec: dict[str, Any]) -> str:
     safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in rec["id"].split(":", 1)[1])[:120]
     p = d / f"{safe}.json"
     p.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
-    return str(p.relative_to(config.repo_root()))
+    return config.shown_path(p)
 
 
 def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[..., Any]]] | None = None,
@@ -228,7 +228,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
     def run() -> Result:
         conn = None
         try:
-            conn = connect(config.resolve_path(args.db) if args.db else None) if (args.db or config.db_path().exists()) else None
+            conn = connect(config.db_path(args.db)) if (args.db or config.db_path().exists()) else None
         except Exception:  # noqa: BLE001
             conn = None
         try:

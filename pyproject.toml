@@ -45,13 +45,27 @@ local = [
 ocr = [
     "ocrmypdf>=16.0.0",
 ]
+
+[dependency-groups]
 dev = [
+    "hypothesis>=6.100.0",
     "pytest>=8.0.0",
+    "pytest-xdist>=3.6.0",
     "respx>=0.21.0",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["fsh"]
+# Migrations, settings, commands and skills stay at their place in the repository; the wheel holds them in fsh/_bundle (fsh/core/config.py).
+only-include = ["fsh", "migrations", "config", "commands", ".agents/skills", "evals"]
+exclude = ["evals/baseline"]
+dev-mode-dirs = ["."]
+
+[tool.hatch.build.targets.wheel.sources]
+"migrations" = "fsh/_bundle/migrations"
+"config" = "fsh/_bundle/config"
+"commands" = "fsh/_bundle/commands"
+".agents/skills" = "fsh/_bundle/.agents/skills"
+"evals" = "fsh/_bundle/evals"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

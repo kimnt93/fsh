@@ -20,6 +20,8 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from fsh.core import config
+
 TYPE_STYLE = {"cards": "bold cyan", "contents": "green", "persons": "magenta", "skills": "yellow"}
 PREFERRED = ["id", "ref", "name", "canonical_name", "title", "subject", "kind", "type", "category", "status", "platform", "action", "author_handle", "visited", "known",
              "score", "evidence_level", "persons", "cards", "claim", "reason", "target", "priority", "published_at", "updated_at"]

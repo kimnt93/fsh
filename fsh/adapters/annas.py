@@ -106,4 +106,5 @@ class Annas(PlatformAdapter):
             ext = (d.suggested_filename.rsplit(".", 1) + ["pdf"])[1]
             path = dest_dir / f"{md5}.{ext}"
             d.save_as(str(path))
-        return {"md5": md5, "path": str(path.relative_to(config.repo_root())), "next": f"uv run .agents/skills/document-reader/scripts/document.py fetch {path.relative_to(config.repo_root())} --source-id book:{md5}"}
+        shown = config.shown_path(path)
+        return {"md5": md5, "path": shown, "next": f"uv run .agents/skills/document-reader/scripts/document.py fetch {shown} --source-id book:{md5}"}

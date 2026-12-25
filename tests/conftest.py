@@ -1,8 +1,18 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import sqlite3
+import subprocess
+import tempfile
 from pathlib import Path
+
+# No test may see the real home folder: `~` and every setting are taken away before fsh is imported (it reads `.env` then).
+if shutil.which("uv") and "UV_CACHE_DIR" not in os.environ:
+    os.environ["UV_CACHE_DIR"] = subprocess.run(["uv", "cache", "dir", "--color", "never"], capture_output=True, text=True).stdout.strip()
+os.environ["HOME"] = tempfile.mkdtemp(prefix="fsh-test-home-")
+OWN_SETTINGS = ("FSH_", "FINSOCNET_", "KNOWLEDGE_DB_PATH", "BROWSER_PROFILE_DIR", "AUDIO_DOWNLOAD_DIR")
 
 import pytest
 
@@ -10,7 +20,36 @@ from fsh.core import config, migrations
 from fsh.core.db import connect
 from fsh.core.runs import start_run
 
+for _name in [n for n in os.environ if n.startswith(OWN_SETTINGS)]:
+    del os.environ[_name]
+
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def pytest_sessionfinish() -> None:
+    shutil.rmtree(os.environ["HOME"], ignore_errors=True)
+
+
+def clean_env(**settings: str) -> dict[str, str]:
+    """The environment for a command in a process of its own: no setting of this machine, not even from a `.env` (it never replaces an
+    empty value, and an empty value counts as not set)."""
+    empty = {n: "" for n in ("FSH_HOME", "FSH_DB", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH", "BROWSER_PROFILE_DIR")}
+    return {**{k: v for k, v in os.environ.items() if not k.startswith(OWN_SETTINGS)}, **empty, "FSH_EMBED_PROVIDER": "hashing", **settings}
+
+
+def old_database(path: Path) -> Path:
+    """The database that the code before the new name wrote (`tests/fixtures/old_home/`)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(path)
+    c.executescript((FIXTURES / "old_home" / "knowledge.sql").read_text(encoding="utf-8"))
+    c.execute("PRAGMA journal_mode = WAL")
+    c.close()
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _never_the_data_of_this_checkout(tmp_path_factory, monkeypatch):
+    monkeypatch.setenv("FINSOCNET_ROOT", str(tmp_path_factory.getbasetemp() / "no-repo"))
 
 
 @pytest.fixture

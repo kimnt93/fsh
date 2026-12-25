@@ -100,7 +100,7 @@ def bridge_main(argv: list[str] | None = None) -> None:
                 return Result({"identity_file": str(path), "recipient": bundle.recipient_of(path), "created": False})
             return Result({"identity_file": str(path), "recipient": bundle.generate_identity(path), "created": True,
                            "next": "give this recipient to `fsh session init-local --recipient …` on your machine"})
-        conn = connect(config.resolve_path(args.db) if args.db else None)
+        conn = connect(config.db_path(args.db))
         try:
             if args.cmd == "import":
                 run_id = runs.resolve_run(conn, args.run)

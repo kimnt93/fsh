@@ -1,0 +1,133 @@
+"""Both commands on a database of the old code, and the installed wheel in an empty folder, each in processes of its own."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from tests.conftest import clean_env, old_database
+
+ROOT = Path(__file__).resolve().parents[2]
+BIN = Path(sys.executable).parent
+RECORDED = json.loads((ROOT / "tests/fixtures/old_home/answers.json").read_text(encoding="utf-8"))
+NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"))
+
+
+def run(command: list[str], cwd: Path, **settings: str) -> tuple[int, str]:
+    p = subprocess.run(command, capture_output=True, text=True, cwd=cwd, env=clean_env(HOME=str(cwd), **settings), timeout=120)
+    return p.returncode, p.stdout
+
+
+def plain(text: str, home: Path) -> str:
+    """Without what differs from run to run: the time a command took and the folder it ran in."""
+    return re.sub(r'"elapsed_ms":\d+', '"elapsed_ms":0', text).replace(str(home), "<home>")
+
+
+def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
+    def ask(case: dict) -> tuple[dict, list[tuple[int, str]]]:
+        answers = []
+        for name in ("fsh", "finsocnet"):
+            cwd = tmp_path / f"{RECORDED.index(case)}-{name}"
+            old_database(cwd / "home/knowledge.db")
+            code, out = run([str(BIN / name), *case["argv"]], cwd, FSH_HOME=str(cwd / "home"))
+            answers.append((code, plain(out, cwd / "home")))
+        return case, answers
+
+    with ThreadPoolExecutor(4) as pool:
+        for case, (new, old) in pool.map(ask, RECORDED):
+            assert new == old, case["argv"]
+            want = case["stdout"]
+            for a, b in NEW_NAMES:
+                want = re.sub(a, b, want)
+            assert new[0] == case["code"], case["argv"]
+            if case["argv"] == ["kb", "doctor"]:  # counts the pages of this file
+                assert json.loads(new[1])["data"]["integrity"] == json.loads(want)["data"]["integrity"] == "ok"
+            else:
+                assert new[1] == want, case["argv"]
+
+
+@pytest.mark.parametrize("argv", [["--help"], ["kb", "--help"], ["home"], ["nosuch"], ["home", "nosuch"]])
+def test_both_names_are_the_same_program(argv, tmp_path):
+    (new_code, new), (old_code, old) = (run([str(BIN / name), *argv], tmp_path) for name in ("fsh", "finsocnet"))
+    assert new_code == old_code and plain(new, tmp_path) == plain(old, tmp_path)
+
+
+@pytest.fixture(scope="module")
+def installed(tmp_path_factory) -> Path:
+    """The folder with the commands of a wheel that was built from this tree and installed into a new environment."""
+    if not shutil.which("uv"):
+        pytest.fail("this test needs uv, as every command of this project does")
+    base = tmp_path_factory.mktemp("wheel")
+
+    def uv(*args: str) -> str:
+        p = subprocess.run(["uv", *args], capture_output=True, text=True, cwd=ROOT, env=clean_env())
+        assert p.returncode == 0, p.stderr
+        return p.stdout
+
+    (base / "locked.txt").write_text(uv("export", "--frozen", "--no-dev", "--no-emit-project", "--no-hashes", "--quiet"))
+    uv("build", "--wheel", "--out-dir", str(base))
+    uv("venv", "--quiet", "--python", sys.executable, str(base / "env"))
+    uv("pip", "install", "--quiet", "--python", str(base / "env"), "-r", str(base / "locked.txt"), str(next(base.glob("*.whl"))))
+    return base / "env" / "bin"
+
+
+def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    code, out = run([str(installed / "fsh"), "kb", "init"], empty)
+    r = json.loads(out)
+    home = empty / ".local/share/fsh"
+    assert code == 0 and r["data"]["db"] == str(home / "knowledge.db") and (home / "knowledge.db").is_file()
+    versions = {int(p.name[:3]) for p in (ROOT / "migrations").iterdir() if p.name[:3].isdigit()}
+    assert {int(a[:3]) for a in r["data"]["applied"]} == versions and r["data"]["vocabulary_seeded"] > 100
+    assert {p.name for p in empty.iterdir()} == {".local"}  # nothing is written into the folder it was started in
+
+    code, out = run([str(installed / "finsocnet"), "home"], empty)
+    said = json.loads(out)["data"]
+    assert said["home"] == str(home) and said["db_exists"] and Path(said["package"]).is_relative_to(installed.parent)
+    code, out = run([str(installed / "fsh"), "skills"], empty)
+    assert code == 0 and "knowledge-db" in out
+    code, out = run([str(installed / "fsh"), "kb", "doctor"], empty)
+    assert code == 0 and json.loads(out)["data"]["integrity"] == "ok"
+
+
+def test_installed_wheel_holds_every_migration_setting_command_and_skill(installed):
+    bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle"))
+    for part in ("migrations", "config", "commands", ".agents/skills"):
+        tracked = subprocess.run(["git", "ls-files", part], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+        assert tracked and [f for f in tracked if (bundle / f).read_bytes() != (ROOT / f).read_bytes()] == []
+
+
+def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp_path):
+    code, _ = run([str(installed / "fsh"), "install", "claude"], tmp_path)
+    text = "".join(p.read_text() for p in (tmp_path / ".claude/commands").rglob("*.md"))
+    assert code == 0 and "`fsh kb stats`" in text and "uv run --project" not in text and "$FINSOCNET_HOME" not in text
+    script = re.search(r"`(\S+python\S*) (\S+session_bridge\.py) status`", text)
+    assert script and Path(script[2]).is_file()
+    code, out = run([script[1], script[2], "--help"], tmp_path)
+    assert code == 0 and "session_bridge.py" in out
+
+
+def test_installed_wheel_uses_the_data_of_an_old_checkout(installed, tmp_path):
+    """`FINSOCNET_ROOT` names the old folder; its own, older migrations are not used."""
+    old = tmp_path / "old-checkout"
+    old_database(old / "data/knowledge.db")
+    (old / "migrations").mkdir()
+    code, out = run([str(installed / "fsh"), "kb", "init"], tmp_path, FINSOCNET_ROOT=str(old))
+    assert code == 0 and json.loads(out)["data"]["db"] == str(old / "data/knowledge.db")
+    code, out = run([str(installed / "fsh"), "kb", "card", "get", "1"], tmp_path, FINSOCNET_ROOT=str(old))
+    assert code == 0 and "breakout" in out
+
+
+def test_an_installed_slash_command_of_the_old_version_still_works(tmp_path):
+    """The old installer wrote `uv run --project <checkout> finsocnet …`, and FINSOCNET_HOME names the checkout, never the data."""
+    code, out = run(["uv", "run", "--no-sync", "--project", str(ROOT), "finsocnet", "home"], tmp_path, FINSOCNET_HOME=str(ROOT), VIRTUAL_ENV="")
+    said = json.loads(out)["data"]
+    assert code == 0 and said["home"] in (str(ROOT / "data"), str(tmp_path / ".local/share/fsh")) and said["package"] == str(ROOT)
