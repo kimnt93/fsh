@@ -1,0 +1,305 @@
+"""Speed of search at full size, on invented data (specs/10-semantic-search.md, docs/search.md).
+
+    python bench/scale.py --size L --check            every row of the table; exit 1 when a target is missed
+    python bench/scale.py --size L --check graph      only the rows whose name starts with "graph"
+
+It writes its own database (seeded, no real text, person or address), measures the whole `search.search` with the query embedding
+included, and removes the database again. `--dir FOLDER` keeps it there and uses it again. Run size L under a memory limit:
+`systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 python bench/scale.py --size L --check`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import resource
+import shutil
+import sqlite3
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Callable, NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+class Size(NamedTuple):
+    cards: int
+    segments: int
+    contents: int
+    persons: int
+    rounds: int
+
+
+SIZES = {"S": Size(400, 2_000, 60, 25, 3), "M": Size(20_000, 100_000, 2_000, 500, 7), "L": Size(200_000, 1_000_000, 20_000, 5_000, 15)}
+SEED = 20261225
+WORDS_PER_SEGMENT = 40
+# Words with a known share of the segments, beside a natural mix: six ordinary query words, together in 22 % of the segments, and five very
+# common ones, together in 75 %: the two cases of the plan (221,611 and 749,428 of 1,000,000). A shorter text holds each less often.
+ORDINARY = {"quarnel": 0.002, "vostrim": 0.008, "tellacor": 0.02, "brindal": 0.055, "mosquen": 0.07, "lanteric": 0.09}
+COMMON = {"dravilon": 0.42, "sentoria": 0.33, "kelmaru": 0.20, "ostavine": 0.14, "purelth": 0.08}
+ONE_PERSON = "person-one"
+ONE_PERSON_TEXTS = 4
+TERMS = 400
+HUB_LINKS = 25
+
+
+# --- the invented database ------------------------------------------------------------------------------
+
+def _word_list(rng: Any, n: int) -> list[str]:
+    syllables = [c + v for c in "bdfgklmnprstvz" for v in "aeiou"]
+    words: dict[str, None] = {}
+    while len(words) < n:
+        words.setdefault("".join(rng.choice(syllables, size=int(rng.integers(2, 5)))))
+    return list(words)
+
+
+def _texts(rng: Any, words: Any, shares: Any, n: int, length: int, planted: dict[str, float]) -> list[str]:
+    """`n` texts of about `length` words from the natural mix; each planted word is in its share of them, once, at any place."""
+    import numpy as np
+    draws = words[np.searchsorted(shares, rng.random((n, length)))]
+    lengths = rng.integers(length // 2, length + 1, size=n)
+    hit = {w: rng.random(n) < 1 - (1 - p) ** (length / WORDS_PER_SEGMENT) for w, p in planted.items()}
+    at = rng.integers(0, length // 2, size=(n, max(len(planted), 1)))
+    out = []
+    for i in range(n):
+        row = draws[i, :lengths[i]].tolist()
+        for j, (w, h) in enumerate(hit.items()):
+            if h[i]:
+                row.insert(int(at[i, j]), w)
+        out.append(" ".join(row))
+    return out
+
+
+def build(path: Path, size: Size, model: str, dim: int) -> None:
+    import numpy as np
+    from fsh.core import migrations
+    from fsh.core.db import connect
+    rng = np.random.default_rng(SEED)
+    conn = connect(path)
+    conn.execute("PRAGMA synchronous = OFF")
+    migrations.migrate(conn)
+    words = np.array(_word_list(rng, 20_000), dtype=object)
+    weight = 1.0 / (np.arange(len(words)) + 50.0)
+    shares = np.cumsum(weight / weight.sum())
+    shares[-1] = 1.0
+    planted = {**ORDINARY, **COMMON}
+
+    def text(n: int, length: int, only: dict[str, float] = planted) -> list[str]:
+        return _texts(rng, words, shares, n, length, only)
+
+    conn.execute("BEGIN")
+    conn.execute("INSERT OR IGNORE INTO agent_runs (id, skill, harness, model) VALUES (1, 'bench', 'bench', 'none')")
+    terms = [f"term_{w}" for w in words[-TERMS:]]
+    conn.executemany("INSERT INTO vocabulary (term, label, facet) VALUES (?, ?, 'concept')", [(t, t.replace("_", " ")) for t in terms])
+    people = [ONE_PERSON] + [f"person-{i}" for i in range(1, size.persons)]
+    names = rng.choice(words, size=(size.persons, 2))
+    conn.executemany("INSERT INTO persons (id, canonical_name, trading_style) VALUES (?, ?, ?)",
+                     [(p, " ".join(names[i]).title(), s) for i, (p, s) in enumerate(zip(people, text(size.persons, 8)))])
+
+    # contents and their texts; the last four belong to the one person, whose other texts hold no query word
+    per = size.segments // size.contents
+    owner = rng.integers(1, size.persons, size=size.contents)
+    platforms = ["youtube", "reddit", "web", "podcast"]
+    ids = [f"web:{i:08d}" for i in range(size.contents)]
+    mine = set(range(size.contents - ONE_PERSON_TEXTS, size.contents))
+    conn.executemany(
+        "INSERT INTO contents (id, platform, content_type, title, person_id, published_at, language, process_status, fetch_method) VALUES (?, ?, 'article', ?, ?, ?, 'en', 'processed', 'bench')",
+        [(c, platforms[i % 4], t, ONE_PERSON if i in mine else people[owner[i]], f"20{20 + i % 7}-0{1 + i % 9}-15T00:00:00Z") for i, (c, t) in enumerate(zip(ids, text(size.contents, 6)))])
+    conn.execute("COMMIT")
+    for start in range(0, size.contents, 500):
+        block = range(start, min(start + 500, size.contents))
+        body = text(len(block) * per, WORDS_PER_SEGMENT)
+        rows = []
+        for k, i in enumerate(block):
+            part = body[k * per:(k + 1) * per]
+            if i in mine:
+                part = text(per, WORDS_PER_SEGMENT, {})
+                part[per // 2] = " ".join([*text(1, WORDS_PER_SEGMENT, {}), *COMMON])
+            rows += [(ids[i], s, t) for s, t in enumerate(part)]
+        conn.execute("BEGIN")
+        conn.executemany("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, ?, 'paragraph', '{}', ?)", rows)
+        conn.execute("COMMIT")
+
+    # cards with one or two quotes, links between them, rulebooks; the word index of the cards is filled in one go, not card by card
+    triggers = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN ('cards_fts_ai', 'citations_fts_ai')").fetchall()
+    conn.execute("BEGIN")
+    for t in triggers:
+        conn.execute(f"DROP TRIGGER {t['name']}")
+    kinds = ["rule", "setup", "observation", "mechanism", "definition", "metric", "practice"]
+    for start in range(0, size.cards, 10_000):
+        n = min(10_000, size.cards - start)
+        subject, claim, condition, alias, quote = text(n, 8), text(n, 20), text(n, 8), text(n, 4), text(n, 15)
+        tags = rng.integers(0, TERMS, size=(n, 3))
+        who, where = rng.integers(1, size.persons, size=(n, 2)), rng.integers(0, size.contents, size=(n, 2))
+        two = rng.random(n) < 0.5
+        conn.executemany(
+            "INSERT INTO knowledge_cards (id, card_version, kind, domain, category, subject, claim, conditions_json, action, horizon, terms_json, aliases_json, evidence_level, "
+            "transformer_version, produced_by, run_id) VALUES (?, 1, ?, 'trading_strategy', 'concept', ?, ?, ?, 'NONE', 'n/a', ?, ?, 'claimed', 'bench', 'bench', 1)",
+            [(start + i + 1, kinds[i % 7], subject[i], claim[i], json.dumps([condition[i]]), json.dumps([terms[t] for t in tags[i]]), json.dumps([alias[i]])) for i in range(n)])
+        conn.executemany("INSERT INTO card_citations (card_id, content_id, segment_seq, person_id, quote, run_id) VALUES (?, ?, 0, ?, ?, 1)",
+                         [(start + i + 1, ids[where[i, k]], people[who[i, k]], quote[i]) for i in range(n) for k in range(2 if two[i] and where[i, 0] != where[i, 1] else 1)])
+    conn.execute("""INSERT INTO knowledge_cards_fts(rowid, subject, claim, conditions, terms, aliases, entities, quotes)
+        SELECT k.id, k.subject, k.claim, (SELECT group_concat(value, ' ; ') FROM json_each(k.conditions_json)), (SELECT group_concat(value, ' ') FROM json_each(k.terms_json)),
+               (SELECT group_concat(value, ' ; ') FROM json_each(k.aliases_json)), '', (SELECT group_concat(quote, ' ; ') FROM card_citations WHERE card_id = k.id) FROM knowledge_cards k""")
+    for t in triggers:
+        conn.execute(t["sql"])
+    links = rng.integers(1, size.cards + 1, size=(size.cards * 3 // 2, 2))
+    conn.executemany("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, run_id) VALUES (?, ?, ?, 1)",
+                     [(int(a), int(b), "contradicts" if i % 10 == 0 else "related") for i, (a, b) in enumerate(links) if a != b])
+    hub = rng.integers(2, size.cards + 1, size=(HUB_LINKS, HUB_LINKS + 1))  # card 1: many neighbours, each with many of its own
+    conn.executemany("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, run_id) VALUES (?, ?, 'related', 1)",
+                     [(int(a), int(b)) for near, *far in hub.tolist() for a, b in [(1, near), *((f, near) for f in far)] if a != b])
+    conn.executemany("INSERT INTO person_skills (person_id, skill_name, category, title, summary, content_markdown, source_card_ids_json, produced_by, run_id) VALUES (?, 'bench', 'overview', ?, ?, ?, '[1]', 'bench', 1)",
+                     zip(people, text(size.persons, 6), text(size.persons, 20), text(size.persons, 200)))
+    conn.execute("COMMIT")
+
+    # vectors: random directions, not made by the model; their number and length are what counts here
+    for kind, refs in (("card", range(1, size.cards + 1)), ("person", people), ("skill", range(1, size.persons + 1))):
+        refs = [str(r) for r in refs]
+        for start in range(0, len(refs), 10_000):
+            part = refs[start:start + 10_000]
+            m = rng.standard_normal((len(part), dim), dtype=np.float32)
+            m /= np.linalg.norm(m, axis=1, keepdims=True)
+            conn.execute("BEGIN")
+            conn.executemany("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES (?, ?, ?, ?, 'bench', ?)", [(kind, r, model, dim, v.tobytes()) for r, v in zip(part, m)])
+            conn.execute("COMMIT")
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    conn.execute(f"PRAGMA user_version = {SEED}")  # complete
+    conn.close()
+
+
+# --- what is measured -----------------------------------------------------------------------------------
+
+GRAPH_SQL = """
+WITH RECURSIVE near(id, step) AS (
+    SELECT ?, 0
+    UNION
+    SELECT CASE WHEN l.from_card = n.id THEN l.to_card ELSE l.from_card END, n.step + 1
+    FROM near n JOIN card_links l ON (l.from_card = n.id OR l.to_card = n.id) WHERE n.step < 2
+), nodes AS (SELECT id, MIN(step) AS step FROM near GROUP BY id ORDER BY step, id LIMIT 500)
+SELECT k.id, n.step, k.subject, s.citations, s.persons, s.contradictions
+FROM nodes n JOIN knowledge_cards k ON k.id = n.id JOIN card_stats s ON s.card_id = k.id
+"""
+
+
+class Row(NamedTuple):
+    name: str
+    target: float | None  # milliseconds at size L, as the median; None: for information
+    call: Callable[[], Any]
+    show: Callable[[Any], str]
+    right: Callable[[Any], bool] = lambda _: True
+
+
+def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
+    from fsh.core import embed, fts, persons, search
+    from fsh.core.db import connect
+    conn = connect(db)
+    s = embed.settings()
+    vectors = embed.Vectors(provider, s["model"], s["cache_dir"])
+    order = random.Random(SEED)
+
+    def ask(words: dict[str, float], **kw: Any) -> dict[str, Any]:
+        """The words in another order each time: the same hits by words, and a query that has to be embedded again."""
+        return search.search(conn, " ".join(order.sample(list(words), len(words))), vectors=vectors, **kw)
+
+    def change() -> dict[str, Any]:
+        conn.execute("UPDATE embeddings SET vector = vector WHERE kind = 'card' AND ref = ?", (str(order.randint(1, size.cards)),))
+        return ask(ORDINARY)
+
+    def without_list() -> dict[str, Any]:
+        conn.execute("BEGIN")
+        conn.execute("DELETE FROM common_words")
+        try:
+            return ask(COMMON)
+        finally:
+            conn.execute("ROLLBACK")
+
+    def mine(r: dict[str, Any]) -> set[str]:
+        return {h["id"] for h in r["results"] if h["type"] == "contents" and h["meta"]["segment"] == middle}
+
+    middle = size.segments // size.contents // 2  # the one text of each content that holds the words
+    their = {r[0] for r in conn.execute("SELECT id FROM contents WHERE person_id = ?", (ONE_PERSON,))}
+    total = lambda r: f"{r['total']} hits, {r['mode']}"  # noqa: E731
+    rows = [
+        Row("words: ordinary, whole search", 250, lambda: ask(ORDINARY), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
+        Row("common: very common words, whole search", 700, lambda: ask(COMMON), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
+        Row("person: the same, only one person's texts", None, lambda: ask(COMMON, filters={"person_id": [ONE_PERSON]}), lambda r: f"{len(mine(r) & their)} of {ONE_PERSON_TEXTS} texts",
+            lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
+        Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
+        Row("graph: two steps, labels and counts", 100, lambda: conn.execute(GRAPH_SQL, (1,)).fetchall(), lambda r: f"{len(r)} cards", lambda r: 0 < len(r) <= 500),
+        Row("info: ordinary words after one changed vector", None, change, total),
+        Row("info: common words, not counted before", None, without_list, total),
+        Row("info: common words, a filter that leaves a quarter", None, lambda: ask(COMMON, filters={"platform": ["reddit"]}), total),
+        Row("info: common words, cards of one kind", None, lambda: ask(COMMON, types=["cards"], filters={"kind": ["rule"]}), total),
+    ]
+    rows = [r for r in rows if not chosen or r.name.startswith(chosen)]
+    if not rows:
+        raise SystemExit(f"no row starts with {chosen!r}")
+    print(f"rows: {size.cards:,} cards, {size.segments:,} text segments, {size.contents:,} contents, {size.persons:,} people; database {db.stat().st_size / 1e9:.2f} GB")
+    print("generated: every text, name and link (seeded). Card, person and rulebook vectors are random directions, not made by the model, so the hits by")
+    print("meaning mean nothing here. Left out: vectors of text segments (optional), a cold disk cache, the start of Python.")
+    began = time.perf_counter()
+    if fts.count_common_words(conn):
+        print(f"common words counted, as `fsh kb embed sync` does: {(time.perf_counter() - began) * 1e3:,.0f} ms")
+    began = time.perf_counter()
+    ask(ORDINARY)
+    print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
+    print(f"\n{'row':52}{'median ms':>10}{'min ms':>9}{'rounds':>8}{'target':>8}  result")
+    good = True
+    for row in rows:
+        times, results = [], []
+        for _ in range(size.rounds):
+            began = time.perf_counter()
+            results.append(row.call())
+            times.append((time.perf_counter() - began) * 1e3)
+        ok = all(map(row.right, results)) and (row.target is None or statistics.median(times) <= row.target)
+        good &= ok
+        print(f"{row.name:52}{statistics.median(times):10.1f}{min(times):9.1f}{len(times):8}{row.target or '-':>8}  {row.show(results[-1])}{'' if ok else '  MISSED'}")
+    print(f"\npeak memory of this process: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:,.0f} MB; load average {', '.join(f'{x:.1f}' for x in os.getloadavg())} on {os.cpu_count()} processors")
+    conn.close()
+    return good
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--size", choices=SIZES, default="S")
+    p.add_argument("--check", nargs="?", const="", metavar="ROW", help="exit 1 when a target is missed; ROW: only the rows whose name starts so")
+    p.add_argument("--dir", type=Path, help="folder for the database, which stays there; default: a new one under TMPDIR or ~/.cache, removed at the end")
+    p.add_argument("--provider", choices=["fastembed", "hashing"], default="fastembed", help="hashing: no model, for tests")
+    p.add_argument("--build", action="store_true", help=argparse.SUPPRESS)
+    a = p.parse_args(argv)
+    from fsh.core import embed
+    size = SIZES[a.size]
+    if a.build:
+        model, dim = (f"hashing-{embed.HASH_DIM}", embed.HASH_DIM) if a.provider == "hashing" else (embed.settings()["model"], len(embed.Vectors("fastembed", embed.settings()["model"], embed.settings()["cache_dir"]).embed(["x"])[0]))
+        build(a.dir / "knowledge.db", size, model, dim)
+        return 0
+    base = Path(os.environ.get("TMPDIR") or Path.home() / ".cache")
+    base.mkdir(parents=True, exist_ok=True)
+    folder = a.dir or Path(tempfile.mkdtemp(prefix="fsh-scale-", dir=base))
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        db = folder / "knowledge.db"
+        if not db.exists() or sqlite3.connect(db).execute("PRAGMA user_version").fetchone()[0] != SEED:
+            for f in folder.glob("knowledge.db*"):
+                f.unlink()
+            began = time.perf_counter()  # in a process of its own: its memory is not that of the search
+            subprocess.run([sys.executable, __file__, "--build", "--size", a.size, "--dir", str(folder), "--provider", a.provider], check=True)
+            print(f"database made in {time.perf_counter() - began:,.0f} s")
+        good = measure(db, size, a.provider, a.check)
+    finally:
+        if not a.dir:
+            shutil.rmtree(folder, ignore_errors=True)
+    if a.check is not None:
+        print("every target met" if good else "a target was MISSED")
+    return 0 if good or a.check is None else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
