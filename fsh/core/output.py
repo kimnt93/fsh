@@ -24,6 +24,7 @@ EXIT_CODES: dict[str, int] = {
     "UNSUPPORTED": 2,
     "LOGIN_REQUIRED": 3,
     "CHECKPOINT": 3,
+    "WITH_USER": 3,
     "RATE_LIMITED": 4,
     "BUDGET_EXHAUSTED": 4,
     "NOT_FOUND": 5,
@@ -36,6 +37,7 @@ EXIT_CODES: dict[str, int] = {
     "SKILL_INVALID": 6,
     "BLOCKED": 6,
     "BROWSER_UNAVAILABLE": 7,
+    "BROWSER_MISSING": 7,
     "CONFLICT": 8,
 }
 

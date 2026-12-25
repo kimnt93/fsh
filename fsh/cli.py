@@ -19,7 +19,7 @@ if hasattr(signal, "SIGPIPE"):
 
 PASSTHROUGH = {
     "eval": ("fsh.core.eval_cli", "main"),
-    "session": ("fsh.core.session_cli", "local_main"),
+    "browser": ("fsh.commands.browser", "main"),
     "explore": ("fsh.core.user_cli", "explore_main"),
     "persons": ("fsh.core.user_cli", "persons_main"),
     "feedback": ("fsh.core.user_cli", "feedback_main"),
@@ -173,7 +173,7 @@ def main() -> None:
                                      epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
     sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
-                        ("session", "Local session bridge: init-local | export | push"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
+                        ("browser", "The browser of fsh: doctor | login, the window in which you log in to a site"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("serve", "Warm local command runner for the web UI"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)

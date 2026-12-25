@@ -1,0 +1,30 @@
+{
+  "covered": ["fsh/browser/**", "fsh/commands/browser.py", "logic/**"],
+  "prepare": [
+    {"command": ["uv", "sync", "--frozen"], "inputs": ["uv.lock", "pyproject.toml"]}
+  ],
+  "compile": [["uv", "run", "--frozen", "python", "-m", "compileall", "-q", "fsh/browser", "fsh/commands", "logic"]],
+  "tests": [
+    {"command": ["uv", "run", "--frozen", "python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA", "-n", "3", "tests/unit/test_browser_rules.py"], "results": "pytest", "only": ["-k", "{test}"], "files": ["tests/unit/test_browser_rules.py"], "timeout": 900},
+    {"command": ["uv", "run", "--frozen", "python", "-m", "pytest", "-p", "no:cacheprovider", "-q", "-rA", "-n", "3", "tests/canary/test_stand_in.py"], "results": "pytest", "only": ["-k", "{test}"], "files": ["tests/canary/test_stand_in.py", "tests/canary/tools.py"], "timeout": 600}
+  ],
+  "tla": [
+    {"name": "profile", "dir": "logic/tla", "module": "ProfileRules", "statements": ["logic/tla/ProfileRules.tla"], "small": "small.cfg", "full": "full.cfg", "runs": {"record": ["uv", "run", "--frozen", "python", "-m", "logic.profile_record", "{out}"], "module": "ProfileRun", "config": "run.cfg", "damage": [{"run": "window_then_agent", "do": "drop", "at": {"event": "closed"}}, {"run": "fsh_killed_while_the_window_is_open", "do": "swap", "at": {"event": "closed"}}, {"run": "fsh_killed_while_the_window_is_open", "do": "change", "at": {"event": "look", "by": "a1", "found": true}, "set": {"found": false}}, {"run": "window_then_agent", "do": "double", "at": {"event": "exec"}}], "saved": {"dir": "logic/saved/profile", "test": "test_saved_profile_runs"}}}
+  ],
+  "rules": [
+    {"id": "SES-R1", "rule": "No session value stands outside the profile", "source": "plan v2 (issue 1), CTO 4", "allowed": "3 planted, 0 places", "refused": "1 place in a log", "package": "FSH-05", "tests": ["test_ses_r1_no_session_value_outside_the_profile"]},
+    {"id": "SES-R2", "rule": "The profile has mode 0700 and lies outside fsh's home folder and any git checkout", "source": "plan v2 (issue 1), CTO 4", "allowed": "`~/.local/state/fsh/browser`", "refused": "0755; `data/browser`", "package": "FSH-05", "tests": ["test_ses_r2_only_a_folder_of_mode_0700_of_the_same_user", "test_ses_r2_apart_from_the_home_folder_and_any_git_checkout", "test_ses_r2_the_folder_is_made_with_its_mode_at_once"]},
+    {"id": "SES-R3", "rule": "Agent and user never have the profile at the same time", "source": "plan v2 (issue 1), CTO 4", "allowed": "window closed 12:05:00, step 12:05:01", "refused": "step 12:04:59", "package": "FSH-05", "tests": ["test_ses_r3_agent_and_user_never_have_it_at_the_same_time", "test_ses_r3_after_the_window_is_closed_the_agent_gets_it", "test_ses_r3_the_window_outlives_fsh_and_keeps_the_agent_out"], "tla": {"model": "profile", "properties": ["SES_R3", "SES_R3_FREE"], "off": {"Look": "FALSE"}}},
+    {"id": "SES-R4", "rule": "Chrome starts with its sandbox, Playwright's own flags and a window size, nothing else", "source": "plan v2 (issue 1), CTO 5; `--password-store=basic`: contract C9", "allowed": "these", "refused": "plus `--no-sandbox`, a port, `--proxy-server`, `--user-agent`, `AutomationControlled`", "package": "FSH-05", "tests": ["test_ses_r4_only_playwrights_own_flags_and_a_window_size", "test_ses_r4_the_list_is_that_of_the_installed_library", "test_ses_r4_no_setting_of_the_caller_reaches_chrome_or_the_driver", "test_ses_r4_what_the_login_window_gets", "test_ses_r4_what_the_agents_browser_gets"]}
+  ],
+  "faults": [
+    {"id": "SES-F1", "file": "fsh/browser/window.py", "find": "\"stdout\": subprocess.DEVNULL,", "replace": "\"stdout\": None,", "noticed_by": ["SES-R1"]},
+    {"id": "SES-F2", "file": "fsh/browser/chrome.py", "find": "if mode != 0o700 else None", "replace": "if mode > 0o755 else None", "noticed_by": ["SES-R2"]},
+    {"id": "SES-F3", "file": "fsh/browser/chrome.py", "find": "real.is_relative_to(home) or home.is_relative_to(real)", "replace": "real == home", "noticed_by": ["SES-R2"]},
+    {"id": "SES-F4", "file": "fsh/browser/chrome.py", "find": "if lock is not None and not found:", "replace": "if lock is not None:", "noticed_by": ["SES-R3", "runs:profile"]},
+    {"id": "SES-F5", "file": "fsh/browser/window.py", "find": "pass_fds=(lock,)", "replace": "pass_fds=()", "noticed_by": ["SES-R3", "runs:profile"]},
+    {"id": "SES-F6", "file": "fsh/browser/chrome.py", "find": "chromium_sandbox=True", "replace": "chromium_sandbox=False", "noticed_by": ["SES-R4"]},
+    {"id": "SES-F7", "file": "fsh/browser/chrome.py", "find": "return \"AutomationControlled\" not in value", "replace": "return True", "noticed_by": ["SES-R4"]}
+  ],
+  "assumptions": []
+}

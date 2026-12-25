@@ -8,7 +8,7 @@ from typing import Any
 from fsh.core import config, dispatch, output, persons, queue, runs
 from fsh.core.db import connect
 from fsh.core.output import CliError, Result
-from fsh.core.session_cli import _Parser, _run
+from fsh.commands._script import _Parser, _run
 
 
 def _conn() -> Any:
