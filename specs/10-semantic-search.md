@@ -1,6 +1,6 @@
 # 10 — Semantic search, translation and unified search
 
-Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skills: `translator`, `knowledge-search`. Migration `004` (`embeddings`, `segment_translations`).
+Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skills: `translator`, `knowledge-search`. Migrations `004` (`embeddings`, `segment_translations`) and `008` (`embeddings.seq`, `vector_log`, `common_words`).
 
 ## 1. Principles
 
@@ -17,12 +17,12 @@ Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `
 | Key | Default | Meaning |
 |---|---|---|
 | `provider` | `fastembed` | ONNX encoder on CPU; `hashing` = offline feature hashing (tests, no download) |
-| `model` | `snowflake/snowflake-arctic-embed-m` | 768 dims, 0.43 GB, Apache-2.0 |
+| `model` | `BAAI/bge-small-en-v1.5` | 384 dims, 0.07 GB, MIT |
 | `query_prefix` | `Represent this sentence for searching relevant passages: ` | applied to queries only |
 | `max_chars` | 2000 | text cut before encoding |
 | `cache_dir` | `data/models` | model files |
 
-**Why this model** (MTEB leaderboard, https://huggingface.co/spaces/mteb/leaderboard; scores are the models' published `model-index` results, mean nDCG@10 over 14 of the 15 English retrieval tasks): arctic-embed-m 55.8 · mxbai-embed-large-v1 55.3 · bge-base-en-v1.5 54.1 · nomic-embed-text-v1.5 53.8 · arctic-embed-s 52.9 · bge-small-en-v1.5 52.5. Among models that run through ONNX on CPU in under 0.5 GB it is the best; `Qwen/Qwen3-Embedding-0.6B` ranks higher on the leaderboard but needs 1.1–2.4 GB and is an opt-in. English-only is acceptable because of principle 1.
+**Why this model:** on the 30 questions of `fsh eval` it finds as much as the model before, `snowflake/snowflake-arctic-embed-m`, when words and meaning are fused (recall@10 0.978 for both), with half the memory and vectors of half the length. By meaning alone it finds less (0.879). English-only is acceptable because of principle 1.
 
 Vectors are stored **per model** (`embeddings.model`): changing the model leaves old vectors in place and re-embeds lazily (`kb embed sync`; `kb embed status` lists `other_models`).
 
@@ -68,7 +68,7 @@ Original text in `content_segments` is **never** replaced; quotes in cards keep 
 
 ## 6. Evaluation
 
-`fsh eval score search --outputs DIR --search-mode lexical|semantic|hybrid` embeds the fixture cards with the configured model and scores the chosen mode. On the 30-case set: recall@10 lexical 0.956, semantic 0.967, hybrid 0.978 (MRR 1.0 for all).
+`fsh eval score search --outputs DIR --search-mode lexical|semantic|hybrid` embeds the fixture cards with the configured model and scores the chosen mode. On the 30-case set: recall@10 lexical 0.956, semantic 0.879, hybrid 0.978.
 
 ## 7. Acceptance
 

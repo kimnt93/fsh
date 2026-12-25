@@ -709,4 +709,12 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | `persons.avatar_path`, `avatar_sha256`, `avatar_mime`, `avatar_fetched_at` | primary picture | 12 |
 | `sources.avatar_url`, `avatar_path`, `avatar_sha256` | icon of a channel / subreddit / profile | 12 |
 
+Migration `008` (FSH-03) keeps search fast at full size:
+
+| Table / column | Purpose | Spec |
+|---|---|---|
+| `embeddings.seq` | number of the last write of this row, set by triggers whichever code writes; a card that is no longer active keeps its row with an empty vector | 10 |
+| `vector_log(seq, mark, kind, ref, model)` | one row per number with a random `mark`, so that a reader knows whether it has seen this very history; `kind`, `ref`, `model` name a row that went away | 10 |
+| `common_words(word, segments, upto_id, counted_at)` | in how many segments a common word is; the row `''` holds the number of all segments | 03 |
+
 `contents.language` (existing column) is now decided by the agent (skill `translator`), per content or per source. Migration `006` (not written) will drop the `legacy_*` tables once the user approved the legacy conversion (09 §3).
