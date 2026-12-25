@@ -59,7 +59,7 @@ export function Header() {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold tracking-tight text-zinc-100 text-sm">
-                  FinSocNet
+                  fsh
                 </span>
                 <span className="rounded bg-emerald-950 px-1 py-0.2 text-[10px] font-mono font-medium text-emerald-400 border border-emerald-800/50">
                   v2

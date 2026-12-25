@@ -1,6 +1,6 @@
 import copy
 
-from finsocnet.core.records import schema_errors
+from fsh.core.records import schema_errors
 
 CARD = {
     "card_version": 1, "kind": "rule", "domain": "trading_strategy", "category": "trade_management",

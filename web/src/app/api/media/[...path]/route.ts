@@ -3,7 +3,7 @@ import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getRepoRoot } from "@/lib/cli";
 
-// Serves the pictures FinSocNet stored under data/media/ (person avatars, source icons). Nothing else on disk is reachable.
+// Serves the pictures fsh stored under data/media/ (person avatars, source icons). Nothing else on disk is reachable.
 const TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",

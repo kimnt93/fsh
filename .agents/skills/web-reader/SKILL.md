@@ -2,7 +2,7 @@
 name: web-reader
 description: Read any web page through the agent browser (JavaScript rendered, with the user's sessions) and extract clean article text, tables and comments; discover a site's RSS feeds, outbound links, PDFs and embedded videos or caption tracks; take screenshots. Use for any URL no specialised platform skill handles — blogs, personal trader sites, news, course pages — or to inspect a page for media.
 license: MIT
-compatibility: FinSocNet repository, agent-browser running, trafilatura.
+compatibility: fsh repository, agent-browser running, trafilatura.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -44,11 +44,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill web-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill web-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Unknown site: `discover` first → enqueue feeds (rss-explorer), videos (youtube/audio), PDFs (document-reader) → `fetch --ingest --run R` the page itself.
 3. Short extraction (< 200 chars) → the DOM fallback runs automatically; if still empty, take a screenshot and look at it.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

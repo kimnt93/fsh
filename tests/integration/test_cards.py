@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from finsocnet.core import cards
-from finsocnet.core.output import CliError
+from fsh.core import cards
+from fsh.core.output import CliError
 from tests.conftest import make_card, make_decision
 
 
@@ -187,7 +187,7 @@ def test_conflict_when_target_merged_and_batch_isolation(seeded, run_id):
 
 
 def test_legacy_commit_allows_null_segment_for_textless_content(seeded, run_id):
-    from finsocnet.core import content
+    from fsh.core import content
     content.add_content(seeded, {"id": "youtube:legacy000001", "platform": "youtube", "content_type": "video", "segments": []}, run_id)
     legacy = make_card()
     legacy["citation"].update(content_id="youtube:legacy000001", segment_seq=None, locator={"start_sec": 760})
@@ -323,7 +323,7 @@ def test_link_and_unlink_are_snapshotted_and_idempotent(seeded, run_id):
 
 
 def test_citation_to_text_nobody_fetched_is_refused(seeded):
-    from finsocnet.core import cards
+    from fsh.core import cards
     seeded.execute("UPDATE contents SET fetch_method = NULL")
     problems = cards.validate_cards(seeded, [make_card()])
     assert "no fetch provenance" in json.dumps(problems)

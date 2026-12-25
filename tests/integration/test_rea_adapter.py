@@ -7,9 +7,9 @@ import stat
 
 import pytest
 
-from finsocnet.adapters import rea
-from finsocnet.core.output import CliError
-from finsocnet.core.records import schema_errors
+from fsh.adapters import rea
+from fsh.core.output import CliError
+from fsh.core.records import schema_errors
 
 EVIDENCE = {"evidence_id": "ev_abc", "subject": {"name": "app", "format": "elf", "architecture": "x86_64"}, "provider": {"name": "REA safe artifact graph provider"},
             "operation": "inspect_artifact", "confidence": "observed", "authority": "shipped-artifact", "limitations": ["static only", "no execution"],
@@ -87,7 +87,7 @@ def test_failures_map_to_the_envelope(tmp_path, stub, monkeypatch):
         rea.Rea().fetch(str(tmp_path / "missing"))
     assert e.value.code == "NOT_FOUND"
     monkeypatch.setenv("PATH", "/nonexistent")
-    monkeypatch.delenv("FINSOCNET_ALLOW_NPX", raising=False)
+    monkeypatch.delenv("FSH_ALLOW_NPX", raising=False)
     with pytest.raises(CliError) as e:
         rea.rea_command()
-    assert e.value.code == "UNSUPPORTED" and "FINSOCNET_ALLOW_NPX" in e.value.hint
+    assert e.value.code == "UNSUPPORTED" and "FSH_ALLOW_NPX" in e.value.hint

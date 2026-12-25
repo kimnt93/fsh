@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 import sys
 
-from finsocnet.core import config, output, transcribe
-from finsocnet.core.output import CliError, Result
-from finsocnet.core.session_cli import _Parser
+from fsh.core import config, output, transcribe
+from fsh.core.output import CliError, Result
+from fsh.core.session_cli import _Parser
 
 
 def main(argv: list[str] | None = None) -> None:

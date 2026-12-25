@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Papers adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.papers import Papers
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.papers import Papers
+from fsh.core.platform import run_platform_cli
 
 
 def _setup(p):

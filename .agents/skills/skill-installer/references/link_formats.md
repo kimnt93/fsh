@@ -23,6 +23,6 @@ Candidate fields returned by `resolve`:
  "files": 7, "bytes": 48213, "conflict": null}
 ```
 
-`conflict` is `null`, `{"with": "core", "name": "web-reader"}` (a FinSocNet core or platform skill — install only with `--as`), or `{"with": "installed", "name": "pdf-tools", "same_source": true}` (that is an update; use the update procedure).
+`conflict` is `null`, `{"with": "core", "name": "web-reader"}` (an fsh core or platform skill — install only with `--as`), or `{"with": "installed", "name": "pdf-tools", "same_source": true}` (that is an update; use the update procedure).
 
 Not supported: private repositories (no credentials, ADR-005). Ask the user to download the archive locally and upload it (row 10).

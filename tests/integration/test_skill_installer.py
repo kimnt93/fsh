@@ -15,8 +15,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from finsocnet.core import config, http, skill_install as si
-from finsocnet.core.output import CliError
+from fsh.core import config, http, skill_install as si
+from fsh.core.output import CliError
 
 GOOD_MD = """---
 name: pdf-tools
@@ -307,7 +307,7 @@ def test_staging_older_than_seven_days_is_pruned(home, tmp_path):
 
 
 def test_finsocnet_skills_listing_splits_core_and_installed(home, tmp_path):
-    from finsocnet import skills
+    from fsh import skills
     sid, chk = stage(home, tmp_path)
     si.install(sid, review_for(sid, chk), True, None, False, 1)
     rows = {r["name"]: r for r in skills.list_all_skills(home / ".agents" / "skills")}

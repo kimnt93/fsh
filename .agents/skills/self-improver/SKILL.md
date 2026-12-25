@@ -1,8 +1,8 @@
 ---
 name: self-improver
-description: Improve FinSocNet from its own run history — read failed runs, lessons, user feedback, open knowledge gaps, validation error patterns, vocabulary health and evaluation scores; apply safe reversible data fixes (merge/split/retire cards, fix speaker attribution, vocabulary aliases and merges); re-check past dedup decisions blind; and propose instruction, few-shot or script changes only as git branches with before/after eval results for the user to merge. Use for /finsocnet:improve, scheduled maintenance, or when the user says "improve the skills", "why does search miss …", "clean up duplicates", "review lessons".
+description: Improve fsh from its own run history — read failed runs, lessons, user feedback, open knowledge gaps, validation error patterns, vocabulary health and evaluation scores; apply safe reversible data fixes (merge/split/retire cards, fix speaker attribution, vocabulary aliases and merges); re-check past dedup decisions blind; and propose instruction, few-shot or script changes only as git branches with before/after eval results for the user to merge. Use for /finsocnet:improve, scheduled maintenance, or when the user says "improve the skills", "why does search miss …", "clean up duplicates", "review lessons".
 license: MIT
-compatibility: Requires the FinSocNet repository with git, the finsocnet kb and eval CLIs.
+compatibility: Requires the fsh repository with git, the fsh kb and eval CLIs.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -36,9 +36,9 @@ metadata:
 5. **Group the remaining lessons** by skill and kind. For each topic worth changing:
    ```
    git switch -c self-improve/<YYYYMMDD>-<topic>
-   finsocnet eval run --all   → data/work/R/eval_before.json   (follow its prepare → produce → score steps)
+   fsh eval run --all   → data/work/R/eval_before.json   (follow its prepare → produce → score steps)
    <edit SKILL.md / references/*.md / script>
-   finsocnet eval run --all   → data/work/R/eval_after.json
+   fsh eval run --all   → data/work/R/eval_after.json
    ```
    Keep the change only if the target set improves and no other set drops by more than 2 points. Write `specs/improvements/<YYYYMMDD>-<topic>.md` (lessons, change, before/after table), commit, `kb lesson update <ids> --status proposed --ref <branch> --run R`, switch back to the original branch.
 6. `kb run end --run R --outcome success --stats '{"data_fixes": N, "proposals": N, "dedup_agreement": 0.0}'`.

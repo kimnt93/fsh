@@ -1,6 +1,6 @@
 # 10 — Semantic search, translation and unified search
 
-Normative for ADR-009. Code: `finsocnet/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skills: `translator`, `knowledge-search`. Migration `004` (`embeddings`, `segment_translations`).
+Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skills: `translator`, `knowledge-search`. Migration `004` (`embeddings`, `segment_translations`).
 
 ## 1. Principles
 
@@ -12,7 +12,7 @@ Normative for ADR-009. Code: `finsocnet/core/embed.py`, `translate.py`, `search.
 
 ## 2. Model
 
-`config/embedding.yaml`; environment overrides `FINSOCNET_EMBED_PROVIDER` (`fastembed` | `hashing`) and `FINSOCNET_EMBED_MODEL`.
+`config/embedding.yaml`; environment overrides `FSH_EMBED_PROVIDER` (`fastembed` | `hashing`) and `FSH_EMBED_MODEL`.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -57,7 +57,7 @@ Original text in `content_segments` is **never** replaced; quotes in cards keep 
 
 **`kb card search [--mode auto|lexical|semantic|hybrid]`:** BM25 sub-queries (03 §2) and the cosine ranking of the query are fused with RRF (`k = 60`); the vector ranking has weight 2. `auto` = hybrid when card vectors exist for the current model, else lexical. `semantic` and `hybrid` without vectors fall back to lexical with a warning naming `kb embed sync`.
 
-**`kb search "<english text>" [--types cards,contents,persons,skills] [--mode …] [filters] [--limit N]`** (alias `finsocnet search`): every selected type is searched lexically (FTS5 on `knowledge_cards_fts`, `segments_fts`, `persons_fts`, `person_skills_fts`) and semantically, fused per type, filtered, then merged: `relevance = prior(type) × score / best score of the type` with priors cards 1.0 · skills 0.92 · persons 0.88 · contents 0.8, so the best hits of every type interleave. Output: `results[]` with `type, id, title, snippet, relevance, score, ranks{lex,vec}, meta`, plus `facets` (hits per type), `mode`, `filters`, `warnings`. Filters apply to the types they make sense for and others report "ignored":
+**`kb search "<english text>" [--types cards,contents,persons,skills] [--mode …] [filters] [--limit N]`** (alias `fsh search`): every selected type is searched lexically (FTS5 on `knowledge_cards_fts`, `segments_fts`, `persons_fts`, `person_skills_fts`) and semantically, fused per type, filtered, then merged: `relevance = prior(type) × score / best score of the type` with priors cards 1.0 · skills 0.92 · persons 0.88 · contents 0.8, so the best hits of every type interleave. Output: `results[]` with `type, id, title, snippet, relevance, score, ranks{lex,vec}, meta`, plus `facets` (hits per type), `mode`, `filters`, `warnings`. Filters apply to the types they make sense for and others report "ignored":
 
 | Filter | Types |
 |---|---|
@@ -68,12 +68,12 @@ Original text in `content_segments` is **never** replaced; quotes in cards keep 
 
 ## 6. Evaluation
 
-`finsocnet eval score search --outputs DIR --search-mode lexical|semantic|hybrid` embeds the fixture cards with the configured model and scores the chosen mode. On the 30-case set: recall@10 lexical 0.956, semantic 0.967, hybrid 0.978 (MRR 1.0 for all).
+`fsh eval score search --outputs DIR --search-mode lexical|semantic|hybrid` embeds the fixture cards with the configured model and scores the chosen mode. On the 30-case set: recall@10 lexical 0.956, semantic 0.967, hybrid 0.978 (MRR 1.0 for all).
 
 ## 7. Acceptance
 
 - `kb embed sync` is idempotent; editing a card's alias marks exactly that card pending.
-- With `FINSOCNET_EMBED_PROVIDER=hashing` the whole suite runs offline.
+- With `FSH_EMBED_PROVIDER=hashing` the whole suite runs offline.
 - A non-English content is not embedded until `set-language` ran, and its segments only after `translate put`.
 - `kb search` returns hits of every selected type, respects filters, and never errors when embeddings are missing.
 - Dedup candidate retrieval is unchanged when no vectors exist.

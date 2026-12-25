@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import transcribe
-from finsocnet.core.records import schema_errors
+from fsh.core import transcribe
+from fsh.core.records import schema_errors
 from tests.integration.test_adapters_api import valid
 
 FX = Path(__file__).resolve().parents[1] / "fixtures"
@@ -25,7 +25,7 @@ def make_pdf(path: Path, pages: list[str]) -> None:
 
 
 def test_pdf_pages_become_page_segments_and_books_are_detected(repo, tmp_path):
-    from finsocnet.adapters.document import build_record
+    from fsh.adapters.document import build_record
     p = tmp_path / "paper.pdf"
     make_pdf(p, ["Chapter one: position sizing keeps you alive in drawdowns.", "", "Chapter two: never average down on a losing trade."])
     rec = valid(build_record(p, title="Sizing", author="A. Author", ocr="off"))
@@ -42,7 +42,7 @@ def test_pdf_pages_become_page_segments_and_books_are_detected(repo, tmp_path):
 def test_docx_epub_html_and_text(repo, tmp_path):
     import docx
     from ebooklib import epub
-    from finsocnet.adapters.document import build_record
+    from fsh.adapters.document import build_record
     d = tmp_path / "notes.docx"
     doc = docx.Document()
     doc.core_properties.title = "My notes"
@@ -70,7 +70,7 @@ def test_docx_epub_html_and_text(repo, tmp_path):
     t.write_text("# Notes\n\n" + "The first rule of trading is capital preservation, always. " * 3 + "\n\nSecond paragraph that is also quite long and mentions $SPY and https://example.com/a for reference.")
     assert valid(build_record(h))["segments"]
     assert valid(build_record(t))["links"] == ["https://example.com/a"]
-    from finsocnet.core.output import CliError
+    from fsh.core.output import CliError
     bad = tmp_path / "x.xyz"
     bad.write_bytes(b"1")
     with pytest.raises(CliError) as e:
@@ -79,7 +79,7 @@ def test_docx_epub_html_and_text(repo, tmp_path):
 
 
 def test_scan_moves_processed_files_and_reports_unreadable(repo, conn, run_id, tmp_path, capsys):
-    from finsocnet.adapters.document import Document
+    from fsh.adapters.document import Document
     import importlib.util
     inbox = repo / "data" / "inbox" / "documents"
     inbox.mkdir(parents=True)
@@ -105,10 +105,10 @@ def test_audio_transcription_is_cached_and_windowed(repo, tmp_path):
         r1 = transcribe.transcribe(str(wav))
         r2 = transcribe.transcribe(str(wav))
         assert len(calls) == 1 and r1["cached"] is False and r2["cached"] is True and r1["segments"][1]["text"] == "Today is about risk."
-        from finsocnet.core.segments import transcript_windows
+        from fsh.core.segments import transcript_windows
         w = transcript_windows(transcribe.as_entries(r1))
         assert [x["locator"]["end_sec"] for x in w] == [41.0, 90.0]  # 45 s windows
-        from finsocnet.adapters.document import build_record
+        from fsh.adapters.document import build_record
         rec = valid(build_record(wav))
         assert rec["extra"]["recording"] is True and rec["segments"][0]["kind"] == "transcript"
     finally:
@@ -116,7 +116,7 @@ def test_audio_transcription_is_cached_and_windowed(repo, tmp_path):
 
 
 def test_youtube_parsing_and_caption_choice():
-    from finsocnet.adapters import youtube as yt
+    from fsh.adapters import youtube as yt
     assert yt.video_id("https://youtu.be/B1ALxAVtFfI?t=5") == "B1ALxAVtFfI" and yt.video_id("https://www.youtube.com/shorts/B1ALxAVtFfI") == "B1ALxAVtFfI"
     assert yt.choose_caption([("en", True), ("en", False), ("vi", False)], "vi") == 2
     assert yt.choose_caption([("en", True), ("vi", True)], "vi") == 1
@@ -134,7 +134,7 @@ def test_youtube_parsing_and_caption_choice():
 
 def test_web_search_maps_results(repo, monkeypatch):
     import sys
-    from finsocnet.adapters.web_search import WebSearch
+    from fsh.adapters.web_search import WebSearch
     class FakeDDGS:
         def text(self, q, region=None, timelimit=None, max_results=5):
             return [{"title": "Qullamaggie setups", "href": "https://qullamaggie.com/?utm_source=x", "body": "Breakouts and EPs"}]
@@ -142,5 +142,5 @@ def test_web_search_maps_results(repo, monkeypatch):
             return []
     monkeypatch.setitem(sys.modules, "ddgs", types.SimpleNamespace(DDGS=FakeDDGS))
     items = WebSearch().search("qullamaggie", limit=5, site="qullamaggie.com")
-    from finsocnet.core import ids
+    from fsh.core import ids
     assert items[0]["id"] == ids.web_content_id("https://qullamaggie.com/") and items[0]["title"] == "Qullamaggie setups"

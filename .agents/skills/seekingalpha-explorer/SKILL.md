@@ -1,8 +1,8 @@
 ---
 name: seekingalpha-explorer
-description: Read Seeking Alpha articles, author profiles and comments (premium articles with the user's subscription session) and store them as FinSocNet content. Use for seekingalpha.com article or author links, "<author>'s articles on <ticker>".
+description: Read Seeking Alpha articles, author profiles and comments (premium articles with the user's subscription session) and store them as fsh content. Use for seekingalpha.com article or author links, "<author>'s articles on <ticker>".
 license: MIT
-compatibility: FinSocNet repository, agent-browser.
+compatibility: fsh repository, agent-browser.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -44,10 +44,10 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill seekingalpha-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill seekingalpha-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. author → person-matcher → list → fetch → market-idea-miner.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

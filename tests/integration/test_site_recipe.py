@@ -9,10 +9,10 @@ import httpx
 import pytest
 import yaml
 
-from finsocnet.adapters import site_recipe, site_tools
-from finsocnet.core import dispatch, http, ids
-from finsocnet.core.output import CliError
-from finsocnet.core.records import schema_errors
+from fsh.adapters import site_recipe, site_tools
+from fsh.core import dispatch, http, ids
+from fsh.core.output import CliError
+from fsh.core.records import schema_errors
 
 FX = Path(__file__).resolve().parents[1] / "fixtures" / "sites"
 

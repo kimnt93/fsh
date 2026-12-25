@@ -1,7 +1,7 @@
 import pytest
 
-from finsocnet.core import browser
-from finsocnet.core.output import CliError
+from fsh.core import browser
+from fsh.core.output import CliError
 
 
 class _Pg:

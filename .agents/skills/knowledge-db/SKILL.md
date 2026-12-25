@@ -1,8 +1,8 @@
 ---
 name: knowledge-db
-description: The FinSocNet database CLI (`finsocnet kb`) over the single SQLite file data/knowledge.db — runs, contents and segments, Knowledge Cards, citations, vocabulary, persons, person rulebooks, explore queue, gaps, lessons, feedback, backups, migrations and stats. Use whenever another FinSocNet skill needs to read or write data, to check database health or statistics, to back up or migrate the database, or to start and end an agent run. SQLite only, no vector store.
+description: The fsh database CLI (`fsh kb`) over the single SQLite file data/knowledge.db — runs, contents and segments, Knowledge Cards, citations, vocabulary, persons, person rulebooks, explore queue, gaps, lessons, feedback, backups, migrations and stats. Use whenever another fsh skill needs to read or write data, to check database health or statistics, to back up or migrate the database, or to start and end an agent run. SQLite only, no vector store.
 license: MIT
-compatibility: Requires the FinSocNet repository with uv, Python ≥ 3.11 and SQLite ≥ 3.38 (FTS5 + JSON1).
+compatibility: Requires the fsh repository with uv, Python ≥ 3.11 and SQLite ≥ 3.38 (FTS5 + JSON1).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -12,18 +12,18 @@ metadata:
   spec: specs/01-database.md
 ---
 
-# Knowledge DB (`finsocnet kb`)
+# Knowledge DB (`fsh kb`)
 
 One SQLite file, `data/knowledge.db`, holds everything: relational tables plus FTS5 full-text indices. Embeddings of English text live in the `embeddings` table (no Chroma, no second store, ADR-009). Semantic judgment (same / refines / related) is still yours, never a similarity threshold.
 
 ## When to use
 
-- Any FinSocNet workflow: start/end a run, store content, validate/commit cards, look up vocabulary, manage persons, queue exploration.
+- Any fsh workflow: start/end a run, store content, validate/commit cards, look up vocabulary, manage persons, queue exploration.
 - "How big is the knowledge base?", "show stats", "back up the database", "migrate the database", "is the DB healthy?".
 
 ## Rules
 
-1. Every workflow starts with `kb run start` and ends with `kb run end`. Every write command needs `--run <run_id>` (or `FINSOCNET_RUN_ID`).
+1. Every workflow starts with `kb run start` and ends with `kb run end`. Every write command needs `--run <run_id>` (or `FSH_RUN_ID`).
 2. Never write to `knowledge.db` with raw SQL or `sqlite3`, and never write a populate script that holds names, texts, quotes or URLs from memory. Read-only `sqlite3` queries for debugging are fine. Report completeness from `kb audit`, not from your own summary (`docs/agent-guide.md`).
 3. Never delete contents, segments, citations or decisions. Use statuses (`retire`, `fail`, `merged`).
 4. Every command prints one JSON envelope: `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint"}}`. Read `error.hint` before retrying.
@@ -31,7 +31,7 @@ One SQLite file, `data/knowledge.db`, holds everything: relational tables plus F
 
 ## Commands
 
-All commands: `uv run finsocnet kb <group> <command> …` (same as `uv run .agents/skills/knowledge-db/scripts/kb.py …`). W = write, needs `--run`.
+All commands: `uv run fsh kb <group> <command> …` (same as `uv run .agents/skills/knowledge-db/scripts/kb.py …`). W = write, needs `--run`.
 
 | Group | Commands |
 |---|---|

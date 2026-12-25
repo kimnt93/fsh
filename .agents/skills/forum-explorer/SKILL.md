@@ -1,8 +1,8 @@
 ---
 name: forum-explorer
-description: Read forums of any engine and any topic — finance examples Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (Vietnam), and any Discourse, XenForo, vBulletin or phpBB forum — detect the engine, list boards and threads, read every page of a thread with each post's author, search, and store threads as FinSocNet content. Use for forum links, "what do forum traders say about …", long-running journal threads.
+description: Read forums of any engine and any topic — finance examples Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (Vietnam), and any Discourse, XenForo, vBulletin or phpBB forum — detect the engine, list boards and threads, read every page of a thread with each post's author, search, and store threads as fsh content. Use for forum links, "what do forum traders say about …", long-running journal threads.
 license: MIT
-compatibility: FinSocNet repository, agent-browser running (Cloudflare-protected forums); config/forums.yaml.
+compatibility: fsh repository, agent-browser running (Cloudflare-protected forums); config/forums.yaml.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -47,11 +47,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill forum-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill forum-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. New forum: `detect` → add/confirm in `config/forums.yaml` (host, engine, language) via a lesson/branch → `list` boards of interest `--enqueue`.
 3. Thread: `fetch --ingest --run R` → market-idea-miner. Long trading-journal threads are valuable: one author's posts over years.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

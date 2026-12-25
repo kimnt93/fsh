@@ -1,7 +1,7 @@
 
 
 def test_audit_reports_cards_without_fetched_source(seeded, run_id):
-    from finsocnet.core import audit
+    from fsh.core import audit
     from tests.conftest import make_decision
     from tests.integration.test_cards import commit
     commit(seeded, run_id, make_decision())
@@ -16,8 +16,8 @@ def test_audit_reports_cards_without_fetched_source(seeded, run_id):
 def test_static_classes_match_schema_and_other_catches_the_rest(conn, run_id):
     import json
     from pathlib import Path
-    from finsocnet.core import classes, persons
-    schema = json.loads((Path(__file__).resolve().parents[2] / "finsocnet/core/schemas/person.schema.json").read_text())
+    from fsh.core import classes, persons
+    schema = json.loads((Path(__file__).resolve().parents[2] / "fsh/core/schemas/person.schema.json").read_text())
     assert set(schema["properties"]["profession"]["enum"]) - {None} == set(classes.IDS) and classes.IDS[-1] == "other"
     persons.upsert(conn, {"id": "a-person", "canonical_name": "A Person"}, run_id)  # no class given
     counts = {c["id"]: c["count"] for c in classes.with_counts(conn)}
@@ -26,8 +26,8 @@ def test_static_classes_match_schema_and_other_catches_the_rest(conn, run_id):
 
 def test_query_is_read_only_and_schema_lists_tables(conn):
     import pytest
-    from finsocnet.core import dbtools
-    from finsocnet.core.output import CliError
+    from fsh.core import dbtools
+    from fsh.core.output import CliError
     assert dbtools.query("SELECT COUNT(*) AS n FROM persons")["rows"] == [{"n": 0}]
     for bad in ("DELETE FROM persons", "SELECT 1; SELECT 2", "PRAGMA writable_schema = 1"):
         with pytest.raises(CliError):
@@ -36,8 +36,8 @@ def test_query_is_read_only_and_schema_lists_tables(conn):
 
 
 def test_coverage_gaps_and_removals(seeded, run_id):
-    from finsocnet.core import persons
-    from finsocnet.core.output import CliError
+    from fsh.core import persons
+    from fsh.core.output import CliError
     import pytest
     persons.upsert(seeded, {"id": "jane", "canonical_name": "Jane", "profession": "academic"}, run_id)
     persons.link_add(seeded, {"person_id": "jane", "url": "https://jane.example/", "kind": "website", "evidence": "her own site"}, run_id)

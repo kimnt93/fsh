@@ -1,12 +1,12 @@
 # Sessions and the agent browser
 
-FinSocNet runs on a server. Some platforms (X, Facebook, LinkedIn, Instagram, Discord, Seeking Alpha, paid newsletters…) need a logged-in browser. **You log in on your own machine; the server never sees a password.** The session is shipped encrypted, and every browser-based skill uses one agent Chrome.
+fsh runs on a server. Some platforms (X, Facebook, LinkedIn, Instagram, Discord, Seeking Alpha, paid newsletters…) need a logged-in browser. **You log in on your own machine; the server never sees a password.** The session is shipped encrypted, and every browser-based skill uses one agent Chrome.
 
 ```
 YOUR MACHINE                               SERVER
 log in to the sites in your browser
-finsocnet session export  ──encrypted──►   session_bridge.py import
-finsocnet session push                      └► agent_browser.py start  (one Chrome, CDP 127.0.0.1:9222)
+fsh session export  ──encrypted──►   session_bridge.py import
+fsh session push                      └► agent_browser.py start  (one Chrome, CDP 127.0.0.1:9222)
                                                  └► every platform skill attaches to it
 ```
 
@@ -18,14 +18,14 @@ uv run .agents/skills/session-bridge/scripts/session_bridge.py keygen           
 uv run .agents/skills/agent-browser/scripts/agent_browser.py start                 # add --headless without a display
 
 # your machine
-finsocnet session init-local --recipient age1… --remote me@host --remote-path /srv/finsocnet
+fsh session init-local --recipient age1… --remote me@host --remote-path /srv/finsocnet
 ```
 
 ## Every time a session expires
 
 ```bash
 # your machine: log in to the site in your normal browser first
-finsocnet session export && finsocnet session push
+fsh session export && fsh session push
 # server (done for you by the push, or by hand)
 uv run .agents/skills/session-bridge/scripts/session_bridge.py import
 uv run .agents/skills/session-bridge/scripts/session_bridge.py verify --all         # probes each platform's login (config/platforms.yaml)

@@ -1,4 +1,4 @@
-from finsocnet.core import ids, normalize
+from fsh.core import ids, normalize
 
 
 def test_clean_text():

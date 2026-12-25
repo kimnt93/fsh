@@ -1,4 +1,4 @@
-"""Migration 003: FinSocNet v2 schema and mapping of the v1 data (specs/01-database.md §5.3).
+"""Migration 003: fsh v2 schema and mapping of the v1 data (specs/01-database.md §5.3).
 
 Renames the v1 tables to legacy_*, creates the v2 schema from 003_v2_schema.sql, and maps users, contents,
 transcripts, persons and appearances. Hypotheses and legacy skills are kept for Phase 2.
@@ -13,10 +13,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from finsocnet.core import config
-from finsocnet.core.db import dumps
-from finsocnet.core.migrations import exec_sql
-from finsocnet.core.normalize import alias_key, clean_text, hash_text
+from fsh.core import config
+from fsh.core.db import dumps
+from fsh.core.migrations import exec_sql
+from fsh.core.normalize import alias_key, clean_text, hash_text
 
 V1_RENAMES = [
     ("contents", "legacy_contents"),

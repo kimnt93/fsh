@@ -1,8 +1,8 @@
 ---
 name: knowledge-search
-description: Answer trading and finance questions from the FinSocNet knowledge base with cited Knowledge Cards — who said it, how many people agree, evidence level, contradictions, and links with timestamps. Transforms the question into a Query Card, searches cards with SQLite FTS5, reads and ranks results, and logs a knowledge gap when the answer is weak. Use for "what do traders say about…", "how should I…", "find rules for…", "who recommends…", "is there evidence that…", or /finsocnet:search.
+description: Answer trading and finance questions from the fsh knowledge base with cited Knowledge Cards — who said it, how many people agree, evidence level, contradictions, and links with timestamps. Transforms the question into a Query Card, searches cards with SQLite FTS5, reads and ranks results, and logs a knowledge gap when the answer is weak. Use for "what do traders say about…", "how should I…", "find rules for…", "who recommends…", "is there evidence that…", or /finsocnet:search.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI).
+compatibility: Requires the fsh repository (fsh kb CLI).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -20,7 +20,7 @@ Search is hybrid over canonical cards, BM25 plus embeddings of the English Query
 
 1. `kb run start --skill knowledge-search --goal "<question>" --harness <h> --model <m>` → `R`.
 2. **Not English?** Use `translator` §3 first: restate the question in English. Then write a Query Card (see `knowledge-transformer/references/query_examples.md`) to `data/work/<R>/q.json`. If the question names a person, resolve them first: `kb person candidates --name "<name>"`.
-3. `uv run finsocnet kb card search --query-card data/work/<R>/q.json --limit 30 [--mode auto|lexical|semantic|hybrid]`. `auto` (default) fuses BM25 over the canonical form with the cosine ranking of the embedded Query Card when card embeddings exist (`kb embed status`; run `kb embed sync` if cards are pending). The flow is: question → translate → Query Card → embed → hybrid search.
+3. `uv run fsh kb card search --query-card data/work/<R>/q.json --limit 30 [--mode auto|lexical|semantic|hybrid]`. `auto` (default) fuses BM25 over the canonical form with the cosine ranking of the embedded Query Card when card embeddings exist (`kb embed status`; run `kb embed sync` if cards are pending). The flow is: question → translate → Query Card → embed → hybrid search.
 4. Read every result. Drop irrelevant ones. Group cards that answer the same sub-question. For cards with `stats.contradictions > 0`, run `kb card get <id> --links` and read the other side.
 5. Fewer than 3 relevant cards → rewrite the Query Card once (broader terms, more aliases, fewer filters) and search again.
 6. Need more context for a claim → `kb content view <content_id> --from-seq <seq-2> --to-seq <seq+3>` around the citation.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """RSS adapter CLI (specs/05-platform-skills.md)."""
 
-from finsocnet.adapters.rss import RSS
-from finsocnet.core.platform import run_platform_cli
+from fsh.adapters.rss import RSS
+from fsh.core.platform import run_platform_cli
 
 
 def _setup(p):

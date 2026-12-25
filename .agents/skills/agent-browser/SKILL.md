@@ -1,8 +1,8 @@
 ---
 name: agent-browser
-description: Start, check and debug the single Chrome browser that all FinSocNet platform skills attach to over CDP on the remote host — dedicated profile with imported sessions, headed under Xvfb, optional SOCKS egress through the user's home IP, per-platform rate budgets and checkpoint detection, plus a VNC view for solving security checks by hand. Use when a script exits with BROWSER_UNAVAILABLE (code 7), before any browser-based platform work, when the user asks to open or screenshot a page in the agent browser, or to check egress IP and budgets.
+description: Start, check and debug the single Chrome browser that all fsh platform skills attach to over CDP on the remote host — dedicated profile with imported sessions, headed under Xvfb, optional SOCKS egress through the user's home IP, per-platform rate budgets and checkpoint detection, plus a VNC view for solving security checks by hand. Use when a script exits with BROWSER_UNAVAILABLE (code 7), before any browser-based platform work, when the user asks to open or screenshot a page in the agent browser, or to check egress IP and budgets.
 license: MIT
-compatibility: Remote Linux host with Google Chrome/Chromium/Brave, Xvfb (when no DISPLAY), optional x11vnc + noVNC; FinSocNet repository with uv and Playwright (CDP client only).
+compatibility: Remote Linux host with Google Chrome/Chromium/Brave, Xvfb (when no DISPLAY), optional x11vnc + noVNC; fsh repository with uv and Playwright (CDP client only).
 metadata:
   author: finsocnet
   version: "2.0.0"

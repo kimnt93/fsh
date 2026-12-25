@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Document reader CLI: fetch a file or URL, scan the drop folder (specs/05-platform-skills.md §2.11)."""
 
-from finsocnet.adapters.document import Document
-from finsocnet.core import config, content, runs
-from finsocnet.core.platform import run_platform_cli, write_record
+from fsh.adapters.document import Document
+from fsh.core import config, content, runs
+from fsh.core.platform import run_platform_cli, write_record
 
 
 def _setup(p):

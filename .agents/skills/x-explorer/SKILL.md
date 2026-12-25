@@ -1,8 +1,8 @@
 ---
 name: x-explorer
-description: Explore X (Twitter) through the agent browser with the user's imported session — profiles and bios, timelines, replies, full author threads, live and top search with operators and $cashtags, and store posts as FinSocNet content. Use for x.com or twitter.com links, @handles, "what does <trader> post on X", "search X for …", fintwit threads.
+description: Explore X (Twitter) through the agent browser with the user's imported session — profiles and bios, timelines, replies, full author threads, live and top search with operators and $cashtags, and store posts as fsh content. Use for x.com or twitter.com links, @handles, "what does <trader> post on X", "search X for …", fintwit threads.
 license: MIT
-compatibility: FinSocNet repository, agent-browser running, x.com session imported via session-bridge.
+compatibility: fsh repository, agent-browser running, x.com session imported via session-bridge.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,12 +46,12 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill x-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill x-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Person on X: `profile --ingest` → `person-matcher` → `list --enqueue --save-cursor --run R` for their posts.
 3. Thread: `fetch <url> --ingest --run R` → `market-idea-miner`.
 4. Topic research: `search` → enqueue promising threads (`kb queue add --origin search_result`).
 5. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-6. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+6. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

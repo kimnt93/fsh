@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/cover.png" alt="FinSocNet: AI agents read platforms such as Reddit, Threads, X and YouTube, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning" width="100%" />
+<img src="docs/assets/cover.png" alt="fsh: AI agents read platforms such as Reddit, Threads, X and YouTube, keep what they learn in one SQLite file as cited Knowledge Cards, and answer by keyword and meaning" width="100%" />
 
-# FinSocNet
+# fsh
 
 **An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language, on any platform; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file**; and answers by keyword *and* meaning.
 
@@ -14,7 +14,7 @@
 
 ## Why it exists
 
-Knowledge about markets (and anything else) is scattered across videos, podcasts, threads, chats, newsletters, forums, papers and code, in many languages, written by people who repeat, refine and contradict each other. FinSocNet gives an AI harness (Claude Code, Codex, Hermes, Pi, OMP, OpenClaw) the tools to **find** those sources, **capture** them, **distil** them into atomic claims with exact quotes, **merge** duplicates with judgment, and **serve** cited answers, per-person rulebooks, consensus and contradictions.
+Knowledge about markets (and anything else) is scattered across videos, podcasts, threads, chats, newsletters, forums, papers and code, in many languages, written by people who repeat, refine and contradict each other. fsh gives an AI harness (Claude Code, Codex, Hermes, Pi, OMP, OpenClaw) the tools to **find** those sources, **capture** them, **distil** them into atomic claims with exact quotes, **merge** duplicates with judgment, and **serve** cited answers, per-person rulebooks, consensus and contradictions.
 
 **You are the only model in it.** Scripts fetch, store, validate, search and score; the agent reads, judges, translates and writes. No LLM API is called from a script. Skills follow the open [Agent Skills](https://agentskills.io) format.
 
@@ -29,7 +29,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **Explore any topic** | no topic limit in any explorer; knowledge gaps drive exploration; a discovery recipe per platform; **visited-item tracking** so nothing is looked at twice → [Exploring](docs/exploring.md) |
 | **51 skills, 30+ platforms** | YouTube, podcasts, X, Reddit, Bluesky, Threads, Instagram, Facebook, LinkedIn, Discord, Telegram, Medium, Substack, RSS, forums, Stack Exchange, Hacker News, TradingView, Seeking Alpha, StockTwits, GitHub, papers, SEC filings, books, web and documents → [Skills](docs/skills.md) |
 | **Add a skill for any site** | give a URL; the agent probes it (robots.txt, feeds, APIs, bot walls), asks you what it needs, writes a recipe, tests it live and scaffolds the skill → `platform-skill-builder` |
-| **Honest data** | every card cites text a skill fetched (`fetch_method`), quotes are verified verbatim, and `finsocnet kb audit` measures completeness and provenance instead of trusting an agent's summary → [Agent guide](docs/agent-guide.md) |
+| **Honest data** | every card cites text a skill fetched (`fetch_method`), quotes are verified verbatim, and `fsh kb audit` measures completeness and provenance instead of trusting an agent's summary → [Agent guide](docs/agent-guide.md) |
 | **People first, not channels** | discover the people who publish market and economics knowledge (traders, portfolio managers, executives, economists, professors, authors), then their channels and papers; canonical persons across platforms, roles per citation, rulebooks per person, **avatars stored as files** → [People](docs/persons.md) |
 | **Reverse anything** | binaries, packaged apps, SQLite files, captures, model files become readable content through [REA](https://github.com/morluto/rea) (static, read-only) → [Reverse anything](docs/reverse-anything.md) |
 | **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; no HTTP API in Python → [CLI](docs/cli.md) |
@@ -57,15 +57,15 @@ Read [Concepts](docs/concepts.md) for the model, [`specs/`](specs/README.md) for
 ## Quick start
 
 ```bash
-git clone <this repository> finsocnet && cd finsocnet && ./install.sh          # or: uv sync && uv run finsocnet kb init
-uv run finsocnet kb doctor                                                     # "ok": true
-uv run finsocnet install all                                                   # slash commands + skill links for your harnesses
+git clone <this repository> finsocnet && cd finsocnet && ./install.sh          # or: uv sync && uv run fsh kb init
+uv run fsh kb doctor                                                     # "ok": true
+uv run fsh install all                                                   # slash commands + skill links for your harnesses
 
-uv run finsocnet explore add "pairs trading"                                   # any topic, URL, @handle or query
+uv run fsh explore add "pairs trading"                                   # any topic, URL, @handle or query
 # in your harness:  /finsocnet:explore-step     /finsocnet:search should I hold overnight?     /finsocnet:strategy <person>
 
-uv run finsocnet kb embed sync                                                 # make cards searchable by meaning
-uv run finsocnet search "how to size a position after a losing streak" --ui    # terminal view; without --ui: JSON
+uv run fsh kb embed sync                                                 # make cards searchable by meaning
+uv run fsh search "how to size a position after a losing streak" --ui    # terminal view; without --ui: JSON
 make web-install && make web-build && make web-start                           # web UI on :3000
 ```
 

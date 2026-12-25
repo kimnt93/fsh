@@ -1,8 +1,8 @@
 ---
 name: bluesky-explorer
-description: Explore Bluesky (fintwit traders who moved from X) — profiles, author feeds, full threads and post search via the public AT Protocol AppView — and store posts as FinSocNet content. Use for bsky.app links, Bluesky handles, "what does <trader> post on Bluesky".
+description: Explore Bluesky (fintwit traders who moved from X) — profiles, author feeds, full threads and post search via the public AT Protocol AppView — and store posts as fsh content. Use for bsky.app links, Bluesky handles, "what does <trader> post on Bluesky".
 license: MIT
-compatibility: FinSocNet repository with httpx.
+compatibility: fsh repository with httpx.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -45,10 +45,10 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill bluesky-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill bluesky-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Same as x-explorer: profile → person-matcher → list → fetch → market-idea-miner.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

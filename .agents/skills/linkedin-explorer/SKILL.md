@@ -1,8 +1,8 @@
 ---
 name: linkedin-explorer
-description: Read LinkedIn posts and articles of known fund managers, analysts and traders with the user's imported session, and store them as FinSocNet content. Use for linkedin.com/in, /posts or /pulse links of persons already in the database. Strictest budget; no broad crawling.
+description: Read LinkedIn posts and articles of known fund managers, analysts and traders with the user's imported session, and store them as fsh content. Use for linkedin.com/in, /posts or /pulse links of persons already in the database. Strictest budget; no broad crawling.
 license: MIT
-compatibility: FinSocNet repository, agent-browser, imported linkedin.com session.
+compatibility: fsh repository, agent-browser, imported linkedin.com session.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -44,10 +44,10 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill linkedin-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill linkedin-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Only for persons already in `persons`: profile → list → fetch → market-idea-miner.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-4. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

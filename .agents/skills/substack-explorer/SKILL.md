@@ -1,8 +1,8 @@
 ---
 name: substack-explorer
-description: Explore Substack newsletters on any topic (trading, macro and investing included) — search publications, read author profiles, list a publication's archive, read full posts (including paid posts with the user's subscription session), comments, Substack Notes and Substack podcast episodes, and store them as FinSocNet content. Use for *.substack.com links, custom-domain Substack newsletters, "newsletters about …".
+description: Explore Substack newsletters on any topic (trading, macro and investing included) — search publications, read author profiles, list a publication's archive, read full posts (including paid posts with the user's subscription session), comments, Substack Notes and Substack podcast episodes, and store them as fsh content. Use for *.substack.com links, custom-domain Substack newsletters, "newsletters about …".
 license: MIT
-compatibility: FinSocNet repository, agent-browser running; substack session optional.
+compatibility: fsh repository, agent-browser running; substack session optional.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,12 +46,12 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill substack-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill substack-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Newsletter: `profile --ingest` → person-matcher → `list --enqueue --save-cursor --run R`.
 3. Post: `fetch --comments --ingest --run R` → market-idea-miner. Warning `truncated: true` = paid post without subscription; tell the user.
 4. Podcast posts: audio goes through audio-transcriber automatically.
 5. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-6. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+6. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

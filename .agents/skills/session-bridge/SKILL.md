@@ -1,8 +1,8 @@
 ---
 name: session-bridge
-description: Move the user's logged-in browser sessions from their local machine to the remote FinSocNet host — export cookies (all domains), localStorage and optional history into an age-encrypted bundle, push it, import it into the agent browser profile, verify logins per platform, re-apply after restarts, and purge. Use when a platform says login required or checkpoint, when setting up a new remote host, when the user mentions cookies, sessions, logging in, a folder of exported cookies, or /finsocnet:sessions. Never handles passwords.
+description: Move the user's logged-in browser sessions from their local machine to the remote fsh host — export cookies (all domains), localStorage and optional history into an age-encrypted bundle, push it, import it into the agent browser profile, verify logins per platform, re-apply after restarts, and purge. Use when a platform says login required or checkpoint, when setting up a new remote host, when the user mentions cookies, sessions, logging in, a folder of exported cookies, or /finsocnet:sessions. Never handles passwords.
 license: MIT
-compatibility: Remote side needs the FinSocNet repository, the agent-browser skill and pyrage; local side needs `finsocnet` installed with the `local` extra (install.sh --local) and ssh/scp access to the remote.
+compatibility: Remote side needs the fsh repository, the agent-browser skill and pyrage; local side needs `finsocnet` installed with the `local` extra (install.sh --local) and ssh/scp access to the remote.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -29,16 +29,16 @@ uv run .agents/skills/agent-browser/scripts/agent_browser.py start
 ```
 Local (tell the user to run these on their machine):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/recursive-alpha/finsocnet/main/install.sh | bash -s -- --local
-finsocnet session init-local --recipient <age1…> --remote <user@host> --remote-path <repo path>
+curl -fsSL https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh | bash -s -- --local
+fsh session init-local --recipient <age1…> --remote <user@host> --remote-path <repo path>
 ```
 
 ## Getting sessions onto the remote
 
 Tell the user to run on their machine (after logging in to the sites in their normal browser):
 ```bash
-finsocnet session export          # all domains; --browser chrome|brave|edge|firefox, --profile NAME, --history, --exclude DOMAIN
-finsocnet session push            # scp to the remote and import
+fsh session export          # all domains; --browser chrome|brave|edge|firefox, --profile NAME, --history, --exclude DOMAIN
+fsh session push            # scp to the remote and import
 ```
 Or, if the user dropped files into `data/sessions/inbox/` (cookies.txt, Cookie-Editor JSON, Playwright storage_state, Firefox profile):
 ```bash
@@ -64,12 +64,12 @@ Imports include **all** cookie domains (nothing ignored); the user can exclude d
    ```
    <Platform> on the remote host is <logged out | blocked by a security check>.
    On your machine: open <platform URL>, log in (complete any check), then run:
-     finsocnet session export && finsocnet session push
+     fsh session export && fsh session push
    ```
 4. Continue with other platforms.
 5. If the check can only be solved from the remote IP: `agent_browser.py vnc`, and tell the user to run `ssh -L 6080:127.0.0.1:6080 <user@host>` and open http://localhost:6080 to solve it by hand.
 
 ## Tips to give the user
 
-- Platforms tie sessions to IP (Google, Facebook, LinkedIn, Instagram). The remote browser can use the user's home IP: on their machine `ssh -N -R 1080 <user@host>`; on the remote start the browser with `FINSOCNET_PROXY=socks5://127.0.0.1:1080`.
+- Platforms tie sessions to IP (Google, Facebook, LinkedIn, Instagram). The remote browser can use the user's home IP: on their machine `ssh -N -R 1080 <user@host>`; on the remote start the browser with `FSH_PROXY=socks5://127.0.0.1:1080`.
 - For Discord, Facebook, LinkedIn and Instagram, a secondary account is safer: automating a personal account can get it banned.

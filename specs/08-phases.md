@@ -9,7 +9,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** specs/README.md, 00, 01 §1–§2, §5.
 
 **Tasks**
-1. Create `finsocnet/core/` modules: `config`, `db`, `output`, `ids`, `normalize`, `records`, `migrations` (moved + extended for `.py` migrations and auto-backup), `runs`.
+1. Create `fsh/core/` modules: `config`, `db`, `output`, `ids`, `normalize`, `records`, `migrations` (moved + extended for `.py` migrations and auto-backup), `runs`.
 2. Add JSON Schemas: `content_record`, `card`, `query_card`, `decision`, `person`, `person_skill`, `eval_case`.
 3. Write `migrations/003_v2_schema.sql` (01 §2, all DDL including triggers and views) and `migrations/003_v2_schema.py` (01 §5.3).
 4. Implement `kb` admin and content groups: `init`, `migrate`, `backup`, `doctor`, `stats`, `run start|end|list`, `lesson add|list|update`, `source …`, `content add|get|view|chunks|list|claim|done|fail|link-duplicate|search`.
@@ -19,7 +19,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 8. Test fixtures: a v1 fixture DB generator (`tests/fixtures/legacy/make_v1_db.py`) using the current v1 DDL and sample rows from 01 §5.2, plus two transcript JSON fixtures.
 
 **Acceptance**
-- `uv run finsocnet kb init` on an empty path creates the v2 schema; `kb doctor` reports OK.
+- `uv run fsh kb init` on an empty path creates the v2 schema; `kb doctor` reports OK.
 - Migration tests in 01 §5.4 pass on the fixture DB.
 - Run migration 003 on a **copy** of the real `data/knowledge.db`; report the summary to the user (do not touch the real DB until the user approves).
 - `grep -rE "chromadb|sentence_transformers|SentenceTransformer|vector_store" finsocnet .agents scripts` → no matches.
@@ -34,14 +34,14 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 02, 03 §1–§4, 01 §3, 06 §3.
 
 **Tasks**
-1. `finsocnet/core/vocab.py` + `kb vocab …`; write `vocabulary_seed.json` (02 §4.2, ≥ 250 terms) and load it.
-2. `finsocnet/core/cards.py`: `validate_card` (all checks in 02 §2.2), `candidates`/`search_cards` (03 §2, deterministic), `commit_decision` (01 §3.2), `merge`/`retire`/`update`/`undo` (01 §3.3). `kb card …`, `kb citation attribute`, `kb decision list|review`.
+1. `fsh/core/vocab.py` + `kb vocab …`; write `vocabulary_seed.json` (02 §4.2, ≥ 250 terms) and load it.
+2. `fsh/core/cards.py`: `validate_card` (all checks in 02 §2.2), `candidates`/`search_cards` (03 §2, deterministic), `commit_decision` (01 §3.2), `merge`/`retire`/`update`/`undo` (01 §3.3). `kb card …`, `kb citation attribute`, `kb decision list|review`.
 3. Skills (SKILL.md + references, no scripts unless noted):
    - `knowledge-transformer` (02 §5–§7): `card_format.md`, `claim_grammar.md`, `examples.md` (E1–E16 complete), `query_examples.md`, `vocabulary_seed.json`.
    - `knowledge-dedup` (03 §3): `decision_examples.md` (≥ 10 cases).
    - `knowledge-search` (03 §4).
    - `market-idea-miner` (03 §1) — replaces `hypothesis-miner` (delete the old skill directory after the new one works).
-4. Eval framework: `finsocnet eval prepare|score` for `transform` and `dedup`; initial sets: transform 10, dedup 15 (from the 16 existing transcripts and fictional cases).
+4. Eval framework: `fsh eval prepare|score` for `transform` and `dedup`; initial sets: transform 10, dedup 15 (from the 16 existing transcripts and fictional cases).
 5. Tests: grammar regex per kind (good/bad examples from `claim_grammar.md`), vocabulary checks, quote check with punctuation/case differences, candidate retrieval determinism, commit for each decision type, idempotent re-commit, CONFLICT on merged target, FTS triggers (insert/update/citation add/citation move), undo of a merge.
 
 **Acceptance**
@@ -57,13 +57,13 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 03 §5–§7, 01 §5.3 step 9.
 
 **Tasks**
-1. `finsocnet/core/persons.py`, `person_skills.py`; `kb person …`, `kb skill …`.
+1. `fsh/core/persons.py`, `person_skills.py`; `kb person …`, `kb skill …`.
 2. Skills: `person-matcher` (rewrite), `person-skill-synthesizer` (replaces `skill-curator` and `user-skill-synthesizer`), `person-skills-explorer` (replaces `skill-explorer`).
 3. Legacy conversion (agent work, one run per person, tracked with `kb run`):
    - For each of the 66 `legacy_hypotheses`: find the quote in the content's segments (`kb content search`); if found → normal transform + dedup with that segment; if not found (content has no text) → card with a legacy citation (`segment_seq = NULL`, `quote_verified = 0`, `locator_json = {start_sec}` from the legacy timestamp). Requires a `--legacy` flag on `kb card commit` that relaxes only the quote check.
    - For each of the 9 person folders: read `SKILL.md` and `references/*.md`; every rule that is not yet a card becomes a card citing the original content (legacy citation if needed); then run `person-skill-synthesizer` for the person.
    - Compare the new rulebook with the old folder; list rules lost or changed in `specs/improvements/legacy-conversion.md`.
-4. After the user approves the comparison: delete `legacy/person-skills/` (the 9 folders), `legacy/meta-skills/` (`hypothesis-miner`, `skill-curator`, `user-skill-synthesizer`, `skill-explorer`) and `legacy/scripts/` (`rebuild_all_person_skills.py`, `rebuild_skills_data.py`, …), and repoint or remove `finsocnet strategy`; migration `004_drop_legacy.sql` drops `legacy_hypotheses`, `legacy_skills`, `legacy_users`, `legacy_contents`, `legacy_persons`, `legacy_person_appearances` (keep `legacy_id_map`).
+4. After the user approves the comparison: delete `legacy/person-skills/` (the 9 folders), `legacy/meta-skills/` (`hypothesis-miner`, `skill-curator`, `user-skill-synthesizer`, `skill-explorer`) and `legacy/scripts/` (`rebuild_all_person_skills.py`, `rebuild_skills_data.py`, …), and repoint or remove `fsh strategy`; migration `004_drop_legacy.sql` drops `legacy_hypotheses`, `legacy_skills`, `legacy_users`, `legacy_contents`, `legacy_persons`, `legacy_person_appearances` (keep `legacy_id_map`).
 
 **Acceptance**
 - `kb skill get <person> --render markdown` works for all 9 persons; every rule references active card ids that cite that person; no timestamps in rulebooks.
@@ -78,10 +78,10 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 04 (all), 00 §6, §10 (secret-leak test).
 
 **Tasks**
-1. `finsocnet/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml`.
+1. `fsh/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml`.
 2. Skill `agent-browser`: `agent_browser.py start|stop|status|open|vnc` (Xvfb handling, PID file, idempotent start, proxy, egress IP in status).
-3. `finsocnet/core/sessions/`: readers for every format in 04 §3.1, bundle create/encrypt (pyrage), push (scp/ssh), import, reapply, verify, purge.
-4. Skill `session-bridge` (remote commands) and `finsocnet session init-local|export|push` (local).
+3. `fsh/core/sessions/`: readers for every format in 04 §3.1, bundle create/encrypt (pyrage), push (scp/ssh), import, reapply, verify, purge.
+4. Skill `session-bridge` (remote commands) and `fsh session init-local|export|push` (local).
 5. Spike: method A on Linux/macOS/Windows; fill 04 §9. Verify cookie names in `platforms.yaml` for x, reddit, facebook, google, medium, substack, discord, telegram.
 6. Remove password/credential paths from `login_x.py`, `login_reddit.py`, `login_medium.py` (delete those scripts once adapters use the agent browser in Phase 4); remove credential keys from `.env.example`.
 
@@ -100,7 +100,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 05 §1–§2, 00 §7, 04 §6.
 
 **Tasks** — one sub-branch per skill, in this order:
-1. `finsocnet/core/platform.py` (`PlatformAdapter`, `run_platform_cli`), `http.py`.
+1. `fsh/core/platform.py` (`PlatformAdapter`, `run_platform_cli`), `http.py`.
 2. `youtube-extractor`, `audio-transcriber`, `document-reader`, `web-reader`, `web-searcher`, `google-searcher`.
 3. `reddit-explorer`, `x-explorer`, `medium-explorer`, `substack-explorer`, `podcast-explorer`.
 4. `annas-archive-explorer`, `paper-code-explorer` alignment.
@@ -119,12 +119,12 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Read:** 06 (all), 07 §3 (`/finsocnet:explore-step`, `/finsocnet:improve`).
 
 **Tasks**
-1. `finsocnet/core/queue.py`; `kb queue|gap|history|feedback …`.
+1. `fsh/core/queue.py`; `kb queue|gap|history|feedback …`.
 2. Skill `source-explorer` with `references/dispatch.md` (06 §1.3) and priority guidance.
 3. Skill `self-improver` (06 §2) including the re-dedup sweep and the proposal workflow.
 4. Eval sets to minimum sizes (06 §3.1); `evals/search/fixture_db.sql`; `eval prepare|score` for all sets.
-5. `finsocnet explore add`, `finsocnet persons review`, `finsocnet feedback`.
-6. Skill `skill-installer` (07 §5): `finsocnet/core/skill_install.py`, `skill_installer.py`, `skill_review.schema.json`, `config/skills.lock.json`, `finsocnet/skills.py` core/installed split, fixtures in 07 §5.6. Depends only on Phase 0; may be built earlier.
+5. `fsh explore add`, `fsh persons review`, `fsh feedback`.
+6. Skill `skill-installer` (07 §5): `fsh/core/skill_install.py`, `skill_installer.py`, `skill_review.schema.json`, `config/skills.lock.json`, `fsh/skills.py` core/installed split, fixtures in 07 §5.6. Depends only on Phase 0; may be built earlier.
 
 **Acceptance**
 - From one seed person, 10 explore steps run unattended: queue items processed, contents mined, mentions enqueued, no item stuck `in_progress` after the run.
@@ -157,7 +157,7 @@ Order: `stackexchange-explorer`, `rss-explorer`, `forum-explorer` (Discourse fir
 
 **Tasks**
 1. `commands/` slash command sources and installer rendering for all harnesses (07 §2–§3); remove obsolete commands.
-2. `finsocnet tui` updated to v2 data.
+2. `fsh tui` updated to v2 data.
 3. Rewrite `AGENTS.md`, `README.md`, `.env.example`; every SKILL.md matches the template.
 4. Remove old script-name wrappers.
 5. Final acceptance checklist (below).

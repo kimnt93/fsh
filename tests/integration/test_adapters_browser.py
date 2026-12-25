@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import browser_proc
-from finsocnet.core.output import CliError
+from fsh.core import browser_proc
+from fsh.core.output import CliError
 from tests.integration.test_adapters_api import valid
 
 ARTICLE_HTML = """<!doctype html><html><head><title>Trailing stops explained</title><link rel="canonical" href="https://example.org/blog/trailing-stops/?utm_source=x">
@@ -25,7 +25,7 @@ ARTICLE_HTML = """<!doctype html><html><head><title>Trailing stops explained</ti
 
 
 def test_web_page_record_and_discovery(repo):
-    from finsocnet.adapters import web
+    from fsh.adapters import web
     rec = valid(web.page_record("https://example.org/blog/trailing-stops/", ARTICLE_HTML))
     assert rec["platform"] == "web" and rec["title"] == "Trailing stops explained" and rec["url"] == "https://example.org/blog/trailing-stops"
     assert rec["id"].startswith("web:") and "Menu Home" not in " ".join(s["text"] for s in rec["segments"]) and "https://example.org/rules" in rec["links"]
@@ -38,7 +38,7 @@ def test_web_page_record_and_discovery(repo):
 
 
 def test_google_parser_ignores_ads_and_unwraps_redirects():
-    from finsocnet.adapters import google
+    from fsh.adapters import google
     html = """<html><body><div id="tads"><a href="https://ad.com/x"><h3>Ad result</h3></a></div><div id="search"><div class="g"><a href="/url?q=https://example.com/orb&sa=U"><h3>Opening range breakout guide</h3></a>
     <div class="VwiC3b">Mar 3, 2025 — The opening range breakout is a simple intraday strategy with many variants and a lot of discussion.</div></div>
     <div class="g"><a href="https://www.google.com/search?q=related"><h3>Related searches</h3></a></div>
@@ -49,7 +49,7 @@ def test_google_parser_ignores_ads_and_unwraps_redirects():
 
 
 def test_google_sorry_page_is_a_checkpoint(repo):
-    from finsocnet.core import browser
+    from fsh.core import browser
     assert browser.classify_page("google", "https://www.google.com/sorry/index?continue=x", "unusual traffic from your network")[0] == "CHECKPOINT"
 
 
@@ -66,7 +66,7 @@ REDDIT_THREAD = [
 
 
 def test_reddit_thread_record_and_listing():
-    from finsocnet.adapters import reddit as rd
+    from fsh.adapters import reddit as rd
     warnings = []
     rec = valid(rd.build_record(REDDIT_THREAD, None, 500, warnings, None))
     assert rec["id"] == "reddit:1xg9xq1" and rec["segments"][0]["kind"] == "post" and rec["source"]["id"] == "reddit:subreddit:realdaytrading"
@@ -101,7 +101,7 @@ X_BODY = {"data": {"threaded_conversation_with_injections_v2": {"instructions": 
 
 
 def test_x_graphql_thread_build():
-    from finsocnet.adapters import x
+    from fsh.adapters import x
     tweets = x.collect_tweets([X_BODY])
     assert set(tweets) == {"100", "101", "102", "103", "90"} and tweets["100"]["text"] == "Root $NVDA setup see https://example.com/post"
     rec = valid(x.build_record("100", tweets, 100, None))
@@ -117,7 +117,7 @@ def test_x_graphql_thread_build():
 
 
 def test_x_profile_parse_and_note_tweets():
-    from finsocnet.adapters import x
+    from fsh.adapters import x
     body = {"data": {"user": {"result": {"rest_id": "1", "is_blue_verified": True, "core": {"screen_name": "Qullamaggie", "name": "Kristjan"},
                                          "legacy": {"description": "Swing trader", "followers_count": 100000, "created_at": "Sat Mar 01 10:00:00 +0000 2015", "entities": {"url": {"urls": [{"expanded_url": "https://qullamaggie.com"}]}}}}}}}
     p = x.parse_profile([body], "qullamaggie")
@@ -127,8 +127,8 @@ def test_x_profile_parse_and_note_tweets():
 
 
 def test_x_requires_a_logged_in_session(repo, conn, run_id, capsys):
-    from finsocnet.adapters.x import X
-    from finsocnet.core.platform import run_platform_cli
+    from fsh.adapters.x import X
+    from fsh.core.platform import run_platform_cli
     with pytest.raises(SystemExit) as e:
         run_platform_cli(X(), argv=["fetch", "100"])
     out = json.loads(capsys.readouterr().out)
@@ -141,7 +141,7 @@ MEDIUM_RSS = """<?xml version="1.0"?><rss xmlns:content="http://purl.org/rss/1.0
 
 
 def test_medium_feed_and_article():
-    from finsocnet.adapters import medium
+    from fsh.adapters import medium
     refs_ = medium.feed_refs(MEDIUM_RSS)
     assert refs_[0]["id"] == "medium:00f164ca71a0" and refs_[0]["author_handle"] == "Dorian" and refs_[0]["ref"].endswith("00f164ca71a0")
     assert medium.feed_url("@ztraderdorian") == ("https://medium.com/feed/@ztraderdorian", "medium:user:ztraderdorian")
@@ -174,11 +174,11 @@ def test_web_fetch_with_the_real_agent_browser(repo, conn, tmp_path, monkeypatch
     monkeypatch.setenv("CDP_URL", f"http://127.0.0.1:{port}")
     monkeypatch.setenv("BROWSER_PROFILE_DIR", str(tmp_path / "profile"))
     (repo / "config" / "budgets.yaml").write_text("default: {per_minute: 100, per_hour: 1000, per_day: 10000, min_delay_ms: 1, max_delay_ms: 2}\n")
-    from finsocnet.core import budgets
+    from fsh.core import budgets
     budgets._load.cache_clear()
     try:
         browser_proc.start(headless=True)
-        from finsocnet.adapters.web import Web
+        from fsh.adapters.web import Web
         rec = valid(Web().fetch(f"http://127.0.0.1:{srv.server_port}/index.html", wait="load"))
         assert rec["title"] == "Trailing stops explained" and "trail the 10-day" in " ".join(s["text"] for s in rec["segments"]) and rec["id"].startswith("web:")
         assert Web().discover(f"http://127.0.0.1:{srv.server_port}/index.html")
@@ -189,7 +189,7 @@ def test_web_fetch_with_the_real_agent_browser(repo, conn, tmp_path, monkeypatch
 
 
 def test_annas_search_and_details_parsers():
-    from finsocnet.adapters import annas
+    from fsh.adapters import annas
     md5 = "0123456789abcdef0123456789abcdef"
     html = f"""<html><body><a href="/md5/{md5}"><div><h3>Market Wizards</h3><div>Jack Schwager</div><div>English [en], pdf, 14.5MB, 2012</div><div>Wiley</div></div></a>
     <a href="/md5/{md5}"><h3>Market Wizards</h3></a><a href="/md5/ffffffffffffffffffffffffffffffff"><div>no title anchor</div></a></body></html>"""
@@ -210,7 +210,7 @@ DISCORD_MSGS = [
 
 
 def test_discord_day_window_record():
-    from finsocnet.adapters import discord
+    from fsh.adapters import discord
     day = discord.snowflake_day("1100000000000000000")
     rec = valid(discord.build_record("555", day, DISCORD_MSGS, "777", "trade-ideas", None))
     assert rec["id"] == f"discord:555:{day}" and rec["content_type"] == "chat_window" and rec["extra"]["private_source"] is True
@@ -220,7 +220,7 @@ def test_discord_day_window_record():
 
 
 def test_discord_needs_a_session_and_bot_mode_needs_a_token(repo, monkeypatch):
-    from finsocnet.adapters.discord import Discord
+    from fsh.adapters.discord import Discord
     monkeypatch.delenv("DISCORD_BOT_TOKEN", raising=False)
     with pytest.raises(CliError) as e:
         Discord().fetch("1100000000000000555", mode="bot")
@@ -229,7 +229,7 @@ def test_discord_needs_a_session_and_bot_mode_needs_a_token(repo, monkeypatch):
 
 
 def test_forum_discourse_and_xenforo_parsers():
-    from finsocnet.adapters import forum
+    from fsh.adapters import forum
     topic = {"id": 42, "title": "Position sizing", "slug": "position-sizing", "created_at": "2026-09-01T10:00:00Z", "views": 100, "posts_count": 2, "like_count": 5, "category_id": 7, "tags": ["risk"],
              "post_stream": {"posts": [{"id": 1, "post_number": 1, "username": "alice", "name": "Alice", "user_id": 1, "cooked": "<p>I risk 1% per trade and never more.</p>"},
                                        {"id": 2, "post_number": 2, "username": "bob", "user_id": 2, "cooked": "<p>Same, but I scale in after confirmation.</p>", "reply_to_post_number": 1}], "stream": [1, 2]}}
@@ -247,7 +247,7 @@ def test_forum_discourse_and_xenforo_parsers():
 
 
 def test_tradingview_idea_and_script_pages():
-    from finsocnet.adapters import tradingview as tv
+    from fsh.adapters import tradingview as tv
     html = """<html><head><title>NVDA long idea</title><meta property="og:image" content="https://s3.tradingview.com/snap.png"><script type="application/ld+json">{"headline":"NVDA breakout","author":{"name":"alice"},"datePublished":"2026-09-01"}</script></head>
     <body><div data-name="content-description"><p>Buying the breakout above 140 with a stop under 132 and a target near 160.</p></div><a href="/symbols/NASDAQ-NVDA/">NVDA</a><span>Long</span>
     <div data-comment-id="c1"><span data-username="bob"></span><div class="comment-content">Nice setup, volume confirms it.</div></div></body></html>"""
@@ -263,7 +263,7 @@ def test_tradingview_idea_and_script_pages():
 
 
 def test_social_parsers_facebook_threads_instagram_linkedin_seekingalpha_tiktok():
-    from finsocnet.adapters import social
+    from fsh.adapters import social
     fb = [{"data": {"node": {"__typename": "Story", "post_id": "999", "message": {"text": "Why I never hold losers overnight"}, "creation_time": 1789000000, "actors": [{"name": "Alice T", "id": "11"}],
                              "comments": [{"__typename": "Comment", "id": "c1", "body": {"text": "Agree 100%"}, "author": {"name": "Bob", "id": "22"}}]}}}]
     rec = valid(social.facebook_record("123", social.parse_facebook(fb), "https://www.facebook.com/groups/123/posts/999/", 200, None))
@@ -293,7 +293,7 @@ def test_social_parsers_facebook_threads_instagram_linkedin_seekingalpha_tiktok(
 def test_reddit_rss_fallback_when_json_is_blocked(monkeypatch):
     """Verified 2026-10-28: reddit.com/*.json is blocked from this network, *.rss is not (fixture hand-written in the Atom shape)."""
     import feedparser
-    from finsocnet.adapters import reddit as rd
+    from fsh.adapters import reddit as rd
     feed = feedparser.parse((Path(__file__).resolve().parents[1] / "fixtures" / "reddit" / "thread.rss").read_text())
     refs_ = rd.rss_refs(feed)
     assert refs_[0]["id"] == "reddit:1xg9xq1" and refs_[0]["author_handle"] == "u/example_dt"

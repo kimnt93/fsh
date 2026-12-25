@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from finsocnet.core import classes, taxonomy
+from fsh.core import classes, taxonomy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -12,7 +12,7 @@ def ids(items):
 
 
 def test_card_lists_match_the_card_schema():
-    props = json.loads((ROOT / "finsocnet/core/schemas/card.schema.json").read_text())["properties"]
+    props = json.loads((ROOT / "fsh/core/schemas/card.schema.json").read_text())["properties"]
     for dim, items in (("kind", taxonomy.CARD_KIND), ("category", taxonomy.CARD_CATEGORY), ("domain", taxonomy.CARD_DOMAIN), ("evidence_level", taxonomy.CARD_EVIDENCE),
                        ("horizon", taxonomy.CARD_HORIZON), ("action", taxonomy.CARD_ACTION)):
         assert ids(items) == props[dim]["enum"], dim

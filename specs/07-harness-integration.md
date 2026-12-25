@@ -1,21 +1,21 @@
 # 07 — Harness Integration, CLI and TUI
 
-FinSocNet is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `finsocnet` CLI is the shared entry point for scripts, local session export, and installation.
+fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, local session export, and installation.
 
 ---
 
-## 1. `finsocnet` CLI (Python package `finsocnet/`)
+## 1. `fsh` CLI (Python package `fsh/`)
 
 | Command | Runs on | Purpose |
 |---|---|---|
-| `finsocnet kb …` | remote | database CLI (01 §6) |
-| `finsocnet eval …` | remote | evaluation (06 §3) |
-| `finsocnet explore add <target> [--priority]` | remote | user seed → `explore_queue` |
-| `finsocnet persons review` | remote | interactive review of `needs_review` appearances (confirm/reject/reassign) |
-| `finsocnet feedback <type> <id> <+1|-1> [comment]` | remote | user feedback |
-| `finsocnet session init-local|export|push` | **local** | session bridge, local side (04 §3) |
-| `finsocnet install <harness|all>` | remote (and local if the user runs a harness locally against a remote over SSH) | register harness integrations (§2) |
-| `finsocnet tui` | remote | Textual TUI: stats, search, person rulebooks, gaps, queue, sessions |
+| `fsh kb …` | remote | database CLI (01 §6) |
+| `fsh eval …` | remote | evaluation (06 §3) |
+| `fsh explore add <target> [--priority]` | remote | user seed → `explore_queue` |
+| `fsh persons review` | remote | interactive review of `needs_review` appearances (confirm/reject/reassign) |
+| `fsh feedback <type> <id> <+1|-1> [comment]` | remote | user feedback |
+| `fsh session init-local|export|push` | **local** | session bridge, local side (04 §3) |
+| `fsh install <harness|all>` | remote (and local if the user runs a harness locally against a remote over SSH) | register harness integrations (§2) |
+| `fsh tui` | remote | Textual TUI: stats, search, person rulebooks, gaps, queue, sessions |
 | `finsocnet` (no args) | remote | `kb stats` in text form |
 
 Remove from the CLI: `vector_search`, `rag_search` (old `finsocnet/search.py`), Chroma stats, `hypotheses` listing (replaced by cards).
@@ -40,7 +40,7 @@ Unchanged targets:
 Installer rules:
 - Generated files reference the repo path (`FINSOCNET_HOME`) and run commands with `uv run --project $FINSOCNET_HOME …`.
 - For harnesses that support agentskills.io skills, install **symlinks** to `.agents/skills/<skill>` (system skills only); do not copy, so updates apply immediately.
-- `finsocnet install --uninstall <harness>` removes what it created.
+- `fsh install --uninstall <harness>` removes what it created.
 - Persons with `visibility='private_source'` are excluded from anything the installer exports or caches.
 
 ---
@@ -57,7 +57,7 @@ Defined once in `commands/` (source of truth) and rendered per harness by the in
 | `/finsocnet:person <id or name>` | profile, aliases, appearances, `person_stats` |
 | `/finsocnet:strategy <person> [category] [--rebuild]` | `kb skill get … --render markdown`; `--rebuild` runs `person-skill-synthesizer` first |
 | `/finsocnet:compare <person,person> <topic>` | `person-skills-explorer` compare procedure |
-| `/finsocnet:explore <target>` | `finsocnet explore add` + one `source-explorer` step for it |
+| `/finsocnet:explore <target>` | `fsh explore add` + one `source-explorer` step for it |
 | `/finsocnet:explore-step` | one `source-explorer` step (for loops/schedules) |
 | `/finsocnet:mine <content_id>` | run `market-idea-miner` on one content |
 | `/finsocnet:gaps` | open gaps with asked counts |
@@ -88,9 +88,9 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 
 | Path | Content |
 |---|---|
-| `finsocnet/core/skill_install.py` | `resolve(link)`, `fetch(link, skill)`, `safe_extract()`, `scan(staging)`, `validate_frontmatter()`, `verify_review()`, `install()`, `remove()`, lock read/write |
+| `fsh/core/skill_install.py` | `resolve(link)`, `fetch(link, skill)`, `safe_extract()`, `scan(staging)`, `validate_frontmatter()`, `verify_review()`, `install()`, `remove()`, lock read/write |
 | `.agents/skills/skill-installer/scripts/skill_installer.py` | thin CLI: `resolve, fetch, check, diff, install, list, outdated, remove, discard` (standard envelope, exit codes 00 §3.3) |
-| `finsocnet/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `.agents/skills/` not in the lock; installed = lock entries |
+| `fsh/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `.agents/skills/` not in the lock; installed = lock entries |
 
 ### 5.2 Fetching (never executes anything)
 
@@ -110,7 +110,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 
 ### 5.4 Install
 
-`install` verifies, in order: staging exists and has no block finding → `review.json` validates against `finsocnet/core/schemas/skill_review.schema.json` → every manifest file is in `files_read` with the same sha256 and the staged file still has that hash → every high finding has `assessment` ∈ {`false_positive`, `accepted`} → `verdict = approve` → `--user-confirmed` present → target name free (or `--replace` and the existing entry is an installed skill from the same source). Then: copy to `.agents/skills/<name>.tmp-<4hex>/`, rename into place (atomic), back up any replaced folder to `data/skill-backups/<name>-<UTC>/`, write the lock, record the run, delete staging. Dependencies are never installed; they are reported.
+`install` verifies, in order: staging exists and has no block finding → `review.json` validates against `fsh/core/schemas/skill_review.schema.json` → every manifest file is in `files_read` with the same sha256 and the staged file still has that hash → every high finding has `assessment` ∈ {`false_positive`, `accepted`} → `verdict = approve` → `--user-confirmed` present → target name free (or `--replace` and the existing entry is an installed skill from the same source). Then: copy to `.agents/skills/<name>.tmp-<4hex>/`, rename into place (atomic), back up any replaced folder to `data/skill-backups/<name>-<UTC>/`, write the lock, record the run, delete staging. Dependencies are never installed; they are reported.
 
 ### 5.5 Lock file `config/skills.lock.json` (git-tracked)
 

@@ -1,6 +1,6 @@
 # Playbooks: what "explore X" means, step by step
 
-Read `docs/agent-guide.md` first (rules, definition of done). Each playbook ends with `kb audit` numbers in your report. `S="uv run finsocnet kb"`; every write has `--run R`.
+Read `docs/agent-guide.md` first (rules, definition of done). Each playbook ends with `kb audit` numbers in your report. `S="uv run fsh kb"`; every write has `--run R`.
 
 ## 1. A list of people ("Nobel laureates", "100 central bankers", "channels that teach trading")
 

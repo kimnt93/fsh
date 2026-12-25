@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from finsocnet.core import output, ui
+from fsh.core import output, ui
 
 SEARCH = {"query": "size after losses", "mode": "hybrid", "types": ["cards", "skills"], "filters": {"kind": ["rule"]}, "total": 2, "facets": {"cards": 1, "skills": 1},
           "results": [{"type": "cards", "id": "13", "title": "cap overnight position", "snippet": "IF holding THEN SIZE", "relevance": 1.0, "score": 0.03, "ranks": {"vec": 1}, "meta": {"kind": "rule"}},

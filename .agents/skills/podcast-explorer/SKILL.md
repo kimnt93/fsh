@@ -2,7 +2,7 @@
 name: podcast-explorer
 description: Find and ingest podcasts on any topic (finance examples such as Chat With Traders, Market Wizards-style interviews, macro shows) — search the Apple Podcasts directory, read show RSS feeds, list episodes, and get transcripts from Podcasting 2.0 transcript tags, a matching YouTube upload, or local Whisper. Use for podcast names, Apple Podcasts links, RSS feeds, "interviews with <trader>", or guest appearances.
 license: MIT
-compatibility: FinSocNet repository, feedparser, audio-transcriber; youtube-extractor for cross-posted episodes.
+compatibility: fsh repository, feedparser, audio-transcriber; youtube-extractor for cross-posted episodes.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -45,12 +45,12 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill podcast-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill podcast-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Show: `profile --ingest` → `list --enqueue --save-cursor --run R`.
 3. Episode: `fetch --ingest --run R` → person-matcher (host + guests from `extra.guests_hint`) → market-idea-miner.
 4. If the fetch says it used a YouTube duplicate, the episode is linked with `duplicate_of`; mine the YouTube content instead.
 5. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-6. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+6. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

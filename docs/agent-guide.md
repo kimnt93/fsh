@@ -1,6 +1,6 @@
-# Agent guide: how to work in FinSocNet
+# Agent guide: how to work in fsh
 
-Read this before any exploration, mining or population task, whatever harness you run in. It exists because earlier agent sessions reported "100% complete" while the data was thin or invented. The rules below are checked by `finsocnet kb audit` and by `kb card validate`; **your summary is not evidence, the audit is.**
+Read this before any exploration, mining or population task, whatever harness you run in. It exists because earlier agent sessions reported "100% complete" while the data was thin or invented. The rules below are checked by `fsh kb audit` and by `kb card validate`; **your summary is not evidence, the audit is.**
 
 ## 1. The one idea
 
@@ -21,7 +21,7 @@ Scripts fetch, store and measure. **You read, judge and write.** Everything in t
 
 ## 3. Definition of done (measurable)
 
-Run `uv run finsocnet kb audit --limit 30` before and after your task and include both in your report.
+Run `uv run fsh kb audit --limit 30` before and after your task and include both in your report.
 
 **A person is complete** when: `canonical_name`, `profession`, `affiliation`, `domains`, `homepage`, `relevance`, `bio` come from pages you opened; a primary avatar was fetched (`kb person avatar fetch`); at least 3 links with `evidence` that says what you saw (official site, one social account, one more place; or "not found: searched X, Y" in the run stats); every content place linked as a source with an `owner` appearance; `list --catalog` run on each content place; the best content fetched and mined into cards; a rulebook once there are 5+ cards.
 
@@ -73,7 +73,7 @@ If a command you need does not exist, say so in the report (a `script_bug`/`othe
 ## 7. Quick reference
 
 ```bash
-S="uv run finsocnet kb"
+S="uv run fsh kb"
 $S audit --limit 30                              # completeness + provenance (trust this)
 $S person candidates --name "…"                  # before creating anyone
 $S person upsert --file p.json --run R           # profile fields

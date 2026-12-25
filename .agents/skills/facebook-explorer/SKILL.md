@@ -1,8 +1,8 @@
 ---
 name: facebook-explorer
-description: Read Facebook groups and pages on any topic through the agent browser with the user's imported session — group and page about info, feeds, posts with expanded text, comments and replies, and video posts transcribed with Whisper — and store them as FinSocNet content. Use for facebook.com/groups or page links, fb.watch videos, "what do <group> members say about …", including Vietnamese stock groups.
+description: Read Facebook groups and pages on any topic through the agent browser with the user's imported session — group and page about info, feeds, posts with expanded text, comments and replies, and video posts transcribed with Whisper — and store them as fsh content. Use for facebook.com/groups or page links, fb.watch videos, "what do <group> members say about …", including Vietnamese stock groups.
 license: MIT
-compatibility: FinSocNet repository, agent-browser running, imported facebook.com session; yt-dlp + audio-transcriber for videos.
+compatibility: fsh repository, agent-browser running, imported facebook.com session; yt-dlp + audio-transcriber for videos.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -46,11 +46,11 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill facebook-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill facebook-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Group: `profile --ingest` → `list --enqueue --run R` (small batches) → fetch posts → market-idea-miner.
 3. Any `CHECKPOINT` → stop Facebook entirely for the day and tell the user.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

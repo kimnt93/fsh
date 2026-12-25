@@ -2,7 +2,7 @@
 name: translator
 description: Detect the language of stored content and of user questions, and translate everything that is not English into English so it can be embedded and searched. Use whenever a content has no language yet (`kb translate detect-pending`), a non-English content needs English text for semantic search (`kb translate pending`), or a user question is not in English and must become an English Query Card before `kb card search`. The agent does all detecting and translating by reading; scripts only store the verdicts.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI). No scripts of its own.
+compatibility: Requires the fsh repository (fsh kb CLI). No scripts of its own.
 metadata:
   author: finsocnet
   version: "1.0.0"

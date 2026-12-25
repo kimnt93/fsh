@@ -84,7 +84,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 
 ### 1.6 Seeds
 
-- **User:** `finsocnet explore add <url|handle|query|person> [--priority]` → `origin=user`.
+- **User:** `fsh explore add <url|handle|query|person> [--priority]` → `origin=user`.
 - **Gaps:** for each open gap the agent writes 1–3 search queries (web/Google/platform search), marks the gap `exploring`, and links queue items with `origin_ref = gap:<id>`. After each exploration batch, the agent re-runs the gap's Query Card; if it now finds good cards → `kb gap update --status filled --filled-by …`.
 - **History:** `kb history pending --limit 200` → the agent triages in bulk (creator pages, trading communities, articles → `queued` with a queue item; others → `not_relevant`). Nothing is deleted.
 - **Mentions** from the miner (03 §1.1 step 6).
@@ -113,7 +113,7 @@ The skill must be safe to run repeatedly and concurrently (queue `next` marks it
 | dedup disagreements | re-dedup sweep (§2.3) → `kb decision list --reviewed overturned` |
 | validation error patterns | runs' `errors_json` grouped by code |
 | vocabulary health | near-duplicate terms (same label after normalization; alias owned by two terms), unused terms (> 90 days, 0 cards), heavily used aliases missing from vocabulary (alias strings frequent in cards' `aliases_json` but absent from `vocabulary.aliases_json`) |
-| eval results | `finsocnet eval run --all` (§3) |
+| eval results | `fsh eval run --all` (§3) |
 
 ### 2.2 Actions
 
@@ -136,9 +136,9 @@ The skill must be safe to run repeatedly and concurrently (queue `next` marks it
 
 ```
 1. git switch -c self-improve/<YYYYMMDD>-<topic>
-2. finsocnet eval run --all --out data/work/<run>/eval_before.json        (on the current instructions)
+2. fsh eval run --all --out data/work/<run>/eval_before.json        (on the current instructions)
 3. make the change (one topic per branch)
-4. finsocnet eval run --all --out data/work/<run>/eval_after.json
+4. fsh eval run --all --out data/work/<run>/eval_after.json
 5. accept only if the target set improves and no other set drops by more than 2 points
 6. write specs/improvements/<YYYYMMDD>-<topic>.md: lesson ids, change summary, before/after table
 7. commit; kb lesson update <ids> --status proposed --ref <branch>
@@ -153,7 +153,7 @@ Never edit eval golden cases in the same branch as the instructions they test.
 
 ---
 
-## 3. Evaluation (`evals/`, `finsocnet eval`)
+## 3. Evaluation (`evals/`, `fsh eval`)
 
 ### 3.1 Layout
 
@@ -173,12 +173,12 @@ Minimum sizes before Phase 5 is done: transform 30, dedup 40, search 30, attribu
 ### 3.2 Running
 
 ```
-finsocnet eval prepare <set> --out data/work/<run>/eval_inputs/      # writes one input file per case
+fsh eval prepare <set> --out data/work/<run>/eval_inputs/      # writes one input file per case
 # the harness agent produces outputs following the CURRENT skill instructions:
 #   transform → <case>.cards.json, dedup → <case>.decision.json, search → <case>.query_card.json (+ its chosen card ids),
 #   attribution → <case>.attribution.json
-finsocnet eval score <set> --outputs data/work/<run>/eval_outputs/ [--out report.json]
-finsocnet eval run --all        # convenience: prints the prepare → produce → score steps for the agent to follow
+fsh eval score <set> --outputs data/work/<run>/eval_outputs/ [--out report.json]
+fsh eval run --all        # convenience: prints the prepare → produce → score steps for the agent to follow
 ```
 `eval` scripts never call an LLM (ADR-002); the agent produces outputs, scripts score them.
 

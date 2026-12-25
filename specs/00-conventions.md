@@ -7,7 +7,7 @@ Applies to every file in the repository. Read before writing any code.
 ## 1. Repository Layout (target)
 
 ```
-finsocnet/                              # Python package (installed by `uv run`, editable)
+fsh/                              # Python package (installed by `uv run`, editable)
   __init__.py
   cli.py                                # `finsocnet` entry point: kb, eval, session, explore, install, tui
   tui.py
@@ -45,11 +45,11 @@ finsocnet/                              # Python package (installed by `uv run`,
       person_skill.schema.json
       eval_case.schema.json
       skill_review.schema.json
-    kb_cli.py                           # `finsocnet kb …` (01 §6)
-    eval_cli.py                         # `finsocnet eval …` (06)
+    kb_cli.py                           # `fsh kb …` (01 §6)
+    eval_cli.py                         # `fsh eval …` (06)
 .agents/skills/<skill>/
   SKILL.md
-  scripts/<name>.py                     # thin: parse args, call finsocnet.core, emit envelope
+  scripts/<name>.py                     # thin: parse args, call fsh.core, emit envelope
   references/*.md|json                  # instructions, few-shot examples, seeds
 config/
   platforms.yaml                        # per-platform domains, login probes, checkpoint patterns (04)
@@ -67,7 +67,7 @@ data/                                   # gitignored runtime data (§8)
 ```
 
 Rules:
-- Skill scripts never import each other via `sys.path` hacks. They import `finsocnet.core`. Existing `sys.path.insert` code is removed when a script is refactored.
+- Skill scripts never import each other via `sys.path` hacks. They import `fsh.core`. Existing `sys.path.insert` code is removed when a script is refactored.
 - One concept, one module. Do not duplicate DB, envelope, ID or browser code inside skill scripts.
 
 ---
@@ -78,10 +78,10 @@ Rules:
 - Required dependencies after v2: `yt-dlp`, `youtube-transcript-api`, `faster-whisper`, `playwright` (CDP client only), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `ddgs`, `feedparser`, `trafilatura`, `markdownify`, `pymupdf`, `ebooklib`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
 - Removed: `chromadb`, `sentence-transformers`, `duckduckgo-search`.
 - `from __future__ import annotations` at the top of every module; type hints on public functions; dataclasses for records.
-- Logging goes to **stderr** (`logging`, level from `FINSOCNET_LOG_LEVEL`, default `INFO`). Stdout is reserved for the envelope.
+- Logging goes to **stderr** (`logging`, level from `FSH_LOG_LEVEL`, default `INFO`). Stdout is reserved for the envelope.
 - Time: store UTC ISO-8601 strings with `Z` (`2026-10-28T09:15:00Z`). Use `datetime.now(timezone.utc)`.
 - Paths: `pathlib.Path`, resolved relative to the repo root from `config.REPO_ROOT`, never relative to the current directory.
-- Never `print()` secrets; `finsocnet.core.sessions` exposes only redacted views.
+- Never `print()` secrets; `fsh.core.sessions` exposes only redacted views.
 
 ---
 
@@ -91,11 +91,11 @@ Rules:
 
 ```
 uv run .agents/skills/<skill>/scripts/<name>.py <subcommand> [args] [--format json|text] [--run <run_id>]
-uv run finsocnet kb <group> <command> [args]
+uv run fsh kb <group> <command> [args]
 ```
 
 - Default `--format json`. `text` is for humans and may be a table; it is never parsed by agents.
-- `--run <run_id>` (or env `FINSOCNET_RUN_ID`) is **required** for every command that writes to the DB. Missing → exit 2, code `RUN_REQUIRED`.
+- `--run <run_id>` (or env `FSH_RUN_ID`) is **required** for every command that writes to the DB. Missing → exit 2, code `RUN_REQUIRED`.
 - Input files: `--file path.json` or `-` for stdin.
 
 ### 3.2 Envelope (stdout, exactly one JSON object)
@@ -119,7 +119,7 @@ Failure:
   "error": {
     "code": "LOGIN_REQUIRED",
     "message": "x.com redirected to /i/flow/login",
-    "hint": "Re-export your local session: finsocnet session export … && finsocnet session push …",
+    "hint": "Re-export your local session: fsh session export … && fsh session push …",
     "retry_after_sec": null
   },
   "warnings": [],
@@ -127,7 +127,7 @@ Failure:
 }
 ```
 
-Implement with `finsocnet.core.output.emit(command, data, warnings)` and `fail(command, code, message, hint=None, retry_after_sec=None)`; `fail` exits with the mapped code.
+Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command, code, message, hint=None, retry_after_sec=None)`; `fail` exits with the mapped code.
 
 ### 3.3 Exit codes and error codes
 
@@ -150,7 +150,7 @@ Validation errors list every problem at once in `error.details`: `[{"path": "/te
 
 ## 4. Identifier Formats
 
-All IDs are strings unless noted. Builders live in `finsocnet.core.ids`; never hand-format IDs.
+All IDs are strings unless noted. Builders live in `fsh.core.ids`; never hand-format IDs.
 
 | Entity | Format | Examples |
 |---|---|---|
@@ -171,7 +171,7 @@ Rules:
 
 ## 5. Text Normalization
 
-`finsocnet.core.normalize`:
+`fsh.core.normalize`:
 
 | Function | Behaviour | Used for |
 |---|---|---|
@@ -189,8 +189,8 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 | Key | Default | Notes |
 |---|---|---|
 | `KNOWLEDGE_DB_PATH` | `data/knowledge.db` | |
-| `FINSOCNET_LOG_LEVEL` | `INFO` | |
-| `FINSOCNET_RUN_ID` | — | alternative to `--run` |
+| `FSH_LOG_LEVEL` | `INFO` | |
+| `FSH_RUN_ID` | — | alternative to `--run` |
 | `WHISPER_MODEL` | `openai/whisper-large-v3-turbo` | |
 | `WHISPER_DEVICE` | `auto` | |
 | `WHISPER_COMPUTE_TYPE` | `int8` | |
@@ -198,7 +198,7 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 | `BROWSER_PROFILE_DIR` | `data/browser-profile` | |
 | `CHROME_BIN` | auto-detect | `google-chrome`, `chromium`, `brave-browser` |
 | `XVFB_DISPLAY` | `:99` | used when `DISPLAY` is unset |
-| `FINSOCNET_PROXY` | — | e.g. `socks5://127.0.0.1:1080` |
+| `FSH_PROXY` | — | e.g. `socks5://127.0.0.1:1080` |
 | `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | remote host private key, outside repo |
 | `SEC_USER_AGENT` | — | required by `sec-edgar-explorer` |
 | `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional rate-limit keys |
@@ -209,7 +209,7 @@ Removed: `X_AUTH_TOKEN`, `X_USERNAME`, `X_PASSWORD`, `X_SESSION_FILE`, `REDDIT_U
 
 ## 7. Shared Record Schemas
 
-JSON Schemas live in `finsocnet/core/schemas/`. The shapes below are normative.
+JSON Schemas live in `fsh/core/schemas/`. The shapes below are normative.
 
 ### 7.1 `ContentRecord` (output of every platform `fetch`, input of `kb content add`)
 

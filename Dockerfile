@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# One image for the whole stack: the finsocnet CLI (Python, uv), the skills (yt-dlp, ffmpeg) and the
+# One image for the whole stack: the fsh CLI (Python, uv), the skills (yt-dlp, ffmpeg) and the
 # Next.js web UI, which calls the CLI. Runtime data (data/) is never copied in: it is a volume.
 
 # -----------------------------------------------------------
@@ -14,7 +14,7 @@ WORKDIR /app
 
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
-COPY finsocnet/ ./finsocnet/
+COPY fsh/ ./fsh/
 RUN uv sync --frozen --no-dev
 
 # -----------------------------------------------------------
@@ -53,7 +53,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 COPY --from=py-builder /app/.venv ./.venv
 COPY pyproject.toml uv.lock README.md AGENTS.md ./
-COPY finsocnet/ ./finsocnet/
+COPY fsh/ ./fsh/
 COPY migrations/ ./migrations/
 COPY config/ ./config/
 COPY commands/ ./commands/

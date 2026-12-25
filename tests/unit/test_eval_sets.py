@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import eval_cli
+from fsh.core import eval_cli
 
 ROOT = Path(__file__).resolve().parents[2]
 MINIMUM = {"transform": 30, "dedup": 40, "search": 30, "attribution": 15}

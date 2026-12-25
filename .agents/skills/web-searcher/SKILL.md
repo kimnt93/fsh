@@ -2,7 +2,7 @@
 name: web-searcher
 description: Search the open web with DuckDuckGo (no API key) to find traders, their profiles on other platforms, interviews, articles, forums and PDFs, with site filters, regions, time limits and news mode. Use for "find <trader>'s X/YouTube/blog", "search the web for …", filling knowledge gaps, or cross-platform verification; prefer google-searcher when results are thin or advanced operators are needed.
 license: MIT
-compatibility: FinSocNet repository with uv and ddgs.
+compatibility: fsh repository with uv and ddgs.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -41,11 +41,11 @@ Implements only `search` of the adapter contract; other subcommands exit 2 `UNSU
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill web-searcher --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill web-searcher --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Run the search, judge results, enqueue promising ones: `kb queue add --target <url> --target-kind url --origin search_result --reason … --priority …`.
 3. Thin or off-target results → try `google-searcher`.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

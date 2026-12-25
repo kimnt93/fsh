@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from finsocnet.core import embed, search
-from finsocnet.core.output import CliError
+from fsh.core import embed, search
+from fsh.core.output import CliError
 from tests.conftest import make_decision
 from tests.integration.test_cards import commit, second_card
 
 
 @pytest.fixture
 def kb(seeded, run_id, monkeypatch):
-    monkeypatch.setenv("FINSOCNET_EMBED_PROVIDER", "hashing")
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
     commit(seeded, run_id, make_decision())
     commit(seeded, run_id, make_decision(second_card(), "new", []))
     cid = seeded.execute("SELECT content_id FROM content_segments LIMIT 1").fetchone()[0]
@@ -56,7 +56,7 @@ def test_filters_per_type_and_ignored_filters_warn(kb):
 
 
 def test_without_embeddings_it_is_lexical_and_explicit_modes_warn(seeded, run_id, monkeypatch):
-    monkeypatch.setenv("FINSOCNET_EMBED_PROVIDER", "hashing")
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
     commit(seeded, run_id, make_decision())
     r = search.search(seeded, "trail the remainder")
     assert r["mode"] == "lexical" and r["facets"]["cards"] >= 1

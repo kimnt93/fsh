@@ -8,16 +8,16 @@ No credentials anywhere: logins go through the [session bridge](sessions.md). Co
 |---|---|---|
 | `KNOWLEDGE_DB_PATH` | `data/knowledge.db` | the one database (relative to the repository root) |
 | `FINSOCNET_ROOT` | the checkout | relocate the repository (tests, scratch roots) |
-| `FINSOCNET_RUN_ID` | — | run id used by write commands when `--run` is absent |
-| `FINSOCNET_LOG_LEVEL` | `INFO` | stderr log level |
-| `FINSOCNET_UI` | — | `1` = terminal view instead of JSON for every command |
-| `FINSOCNET_EMBED_PROVIDER`, `FINSOCNET_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline); model id |
+| `FSH_RUN_ID` | — | run id used by write commands when `--run` is absent |
+| `FSH_LOG_LEVEL` | `INFO` | stderr log level |
+| `FSH_UI` | — | `1` = terminal view instead of JSON for every command |
+| `FSH_EMBED_PROVIDER`, `FSH_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline); model id |
 | `WHISPER_MODEL`, `WHISPER_DEVICE`, `WHISPER_COMPUTE_TYPE` | large-v3-turbo / auto / int8 | local speech-to-text (the only other model scripts run) |
 | `CDP_URL`, `BROWSER_PROFILE_DIR`, `CHROME_BIN`, `XVFB_DISPLAY` | `http://127.0.0.1:9222`, `data/browser-profile` | the agent browser |
-| `FINSOCNET_PROXY` | — | egress proxy for HTTP and the browser (e.g. a reverse SSH tunnel to your home IP) |
+| `FSH_PROXY` | — | egress proxy for HTTP and the browser (e.g. a reverse SSH tunnel to your home IP) |
 | `AGE_IDENTITY_FILE` | `~/.config/finsocnet/age_identity.txt` | server private key for session bundles, outside the repo |
 | `SEC_USER_AGENT`, `STACKEXCHANGE_KEY`, `GITHUB_TOKEN`, `OPENALEX_MAILTO` | — | optional: only raise public rate limits |
-| `FINSOCNET_ALLOW_NPX`, `FINSOCNET_REA_VERSION`, `FINSOCNET_REA_TIMEOUT` | `0`, `6.8.0`, `300` | [REA](reverse-anything.md) |
+| `FSH_ALLOW_NPX`, `FSH_REA_VERSION`, `FSH_REA_TIMEOUT` | `0`, `6.8.0`, `300` | [REA](reverse-anything.md) |
 
 ## `config/`
 

@@ -2,7 +2,7 @@
 name: person-profiler
 description: Build the full profile of one person — find and verify their official website, social accounts (X, YouTube, LinkedIn, Instagram, Facebook, TikTok, Threads, Bluesky, Reddit, Telegram, Discord), newsletters, podcasts, courses, books, code, papers and scholar/Wikipedia pages, match each to the person with evidence and confidence, and store them as links, aliases, sources and profile fields. Use after a person was created (people-discoverer, person-matcher), when the user says "find everything about <person>", "profile <name>", "what are their social networks / links / website", "is this account really them", or to complete and re-verify an incomplete profile.
 license: MIT
-compatibility: FinSocNet repository (finsocnet kb CLI); web-searcher, web-reader and the platform skills' `profile` commands; agent browser for pages that need it.
+compatibility: fsh repository (fsh kb CLI); web-searcher, web-reader and the platform skills' `profile` commands; agent browser for pages that need it.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -18,7 +18,7 @@ You do the research; scripts only fetch and store. There is no profile-scraping 
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill person-profiler --goal "profile <person id>" --harness <h> --model <m>` → `R`.
+1. `uv run fsh kb run start --skill person-profiler --goal "profile <person id>" --harness <h> --model <m>` → `R`.
 2. **Start from what we already hold**: `kb person get <id>` (aliases, sources, appearances, links, images); `kb source get <source id>` for each linked source; the stored channel/profile descriptions and video descriptions (`kb content get <id>`, fields `description`, `links`, `mentions`) usually list the person's other places, and they were written by the person: the strongest evidence you have.
 3. **Official site first.** `homepage` known or found (their channel's "About" links, a bio link) → `uv run .agents/skills/web-reader/scripts/web.py fetch <url>` and read it: footer/header icons, "follow me", "contact", "about", newsletter signup, course/store, book pages. Every link there that points to an account of theirs is a candidate with **strong** evidence (their own site says so).
 4. **Then search for what the site does not list**, per platform from `references/places.md`: `web_search.py search "\"<full name>\" site:<domain>"`, the platform skill's `search "<name>" --type user|channel` and `profile <handle>` (compare bio, links, location, employer, follower scale with what you know). Papers and scholar: `research.py profile "<name>"`. Wikipedia/Wikidata: web-searcher.
@@ -44,5 +44,5 @@ You do the research; scripts only fetch and store. There is no profile-scraping 
 - A platform that answers `LOGIN_REQUIRED` / `CHECKPOINT` (exit 3): stop on that platform, list it under `not_possible` in the run stats, and tell the user which session to export. Never log in, never ask for passwords or cookies.
 - Never guess a handle or URL from the name (`x.com/<name>` may belong to somebody else). A URL enters the database only after you opened it (or its `profile` command returned it) and compared it with the person.
 - Do not copy long texts: short bio in your own words, links, ids, labels.
-- Anything uncertain is `needs_review` with the doubt in `evidence`, not a confident link and not silence. The user reviews with `finsocnet persons review`.
+- Anything uncertain is `needs_review` with the doubt in `evidence`, not a confident link and not silence. The user reviews with `fsh persons review`.
 - Re-running is safe: links are unique per URL and updated in place; use `kb person link list --all` to see rejected ones before re-adding them.

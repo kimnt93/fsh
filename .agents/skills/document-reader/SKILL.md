@@ -1,8 +1,8 @@
 ---
 name: document-reader
-description: Read local or downloaded documents — PDF books and papers (with OCR for scanned pages), EPUB, DOCX, HTML, Markdown and text, including chat exports from Zalo/WhatsApp/Telegram saved as text, and audio/video recordings (webinars, course videos) transcribed with Whisper — into page-, paragraph- or time-level segments stored as FinSocNet content; also scans the user's drop folder data/inbox/documents/. Use for files the user provides, books from Anna's Archive, PDFs from papers or web pages, "read this PDF/book".
+description: Read local or downloaded documents — PDF books and papers (with OCR for scanned pages), EPUB, DOCX, HTML, Markdown and text, including chat exports from Zalo/WhatsApp/Telegram saved as text, and audio/video recordings (webinars, course videos) transcribed with Whisper — into page-, paragraph- or time-level segments stored as fsh content; also scans the user's drop folder data/inbox/documents/. Use for files the user provides, books from Anna's Archive, PDFs from papers or web pages, "read this PDF/book".
 license: MIT
-compatibility: FinSocNet repository with PyMuPDF, ebooklib, python-docx; audio-transcriber for recordings; optional ocr extra (ocrmypdf + tesseract).
+compatibility: fsh repository with PyMuPDF, ebooklib, python-docx; audio-transcriber for recordings; optional ocr extra (ocrmypdf + tesseract).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -43,11 +43,11 @@ Implements only `fetch` of the adapter contract; other subcommands exit 2 `UNSUP
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill document-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill document-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. User dropped files: `scan --ingest --run R` → for each content: person-matcher (author) → market-idea-miner.
 3. Book from Anna's Archive: `fetch data/books/<md5>.<ext> --ingest --run R` (id becomes `book:<md5>`).
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-5. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

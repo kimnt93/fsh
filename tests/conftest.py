@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from finsocnet.core import config, migrations
-from finsocnet.core.db import connect
-from finsocnet.core.runs import start_run
+from fsh.core import config, migrations
+from fsh.core.db import connect
+from fsh.core.runs import start_run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -24,7 +24,7 @@ def repo(tmp_path, monkeypatch) -> Path:
         shutil.copy(f, root / "data" / "transcripts" / f.name)
     monkeypatch.setenv("FINSOCNET_ROOT", str(root))
     monkeypatch.setenv("KNOWLEDGE_DB_PATH", "data/knowledge.db")
-    monkeypatch.delenv("FINSOCNET_RUN_ID", raising=False)
+    monkeypatch.delenv("FSH_RUN_ID", raising=False)
     return root
 
 
@@ -55,7 +55,7 @@ def reddit():
 @pytest.fixture
 def seeded(conn, run_id):
     """DB with the vocabulary seed, a person, and a transcript content to cite."""
-    from finsocnet.core import content, vocab
+    from fsh.core import content, vocab
     seed = json.loads((Path(__file__).resolve().parents[1] / ".agents/skills/knowledge-transformer/references/vocabulary_seed.json").read_text())
     vocab.add(conn, seed, run_id)
     conn.execute("INSERT INTO persons (id, canonical_name) VALUES ('example-swing-trader', 'Example Swing Trader')")

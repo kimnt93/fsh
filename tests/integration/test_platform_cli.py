@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from finsocnet.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, run_platform_cli
-from finsocnet.core.queue import list_items
+from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, run_platform_cli
+from fsh.core.queue import list_items
 
 
 class Fake(PlatformAdapter):
@@ -46,7 +46,7 @@ def call(adapter, capsys, *argv):
 
 
 def test_search_marks_known_and_passes_platform_options(conn, run_id, reddit, capsys):
-    from finsocnet.core import content
+    from fsh.core import content
     content.add_content(conn, reddit(), run_id)  # reddit:1xg9xq1 exists, aaa111 does not
     conn.execute("INSERT INTO sources (id, platform, kind) VALUES ('reddit:subreddit:test', 'reddit', 'subreddit')")
     code, env = call(Fake(), capsys, "search", "sizing", "--sort", "new")
@@ -108,7 +108,7 @@ def test_visited_items_are_tracked_per_run_and_new_only_hides_them(conn, run_id,
     # a rejected item stays rejected and disappears from --new-only without ever being ingested
     code, env = call(Fake(), capsys, "search", "sizing", "--new-only", "--run", str(run_id))
     assert env["data"]["count"] == 2 and env["data"]["hidden_known"] == 0
-    from finsocnet.core import seen
+    from fsh.core import seen
     seen.set_status(conn, "reddit:bbb222", "skipped", run_id, note="off topic")
     seen.mark_seen(conn, "reddit", [{"id": "reddit:bbb222", "ref": "https://r/2"}], run_id)  # a new sighting does not undo the decision
     assert conn.execute("SELECT status FROM seen_items WHERE key = 'reddit:bbb222'").fetchone()[0] == "skipped"

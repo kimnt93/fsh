@@ -1,8 +1,8 @@
 ---
 name: youtube-extractor
-description: Catalog YouTube channels (videos, shorts, live streams), read video metadata and full transcripts with timestamps (manual or auto captions, local Whisper fallback), search YouTube, and store everything as FinSocNet content. Use for YouTube URLs, @handles, channel ids, "get the transcript of …", "list all videos from …", "find YouTube videos about …", trader interviews and livestreams.
+description: Catalog YouTube channels (videos, shorts, live streams), read video metadata and full transcripts with timestamps (manual or auto captions, local Whisper fallback), search YouTube, and store everything as fsh content. Use for YouTube URLs, @handles, channel ids, "get the transcript of …", "list all videos from …", "find YouTube videos about …", trader interviews and livestreams.
 license: MIT
-compatibility: FinSocNet repository with uv, yt-dlp, youtube-transcript-api; audio-transcriber for videos without captions; optional data/sessions/cookies.txt from session-bridge.
+compatibility: fsh repository with uv, yt-dlp, youtube-transcript-api; audio-transcriber for videos without captions; optional data/sessions/cookies.txt from session-bridge.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -14,7 +14,7 @@ metadata:
 
 # YouTube Extractor
 
-Turns YouTube into FinSocNet content. Captions first, Whisper only when no captions exist. Uses the imported cookies file when present, which avoids "confirm you're not a bot" blocks on server IPs and unlocks members-only videos.
+Turns YouTube into fsh content. Captions first, Whisper only when no captions exist. Uses the imported cookies file when present, which avoids "confirm you're not a bot" blocks on server IPs and unlocks members-only videos.
 
 ## When to use
 
@@ -46,12 +46,12 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill youtube-extractor --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
+1. `uv run fsh kb run start --skill youtube-extractor --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Channel: `profile --ingest` → `person-matcher` on the channel owner → `list --tab all --limit 5000 --catalog --save-cursor --run R`. `--catalog` stores every long video, short and stream as a metadata-only content (title, url, kind, views, duration for long videos), i.e. the whole channel is discovered in one call; read the transcripts later with `fetch --ingest` for what is worth mining. `--enqueue` is for the few items you want the explorer to pick up.
 3. Video: `fetch <url> --ingest --run R` → then `market-idea-miner` on the returned content id.
 4. If `extra.caption_source` is `auto` and the transcript looks garbled (many `[Music]`, wrong language), refetch with `--force-whisper`.
 5. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
-6. `uv run finsocnet kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
+6. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
 ## Stored as
 

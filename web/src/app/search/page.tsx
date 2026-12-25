@@ -269,7 +269,7 @@ function SearchContent() {
           <p className="mt-1 font-mono text-xs text-zinc-400">Cards, content text, traders and rulebooks — keyword and meaning together, ranked in one list</p>
         </div>
         {embed && (
-          <div className="font-mono text-[11px] text-zinc-500" title="Embeddings are stored in SQLite; run `finsocnet kb embed sync` after new content">
+          <div className="font-mono text-[11px] text-zinc-500" title="Embeddings are stored in SQLite; run `fsh kb embed sync` after new content">
             {embedded > 0 ? (
               <span className="text-emerald-400">semantic index ready</span>
             ) : (

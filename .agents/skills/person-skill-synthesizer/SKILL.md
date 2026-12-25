@@ -2,7 +2,7 @@
 name: person-skill-synthesizer
 description: Build or rebuild a person's trading rulebook (overview, setup and screening, entry and execution, trade management, risk and sizing, psychology and review, checklists) from the Knowledge Cards cited to that person, and store it in the person_skills table — never as a skill folder on disk. Use after mining gave a person new cards, after merges touching their cards, or when the user asks to "build/update the strategy of <trader>", "write <trader>'s rulebook", or /finsocnet:strategy <person> --rebuild.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI).
+compatibility: Requires the fsh repository (fsh kb CLI).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -17,7 +17,7 @@ metadata:
 ## Procedure
 
 1. `kb run start --skill person-skill-synthesizer --goal "rulebook <person_id>" …` → `R`.
-2. `uv run finsocnet kb person get <person_id>` (style, markets) and `kb person cards <person_id>` → active cards with this person's citations, grouped by category, with `stats` and contradiction links.
+2. `uv run fsh kb person get <person_id>` (style, markets) and `kb person cards <person_id>` → active cards with this person's citations, grouped by category, with `stats` and contradiction links.
 3. For each category that has cards, write one row (`skill_name` = `<person_id>-core` unless the person teaches clearly named methods, e.g. `example-vcp`):
    - `title`, `summary` (1–2 sentences).
    - `content_markdown`: numbered rules in the person's own order (screen → entry → manage → exit → risk → review). After each rule, list its card ids in parentheses: `(cards 41, 58)`.

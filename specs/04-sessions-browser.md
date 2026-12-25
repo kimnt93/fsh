@@ -1,13 +1,13 @@
 # 04 — Session Bridge and Agent Browser
 
-FinSocNet runs on a remote host. The user's logged-in browser is on their local machine. This document specifies how sessions move from local to remote (ADR-005) and how all browsing happens through one agent browser (ADR-006).
+fsh runs on a remote host. The user's logged-in browser is on their local machine. This document specifies how sessions move from local to remote (ADR-005) and how all browsing happens through one agent browser (ADR-006).
 
 ---
 
 ## 1. Topology
 
 ```
-LOCAL (user's machine)                                   REMOTE (FinSocNet host)
+LOCAL (user's machine)                                   REMOTE (fsh host)
   finsocnet (installed by install.sh)                      repo checkout + uv env
   ├─ session init-local --recipient age1… --remote …       ├─ session_bridge.py keygen       (once)
   ├─ session export  → bundle (age-encrypted)              ├─ session_bridge.py import       (each push)
@@ -32,22 +32,22 @@ uv run .agents/skills/agent-browser/scripts/agent_browser.py start
 ### 2.2 Local
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/recursive-alpha/finsocnet/main/install.sh | bash   # installs `finsocnet`
-finsocnet session init-local --recipient age1qxyz… --remote user@host --remote-path /srv/finsocnet
+curl -fsSL https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh | bash   # installs `finsocnet`
+fsh session init-local --recipient age1qxyz… --remote user@host --remote-path /srv/finsocnet
 # → ~/.config/finsocnet/remote.toml  {recipient, remote, remote_path}
 ```
 
 ---
 
-## 3. Export (local) — `finsocnet session export`
+## 3. Export (local) — `fsh session export`
 
 ```
-finsocnet session export [--browser chrome|chromium|brave|edge|firefox] [--profile NAME]
+fsh session export [--browser chrome|chromium|brave|edge|firefox] [--profile NAME]
                          [--from-dir PATH] [--history] [--exclude DOMAIN …] [--out FILE]
-finsocnet session push [FILE]          # default: newest bundle in ~/.local/share/finsocnet/bundles/
+fsh session push [FILE]          # default: newest bundle in ~/.local/share/finsocnet/bundles/
 ```
 
-### 3.1 Inputs and readers (`finsocnet/core/sessions/formats.py`, `export_local.py`)
+### 3.1 Inputs and readers (`fsh/core/sessions/formats.py`, `export_local.py`)
 
 | Input | Detection | Reader |
 |---|---|---|
@@ -185,7 +185,7 @@ Any script that detects a logged-out or checkpoint page exits with code 3 (`LOGI
    ```
    <Platform> on the remote host is <logged out | blocked by a security check>.
    On your machine: open <platform URL>, log in (and complete any check), then run:
-     finsocnet session export && finsocnet session push
+     fsh session export && fsh session push
    ```
 4. Continues with other platforms. `kb queue next` skips platforms whose `login_state` ≠ `logged_in` when they require a session.
 
@@ -213,14 +213,14 @@ $CHROME_BIN
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
   --no-first-run --no-default-browser-check
   --window-size=1366,900 --lang=<manifest locale or en-US>
-  [--proxy-server=$FINSOCNET_PROXY]
+  [--proxy-server=$FSH_PROXY]
 env: DISPLAY=$XVFB_DISPLAY (when started by us), TZ=<manifest timezone>
 ```
 Forbidden: `--enable-automation`, `--headless` (unless `--headless` is passed explicitly for debugging), `--disable-blink-features` tricks, user-agent override (unless `session export --match-ua` was used and `agent_browser start --match-ua` is passed).
 
 PID file: `data/browser-profile/.finsocnet.pid`. `start` is idempotent: if CDP answers, return `already_running`.
 
-### 6.3 `finsocnet.core.browser`
+### 6.3 `fsh.core.browser`
 
 ```python
 def attach() -> tuple[Playwright, Browser, BrowserContext]:
@@ -251,7 +251,7 @@ Concurrency: several scripts may attach at once; each uses its own page. A platf
 
 ---
 
-## 7. Budgets (`config/budgets.yaml`, `finsocnet.core.budgets`)
+## 7. Budgets (`config/budgets.yaml`, `fsh.core.budgets`)
 
 ```yaml
 default:      {per_minute: 20, per_hour: 300, per_day: 3000, min_delay_ms: 800,  max_delay_ms: 2500}
@@ -282,7 +282,7 @@ Sessions are bound to IP by some platforms. To make the remote browser use the u
 # on the local machine (keep running)
 ssh -N -R 1080 user@remote-host          # OpenSSH ≥ 7.6: dynamic SOCKS proxy on the remote's 127.0.0.1:1080
 # on the remote
-FINSOCNET_PROXY=socks5://127.0.0.1:1080 agent_browser.py start
+FSH_PROXY=socks5://127.0.0.1:1080 agent_browser.py start
 ```
 
 `agent_browser.py status` shows the egress IP (fetches `https://api.ipify.org` through the browser). If the tunnel drops, Chrome requests fail → scripts exit 7 with hint "proxy unreachable".

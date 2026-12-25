@@ -2,7 +2,7 @@
 name: market-idea-miner
 description: Mine one stored content item (video, podcast episode, thread, chat window, article, book, paper, filing, code) end to end — identify the people, transform each chunk into Knowledge Cards, attribute speakers, deduplicate against the knowledge base, commit, and enqueue mentioned people, books and links for exploration. Use after a platform skill fetched content, when the user says "mine this video/thread/book", "extract the rules from …", or /finsocnet:mine <content_id>.
 license: MIT
-compatibility: Requires the FinSocNet repository (finsocnet kb CLI) and the knowledge-transformer, knowledge-dedup and person-matcher skills.
+compatibility: Requires the fsh repository (fsh kb CLI) and the knowledge-transformer, knowledge-dedup and person-matcher skills.
 metadata:
   author: finsocnet
   version: "2.0.0"

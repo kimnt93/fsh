@@ -1,8 +1,8 @@
 ---
 name: person-explorer
-description: Start from one person's profile URL (YouTube channel, X, LinkedIn, Substack, personal site, Google Scholar, GitHub, podcast page — any platform) and complete the knowledge about them on your own — identify who they are, create or match the person, find and verify all their other places, list everything they published (long and short videos, posts, papers, episodes), fetch and mine the most important content into Knowledge Cards, follow new links they reveal, sweep every content type (articles, newspaper pieces, interviews, books, talks, videos, podcasts, papers) until `kb person coverage` shows no gap, and report what is complete and what is missing. Use for "explore this person <url>", "here is a trader's profile, find everything", "start from their channel/website and discover the rest", or when `finsocnet explore add <url> --person` queued a profile.
+description: Start from one person's profile URL (YouTube channel, X, LinkedIn, Substack, personal site, Google Scholar, GitHub, podcast page — any platform) and complete the knowledge about them on your own — identify who they are, create or match the person, find and verify all their other places, list everything they published (long and short videos, posts, papers, episodes), fetch and mine the most important content into Knowledge Cards, follow new links they reveal, sweep every content type (articles, newspaper pieces, interviews, books, talks, videos, podcasts, papers) until `kb person coverage` shows no gap, and report what is complete and what is missing. Use for "explore this person <url>", "here is a trader's profile, find everything", "start from their channel/website and discover the rest", or when `fsh explore add <url> --person` queued a profile.
 license: MIT
-compatibility: FinSocNet repository (finsocnet kb CLI); every platform skill; person-matcher, person-profiler, market-idea-miner; agent browser and session-bridge for platforms that need a session.
+compatibility: fsh repository (fsh kb CLI); every platform skill; person-matcher, person-profiler, market-idea-miner; agent browser and session-bridge for platforms that need a session.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -18,14 +18,14 @@ The user gives you **one URL of a person**. You turn it into a complete, verifie
 
 ## When it starts
 
-- `finsocnet explore add <profile url> --person` queues the profile (`action=profile`, `origin_ref=person-explore`); `source-explorer` hands such an item to this skill.
+- `fsh explore add <profile url> --person` queues the profile (`action=profile`, `origin_ref=person-explore`); `source-explorer` hands such an item to this skill.
 - Or the user simply says "explore this person: <url>".
 
 Read `docs/agent-guide.md` first (rules, definition of done, what never to do) and finish with `kb audit` numbers in your report.
 
 ## Procedure
 
-1. `uv run finsocnet kb run start --skill person-explorer --goal "explore person from <url>" --harness <h> --model <m>` → `R`. Pass `--run R` to every write below.
+1. `uv run fsh kb run start --skill person-explorer --goal "explore person from <url>" --harness <h> --model <m>` → `R`. Pass `--run R` to every write below.
 2. **Resolve the seed.** Use `source-explorer/references/dispatch.md` (URL pattern → platform skill). Run that skill's `profile "<url>" --ingest --run R`:
    - social/video/newsletter profile → name, handle, bio, description, links, picture, follower scale;
    - personal site, Scholar, GitHub, Wikipedia or any other page → `web-reader` (`web.py fetch <url>`), `research.py profile`, `github.py profile`.
