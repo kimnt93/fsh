@@ -13,7 +13,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 
 ## Rules you must follow
 
-**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · call `chromium.launch()` / `new_context()` (use the agent browser, ADR-006) · print, log or store cookie values or tokens · add username/password login (ADR-005) · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
+**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, copy a login from another browser or computer, or add username/password login (ADR-010) · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
 
 **Always:** start a workflow with `kb run start` and pass `--run <id>` to every write · validate agent-written JSON with `kb card validate` before committing · read `error.hint` before retrying · keep SKILL.md in step with the CLI.
 
@@ -23,14 +23,14 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 |---|---|
 | Knowledge core | `knowledge-db` (the `kb` CLI), `knowledge-transformer`, `knowledge-dedup`, `knowledge-search`, `market-idea-miner`, `translator` |
 | People | `people-discoverer` (people first: traders, PMs, executives, economists, professors, authors), `person-explorer` (start from one profile URL and complete everything), `person-profiler` (website, social accounts, newsletters, papers with evidence), `person-matcher`, `person-skill-synthesizer`, `person-skills-explorer` |
-| Access | `session-bridge`, `agent-browser` |
-| Loop | `source-explorer`, `self-improver`, `skill-installer`, `platform-skill-builder`, `finsocnet` |
-| Video and audio | `youtube-extractor`, `audio-transcriber`, `podcast-explorer`, `tiktok-explorer` |
-| Social | `x-explorer`, `reddit-explorer`, `bluesky-explorer`, `threads-explorer`, `instagram-explorer`, `facebook-explorer`, `linkedin-explorer`, `stocktwits-explorer`, `discord-explorer`, `telegram-explorer` |
-| Writing | `medium-explorer`, `substack-explorer`, `rss-explorer`, `seekingalpha-explorer`, `forum-explorer`, `stackexchange-explorer`, `hackernews-explorer`, `tradingview-explorer` |
-| Web | `web-searcher`, `google-searcher`, `web-reader`, `document-reader` |
-| Research and code | `paper-code-explorer`, `research-explorer`, `annas-archive-explorer`, `sec-edgar-explorer`, `github-explorer` |
-| Unreadable data | `reverse-anything` (REA: binaries, apps, databases, captures) |
+| Browser | no skill: the user logs in with `fsh browser login` (`docs/sessions.md`) |
+| Loop | `source-explorer`, `self-improver`, `skill-installer`, `finsocnet` |
+| Audio | `audio-transcriber`, `podcast-explorer` |
+| Social | `bluesky-explorer` |
+| Writing | `rss-explorer`, `forum-explorer`, `stackexchange-explorer`, `hackernews-explorer` |
+| Web | `web-reader`, `document-reader` |
+| Research and code | `paper-code-explorer`, `research-explorer`, `github-explorer` |
+| Closed | every skill with `status: closed` in its SKILL.md: sites that warn against automated reading (YouTube, X, Reddit, …), search result pages, SEC data, Anna's Archive, reverse engineering, site recipes, session transfer. There is no other way to them here; what is stored of them stays usable |
 
 Docs: [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `fsh/adapters/`, the shared library in `fsh/core/`. Read the SKILL.md of a skill before using it.
 
@@ -41,7 +41,7 @@ S=uv run fsh kb
 $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harness claude-code --model <m>   # -> run id R
 
 # 1. fetch content (any platform skill; --ingest stores it)
-uv run .agents/skills/youtube-extractor/scripts/youtube.py fetch "<url>" --ingest --run R
+uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
 # 2. mine it (skill: market-idea-miner)
 $S content claim <content_id> --run R ; $S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
 $S card validate --file cards.json                     # fix every error; vocabulary: $S vocab lookup "<phrase>"
@@ -61,11 +61,11 @@ Evidence over claims. **Never** write a script that holds names, texts, quotes o
 
 ## Sessions and browsing
 
-fsh runs on a remote host; you never type passwords. The user logs in locally and ships the session: `fsh session export && fsh session push` (local machine) → `session_bridge.py import` (remote) → one agent Chrome (`agent_browser.py start`) that every browser-based skill attaches to. Exit code 3 (`LOGIN_REQUIRED` / `CHECKPOINT`) means: stop that platform and tell the user exactly which export to redo.
+Only the user logs in, in a real Chrome window: `fsh browser login <address>`, with `--view` on a server without a screen. You never open that window and never ask for a password, cookie or token. The login stays in `~/.local/state/fsh/browser`: never read, copy or change that folder. Exit code 3 means: the window is open (`WITH_USER`; wait until the user has closed it), or a site wants a login or a check (`LOGIN_REQUIRED` / `CHECKPOINT`; stop that platform, tell the user, and look for no other way in). `fsh browser doctor` says what a computer lacks for the browser; only its owner runs `scripts/setup_browser.sh`.
 
 ## Output contract and exit codes
 
-Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint", "retry_after_sec"}}`. Exit 0 ok · 2 usage/`RUN_REQUIRED`/`UNSUPPORTED` · 3 login/checkpoint · 4 rate limit/budget · 5 not found · 6 validation (`error.details` lists every problem) · 7 browser unavailable · 8 conflict · 1 internal (log a `script_bug` lesson).
+Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint", "retry_after_sec"}}`. Exit 0 ok · 2 usage/`RUN_REQUIRED`/`UNSUPPORTED` · 3 login window open, login or check wanted · 4 rate limit/budget · 5 not found · 6 validation (`error.details` lists every problem) · 7 no browser · 8 conflict · 1 internal (log a `script_bug` lesson).
 
 ## Commands
 
@@ -77,11 +77,12 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
-| `fsh session init-local\|export\|push` | the user's own machine |
+| `fsh browser doctor` | where the browser runs: what is missing for it |
+| `fsh browser login [<address> …] [--view]` | the user alone, in a terminal |
 | `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|shared\|all> [--uninstall]` | where a harness runs |
 | `fsh stats` (JSON; `--ui` for people), `skills`, `strategy <person>`, `tui` | remote host |
 
-Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:sessions`, `:improve`, `:feedback`, `:skills`, `:install-skill`.
+Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`.
 
 ## Development
 

@@ -2,7 +2,7 @@
 name: source-explorer
 description: Run the fsh exploration loop — take the next items from the explore queue (user seeds, knowledge gaps, people and books mentioned in content, browser history, cross-platform links, search results, source refreshes), dispatch each URL, handle or query to the right platform skill, ingest and mine what is fetched, and enqueue what it discovers. Use for "explore <trader/channel/url>", "find more sources about …", "keep crawling", scheduled /finsocnet:explore-step runs, or to fill open knowledge gaps.
 license: MIT
-compatibility: Requires the fsh repository (fsh kb CLI), the platform skills, and the agent browser for session platforms.
+compatibility: Requires the fsh repository (fsh kb CLI) and the platform skills.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -17,7 +17,7 @@ metadata:
 ## One explore step (safe to repeat and to run in parallel)
 
 1. `kb run start --skill source-explorer --goal "explore step" …` → `R`.
-2. `uv run fsh kb queue next --limit 5` → items (now `in_progress`). The script already skips items whose `not_before` is in the future, platforms with no budget left, and session platforms that are not `logged_in`.
+2. `uv run fsh kb queue next --limit 5` → items (now `in_progress`). The script already skips items whose `not_before` is in the future and platforms with no budget left.
 3. For each item:
    a. Choose the skill with `references/dispatch.md` (URL pattern → skill · subcommand).
    b. Run the action (`fetch` with `--ingest --run R`, `list` with `--enqueue --save-cursor --run R`, `profile --ingest`, or `search`).
@@ -28,7 +28,7 @@ metadata:
       - **search** → enqueue the promising results with a priority and one-line reason.
    c2. **Visited items.** Platform scripts record every item they show you in `seen_items` (when a run id is given): `search`/`list` print `visited` (`null|seen|queued|fetched|skipped|failed`) and `seen_count` per item and `known` is true for stored, fetched or skipped items. Add `--new-only` to hide those. When you judge an item irrelevant, say so once so it never comes back: `kb seen mark --key <item id> --status skipped --note "<why>" --run R`. `kb seen check <key>…`, `kb seen list --status skipped`, `kb seen stats` answer "did we look at this already?".
    d. `kb queue update <id> --status done|failed|deferred [--retry-after S] [--error "…"] --run R`.
-4. Errors: exit 3 → `session-bridge` procedure; exit 4 → `deferred` with `retry_after_sec`; exit 5 → `failed`; exit 7 → `agent-browser start`, retry once.
+4. Errors: exit 3 → `skipped`, the site does not show it to fsh; exit 4 → `deferred` with `retry_after_sec`; exit 5 → `failed`. A closed site → `skipped`.
 5. Gaps touched in this step: re-run the gap's Query Card (`kb card search`). Good answer → `kb gap update <id> --status filled --filled-by <card ids>`.
 6. `kb run end --run R --outcome success --stats '{"items": N, "fetched": N, "mined": N, "enqueued": N}'`.
 
@@ -52,9 +52,11 @@ Content is explored because of who publishes it. When a seed is (or reveals) a p
 | person profile | `fsh explore add <profile url> --person` → `person-explorer` |
 | people | `people-discoverer` for a field, profession or name → `--origin person_crosslink --origin-ref person:<id>` |
 | crosslinks | links in known persons' bios/descriptions → `--origin person_crosslink` |
-| refresh | `kb source list --status active` older than `refresh_hours` → platform `list --enqueue --save-cursor` |
+| refresh | `kb source list --status active` older than a day (social) or a week (blogs, forums) → platform `list --enqueue --save-cursor` |
 
 ## Discovering communities, channels and threads on any topic
+
+Closed sites: fsh reads no X, Reddit, YouTube, LinkedIn, Facebook, Instagram, Threads, Discord, Telegram, Substack, TradingView, Seeking Alpha, TikTok, Medium, StockTwits or SEC EDGAR at the moment, and no result pages of search engines. Keep such a link as a fact about the person or the topic, set its queue item to `skipped` with the reason `closed site`, and look for no other way to it.
 
 There is **no topic limit** in exploration: a seed can be a hobby, a language, a country, a profession, a niche. Finance is the default interest of the card miner, not a filter on what the explorers may find, store or follow (everything fetched is stored, "nothing ignored"; `market-idea-miner` writes cards only where there is finance knowledge, and every segment stays searchable by text and, once translated, by meaning).
 
@@ -62,15 +64,12 @@ For a topic `T` (free text, any language) run the discovery recipe, enqueue what
 
 | Where | Command (every one is `--run R`, `--new-only` hides what you already saw) |
 |---|---|
-| Reddit communities | `reddit.py search "T" --type sr` → `reddit.py list r/<name> --sort top --t month` |
-| YouTube channels | `youtube.py search "T" --type channel`, then `list --tab all` |
 | Podcasts | `podcast.py search "T"` |
 | Stack Exchange (any of its ~180 sites) | `stackexchange.py search "T" --site <slug>`; the site list is at stackexchange.com/sites |
-| Forums (any engine) | `web_search.py search "T forum"` → `forum.py detect <url>` → `forum.py list <board>` |
-| Newsletters / blogs | `substack.py search "T"`, `medium.py search "T"`, `rss.py discover <site>` |
-| Telegram / Discord / Facebook groups | `web_search.py search "T site:t.me"`, `"T discord invite"`, `"T site:facebook.com/groups"`; then the platform skill (sessions where needed) |
+| Forums (any engine) | your own web search for "T forum" → `forum.py detect <url>` → `forum.py list <board>` |
+| Newsletters / blogs | `rss.py discover <site>` |
 | Code and papers | `github.py search "T"` (no topic filter unless you pass `--topic`), `research.py search "T"`, `papers.py search "T"` |
-| Anything else | `web_search.py search "T"` / `google.py search` → `web.py fetch` |
+| Anything else | your own web search for "T" → `web.py fetch` |
 
 Steps: (1) pick the communities with the most activity and the most distinct authors, not the biggest; (2) `kb queue add --target <url|handle> --origin search_result --action crawl_source --reason "<why>" --priority 0.4..0.6`; (3) for a thread or channel that proves empty or off-purpose, `kb seen mark --key <id> --status skipped --note "<why>"` so the next discovery pass does not return to it; (4) when a topic needs people (experts, authors), run `person-matcher` on the authors who appear in several communities.
 

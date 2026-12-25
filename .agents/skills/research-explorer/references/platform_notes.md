@@ -6,7 +6,6 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 - `https://api.openalex.org/works?search=&mailto=`
 - `https://api.semanticscholar.org/graph/v1/paper/search?query=&fields=title,abstract,authors,year,openAccessPdf,externalIds`
-- SSRN search page (browser)
 
 ## Verify in the Phase spike
 
@@ -19,4 +18,4 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Phase 4 implementation notes (2026-10-28)
 
-Verified live on 2026-10-28: OpenAlex `/works?search=` (abstract comes as `abstract_inverted_index`). Semantic Scholar answered **429** without a key; use `--provider s2` sparingly. SSRN search is not implemented (needs the browser).
+Verified live on 2026-10-28: OpenAlex `/works?search=` (abstract comes as `abstract_inverted_index`). Semantic Scholar answered **429** without a key; use `--provider s2` sparingly. SSRN itself is not searched.

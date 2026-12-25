@@ -429,7 +429,7 @@ CREATE TABLE history_entries (
 
 CREATE TABLE browser_sessions (         -- METADATA ONLY. Never cookie values.
     domain          TEXT PRIMARY KEY,   -- registrable domain, e.g. 'x.com'
-    platform        TEXT,               -- from config/platforms.yaml, NULL for unknown domains
+    platform        TEXT,               -- written by the earlier session bridge; NULL for unknown domains
     cookie_count    INTEGER NOT NULL,
     earliest_expiry TEXT,               -- NULL = session cookies only
     has_local_storage INTEGER NOT NULL DEFAULT 0,
@@ -689,7 +689,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | Command | |
 |---|---|
 | `kb queue add --target T --target-kind K [--platform] [--action] --origin O [--origin-ref] [--reason] [--priority]` W (or `--file` array) | duplicates are ignored (UNIQUE) and returned as `existing` |
-| `kb queue next [--limit 5] [--platform]` | marks returned items `in_progress`; skips `not_before` in future, platforms with exhausted budget, and platforms needing a session whose `login_state` ≠ `logged_in` |
+| `kb queue next [--limit 5] [--platform]` | marks returned items `in_progress`; skips `not_before` in future and platforms with exhausted budget |
 | `kb queue update ID --status S [--error] [--retry-after SEC]` W / `kb queue list [--status]` | |
 | `kb gap add --query Q [--query-card F] --verdict V` W | increments `asked_count` if the same normalized query is open |
 | `kb gap list [--status open]` / `kb gap update ID --status S [--filled-by 1,2]` W | |

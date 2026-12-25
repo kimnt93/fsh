@@ -2,6 +2,8 @@
 
 Every platform skill turns a platform into `ItemRef`, `ProfileRecord` and `ContentRecord` objects (00 §7). Platform skills never write knowledge cards; they only fetch and store content.
 
+> **Closed (ADR-010).** fsh does not read these any more, and their code is removed; the sections stay as the record of the design: 2.1, 2.4 to 2.9, 2.12, 3.1, 3.2, 3.5, 3.6, 3.8 and all of section 4 except `hackernews-explorer`. The readers that stay use public APIs, feeds and plain HTTP: where a section below says "agent browser" or `cookies.txt`, that way is gone.
+
 ---
 
 ## 1. Platform Adapter Contract
@@ -11,7 +13,6 @@ Every platform skill turns a platform into `ItemRef`, `ProfileRecord` and `Conte
 ```python
 class PlatformAdapter(Protocol):
     platform: str                       # platform key (00 §4)
-    requires_session: bool              # True → check browser_sessions.login_state before browser work
     capabilities: frozenset[str]        # subset of {"search", "profile", "list", "fetch"} + extra subcommands
 
     def search(self, query: str, *, limit: int, since: str | None, **opts) -> list[ItemRef]: ...
@@ -44,7 +45,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 
 - Fixture test for each supported subcommand: recorded response(s) in `tests/fixtures/<platform>/` → expected JSON.
 - `ContentRecord` passes the schema; segments are contiguous; locators have the right keys.
-- Login/checkpoint fixture (for session platforms) → exit 3.
+- Fixture of a page that wants a login → exit 3.
 - One `@pytest.mark.live` smoke test per subcommand.
 
 ### 1.4 Directory per skill
@@ -407,7 +408,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 ## 6. Adding a New Platform (checklist for implementing agents)
 
-1. Add the platform key to 00 §4 and to `config/platforms.yaml` (+ `budgets.yaml` if it needs its own budget).
+1. Add the platform key to 00 §4 (+ `config/budgets.yaml` if it needs its own budget). Only a source that may be read by a program (ADR-010).
 2. Create `.agents/skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
 3. Implement the adapter: at least `fetch`; `list`/`search`/`profile` when the platform supports them.
 4. Record fixtures and write tests (§1.3).

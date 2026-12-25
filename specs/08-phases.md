@@ -1,5 +1,7 @@
 # 08 — Implementation Phases
 
+> History of the first implementation. Phase 3 and the readers of closed sites were replaced later (ADR-010, ADR-011).
+
 Implement in order. Each phase lists what to read, the tasks, and the acceptance tests. A phase is done only when every acceptance item passes and `uv run pytest` is green. Commit at the end of each phase (one branch per phase: `v2/phase-N-<name>`), tick the phase's items in [`09-checklist.md`](09-checklist.md), and stop for user review before the next phase.
 
 ---

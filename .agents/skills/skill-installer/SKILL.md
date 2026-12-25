@@ -2,7 +2,7 @@
 name: skill-installer
 description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a GitLab/other git URL, a .zip/.skill/.tar.gz archive, a skill directory page, or an uploaded folder. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
 license: MIT
-compatibility: Requires the fsh repository with uv and git; web-reader (agent browser) only for links to web pages that are not GitHub, git or archive URLs.
+compatibility: Requires the fsh repository with uv and git; web-reader only for links to web pages that are not GitHub, git or archive URLs.
 metadata:
   author: finsocnet
   version: "2.0.0"

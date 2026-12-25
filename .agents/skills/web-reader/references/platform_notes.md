@@ -4,7 +4,7 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Endpoints and methods
 
-- `core.browser.page()` + `wait_until=networkidle` (cap BROWSER_TIMEOUT_MS)
+- `web.load_html(platform, url)`: one GET through `core.http`; the letters follow the header, else the `<meta charset>`
 - `trafilatura.extract(html, output_format='markdown', include_comments=True, include_tables=True)`
 
 ## Verify in the Phase spike
@@ -18,4 +18,4 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Phase 4 implementation notes (2026-10-28)
 
-Verified with the real agent browser on a local page (render, trafilatura extraction, discovery). trafilatura output falls back to DOM text under 200 characters.
+Since version 3 pages load over plain HTTP; no script of a page runs. trafilatura output falls back to DOM text under 200 characters.

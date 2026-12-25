@@ -88,7 +88,7 @@ class Bluesky(PlatformAdapter):
             return feed_refs(http.get_json(f"{API}/app.bsky.feed.searchPosts", platform="bluesky", params=params).get("posts", []))[:limit]
         except CliError as e:
             if e.code == "LOGIN_REQUIRED":  # verified 2026-10-28: the public AppView answers 403 to searchPosts
-                raise CliError("LOGIN_REQUIRED", "Bluesky post search needs an authenticated AppView", "use web-searcher with `--site bsky.app`, or `list` a known profile") from e
+                raise CliError("LOGIN_REQUIRED", "Bluesky post search needs an authenticated AppView", "`list` a known profile") from e
             raise
 
     def profile(self, target, **_):

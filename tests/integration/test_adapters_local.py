@@ -1,4 +1,4 @@
-"""Adapters that need no network: documents, YouTube parsing, Whisper (fake model), web search (fake ddgs)."""
+"""Adapters that need no network: documents, Whisper (fake model)."""
 
 from __future__ import annotations
 
@@ -113,34 +113,3 @@ def test_audio_transcription_is_cached_and_windowed(repo, tmp_path):
         assert rec["extra"]["recording"] is True and rec["segments"][0]["kind"] == "transcript"
     finally:
         transcribe.set_model_factory(None)
-
-
-def test_youtube_parsing_and_caption_choice():
-    from fsh.adapters import youtube as yt
-    assert yt.video_id("https://youtu.be/B1ALxAVtFfI?t=5") == "B1ALxAVtFfI" and yt.video_id("https://www.youtube.com/shorts/B1ALxAVtFfI") == "B1ALxAVtFfI"
-    assert yt.choose_caption([("en", True), ("en", False), ("vi", False)], "vi") == 2
-    assert yt.choose_caption([("en", True), ("vi", True)], "vi") == 1
-    assert yt.choose_caption([("en", True)], "de") == 0 and yt.choose_caption([("fr", False)], "de") is None
-    data = json.loads((FX / "transcripts" / "abc123def45.json").read_text())
-    info = {"id": "abc123def45", "title": "Selling into strength", "description": "Rules at https://example.com/rules with $SPY and @example", "uploader_id": "@Example", "channel": "Example",
-            "channel_id": "UC" + "a" * 22, "channel_url": "https://youtube.com/channel/x", "upload_date": "20260902", "duration": 600, "view_count": 10, "chapters": [{"title": "Intro", "start_time": 0}], "was_live": False}
-    rec = valid(yt.video_record(info, data["transcript"], "manual", "en"))
-    assert rec["id"] == "youtube:abc123def45" and rec["content_type"] == "video" and rec["published_at"] == "2026-09-02" and rec["extra"]["caption_source"] == "manual"
-    assert rec["source"]["id"] == "youtube:channel:UC" + "a" * 22 and "$SPY" in rec["mentions"] and rec["links"] == ["https://example.com/rules"]
-    assert all(s["locator"]["end_sec"] - s["locator"]["start_sec"] <= 52 for s in rec["segments"])
-    live = yt.video_record({**info, "was_live": True, "duration": 4 * 3600}, None, None, None)
-    assert live["content_type"] == "stream" and live["extra"]["long_form"] is True and live["segments"] == []
-
-
-def test_web_search_maps_results(repo, monkeypatch):
-    import sys
-    from fsh.adapters.web_search import WebSearch
-    class FakeDDGS:
-        def text(self, q, region=None, timelimit=None, max_results=5):
-            return [{"title": "Qullamaggie setups", "href": "https://qullamaggie.com/?utm_source=x", "body": "Breakouts and EPs"}]
-        def news(self, *a, **k):
-            return []
-    monkeypatch.setitem(sys.modules, "ddgs", types.SimpleNamespace(DDGS=FakeDDGS))
-    items = WebSearch().search("qullamaggie", limit=5, site="qullamaggie.com")
-    from fsh.core import ids
-    assert items[0]["id"] == ids.web_content_id("https://qullamaggie.com/") and items[0]["title"] == "Qullamaggie setups"

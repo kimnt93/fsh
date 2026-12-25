@@ -80,11 +80,17 @@ def test_a_checkout_installs_itself(home, tmp_path):
 
 
 def test_without_a_checkout_the_package_comes_from_github_and_no_code_goes_into_the_data_folder(home):
-    r = install(home, "--local")
+    r = install(home)
     assert r.returncode == 0, r.stderr
-    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh fsh[local] @ git+{GITHUB}"]
-    assert log(home, "fsh.log") == ["home --ui"]  # --local registers no harness
+    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh fsh @ git+{GITHUB}"]
+    assert log(home, "fsh.log") == ["install all", "home --ui"]
     assert not (home / ".local/share").exists()
+
+
+def test_the_old_word_for_a_computer_that_sends_sessions_installs_nothing(home):
+    r = install(home, "--local")
+    assert r.returncode != 0 and "fsh browser login" in r.stderr
+    assert not (home / ".local/bin/fsh").exists() and not log(home, "uv.log")
 
 
 def test_an_old_clone_is_updated_and_its_data_stays_in_use(home):

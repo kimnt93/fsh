@@ -17,12 +17,12 @@ Logs go to stderr. Read `error.hint` before retrying; `error.details` lists ever
 |---|---|
 | 0 | ok |
 | 1 | internal error: record a `script_bug` lesson |
-| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` (e.g. REA not installed) |
-| 3 | `LOGIN_REQUIRED` / `CHECKPOINT`: stop that platform and ask the user to redo a session export |
+| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` |
+| 3 | `WITH_USER`: the login window is open; the user closes it · `LOGIN_REQUIRED` / `CHECKPOINT`: the site wants a login or a check; stop that platform and tell the user |
 | 4 | `RATE_LIMITED` / `BUDGET_EXHAUSTED`: wait `retry_after_sec` |
 | 5 | not found (also: host does not resolve) |
 | 6 | validation failed (cards, recipes, translations…) |
-| 7 | agent browser unavailable |
+| 7 | `BROWSER_MISSING`: `fsh browser doctor` names what is missing |
 | 8 | conflict (merged target, existing skill folder, …) |
 
 ## `--ui`: a terminal view for people
@@ -34,7 +34,7 @@ fsh search "why do options lose value" --ui
 fsh kb card get 8 --ui
 fsh kb person get tom-dante --ui
 fsh kb stats --ui
-.agents/skills/reddit-explorer/scripts/reddit.py list r/Daytrading --limit 5 --ui
+.agents/skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 5 --ui
 ```
 
 ## Runs and writes
@@ -82,9 +82,10 @@ The benchmark uses a temporary home folder with invented data. Do not run it bes
 |---|---|---|
 | `fsh eval prepare|score|run` | server | golden sets: `eval score search --search-mode lexical|semantic|hybrid` |
 | `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source, thin links, people without cards, per-person backlog, todo list) |
-| `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` (including your own sites in `config/sites/`) |
+| `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
 | `fsh persons review`, `fsh feedback` | server | resolve uncertain person matches; rate an answer or card |
-| `fsh session init-local|export|push` | **your machine** | session bridge ([Sessions](sessions.md)) |
+| `fsh browser doctor` | where the browser runs | starts Chrome once with an empty profile and names what is missing; changes nothing |
+| `fsh browser login [<address> …] [--view]` | the user, in a terminal | opens the window in which the user logs in; `--view` shows it to a VNC viewer when the computer has no screen ([Sessions](sessions.md)) |
 | `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |
 | `fsh stats` | server | counts and distributions, as JSON like every command; for people `fsh stats --ui`, or `fsh` alone for a short summary |
 | `fsh skills`, `strategy <person>`, `tui` | server | the installed skills, a person's rulebook as text, a Textual TUI |

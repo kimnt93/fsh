@@ -116,10 +116,10 @@ def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp
     code, _ = run([str(installed / "fsh"), "install", "claude"], tmp_path)
     text = "".join(p.read_text() for p in (tmp_path / ".claude/commands").rglob("*.md"))
     assert code == 0 and "`fsh kb stats`" in text and "uv run --project" not in text and "$FINSOCNET_HOME" not in text
-    script = re.search(r"`(\S+python\S*) (\S+session_bridge\.py) status`", text)
+    script = re.search(r"`(\S+python\S*) (\S+skill_installer\.py) list`", text)
     assert script and Path(script[2]).is_file()
     code, out = run([script[1], script[2], "--help"], tmp_path)
-    assert code == 0 and "session_bridge.py" in out
+    assert code == 0 and "skill_installer.py" in out
 
 
 @one_worker

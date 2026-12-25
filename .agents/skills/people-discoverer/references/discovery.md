@@ -4,12 +4,12 @@ Every query is free text in any language; run several and keep the names that ap
 
 | Seed | Where to look |
 |---|---|
-| "leading <field> traders / PMs / CEOs" | `web_search.py search "best <field> hedge fund managers"`, `"<field> interview series"`, Wikipedia list pages, fund-ranking articles, conference line-ups (`"<conference> speakers"`) |
-| professors / researchers | `research.py search "<topic>" --source openalex --limit 25` (authors with several works), `research.py profile "<name>"`, university department staff pages (`web_search.py search "<university> finance faculty"`), SSRN/NBER author lists |
+| "leading <field> traders / PMs / CEOs" | your own web search for "best <field> hedge fund managers", "<field> interview series"; Wikipedia list pages, fund-ranking articles, conference line-ups |
+| professors / researchers | `research.py search "<topic>" --source openalex --limit 25` (authors with several works), `research.py profile "<name>"`, university department staff pages (`web.py fetch`), SSRN/NBER author lists |
 | economists, central bankers, regulators | institution speaker pages (`site:federalreserve.gov speeches`, `site:ecb.europa.eu`, `site:bis.org`), working-paper series |
-| executives, founders | shareholder letters (`"annual letter to shareholders"`), SEC filings via `sec.py`, interviews, books |
-| authors, journalists | book lists (`annas.py search`, publisher pages), column archives, podcast guests |
-| traders, investors | YouTube / X / Reddit / Substack authors who recur (`youtube.py search "<topic>" --type channel`), prop-firm and fund blogs, interview podcasts |
+| executives, founders | shareholder letters (`"annual letter to shareholders"`), interviews, books |
+| authors, journalists | book lists (publisher pages), column archives, podcast guests |
+| traders, investors | prop-firm and fund blogs, interview podcasts (`podcast.py search "<topic>"`), authors who recur in forums |
 | people already in the database | `kb person list`, guests found by `person-matcher` (`role: guest`), authors of stored papers (`kb content search`), names in `explore_queue` with `origin=mention` |
 
 ## What to record per candidate before creating

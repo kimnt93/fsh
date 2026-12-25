@@ -8,12 +8,11 @@ fsh is an agent-operated knowledge network: scripts fetch, store, validate, sear
 | [Concepts](concepts.md) | understand contents, Knowledge Cards, persons, the agent's role and the data flow |
 | [CLI reference](cli.md) | find a command, read the JSON envelope, use `--ui`, understand exit codes |
 | [Search](search.md) | search by keyword and meaning, filter by data type, translate questions and knowledge |
-| [Exploring](exploring.md) | discover people, communities, channels and threads on **any topic**; visited tracking; add a new site |
+| [Exploring](exploring.md) | discover people, communities, channels and threads on **any topic**; visited tracking |
 | [Agent guide](agent-guide.md) | rules, definition of done, playbooks and the audit for any agent that explores or populates |
 | [People and pictures](persons.md) | persons, appearances, rulebooks, avatars and other images |
-| [Skills and platforms](skills.md) | the catalogue of 48 skills and which platform needs a login |
-| [Sessions and the agent browser](sessions.md) | log in locally, ship the session, run one Chrome on the server |
-| [Reverse anything](reverse-anything.md) | read binaries, packaged apps, databases and captures with REA |
+| [Skills and platforms](skills.md) | the catalogue of the skills, and which ones are closed |
+| [Sessions and the login window](sessions.md) | log in to a site yourself, on a computer with or without a screen; prepare a computer for the browser |
 | [Web UI](web-ui.md) | run the Next.js UI: search with filters, cards, traders, content, operations |
 | [Configuration](configuration.md) | `.env`, `config/*.yaml`, budgets, the embedding model |
 | [Operations](operations.md) | backups, migrations, health checks, evaluation, self-improvement, installing skills |

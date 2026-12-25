@@ -1,8 +1,8 @@
 ---
 name: web-reader
-description: Read any web page through the agent browser (JavaScript rendered, with the user's sessions) and extract clean article text, tables and comments; discover a site's RSS feeds, outbound links, PDFs and embedded videos or caption tracks; take screenshots. Use for any URL no specialised platform skill handles — blogs, personal trader sites, news, course pages — or to inspect a page for media.
+description: Read any open web page over plain HTTP and extract clean article text, tables and comments; discover a site's RSS feeds, outbound links, PDFs and embedded videos or caption tracks. Use for any open URL no specialised platform skill handles — blogs, personal trader sites, news, course pages — or to inspect a page for media. Not for pages that need a login or that their own scripts must build first.
 license: MIT
-compatibility: fsh repository, agent-browser running, trafilatura.
+compatibility: fsh repository, trafilatura.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -14,7 +14,7 @@ metadata:
 
 # Web Reader
 
-The fallback reader. Attaches to the agent browser (never launches its own Chromium), extracts with trafilatura, and hands PDFs to `document-reader`.
+The fallback reader. Loads the page over plain HTTP, runs none of its scripts, extracts with trafilatura, and hands PDFs to `document-reader`.
 
 ## When to use
 
@@ -23,15 +23,14 @@ The fallback reader. Attaches to the agent browser (never launches its own Chrom
 
 ## Before you start
 
-- Agent browser running.
+- Nothing.
 
 ## Commands
 
 ```bash
 S=.agents/skills/web-reader/scripts/web.py
-uv run $S fetch <url> [--screenshot PATH] [--ingest]
+uv run $S fetch <url> [--ingest]
 uv run $S discover <url>
-uv run $S (inspect_media.py) <url>
 ```
 
 | Command | Returns |
@@ -46,7 +45,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 1. `uv run fsh kb run start --skill web-reader --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
 2. Unknown site: `discover` first → enqueue feeds (rss-explorer), videos (youtube/audio), PDFs (document-reader) → `fetch --ingest --run R` the page itself.
-3. Short extraction (< 200 chars) → the DOM fallback runs automatically; if still empty, take a screenshot and look at it.
+3. Short extraction (< 200 chars) → the DOM fallback runs automatically. A page without text of its own is refused (`UNSUPPORTED`): say that it was not readable.
 4. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
 5. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 
@@ -64,10 +63,9 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R` |
-| 3 `LOGIN_REQUIRED` / `CHECKPOINT` | follow session-bridge *exit code 3*; for optional sessions continue with public data and say what was not readable |
+| 3 `LOGIN_REQUIRED` / `CHECKPOINT` | the site does not show this to fsh: leave it, queue item → `skipped`, and say what was not readable |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
-| 7 `BROWSER_UNAVAILABLE` | `agent_browser.py start`, retry once |
 | 1 `INTERNAL` | `kb lesson add --skill web-reader --kind script_bug …` with the error, then report |
 
 ## Notes

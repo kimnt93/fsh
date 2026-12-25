@@ -41,12 +41,12 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 | `github.com/<o>/<r>` | github-explorer |
 | `bsky.app/profile/…` | bluesky-explorer |
 | podcast feed URL / `podcasts.apple.com/…` | podcast-explorer |
-| `stocktwits.com/…`, `tiktok.com/…`, `instagram.com/…`, `threads.net/…`, `linkedin.com/…`, `seekingalpha.com/…`, `news.ycombinator.com/item?id=…` | P3 skills |
+| `news.ycombinator.com/item?id=…` | hackernews-explorer · fetch |
 | URL ending `.pdf`, `.epub`, `.docx` | document-reader · fetch |
 | any other URL | web-reader · discover, then fetch |
-| `target_kind = query` | web-searcher / google-searcher (agent chooses) → enqueue results |
-| `target_kind = person` | profile on every known platform of the person; web search for other platforms |
-| `target_kind = book` | annas-archive-explorer search → agent picks edition → download |
+| `target_kind = query` | source-explorer: the agent searches the open sources that fit → enqueue results |
+| `target_kind = person` | profile on every known open platform of the person |
+| `target_kind = book` | source-explorer: an edition the user gives or its publisher offers → document-reader |
 
 ### 1.4 Explore step (agent procedure)
 
@@ -63,7 +63,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
         profile    → kb source upsert; person-matcher; enqueue crawl of the source if relevant
         search     → enqueue results the agent judges promising (priority by relevance)
    d. kb queue update <id> --status done|failed|deferred [--retry-after S]
-4. Error handling: exit 3 → re-export protocol (04 §5); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → start browser and retry once
+4. Error handling: exit 3 → stop the platform, tell the user (04); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → `fsh browser doctor`
 5. kb run end
 ```
 
@@ -89,7 +89,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 - **History:** `kb history pending --limit 200` → the agent triages in bulk (creator pages, trading communities, articles → `queued` with a queue item; others → `not_relevant`). Nothing is deleted.
 - **Mentions** from the miner (03 §1.1 step 6).
 - **Crosslinks:** profile bios and description links of known persons.
-- **Source refresh:** a scheduled run lists every `active` source whose `last_crawled_at` is older than its refresh interval (`config/platforms.yaml: refresh_hours`, default 24 h for social, 168 h for blogs/forums) with `--enqueue`.
+- **Source refresh:** a scheduled run lists every `active` source whose `last_crawled_at` is older than its refresh interval (24 h for social, 168 h for blogs and forums) with `--enqueue`.
 
 ### 1.7 Scheduling
 

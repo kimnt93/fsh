@@ -20,4 +20,4 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Phase 4 implementation notes (2026-10-28)
 
-Verified live on 2026-10-28: `getProfile`, `getAuthorFeed`, `getPostThread` work on the public AppView. `searchPosts` answers **403** without authentication, so `search` exits 3 with a hint (use web-searcher `--site bsky.app`).
+Verified live on 2026-10-28: `getProfile`, `getAuthorFeed`, `getPostThread` work on the public AppView. `searchPosts` answers **403** without authentication, so `search` exits 3; `list` of a known profile works.

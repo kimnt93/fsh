@@ -2,7 +2,7 @@
 name: people-discoverer
 description: Discover and create the people who publish knowledge about financial markets, investing and economics — traders, portfolio managers, investors, CEOs and founders, economists, professors and researchers, analysts, authors, journalists, regulators — before crawling their content. Finds who is notable on a topic or in a field, checks they really are about markets or economics, creates the person with profession, affiliation and external ids, then finds their channels, accounts, blogs, papers and talks on every platform and queues them. Use for "who are the leading people on <topic>", "find famous PMs / professors / CEOs in finance", "discover people before exploring", "add <name> and everything they publish", or when a seed is a person rather than a channel.
 license: MIT
-compatibility: fsh repository (fsh kb CLI); web-searcher, research-explorer and the platform skills; person-matcher for identity decisions.
+compatibility: fsh repository (fsh kb CLI); web-reader, research-explorer and the platform skills; person-matcher for identity decisions.
 metadata:
   author: finsocnet
   version: "2.0.0"

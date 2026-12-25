@@ -19,8 +19,8 @@
 | [`01-database.md`](01-database.md) | Full DDL, FTS5 tables and triggers, views, migration 003 with legacy data mapping, `kb` CLI reference |
 | [`02-knowledge-cards.md`](02-knowledge-cards.md) | Knowledge Card JSON Schema, claim grammar, vocabulary rules and seed, transformer instructions, few-shot examples, Query Card |
 | [`03-pipelines.md`](03-pipelines.md) | Agent procedures: mining, dedup, search, person matching, speaker attribution, rulebook synthesis; candidate retrieval algorithm |
-| [`04-sessions-browser.md`](04-sessions-browser.md) | Session bridge (local export → remote import), bundle format, agent browser, budgets, checkpoints |
-| [`05-platform-skills.md`](05-platform-skills.md) | Platform adapter contract and every platform skill (YouTube … Discord, Substack, Stack Exchange, forums, …) |
+| [`04-sessions-browser.md`](04-sessions-browser.md) | The login window, the browser on its protected profile, the rules `SES-R1` to `SES-R4`, budgets |
+| [`05-platform-skills.md`](05-platform-skills.md) | Platform adapter contract and every platform skill; which of them are closed |
 | [`06-explore-improve-eval.md`](06-explore-improve-eval.md) | Source explorer loop, self-improver, evaluation sets and scoring |
 | [`07-harness-integration.md`](07-harness-integration.md) | Multi-harness install, slash commands, CLI/TUI changes, skill installer (§5) |
 | [`08-phases.md`](08-phases.md) | Ordered implementation phases, tasks, acceptance tests, removal list |
@@ -28,8 +28,8 @@
 | [`10-semantic-search.md`](10-semantic-search.md) | ADR-009: embeddings in SQLite, MTEB model choice, agent-driven language detection and translation, hybrid and unified search |
 | [`11-explore-visited-open-topics.md`](11-explore-visited-open-topics.md) | Visited-item tracking (`seen_items`), `--new-only`, topic-free discovery |
 | [`12-person-images.md`](12-person-images.md) | Avatars and images stored as files, fields, rules, commands |
-| [`13-reverse-anything.md`](13-reverse-anything.md) | REA bridge for binaries, apps, databases, captures; safety rules |
-| [`14-platform-skill-builder.md`](14-platform-skill-builder.md) | Probe a site, write a recipe, check it live, scaffold a skill; custom platforms |
+| [`13-reverse-anything.md`](13-reverse-anything.md) | *Removed.* REA bridge for binaries, apps, databases, captures |
+| [`14-platform-skill-builder.md`](14-platform-skill-builder.md) | *Removed.* Recipes for new sites; what is left of them |
 | [`15-cli-ui-and-web.md`](15-cli-ui-and-web.md) | `--ui` terminal view and the Next.js UI that calls the CLI |
 | [`16-people-first-discovery.md`](16-people-first-discovery.md) | people first: traders, PMs, executives, economists, professors, authors; profession fields; scholar databases as the next step |
 
@@ -55,11 +55,11 @@
 | P1 | **Harness-native intelligence** | All reading, judging and writing of knowledge is done by the harness agent (Claude Code, Codex, Hermes, Pi, OMP, OpenClaw) following SKILL.md instructions and few-shot examples. Scripts are deterministic: fetch, transcribe, store, validate, search, score. |
 | P2 | **SQLite only** | One file, `data/knowledge.db`: relational tables + FTS5 + a vectors table. No separate vector database (ADR-001, ADR-009). |
 | P3 | **Canonical knowledge form** | Knowledge is stored as Knowledge Cards with a fixed schema, a claim grammar and a controlled vocabulary. Queries are transformed into the same form before searching. |
-| P4 | **Nothing ignored** | Every fetched item is stored. Items without knowledge are kept as `processed` with zero cards. Session import takes all cookie domains. Every platform where finance knowledge is published is in scope (§5). |
+| P4 | **Nothing ignored** | Every fetched item is stored. Items without knowledge are kept as `processed` with zero cards. Every open source of finance knowledge is in scope (§5). |
 | P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / new`, with a stored rationale. |
 | P6 | **Person-centric** | Knowledge belongs to people, not channels. Every citation records who said it and in which role. |
 | P7 | **No person skill folders on disk** | `.agents/skills/` holds system skills only. Person rulebooks live in `person_skills`. |
-| P8 | **Remote-first, session bridge** | fsh runs on a remote host. Users log in on their local browser; sessions are exported, transferred encrypted, and imported into a dedicated agent browser profile. No credentials in `.env`. |
+| P8 | **The user logs in, nobody else** | The login happens in a real Chrome window on the computer where fsh runs and stays in one protected folder there. Nothing copies a login; no credentials in `.env`. |
 | P9 | **Search → explore → improve** | Weak searches become gaps; gaps drive exploration; runs produce lessons; lessons become reviewed improvements. |
 | P10 | **Traceability** | Every card traces to citations, every citation to a content segment, every write to an agent run. |
 
@@ -119,12 +119,12 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Decision.** `kb card candidates` returns up to 10 lexical candidates; the agent decides; `kb card commit` applies the decision atomically and logs it.
 **Why.** Similarity thresholds cannot tell "same idea" from "same topic" or "opposite idea".
 
-### ADR-005 — Session bridge into a dedicated agent browser profile.
+### ADR-005 — Session bridge into a dedicated agent browser profile. *(superseded by ADR-010)*
 
 **Decision.** Users log in locally; `finsocnet session export` makes an age-encrypted bundle of **all** cookies (+ localStorage, + optional history); the remote host imports it into the agent Chrome profile (`data/browser-profile/`) via CDP. Password and token login from `.env` are removed.
 **Why.** FinSocNet runs remotely; Chrome ≥ 136 ignores remote debugging on the default profile directory, so a dedicated profile is required anyway; automated password entry breaks on 2FA and triggers security checks.
 
-### ADR-006 — One agent browser, attached over CDP.
+### ADR-006 — One agent browser, attached over CDP. *(superseded by ADR-011)*
 
 **Decision.** One Chrome per remote host, started by `agent_browser.py start` (headed under Xvfb, no automation flags). Every script attaches with `playwright.chromium.connect_over_cdp`. No script calls `chromium.launch()` or `new_context()`.
 **Why.** Imported sessions live in that one profile; launch-time automation flags are what bot detection keys on; one browser makes budgets and checkpoints enforceable.
@@ -133,6 +133,18 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 **Decision.** No platform, domain or content is dropped by design. Limits exist only as budgets (rate) and caps (max comments per thread), and caps are logged when hit.
 **Why.** Trading knowledge often appears in unexpected places (a forum reply, a Pine Script description, a Discord thread, a 10-K footnote).
+
+### ADR-010 — The user logs in, in a window of fsh; no login is copied. *(accepted plan v2, issue #1)*
+
+**Decision.** The user logs in to a site in a plain Chrome window on the computer where fsh runs (`fsh browser login`, with `--view` on a server). The login stays in `~/.local/state/fsh/browser`, mode 0700. The transfer of cookies, storage and history is removed, and so are the readers of sites that warn against automated reading, of search result pages, SEC data and Anna's Archive, the REA bridge and the site recipes.
+**Why.** A copied login is a second key to every account of the user, on a computer where agents run, and it breaks at sites that bind it to the first computer. Reading a site against its warning puts the user's account at risk.
+**Revisit when** a site gives its users an official way for programs that needs a login.
+
+### ADR-011 — Chrome without a port, on one profile, for one at a time. *(accepted plan v2, issue #1)*
+
+**Decision.** Only `fsh/browser/` starts a browser: an installed Chrome with its sandbox, Playwright's own flags, a window size and `--password-store=basic`, held through a pipe. Agent and user never have the profile at the same time.
+**Why.** Every program on the computer can use an open browser port, and through it every login in the browser. A flag that hides the control, a proxy or a false user agent would deceive the site.
+**Revisit when** Playwright changes its flags: its version is exact, and `SES-R4` compares them.
 
 ### ADR-008 — Self-changes to instructions go through git review.
 
@@ -145,9 +157,9 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 ### Never do
 - Add or import a second store or a heavyweight stack for vectors: `chromadb`, `sentence-transformers`, `torch`, `faiss`, `sqlite-vec`, `lancedb`, `qdrant-client` (ADR-001). Embeddings are allowed only as ADR-009 describes: a local ONNX encoder, float32 BLOBs in `embeddings`, English text only.
 - Call an LLM API or SDK from any script (ADR-002).
-- Call `chromium.launch()`, `launch_persistent_context()` or `browser.new_context()` in any platform script (ADR-006).
+- Start a browser anywhere but in `fsh/browser/`, without its sandbox, with an open port, a proxy or a changed user agent (ADR-011).
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
-- Add login by username/password, or credentials in `.env`.
+- Add login by username/password, or credentials in `.env`; copy a login from another browser or computer (ADR-010).
 - Create per-person folders under `.agents/skills/`.
 - Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns.
 - Change the schema without a numbered migration (`migrations/NNN_*.sql|py`) and a backup.
@@ -181,8 +193,6 @@ All skills live in `.agents/skills/<name>/` and follow the [Agent Skills Specifi
 | `person-matcher` | 1 | rewrite | Canonical persons, aliases, appearances, review queue | 03 |
 | `person-skill-synthesizer` | 1 | replaces `skill-curator`, `user-skill-synthesizer` | Builds `person_skills` rulebooks from a person's cards | 03 |
 | `person-skills-explorer` | 1 | replaces `skill-explorer` | Reads, lists, compares person rulebooks | 03 |
-| `session-bridge` | 1 | new | Session export (local), encrypted transfer, import (remote), status, verify, purge | 04 |
-| `agent-browser` | 1 | new | Start/attach the agent Chrome, budgets, checkpoint detection | 04 |
 | `source-explorer` | 2 | new | Exploration frontier: seeds, mentions, gaps, history; dispatch to platform skills | 06 |
 | `self-improver` | 2 | new | Lessons, data fixes, vocabulary upkeep, branch proposals with eval evidence | 06 |
 | `finsocnet` | 2 | update | CLI + TUI + harness installer + local `session` commands | 07 |
@@ -194,36 +204,17 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 
 | Skill | P | Status | Platforms / sources | Access method |
 |---|---|---|---|---|
-| `youtube-extractor` | 1 | refactor | YouTube videos, shorts, streams, channels | yt-dlp, youtube-transcript-api, Whisper fallback |
 | `audio-transcriber` | 1 | refactor | Any audio/video file or yt-dlp-supported URL (Twitch, Vimeo, Rumble, Kick, …) | faster-whisper |
 | `podcast-explorer` | 1 | new | Podcasts (Apple directory, RSS feeds, Podcasting 2.0 transcripts) | iTunes Search API, RSS |
-| `x-explorer` | 1 | refactor | X/Twitter profiles, posts, threads, search, cashtags | agent browser + GraphQL response capture |
-| `reddit-explorer` | 1 | refactor | Subreddits, threads, comments, users | Reddit `.json` endpoints through agent browser |
-| `medium-explorer` | 1 | refactor | Medium tags, authors, publications, member-only articles | RSS + agent browser |
-| `substack-explorer` | 1 | new | Substack publications, posts (incl. paid with subscription), comments, Notes, Substack podcasts | Substack JSON endpoints + agent browser |
-| `web-searcher` | 1 | keep | DuckDuckGo web search | ddgs |
-| `google-searcher` | 1 | new | Google Web/News search with operators | agent browser |
-| `web-reader` | 1 | refactor | Any web page, embedded media and caption tracks | agent browser + trafilatura |
+| `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
 | `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | PyMuPDF, ebooklib, python-docx, ocrmypdf |
-| `annas-archive-explorer` | 1 | keep | Books, textbooks, papers (search, details, download) | HTTP + agent browser |
 | `paper-code-explorer` | 1 | keep | arXiv + Papers With Code / Hugging Face Papers | arXiv API, HF |
-| `discord-explorer` | 2 | new | Discord servers, channels, threads, forum channels | agent browser (user session) or bot mode |
-| `telegram-explorer` | 2 | new | Telegram public channels; private chats via Telegram Web | `t.me/s/` preview, agent browser |
 | `stackexchange-explorer` | 2 | new | Stack Overflow, Quantitative Finance SE, Personal Finance & Money SE, Economics, Cross Validated, Data Science | Stack Exchange API v2.3 |
 | `forum-explorer` | 2 | new | Trading forums: Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (VN), any Discourse/XenForo/vBulletin/phpBB | engine adapters (Discourse JSON, HTML) |
-| `tradingview-explorer` | 2 | new | TradingView ideas, open-source Pine scripts, author profiles | agent browser |
-| `facebook-explorer` | 2 | new | Facebook groups, pages, posts, comments, videos | agent browser |
 | `rss-explorer` | 2 | new | Any RSS/Atom feed: blogs, Ghost, WordPress, Beehiiv, news sites (CafeF, Vietstock, …) | feedparser + web-reader |
-| `sec-edgar-explorer` | 2 | new | SEC filings: 10-K/10-Q/8-K, 13F holdings, fund letters | EDGAR APIs |
-| `research-explorer` | 2 | new | SSRN, NBER, OpenAlex, Semantic Scholar | OpenAlex/S2 APIs, agent browser |
+| `research-explorer` | 2 | new | SSRN, NBER, OpenAlex, Semantic Scholar | OpenAlex/S2 APIs, HTTP |
 | `github-explorer` | 2 | new | Strategy/backtest repositories, READMEs, source files | GitHub REST API |
 | `bluesky-explorer` | 2 | new | Bluesky profiles, posts, threads | AT Protocol public AppView |
-| `stocktwits-explorer` | 3 | new | StockTwits symbol and user streams | public API / agent browser |
-| `tiktok-explorer` | 3 | new | TikTok profiles and videos | yt-dlp + agent browser + Whisper |
-| `instagram-explorer` | 3 | new | Instagram profiles, posts, reels | agent browser + yt-dlp |
-| `threads-explorer` | 3 | new | Threads profiles and posts | agent browser |
-| `linkedin-explorer` | 3 | new | LinkedIn posts and articles of known persons | agent browser (strict budget) |
-| `seekingalpha-explorer` | 3 | new | Seeking Alpha articles, authors, comments | agent browser |
 | `hackernews-explorer` | 3 | new | Hacker News stories and comment trees | Algolia HN API |
 
 ### 5.3 Removed
@@ -235,7 +226,10 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 | `skill-curator`, `user-skill-synthesizer` | → `person-skill-synthesizer` |
 | `skill-explorer` | → `knowledge-search`, `person-skills-explorer` |
 | `knowledge-db/scripts/vector_store.py`, `db.py`, `ingest_idea.py`, `scripts/embed_server.py`, `finsocnet/search.py` vector/RAG functions | ADR-001 |
-| `login_x.py`, `login_reddit.py`, `login_medium.py` credential/password modes; `X_*`, `REDDIT_*`, `MEDIUM_*` credentials in `.env` | ADR-005 |
+| `login_x.py`, `login_reddit.py`, `login_medium.py` credential/password modes; `X_*`, `REDDIT_*`, `MEDIUM_*` credentials in `.env` | ADR-005, now ADR-010 |
+| the session bridge, the agent browser with its open port, `config/platforms.yaml`; `agent-browser`, `session-bridge` | ADR-010, ADR-011. The two skills only say so, until 2027-06-30 |
+| the readers of sites that warn against automated reading (`youtube-extractor`, `x-explorer`, `reddit-explorer`, `medium-explorer`, `substack-explorer`, `discord-explorer`, `telegram-explorer`, `tradingview-explorer`, `facebook-explorer`, `stocktwits-explorer`, `tiktok-explorer`, `instagram-explorer`, `threads-explorer`, `linkedin-explorer`, `seekingalpha-explorer`), of search result pages (`web-searcher`, `google-searcher`), of SEC data (`sec-edgar-explorer`) and of Anna's Archive (`annas-archive-explorer`) | ADR-010. The skills only say that the way is closed, until 2027-06-30. What was stored of these platforms stays readable |
+| `reverse-anything` (13), `platform-skill-builder` (14) | the same; `config/sites/<name>.yaml` files stay, so that what a recipe stored stays readable |
 | `chromadb`, `sentence-transformers`, `duckduckgo-search` (duplicate of `ddgs`) dependencies | ADR-001 |
 
 ---
@@ -243,28 +237,27 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 ## 6. System Architecture
 
 ```
- LOCAL MACHINE (user)                          REMOTE HOST (fsh runtime, repo checkout)
-┌───────────────────────────────┐            ┌──────────────────────────────────────────────────────────────┐
-│ Daily browser (logged in)     │            │ Harness agent  ── reads SKILL.md, does all judgment          │
-│        │                      │            │      │                                                       │
-│        ▼                      │ age-encr.  │      ├── platform skills ── attach CDP ──► agent Chrome       │
-│ fsh session export ─────┼─ bundle ───┼──► session-bridge import ─────────────────► (Xvfb, :9222,   │
-│ fsh session push        │  (scp)     │                                              data/browser-   │
-│                               │            │                                              profile/)       │
-│ ssh -R 1080 (optional) ◄──────┼────────────┼── SOCKS egress via home IP ◄────────────────────┘           │
-│                               │            │      │                                                       │
-│ drop docs / cookie files ─────┼── scp ─────┼──► data/inbox/                                              │
-└───────────────────────────────┘            │      ▼                                                       │
-                                             │ fsh.core  (kb CLI, validation, FTS, budgets, envelope) │
-                                             │      ▼                                                       │
-                                             │ data/knowledge.db  (SQLite WAL, FTS5)                        │
-                                             │   sources · contents · content_segments                      │
-                                             │   knowledge_cards · card_citations · card_links · vocabulary │
-                                             │   persons · person_aliases · person_appearances · person_skills│
-                                             │   dedup_decisions · card_history                             │
-                                             │   explore_queue · knowledge_gaps · history_entries           │
-                                             │   agent_runs · lessons · feedback · browser_sessions         │
-                                             └──────────────────────────────────────────────────────────────┘
+ COMPUTER THAT RUNS fsh (a server or the user's own)
+┌──────────────────────────────────────────────────────────────────────┐
+│ Harness agent  ── reads SKILL.md, does all judgment                  │
+│      │                                                               │
+│      ├── platform skills ── HTTP, public APIs, feeds                 │
+│      │                                                               │
+│ data/inbox/ ◄── documents the user drops                             │
+│      ▼                                                               │
+│ fsh.core  (kb CLI, validation, FTS, budgets, envelope)               │
+│      ▼                                                               │
+│ data/knowledge.db  (SQLite WAL, FTS5)                                │
+│   sources · contents · content_segments                              │
+│   knowledge_cards · card_citations · card_links · vocabulary         │
+│   persons · person_aliases · person_appearances · person_skills      │
+│   dedup_decisions · card_history                                     │
+│   explore_queue · knowledge_gaps · history_entries                   │
+│   agent_runs · lessons · feedback · browser_sessions                 │
+│                                                                      │
+│ User ── fsh browser login ──► Chrome window ──► the site             │
+│                               └─ ~/.local/state/fsh/browser (0700)   │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 6.1 Division of labour
@@ -326,25 +319,21 @@ KNOWLEDGE_DB_PATH=data/knowledge.db
 WHISPER_MODEL=openai/whisper-large-v3-turbo
 WHISPER_DEVICE=auto
 WHISPER_COMPUTE_TYPE=int8
-CDP_URL=http://127.0.0.1:9222
-BROWSER_PROFILE_DIR=data/browser-profile
-FSH_PROXY=                    # e.g. socks5://127.0.0.1:1080 (reverse SSH tunnel to home IP)
-SEC_USER_AGENT=                     # "fsh you@example.com" (SEC requires a contact; not a login)
 STACKEXCHANGE_KEY=                  # optional, raises quota; not a login
 GITHUB_TOKEN=                       # optional, raises rate limit; not a login
 OPENALEX_MAILTO=                    # optional polite-pool contact
 ```
 
-API keys that only raise public rate limits are allowed. Anything that logs into a user account is not; that goes through the session bridge.
+API keys that only raise public rate limits are allowed. Anything that logs into a user account is not; the user logs in alone (04).
 
 ---
 
 ## 9. Open Questions for Review
 
-1. **All-domain cookie import.** The remote host will hold sessions for every site the user is logged into (bank, email, work). Spec: import all (ADR-007), encrypted bundle, `chmod 600`, identity key outside the repo, `session purge`, optional `--exclude` flag. Reviewer: accept, or add a default denylist for banking/payment domains?
-2. **Discord, Facebook, LinkedIn, Instagram ToS.** Reading them by automating a user account is against their terms and can get the account banned. Spec: strict budgets, recommend a secondary account, Discord bot mode for servers the user administers. Reviewer: accept the risk per platform?
+1. **All-domain cookie import.** Closed: no cookie is imported any more (ADR-010).
+2. **Discord, Facebook, LinkedIn, Instagram ToS.** Closed: these sites are not read any more (ADR-010).
 3. **Private-group members.** Spec creates them as persons with `visibility = 'private_source'`, excluded from harness exports by default. Reviewer: confirm.
-4. **User-agent spoofing.** Spec does **not** spoof the user agent by default (a Windows UA on a Linux browser creates fingerprint mismatches); it relies on the SOCKS tunnel for IP continuity. `--match-ua` is optional.
+4. **User-agent spoofing.** Closed: fsh changes no user agent and uses no other network (`SES-R4`).
 5. **Card language.** Spec: cards in English, quotes in the source language, FTS with diacritics removed so Vietnamese quotes are searchable without accents. Reviewer: or Vietnamese cards for Vietnamese sources?
 6. **Model pinning.** Spec records `produced_by` per card and lets any harness transform. Reviewer: pin one model for transformation for consistency?
 7. **Agent cost on bulk ingest.** A 400-page book can yield 500+ cards; each needs a dedup decision. Spec allows batches of up to 10 cards per decision file. Reviewer: acceptable, or defer books until the core is stable?

@@ -1,7 +1,7 @@
 # fsh Makefile
 # Multi-Platform Financial Intelligence & Strategy Network
 
-.PHONY: help verify install install-local web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
+.PHONY: help verify install web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
 
 SHELL := /bin/bash
 
@@ -15,7 +15,6 @@ help:
 	@echo ""
 	@echo "Local Installation:"
 	@echo "  make install        - Install Python CLI, register harnesses, and install web deps"
-	@echo "  make install-local  - Install local session bridge prerequisites only"
 	@echo ""
 	@echo "Web UI (Next.js + TypeScript):"
 	@echo "  make web-install    - Install npm dependencies in web/"
@@ -57,10 +56,6 @@ install: web-install
 	@echo "==> Running fsh installer..."
 	./install.sh
 	@echo "==> Local installation complete."
-
-install-local:
-	@echo "==> Installing local session export prerequisites..."
-	./install.sh --local
 
 # -------------------------------------------------------------
 # Web UI

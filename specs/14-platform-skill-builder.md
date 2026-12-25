@@ -1,5 +1,7 @@
 # 14 — Platform skill builder
 
+> **Removed.** The probe, the check and the adapter for recipes are gone (ADR-010). `config/sites/<name>.yaml` files are still read by `ids.known_platforms`, so that what a recipe stored stays readable. This page is the record of the design.
+
 Code: `fsh/adapters/site_recipe.py` (adapter), `site_tools.py` (probe, check, scaffold), skill `platform-skill-builder` (`scripts/site.py`). Config: `config/sites/<name>.yaml` (one recipe per custom platform).
 
 ## 1. Idea
