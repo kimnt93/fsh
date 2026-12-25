@@ -26,6 +26,7 @@ from fsh.core.budgets import DAY
 from fsh.core.output import EXIT_CODES, CliError
 from fsh.core.sites import GAP, IDLE, Refusal, Site, Step
 from fsh.run import READS
+from logic import limits_adapter, pages_record, saved
 from logic.every import every
 from tests.conftest import clean_env
 from tests.integration.test_source_rules import memory_home, two  # noqa: F401 - a fixture
@@ -308,6 +309,12 @@ def test_sit_r3_two_processes_at_once(user_home):
             assert len(a) == len(b) == 5 and len(said) == 10 and all(y - x >= 60 for x, y in zip(said, said[1:])), said
 
 
+def test_saved_steps_answers():
+    with limits_adapter.steps() as real:
+        for case, expected in saved.answers("steps"):
+            assert (got := real(case)) == expected, f"{case}, expected {expected}, got {got}. {saved.ADVICE}"
+
+
 # --- SIT-R4: pages ----------------------------------------------------------------------------------------
 
 def test_sit_r4_the_borders(db, clock):
@@ -332,6 +339,14 @@ def test_sit_r4_the_borders(db, clock):
     sites.stop(db, group[1], "a check")
     assert isinstance(take(3, 7), Step)  # a stopped site holds no page
     assert take(4, 7).code == "SITE_BUSY"
+
+
+def test_saved_pages_runs():
+    expected, got = saved.runs("pages"), pages_record.record()
+    assert sorted(got) == sorted(expected), saved.ADVICE
+    for name, events in got.items():
+        wrong = saved.difference(expected[name], events)
+        assert not wrong, f"the run {name}, {wrong}. {saved.ADVICE}"
 
 
 # --- SIT-R5: stops ----------------------------------------------------------------------------------------

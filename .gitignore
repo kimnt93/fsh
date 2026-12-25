@@ -11,3 +11,7 @@ dist/
 # Runtime data (specs/00-conventions.md §8): everything under data/ except the placeholder
 data/*
 !data/.gitkeep
+
+# Lean's build folder and TLC's states (logic/)
+.lake/
+states/
