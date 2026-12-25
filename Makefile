@@ -11,7 +11,7 @@ help:
 	@echo "    fsh: Multi-Platform Intelligence & Strategy Stack       "
 	@echo "=================================================================="
 	@echo "Checks:"
-	@echo "  make verify         - Lock file and all tests, as CI runs them (PYTEST_JOBS=3 at a time)"
+	@echo "  make verify         - Lock file, all tests (PYTEST_JOBS=3 at a time) and the start time, as CI runs them"
 	@echo ""
 	@echo "Local Installation:"
 	@echo "  make install        - Install Python CLI, register harnesses, and install web deps"
@@ -47,6 +47,7 @@ PYTEST_JOBS ?= 3
 verify:
 	uv lock --check
 	uv run --locked pytest -n $(PYTEST_JOBS) --dist loadgroup
+	uv run --locked python bench/cli_speed.py --check ci
 
 # -------------------------------------------------------------
 # Local Installation
