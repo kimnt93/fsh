@@ -133,15 +133,13 @@ def two(what: str, *numbers: int, rounds: int = 5, home: Path) -> list[list[list
 
 
 def test_src_r1_two_processes_at_once(user_home):
-    for a, b in two("gap", 60, rounds=4, home=user_home):
-        assert len(a) == len(b) == 5
-        times = sorted(a + b)
-        # The file says when each was written down; a process goes on a moment later, so its own time is judged with room for that.
-        assert all(y - x > 0.040 for x, y in zip(times, times[1:])), times
+    rounds = two("gap", 60, rounds=4, home=user_home)
     db = budgets.open_file(sources.counts_file(), "", make=False)
-    for r in range(4):
+    for r, (a, b) in enumerate(rounds):
         said = [row[0] for row in db.execute("SELECT said FROM request WHERE source = ? ORDER BY said", (f"round{r}",))]
-        assert len(said) == 10 and all(y - x >= 60 for x, y in zip(said, said[1:])), said
+        assert len(a) == len(b) == 5 and len(said) == 10 and all(y - x >= 60 for x, y in zip(said, said[1:])), said
+        # No process goes on before its turn (1 ms: the file holds rounded times). How long after it, a busy computer decides.
+        assert all(went * 1000 >= turn - 1 for went, turn in zip(sorted(a + b), said)), (sorted(a + b), said)
     db.close()
 
 

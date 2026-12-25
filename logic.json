@@ -87,7 +87,7 @@
     {"id": "SRC-F3", "file": "fsh/core/robots.py", "find": "else False if 400 <= status <= 499 else None", "replace": "else False", "noticed_by": ["SRC-R3"]},
     {"id": "SRC-F4", "file": "fsh/core/http.py", "find": "if code in (401, 403, 451):", "replace": "if code in (401, 403):", "noticed_by": ["SRC-R4"]},
     {"id": "SRC-F5", "file": "fsh/core/sources.py", "find": "    if entry.own:\n", "replace": "    if False:\n", "noticed_by": ["SRC-R5"]},
-    {"id": "SRC-F6", "file": "fsh/core/sources.py", "find": "    return a.is_global and not any(", "replace": "    return not any(", "noticed_by": ["SRC-R6"]},
+    {"id": "SRC-F6", "file": "fsh/core/http.py", "find": " for f in found if sources.public(str(f[4][0]))]", "replace": " for f in found]", "noticed_by": ["SRC-R6"]},
     {"id": "LIM-F1", "file": "fsh/core/budgets.py", "find": "else min(self.at, now))", "replace": "else self.at - DAY)", "noticed_by": ["SIT-R2", "SRC-R1", "cases:steps", "cases:requests"]},
     {"id": "LIM-F2", "file": "logic/lean/Limits/Model.lean", "find": "[limit - 1]?", "replace": "[limit]?", "noticed_by": ["lean"]}
   ],
