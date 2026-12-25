@@ -11,7 +11,6 @@ import {
   Database,
   Layers,
   Search,
-  Terminal,
   UserCheck,
   Video,
 } from "lucide-react";
@@ -27,7 +26,6 @@ const NAV_ITEMS = [
   { href: "/skills", label: "Skills", icon: Cpu },
   { href: "/vocab", label: "Vocabulary", icon: BookOpen },
   { href: "/operations", label: "Operations", icon: Database },
-  { href: "/cli", label: "Terminal", icon: Terminal },
 ];
 
 export function Header() {

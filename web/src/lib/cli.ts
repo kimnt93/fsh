@@ -40,8 +40,6 @@ export function getRepoRoot(): string {
   return process.cwd();
 }
 
-const SERVE_URL = process.env.FSH_SERVE_URL || process.env.FINSOCNET_SERVE_URL || "http://127.0.0.1:8787";
-
 /** Parse what the CLI printed: a JSON envelope, or plain text wrapped in a synthetic one. */
 function toEnvelope<T>(args: string[], stdout: string, stderr = ""): Envelope<T> {
   const trimmed = stdout.trim();
@@ -52,27 +50,6 @@ function toEnvelope<T>(args: string[], stdout: string, stderr = ""): Envelope<T>
     return JSON.parse(trimmed) as Envelope<T>;
   } catch {
     return { ok: true, command: args.join(" "), data: trimmed as unknown as T };
-  }
-}
-
-// `fsh serve` keeps Python and the embedding model warm (about 50 ms per call instead of 1+ s with `uv run`).
-let serveDown = 0;
-async function viaServe(args: string[], timeoutMs: number): Promise<string | null> {
-  if (Date.now() < serveDown) return null;
-  try {
-    const res = await fetch(`${SERVE_URL}/run`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ args }),
-      signal: AbortSignal.timeout(timeoutMs),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`serve ${res.status}`);
-    const body = (await res.json()) as { stdout: string };
-    return body.stdout;
-  } catch {
-    serveDown = Date.now() + 15000; // fall back to spawning the CLI for a while
-    return null;
   }
 }
 
@@ -108,9 +85,15 @@ async function dbStamp(): Promise<string> {
   }).join(":");
 }
 
+/** The `fsh` of this checkout, else the one on PATH. It answers from its own helper process, which keeps the model in memory. */
+function fshCommand(repoRoot: string): string {
+  const own = path.join(repoRoot, ".venv", "bin", "fsh");
+  return fs.existsSync(own) ? own : "fsh";
+}
+
 function spawnCli(args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string }> {
   const repoRoot = getRepoRoot();
-  return execFileAsync("uv", ["run", "fsh", ...args], {
+  return execFileAsync(fshCommand(repoRoot), args, {
     cwd: repoRoot,
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
@@ -119,9 +102,26 @@ function spawnCli(args: string[], timeoutMs: number): Promise<{ stdout: string; 
 }
 
 /**
- * Execute a fsh CLI command and parse the JSON envelope
+ * One option with its value as a single word. A value from a request that begins with `-` stays the value: as a word of its own
+ * the CLI would read it as another option, such as `--db`.
  */
-export async function runCliCommand<T = unknown>(
+function option(flag: string, value: string | number): string {
+  return `${flag}=${value}`;
+}
+
+/**
+ * A word from a request that is no option. It comes last, behind `--`, so that the parser does not read it as one. `fsh` looks for
+ * `--ui` and `--db` before it parses, so a word that begins with `-` gets a space in front: no id begins so, and a search ignores it.
+ */
+function plain(word: string): string[] {
+  return ["--", word.startsWith("-") ? ` ${word}` : word];
+}
+
+/**
+ * Execute a fsh CLI command and parse the JSON envelope. The group and the verb are always fixed text of this file; what comes
+ * from a request goes through `option` or `plain`. No shell is involved.
+ */
+async function runCliCommand<T = unknown>(
   args: string[],
   timeoutMs: number = 30000
 ): Promise<Envelope<T>> {
@@ -133,14 +133,8 @@ export async function runCliCommand<T = unknown>(
     if (hit) return hit.value as Envelope<T>;
   }
   try {
-    let env: Envelope<T>;
-    const warm = await viaServe(args, timeoutMs);
-    if (warm !== null) {
-      env = toEnvelope<T>(args, warm);
-    } else {
-      const { stdout, stderr } = await spawnCli(args, timeoutMs);
-      env = toEnvelope<T>(args, stdout, stderr);
-    }
+    const { stdout, stderr } = await spawnCli(args, timeoutMs);
+    const env = toEnvelope<T>(args, stdout, stderr);
     if (cacheable && env.ok) {
       if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
       cache.set(key, { at: Date.now(), value: env });
@@ -170,7 +164,7 @@ export async function runCliCommand<T = unknown>(
 /**
  * Run a fsh kb subcommand
  */
-export async function runKbCommand<T = unknown>(
+async function runKbCommand<T = unknown>(
   args: string[],
   timeoutMs: number = 30000
 ): Promise<Envelope<T>> {
@@ -212,24 +206,22 @@ export async function getCards(params?: {
     const res = await runKbCommand<{ results: Array<{ card: KnowledgeCard }> }>([
       "card",
       "search",
-      "--text",
-      params.search.trim(),
-      "--limit",
-      String(params.limit || 50),
+      option("--text", params.search.trim()),
+      option("--limit", params.limit || 50),
     ]);
     if (res.ok && res.data?.results) {
       return res.data.results.map((r) => r.card);
     }
   }
 
-  const args = ["card", "list", "--limit", String(params?.limit || 100)];
-  if (params?.person) args.push("--person", params.person);
-  if (params?.category) args.push("--category", params.category);
-  if (params?.status) args.push("--status", params.status);
+  const args = ["card", "list", option("--limit", params?.limit || 100)];
+  if (params?.person) args.push(option("--person", params.person));
+  if (params?.category) args.push(option("--category", params.category));
+  if (params?.status) args.push(option("--status", params.status));
   if (params?.newest) args.push("--newest");
-  if (params?.kind) args.push("--kind", params.kind);
-  if (params?.domain) args.push("--domain", params.domain);
-  if (params?.evidence) args.push("--evidence", params.evidence);
+  if (params?.kind) args.push(option("--kind", params.kind));
+  if (params?.domain) args.push(option("--domain", params.domain));
+  if (params?.evidence) args.push(option("--evidence", params.evidence));
 
   const res = await runKbCommand<{ cards: KnowledgeCard[] }>(args);
   if (!res.ok) {
@@ -242,10 +234,10 @@ export async function getCard(id: number | string): Promise<KnowledgeCard> {
   const res = await runKbCommand<KnowledgeCard>([
     "card",
     "get",
-    String(id),
     "--citations",
     "--links",
     "--history",
+    ...plain(String(id)),
   ]);
   if (!res.ok) {
     throw new Error(res.error?.message || `Failed to get card ${id}`);
@@ -263,7 +255,7 @@ export async function getPersons(): Promise<Person[]> {
 
 /** The static classifications with counts (`kb taxonomy`); keys like `cards.category`, `content.platform`, `skills.group`. */
 export async function getTaxonomy(entity?: string): Promise<Record<string, unknown>> {
-  const res = await runKbCommand<Record<string, unknown>>(["taxonomy", ...(entity ? ["--entity", entity] : [])]);
+  const res = await runKbCommand<Record<string, unknown>>(["taxonomy", ...(entity ? [option("--entity", entity)] : [])]);
   if (!res.ok) {
     throw new Error(res.error?.message || "Failed to load taxonomy");
   }
@@ -288,7 +280,7 @@ export async function getPersonClasses(): Promise<PersonClass[]> {
 }
 
 export async function getPerson(id: string): Promise<Person> {
-  const res = await runKbCommand<Person>(["person", "get", id]);
+  const res = await runKbCommand<Person>(["person", "get", ...plain(id)]);
   if (!res.ok) {
     throw new Error(res.error?.message || `Failed to get person ${id}`);
   }
@@ -299,8 +291,9 @@ export async function getPersonCards(
   id: string,
   category?: string
 ): Promise<{ person_id: string; total: number; categories: Record<string, KnowledgeCard[]> }> {
-  const args = ["person", "cards", id];
-  if (category) args.push("--category", category);
+  const args = ["person", "cards"];
+  if (category) args.push(option("--category", category));
+  args.push(...plain(id));
 
   const res = await runKbCommand<{
     person_id: string;
@@ -318,11 +311,11 @@ export async function getPersonRulebook(id: string): Promise<{
   skills: PersonSkill[];
 }> {
   // First try structured skills
-  const res = await runKbCommand<{ skills: PersonSkill[] }>(["skill", "get", id]);
+  const res = await runKbCommand<{ skills: PersonSkill[] }>(["skill", "get", ...plain(id)]);
   const skills = res.ok && res.data?.skills ? res.data.skills : [];
 
   // Get rendered strategy markdown
-  const strategyRes = await runCliCommand<string>(["strategy", id]);
+  const strategyRes = await runCliCommand<string>(["strategy", ...plain(id)]);
   const markdown = strategyRes.data || "";
 
   return { markdown, skills };
@@ -336,11 +329,11 @@ export async function getSources(params?: {
   medium?: string;
 }): Promise<Source[]> {
   const args = ["source", "list", "--limit", "1000"];
-  if (params?.platform) args.push("--platform", params.platform);
-  if (params?.person) args.push("--person", params.person);
-  if (params?.status) args.push("--status", params.status);
-  if (params?.kind) args.push("--kind", params.kind);
-  if (params?.medium) args.push("--medium", params.medium);
+  if (params?.platform) args.push(option("--platform", params.platform));
+  if (params?.person) args.push(option("--person", params.person));
+  if (params?.status) args.push(option("--status", params.status));
+  if (params?.kind) args.push(option("--kind", params.kind));
+  if (params?.medium) args.push(option("--medium", params.medium));
 
   const res = await runKbCommand<{ sources: Source[] }>(args);
   if (!res.ok) {
@@ -350,7 +343,7 @@ export async function getSources(params?: {
 }
 
 export async function getSource(id: string): Promise<Source> {
-  const res = await runKbCommand<Source>(["source", "get", id]);
+  const res = await runKbCommand<Source>(["source", "get", ...plain(id)]);
   if (!res.ok) {
     throw new Error(res.error?.message || `Failed to get source ${id}`);
   }
@@ -366,13 +359,13 @@ export async function getContentList(params?: {
   type?: string;
   medium?: string;
 }): Promise<ContentItem[]> {
-  const args = ["content", "list", "--limit", String(params?.limit || 50)];
-  if (params?.platform) args.push("--platform", params.platform);
-  if (params?.status) args.push("--status", params.status);
-  if (params?.person) args.push("--person", params.person);
-  if (params?.source) args.push("--source", params.source);
-  if (params?.type) args.push("--type", params.type);
-  if (params?.medium) args.push("--medium", params.medium);
+  const args = ["content", "list", option("--limit", params?.limit || 50)];
+  if (params?.platform) args.push(option("--platform", params.platform));
+  if (params?.status) args.push(option("--status", params.status));
+  if (params?.person) args.push(option("--person", params.person));
+  if (params?.source) args.push(option("--source", params.source));
+  if (params?.type) args.push(option("--type", params.type));
+  if (params?.medium) args.push(option("--medium", params.medium));
 
   const res = await runKbCommand<{ contents: ContentItem[] }>(args);
   if (!res.ok) {
@@ -382,7 +375,7 @@ export async function getContentList(params?: {
 }
 
 export async function getContent(id: string): Promise<ContentItem> {
-  const res = await runKbCommand<ContentItem>(["content", "get", id]);
+  const res = await runKbCommand<ContentItem>(["content", "get", ...plain(id)]);
   if (!res.ok) {
     throw new Error(res.error?.message || `Failed to get content ${id}`);
   }
@@ -394,10 +387,11 @@ export async function getContentView(
   fromSeq: number = 0,
   toSeq?: number
 ): Promise<ContentSegmentView> {
-  const args = ["content", "view", id, "--from-seq", String(fromSeq)];
+  const args = ["content", "view", option("--from-seq", fromSeq)];
   if (toSeq !== undefined) {
-    args.push("--to-seq", String(toSeq));
+    args.push(option("--to-seq", toSeq));
   }
+  args.push(...plain(id));
   const res = await runKbCommand<ContentSegmentView>(args);
   if (!res.ok) {
     throw new Error(res.error?.message || `Failed to view content ${id}`);
@@ -463,6 +457,7 @@ export async function getSkillDetail(name: string): Promise<{
   markdown: string;
   platformNotes?: string;
 }> {
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(name)) throw new Error(`no skill is called ${name}`); // it becomes part of a path
   const repoRoot = getRepoRoot();
   const skillDir = path.join(repoRoot, ".agents", "skills", name);
   const skillMdPath = path.join(skillDir, "SKILL.md");
@@ -483,7 +478,7 @@ export async function getSkillDetail(name: string): Promise<{
 
 export async function getVocab(facet?: string): Promise<VocabTerm[]> {
   const args = ["vocab", "list"];
-  if (facet) args.push("--facet", facet);
+  if (facet) args.push(option("--facet", facet));
 
   const res = await runKbCommand<{ terms: VocabTerm[] }>(args);
   if (!res.ok) {
@@ -493,25 +488,23 @@ export async function getVocab(facet?: string): Promise<VocabTerm[]> {
 }
 
 export async function lookupVocab(phrase: string): Promise<VocabTerm[]> {
-  const res = await runKbCommand<VocabTerm[]>([
+  const res = await runKbCommand<{ matches: VocabTerm[] }>([
     "vocab",
     "lookup",
-    phrase,
-    "--limit",
-    "15",
+    option("--limit", 15),
+    ...plain(phrase),
   ]);
   if (!res.ok) {
     throw new Error(res.error?.message || "Failed to lookup vocabulary");
   }
-  return res.data || [];
+  return res.data.matches || [];
 }
 
 export async function getRuns(limit: number = 50): Promise<AgentRun[]> {
   const res = await runKbCommand<{ runs: AgentRun[] }>([
     "run",
     "list",
-    "--limit",
-    String(limit),
+    option("--limit", limit),
   ]);
   if (!res.ok) {
     throw new Error(res.error?.message || "Failed to list runs");
@@ -523,8 +516,7 @@ export async function getDecisions(limit: number = 50): Promise<DedupDecision[]>
   const res = await runKbCommand<{ decisions: DedupDecision[] }>([
     "decision",
     "list",
-    "--limit",
-    String(limit),
+    option("--limit", limit),
   ]);
   if (!res.ok) {
     throw new Error(res.error?.message || "Failed to list decisions");
@@ -577,14 +569,14 @@ const SEARCH_FLAGS: Record<string, string> = {
 };
 
 export async function searchAll(params: SearchParams): Promise<{ data: SearchResponse; warnings: string[] }> {
-  const args = ["search", params.q, "--limit", String(params.limit ?? 40), "--mode", params.mode ?? "auto"];
-  if (params.types && params.types.length > 0) args.push("--types", params.types.join(","));
+  const args = ["search", option("--limit", params.limit ?? 40), option("--mode", params.mode ?? "auto")];
+  if (params.types && params.types.length > 0) args.push(option("--types", params.types.join(",")));
   for (const [key, flag] of Object.entries(SEARCH_FLAGS)) {
     const v = params.filters?.[key];
     if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    for (const one of Array.isArray(v) ? v : [v]) args.push(flag, one);
+    for (const one of Array.isArray(v) ? v : [v]) args.push(option(flag, one));
   }
-  // execFile receives an argument vector, never a shell string: the query cannot inject anything.
+  args.push(...plain(params.q));
   // The first semantic query loads the embedding model, so allow more time than the default.
   const res = await runKbCommand<SearchResponse>(args, 90000);
   if (!res.ok) {
