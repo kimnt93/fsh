@@ -369,6 +369,19 @@ def test_words_that_others_use_stay_and_ordinary_ones_too(home):
     conn.close()
 
 
+def test_two_values_that_spell_a_word_by_chance_do_not_stop_it(home):
+    """Values lie in the file without a gap. The first vocabulary has `slippage` as a term and as its label, and "slippageslippage" holds "pages"."""
+    conn, db = connect(home / "knowledge.db"), home / "knowledge.db"
+    conn.execute("INSERT INTO vocabulary (term, label, facet) VALUES ('zzqua', 'glefzz', 'concept')")
+    conn.execute("UPDATE content_segments SET text = text || ' quaglef' WHERE content_id = ?", (ITEMS["content"].id,))
+    forget.forget(conn, ITEMS["content"])
+    assert forget.found_in(db, ["quaglef"]) and not forget._as_a_word(db, "quaglef")
+    conn.execute("INSERT INTO vocabulary (term, label, facet) VALUES ('x1', 'one quaglef', 'concept')")
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    assert forget._as_a_word(db, "quaglef")
+    conn.close()
+
+
 def test_nothing_to_forget_and_an_old_database(home):
     conn = connect(home / "knowledge.db")
     for wrong in ("content:web:none", "person:nobody"):
