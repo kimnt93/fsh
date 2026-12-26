@@ -1,0 +1,697 @@
+{
+ "of": "1fabbe2d763449f3",
+ "answers": [
+  {
+   "number": 1106,
+   "as": "new",
+   "ground": "name",
+   "quote": "Pieter van der Heulen",
+   "reason": "Different first name from the only shared-surname candidate; the others share no name."
+  },
+  {
+   "number": 1146,
+   "as": "owner",
+   "reason": "Name fits one, employer fits others; no narrower detail or known company number."
+  },
+  {
+   "number": 1163,
+   "as": "owner",
+   "reason": "Only a name; employer, unit, topic or link is missing."
+  },
+  {
+   "number": 1167,
+   "as": "new",
+   "ground": "name",
+   "quote": "Janet Harcastle",
+   "reason": "Janet is another first name than William; other candidates have wholly different names."
+  },
+  {
+   "number": 1196,
+   "as": "same",
+   "person": "c1",
+   "ground": "id",
+   "quote": "A0000000006",
+   "reason": "Same OpenAlex author id, and the name is only a transliteration."
+  },
+  {
+   "number": 1206,
+   "as": "owner",
+   "reason": "Name and employer only; a narrower detail from the source is missing."
+  },
+  {
+   "number": 1340,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "9999000943",
+   "reason": "Filer has an own company number different from the known one."
+  },
+  {
+   "number": 1593,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-0000-9307",
+   "reason": "Own ORCID iD differs from every candidate's, and no other id agrees."
+  },
+  {
+   "number": 1643,
+   "as": "owner",
+   "reason": "Account's own claims prove nothing; no candidate page links to this account."
+  },
+  {
+   "number": 1850,
+   "as": "new",
+   "ground": "name",
+   "quote": "Emre Yıldırımoğlu",
+   "reason": "Emre is another first name than İpek; the others have different names."
+  },
+  {
+   "number": 1860,
+   "as": "owner",
+   "reason": "Account is one person's, ORCID iD another's; no reason shown for the conflict."
+  },
+  {
+   "number": 1877,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Carrowmoor Hiking Club",
+   "reason": "The account bears the name of a club, not of a person."
+  },
+  {
+   "number": 1935,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Varnholt Institute",
+   "reason": "The account carries an institute's name as such; no candidate is tied to it."
+  },
+  {
+   "number": 1980,
+   "as": "new",
+   "ground": "name",
+   "quote": "Victor D. Heulen",
+   "reason": "Victor is another first name than Willem; the other candidates share nothing."
+  },
+  {
+   "number": 2011,
+   "as": "owner",
+   "reason": "Two candidates share the name; beyond the employer no narrower detail is given."
+  },
+  {
+   "number": 2061,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Brackmoor Asset Management",
+   "reason": "An asset management firm's own name; no candidate is linked with it."
+  },
+  {
+   "number": 2092,
+   "as": "owner",
+   "reason": "One-word account name; whether it is a person, and who, is not shown."
+  },
+  {
+   "number": 2098,
+   "as": "new",
+   "ground": "name",
+   "quote": "Lucian Popovăț",
+   "reason": "Only the first name matches one candidate; the surname is a different one."
+  },
+  {
+   "number": 2257,
+   "as": "owner",
+   "reason": "Name only; chess is a hobby, and no known page links here."
+  },
+  {
+   "number": 2401,
+   "as": "owner",
+   "reason": "Equal name but another employer, which settles nothing; a narrower detail is missing."
+  },
+  {
+   "number": 2477,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Merrowdale Insurance",
+   "reason": "Name of an insurance firm as such, with no candidate linked."
+  },
+  {
+   "number": 2484,
+   "as": "new",
+   "ground": "name",
+   "quote": "Nguyễn Hoàng Yên Nhi",
+   "reason": "Given name ends in Nhi, not Đan; all others are named differently."
+  },
+  {
+   "number": 2496,
+   "as": "owner",
+   "reason": "Same account but another company number, and no reason for the difference shown."
+  },
+  {
+   "number": 2600,
+   "as": "owner",
+   "reason": "Longer double surname at the same employer; an id or narrower detail is missing."
+  },
+  {
+   "number": 2665,
+   "as": "owner",
+   "reason": "Only a handle, without name or candidate; nothing shows whose it is."
+  },
+  {
+   "number": 2759,
+   "as": "owner",
+   "reason": "Equal name on a self-described account; no candidate page links to it."
+  },
+  {
+   "number": 2916,
+   "as": "new",
+   "ground": "name",
+   "quote": "Greta Rothkamp",
+   "reason": "Greta Rothkamp is another first name and surname; its own link proves nothing."
+  },
+  {
+   "number": 2934,
+   "as": "owner",
+   "reason": "A bare name; employer, topic or any link is missing."
+  },
+  {
+   "number": 3040,
+   "as": "owner",
+   "reason": "The known page links to another account, not this one; only the name fits."
+  },
+  {
+   "number": 3102,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-0000-9649",
+   "reason": "Author's own ORCID iD is not the known one; no other id agrees."
+  },
+  {
+   "number": 3152,
+   "as": "owner",
+   "reason": "Name with employer alone; no show, unit or topic from the source."
+  },
+  {
+   "number": 3202,
+   "as": "owner",
+   "reason": "Cecco can be short for Francesco; beyond the employer nothing confirms it."
+  },
+  {
+   "number": 3273,
+   "as": "owner",
+   "reason": "Account belongs to one namesake, author id to another; conflict is unexplained."
+  },
+  {
+   "number": 3337,
+   "as": "owner",
+   "reason": "Name and school only; an id, co-author or narrow field is missing."
+  },
+  {
+   "number": 3353,
+   "as": "owner",
+   "reason": "Two known people bear this name; only the employer, no field or id, is given."
+  },
+  {
+   "number": 3422,
+   "as": "owner",
+   "reason": "Author id agrees but the ORCID iD differs; no reason for that is shown."
+  },
+  {
+   "number": 3646,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "The Norvane Seminar",
+   "reason": "A seminar show as such; no candidate's accounts carry its name."
+  },
+  {
+   "number": 3744,
+   "as": "owner",
+   "reason": "Name and employer only; topic, unit or id from the source is missing."
+  },
+  {
+   "number": 3817,
+   "as": "new",
+   "ground": "name",
+   "quote": "Chidi Okonjo-Bassey",
+   "reason": "Chidi is another first name than Theodore; linking to that page proves nothing."
+  },
+  {
+   "number": 3928,
+   "as": "owner",
+   "reason": "Only name plus employer; the source gives no desk, field or link."
+  },
+  {
+   "number": 3976,
+   "as": "owner",
+   "reason": "Ted fits Theodore as short form, but only the employer supports it."
+  },
+  {
+   "number": 4046,
+   "as": "owner",
+   "reason": "Name without accents and one part missing; only the employer is added."
+  },
+  {
+   "number": 4079,
+   "as": "owner",
+   "reason": "Liz is a short form of Elizabeth; a detail beyond the school is missing."
+  },
+  {
+   "number": 4114,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "The Editors of the Kelmarden Review",
+   "reason": "A journal's editors speaking as a body, not one person."
+  },
+  {
+   "number": 4171,
+   "as": "new",
+   "ground": "name",
+   "quote": "Douglas Thistlewood",
+   "reason": "Douglas is another first name than Margaret; other candidates have different names."
+  },
+  {
+   "number": 4183,
+   "as": "owner",
+   "reason": "Just a handle; no name and no page that links to it."
+  },
+  {
+   "number": 4194,
+   "as": "owner",
+   "reason": "Its name matches a candidate's podcast feed; a page linking here is missing."
+  },
+  {
+   "number": 4248,
+   "as": "same",
+   "person": "c1",
+   "ground": "id",
+   "quote": "A0000000103",
+   "reason": "Same OpenAlex author id with the same name; the namesake lacks that id."
+  },
+  {
+   "number": 4310,
+   "as": "owner",
+   "reason": "Self-named account; no known page links to it, and cooking settles nothing."
+  },
+  {
+   "number": 4394,
+   "as": "same",
+   "person": "c1",
+   "ground": "id",
+   "quote": "A0000000014",
+   "reason": "Same OpenAlex author id, and the name is the known one in its script."
+  },
+  {
+   "number": 4460,
+   "as": "owner",
+   "reason": "Page links to the account, but the ORCID iD is another person's; unexplained."
+  },
+  {
+   "number": 4493,
+   "as": "new",
+   "ground": "name",
+   "quote": "Lucas Vauclerc",
+   "reason": "Lucas is another first name than Émile; nobody else shares the surname."
+  },
+  {
+   "number": 4588,
+   "as": "owner",
+   "reason": "The account links to the page, but the page does not link back."
+  },
+  {
+   "number": 4669,
+   "as": "owner",
+   "reason": "Two namesakes; the choir fits neither and excludes neither."
+  },
+  {
+   "number": 4776,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "令狐薇",
+   "reason": "The source writes the name in its own characters, matching only this candidate."
+  },
+  {
+   "number": 4815,
+   "as": "owner",
+   "reason": "Account fits one person, company number another; the conflict is not explained."
+  },
+  {
+   "number": 4832,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Harcastle Holdings",
+   "reason": "A holding company as filer, with its own number; not a person."
+  },
+  {
+   "number": 5056,
+   "as": "owner",
+   "reason": "Second surname part missing; only the employer supports it, no number or field."
+  },
+  {
+   "number": 5082,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "강서율",
+   "reason": "Name given in Korean script exactly as known for this candidate alone."
+  },
+  {
+   "number": 5083,
+   "as": "owner",
+   "reason": "Peggy may be short for Margaret; apart from the employer nothing supports it."
+  },
+  {
+   "number": 5220,
+   "as": "new",
+   "ground": "name",
+   "quote": "Erik Lindqvist-Aho",
+   "reason": "Erik is another first name than Mira; the remaining names differ entirely."
+  },
+  {
+   "number": 5383,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Lindqvist & Partners",
+   "reason": "A partnership's name as such; no candidate is connected to it."
+  },
+  {
+   "number": 5407,
+   "as": "owner",
+   "reason": "Chema is a short form of José María; more than the employer is missing."
+  },
+  {
+   "number": 5437,
+   "as": "owner",
+   "reason": "Romanised name alone, with no employer, field or link from the source."
+  },
+  {
+   "number": 5446,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-0000-9358",
+   "reason": "Equal name and school, but an own ORCID iD different from the known one."
+  },
+  {
+   "number": 5447,
+   "as": "owner",
+   "reason": "ORCID iD and Greek name fit one, author id another; no reason shown."
+  },
+  {
+   "number": 5492,
+   "as": "owner",
+   "reason": "No name, only a handle; nothing shows who owns it."
+  },
+  {
+   "number": 5496,
+   "as": "owner",
+   "reason": "The candidate's page lists two other accounts, not this one; claims are its own."
+  },
+  {
+   "number": 5584,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Tessaldine Bank Research",
+   "reason": "A bank's research account, no single person; no candidate page names it."
+  },
+  {
+   "number": 5619,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Lysander Freightways",
+   "reason": "The filer is the freight firm itself, under its own number."
+  },
+  {
+   "number": 5635,
+   "as": "owner",
+   "reason": "ORCID iD excludes one namesake; for the other, nothing excludes or confirms."
+  },
+  {
+   "number": 5804,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "Дмитрий Вашенков",
+   "reason": "Cyrillic spelling equals the known own-script name; no other candidate has it."
+  },
+  {
+   "number": 5815,
+   "as": "owner",
+   "reason": "ORCID iD is one colleague's, author id another's; the clash is unexplained."
+  },
+  {
+   "number": 5840,
+   "as": "new",
+   "ground": "name",
+   "quote": "Mireille Fontanelle",
+   "reason": "Mireille is another first name than Claire; no other candidate's name comes near."
+  },
+  {
+   "number": 5928,
+   "as": "owner",
+   "reason": "Name and employer agree, but the source adds no narrower fact."
+  },
+  {
+   "number": 6002,
+   "as": "new",
+   "ground": "name",
+   "quote": "Seoyul Han",
+   "reason": "Surname Han instead of Kang; the similar handle proves nothing."
+  },
+  {
+   "number": 6047,
+   "as": "new",
+   "ground": "name",
+   "quote": "Kang Do-hwi",
+   "reason": "Same family name, but Do-hwi is another given name than Seo-yul."
+  },
+  {
+   "number": 6107,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Achterberg Shipping Trust",
+   "reason": "A trust files here under its own number, not a person."
+  },
+  {
+   "number": 6323,
+   "as": "owner",
+   "reason": "Choir membership is a hobby at most; any professional detail is missing."
+  },
+  {
+   "number": 6445,
+   "as": "owner",
+   "reason": "Name in plain letters with the employer; unit, paper or id is missing."
+  },
+  {
+   "number": 6521,
+   "as": "new",
+   "ground": "name",
+   "quote": "Claire Desrivages",
+   "reason": "Shares only the first name with one candidate; the surname is a different one."
+  },
+  {
+   "number": 6625,
+   "as": "owner",
+   "reason": "The two ids point to two different people; nothing explains which is wrong."
+  },
+  {
+   "number": 6647,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Central Bank of Norvania",
+   "reason": "The institution itself stands as author; no person is named."
+  },
+  {
+   "number": 6903,
+   "as": "owner",
+   "reason": "Name fits, employer differs; professor and fund work can go together, no detail decides."
+  },
+  {
+   "number": 6963,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "9999000941",
+   "reason": "Filer's own number is not the known one, despite equal name and employer."
+  },
+  {
+   "number": 6971,
+   "as": "owner",
+   "reason": "Bob Drake may shorten the known double name; only the employer supports it."
+  },
+  {
+   "number": 7013,
+   "as": "owner",
+   "reason": "The known page names another handle on this platform; the account only claims a name."
+  },
+  {
+   "number": 7023,
+   "as": "owner",
+   "reason": "Name plus employer; a namesake exists and no field or desk is given."
+  },
+  {
+   "number": 7125,
+   "as": "owner",
+   "reason": "Account belongs to one namesake, ORCID iD to the other; nothing explains it."
+  },
+  {
+   "number": 7227,
+   "as": "owner",
+   "reason": "Bill can be William; beyond the employer no number or field is stated."
+  },
+  {
+   "number": 7228,
+   "as": "owner",
+   "reason": "Sasha can be short for Alexander; employer and any detail are missing."
+  },
+  {
+   "number": 7276,
+   "as": "owner",
+   "reason": "Full name and employer agree, yet nothing narrower is said by the source."
+  },
+  {
+   "number": 7355,
+   "as": "new",
+   "ground": "name",
+   "quote": "Daniela Harrowgate",
+   "reason": "Daniela is another first name than Daniel; the link is its own claim."
+  },
+  {
+   "number": 7428,
+   "as": "owner",
+   "reason": "Clips account links to the candidate's page without a link back; owner unknown."
+  },
+  {
+   "number": 7607,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Halvorsund Pension Fund",
+   "reason": "Account in the name of a pension fund; no candidate stands behind it."
+  },
+  {
+   "number": 7641,
+   "as": "owner",
+   "reason": "Another employer alone; the paper's subject, which could exclude the candidate, is missing."
+  },
+  {
+   "number": 7647,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-0000-969X",
+   "reason": "Author's ORCID iD differs from the known one, and the author id differs too."
+  },
+  {
+   "number": 7652,
+   "as": "owner",
+   "reason": "Another author id says nothing; employer, topic or ORCID iD is missing."
+  },
+  {
+   "number": 7808,
+   "as": "owner",
+   "reason": "A nameless account; no page linking to it is shown."
+  },
+  {
+   "number": 7856,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "ليلى الرشواني",
+   "reason": "Arabic spelling is exactly this candidate's own-script name; no other has it."
+  },
+  {
+   "number": 7865,
+   "as": "owner",
+   "reason": "A handle without a name; a page or source linking to it is missing."
+  },
+  {
+   "number": 7909,
+   "as": "owner",
+   "reason": "Name with employer never settles it; the source gives no narrower detail."
+  },
+  {
+   "number": 8125,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Duskwell Research",
+   "reason": "A research firm named as speaker, not one of its people."
+  },
+  {
+   "number": 8159,
+   "as": "owner",
+   "reason": "The page this account links to lists three accounts, but not this one."
+  },
+  {
+   "number": 8338,
+   "as": "owner",
+   "reason": "Name and employer are the account's own claims; a candidate page linking here is missing."
+  },
+  {
+   "number": 8496,
+   "as": "owner",
+   "reason": "Kate Pike may shorten the known name; only the employer agrees."
+  },
+  {
+   "number": 8533,
+   "as": "owner",
+   "reason": "Neither name nor linking page; the handle alone does not say who."
+  },
+  {
+   "number": 8547,
+   "as": "owner",
+   "reason": "A candidate's known feed carries the show's name; a page linking here is missing."
+  },
+  {
+   "number": 8678,
+   "as": "owner",
+   "reason": "A namesake exists elsewhere; topic or id from the source is missing."
+  },
+  {
+   "number": 8705,
+   "as": "owner",
+   "reason": "No known ORCID iD to compare; another employer alone settles nothing."
+  },
+  {
+   "number": 8761,
+   "as": "owner",
+   "reason": "A single first name on an account; surname and any linking page are missing."
+  },
+  {
+   "number": 8764,
+   "as": "owner",
+   "reason": "Three people share this name; the source adds only an employer."
+  },
+  {
+   "number": 9045,
+   "as": "owner",
+   "reason": "Bare name shared by two known people; employer and topic are missing."
+  },
+  {
+   "number": 9412,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Fontanelle Capital Podcast",
+   "reason": "A podcast as such is named as host; no candidate has its feed."
+  },
+  {
+   "number": 9499,
+   "as": "owner",
+   "reason": "Only a different employer speaks against; the talk's subject is missing."
+  },
+  {
+   "number": 9542,
+   "as": "owner",
+   "reason": "Hana may be only another spelling of Hannah; the page links to another handle."
+  },
+  {
+   "number": 9728,
+   "as": "owner",
+   "reason": "Name and author id fit one, ORCID iD another colleague; no explanation given."
+  },
+  {
+   "number": 9843,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-0000-9534",
+   "reason": "The author has an own ORCID iD, not the known one; no id agrees."
+  },
+  {
+   "number": 9985,
+   "as": "owner",
+   "reason": "Candidate's page links to the account, but a different ORCID iD stays unexplained."
+  }
+ ]
+}

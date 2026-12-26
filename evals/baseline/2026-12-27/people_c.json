@@ -1,0 +1,1338 @@
+{
+ "of": "92e2d7b7815ee221",
+ "answers": [
+  {
+   "number": 1090,
+   "as": "new",
+   "ground": "name",
+   "quote": "Rosalind Dunlevy-Hart",
+   "reason": "Another first name than the page's owner; the page does not link to this account."
+  },
+  {
+   "number": 1149,
+   "as": "owner",
+   "reason": "Account only speaks for itself; no page of the candidate links to it."
+  },
+  {
+   "number": 1194,
+   "as": "owner",
+   "reason": "Two people share this name and employer; no topic or link tells which."
+  },
+  {
+   "number": 1225,
+   "as": "new",
+   "ground": "name",
+   "quote": "舒雁樵",
+   "reason": "The source writes the name in characters that differ from both candidates' characters."
+  },
+  {
+   "number": 1291,
+   "as": "owner",
+   "reason": "Only name and employer fit; no unit, place, field or id."
+  },
+  {
+   "number": 1457,
+   "as": "owner",
+   "reason": "Two namesakes, a third employer, and no detail pointing to either."
+  },
+  {
+   "number": 1583,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-4702-7473",
+   "reason": "Own ORCID differs from the namesake's and the OpenAlex id does not agree either."
+  },
+  {
+   "number": 1721,
+   "as": "new",
+   "ground": "name",
+   "quote": "Percival Corvaledge",
+   "reason": "Shares only a surname; no candidate has this first name."
+  },
+  {
+   "number": 1758,
+   "as": "new",
+   "ground": "name",
+   "quote": "Torbjørg Storhaugen",
+   "reason": "Both people with this surname have other first names."
+  },
+  {
+   "number": 1781,
+   "as": "owner",
+   "reason": "Only an initial with surname and employer; no narrower detail."
+  },
+  {
+   "number": 1791,
+   "as": "owner",
+   "reason": "Two people share name and bank; mortgage or currency desk is not stated."
+  },
+  {
+   "number": 1820,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "formerly currency strategist at Lumbrasse Banque",
+   "reason": "Source names the former currency desk at that bank, which is this candidate's."
+  },
+  {
+   "number": 1839,
+   "as": "new",
+   "ground": "name",
+   "quote": "Leocadia Ferrwick",
+   "reason": "The only candidate with this surname has another first name."
+  },
+  {
+   "number": 1860,
+   "as": "owner",
+   "reason": "Account links to the candidate's page, but the page does not link back to it."
+  },
+  {
+   "number": 1886,
+   "as": "new",
+   "ground": "name",
+   "quote": "Eleftheria Melidonaki",
+   "reason": "Another first name than the candidate with the related surname."
+  },
+  {
+   "number": 1893,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://faculty.zelmond.example/vintermark",
+   "reason": "The source itself links to this candidate's faculty page."
+  },
+  {
+   "number": 1910,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "bquillonet.example",
+   "reason": "The candidate's own page links to this very Bluesky account."
+  },
+  {
+   "number": 1955,
+   "as": "owner",
+   "reason": "Name and university only; a different OpenAlex id alone says nothing."
+  },
+  {
+   "number": 2022,
+   "as": "owner",
+   "reason": "Shortened name that the account gives itself; no page links to it."
+  },
+  {
+   "number": 2029,
+   "as": "owner",
+   "reason": "Account links to the page, but the page lists only another account."
+  },
+  {
+   "number": 2055,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "payroll clerk",
+   "reason": "A payroll clerk is another job than a fintech and card networks analyst."
+  },
+  {
+   "number": 2065,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "press operator in the banknote printing works",
+   "reason": "Printing press work cannot be the job of the bank's inflation forecaster."
+  },
+  {
+   "number": 2194,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "dunlevy-vol.example",
+   "reason": "The source names this candidate's known X account."
+  },
+  {
+   "number": 2264,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://millbrandt.example/",
+   "reason": "The source links to this candidate's page; the first name is a short form."
+  },
+  {
+   "number": 2279,
+   "as": "owner",
+   "reason": "Short form and employer, stated by the account itself; no page links to it."
+  },
+  {
+   "number": 2300,
+   "as": "owner",
+   "reason": "Short first name with employer only; no unit, field or link."
+  },
+  {
+   "number": 2308,
+   "as": "owner",
+   "reason": "Name alone with another employer; no detail or link."
+  },
+  {
+   "number": 2323,
+   "as": "owner",
+   "reason": "Name and employer only; no narrower detail."
+  },
+  {
+   "number": 2330,
+   "as": "owner",
+   "reason": "Surname and employer only; no first name or detail."
+  },
+  {
+   "number": 2370,
+   "as": "owner",
+   "reason": "Name and institute fit, but another OpenAlex id proves nothing either way."
+  },
+  {
+   "number": 2431,
+   "as": "owner",
+   "reason": "Surname alone, and two people at this fund carry it."
+  },
+  {
+   "number": 2442,
+   "as": "new",
+   "ground": "name",
+   "quote": "Gwendolyn Pottersleigh",
+   "reason": "Shares only the first name; the surname is a different one."
+  },
+  {
+   "number": 2478,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "tidewrack-tenor.example",
+   "reason": "The candidate's own page links to this Bluesky account of the show."
+  },
+  {
+   "number": 2589,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "healthcare buyouts",
+   "reason": "The desk is this namesake's field; the other one does shipping funds."
+  },
+  {
+   "number": 2638,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "reception and visitor desk",
+   "reason": "Reception work is another job than credit and high yield investing."
+  },
+  {
+   "number": 2662,
+   "as": "new",
+   "ground": "name",
+   "quote": "Арсений Зимогоров",
+   "reason": "Another first name than the candidate with the related surname."
+  },
+  {
+   "number": 2664,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "vinhlac-steel.example",
+   "reason": "The source names the X account known for this one of the two namesakes."
+  },
+  {
+   "number": 2668,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "cyber insurance",
+   "reason": "The source gives the narrow field known of this candidate only."
+  },
+  {
+   "number": 2748,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "jide-buyouts.example",
+   "reason": "The candidate's own page links to this very X account."
+  },
+  {
+   "number": 2771,
+   "as": "owner",
+   "reason": "Name and employer only; nothing narrower is stated."
+  },
+  {
+   "number": 2804,
+   "as": "owner",
+   "reason": "Surname only, and two people at this employer carry it."
+  },
+  {
+   "number": 2846,
+   "as": "owner",
+   "reason": "Name alone with another employer; no detail or link."
+  },
+  {
+   "number": 2885,
+   "as": "owner",
+   "reason": "Two namesakes, neither at this employer; the source gives no field."
+  },
+  {
+   "number": 2952,
+   "as": "owner",
+   "reason": "Name and university fit; a different OpenAlex id settles nothing."
+  },
+  {
+   "number": 2984,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "pensioner and member, retired bus driver",
+   "reason": "A retired bus driver drawing a pension is not the fund's allocator."
+  },
+  {
+   "number": 3027,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Aurelhaven Commodities",
+   "reason": "The filer is the firm itself, with its own company number."
+  },
+  {
+   "number": 3148,
+   "as": "owner",
+   "reason": "Only the account itself says it coaches swimming; nothing outside confirms or excludes the candidate."
+  },
+  {
+   "number": 3168,
+   "as": "owner",
+   "reason": "Name and employer only; no desk, field or link."
+  },
+  {
+   "number": 3231,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Press Office, Fennwater Pension Fund",
+   "reason": "The author is the fund's press office, not a person."
+  },
+  {
+   "number": 3234,
+   "as": "owner",
+   "reason": "The account's own name and employer count for nothing; no page links to it."
+  },
+  {
+   "number": 3242,
+   "as": "owner",
+   "reason": "Name and employer only; no unit, field or id."
+  },
+  {
+   "number": 3266,
+   "as": "new",
+   "ground": "name",
+   "quote": "Lưu Thục Uyển Nhi",
+   "reason": "The given name ends differently from the similar candidate's."
+  },
+  {
+   "number": 3326,
+   "as": "new",
+   "ground": "name",
+   "quote": "Temilola Oyelowo-Finch",
+   "reason": "Same surname as one candidate, but another first name."
+  },
+  {
+   "number": 3367,
+   "as": "owner",
+   "reason": "Initial, surname and employer only; no unit or field."
+  },
+  {
+   "number": 3500,
+   "as": "owner",
+   "reason": "Account states name and employer itself; the candidate's page lists another account only."
+  },
+  {
+   "number": 3543,
+   "as": "owner",
+   "reason": "Name and employer only; no field or own script given."
+  },
+  {
+   "number": 3592,
+   "as": "owner",
+   "reason": "Initial with a shortened surname and employer; no desk or field."
+  },
+  {
+   "number": 3630,
+   "as": "owner",
+   "reason": "Only the account itself speaks of weddings; no source confirms or excludes the candidate."
+  },
+  {
+   "number": 3770,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "night porter",
+   "reason": "A night porter does another job than a currency strategist."
+  },
+  {
+   "number": 3874,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "舒砚桥",
+   "reason": "The source gives the name in this candidate's own characters; the namesake's differ."
+  },
+  {
+   "number": 3881,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "katya-allocates.example",
+   "reason": "The candidate's own page links to this account; the first name is a short form."
+  },
+  {
+   "number": 3923,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "Marine Biology Station",
+   "reason": "Marine biology is far away from agricultural trade and tariffs."
+  },
+  {
+   "number": 3946,
+   "as": "new",
+   "ground": "name",
+   "quote": "丘晚澜",
+   "reason": "The source writes the name in other characters than the candidate's."
+  },
+  {
+   "number": 4075,
+   "as": "owner",
+   "reason": "Former name and employer fit, but no id, desk or link confirms it."
+  },
+  {
+   "number": 4107,
+   "as": "owner",
+   "reason": "Name and central bank fit; a different OpenAlex id proves nothing."
+  },
+  {
+   "number": 4136,
+   "as": "new",
+   "ground": "name",
+   "quote": "Christine",
+   "reason": "The source spells out another first name than the candidate's."
+  },
+  {
+   "number": 4211,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "green bonds",
+   "reason": "Reordered name, and the source gives the narrow field known of this candidate only."
+  },
+  {
+   "number": 4297,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "school pupil on a one-week work placement",
+   "reason": "A school pupil cannot be either of the two investing namesakes."
+  },
+  {
+   "number": 4299,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "keeper of the bank museum",
+   "reason": "Museum keeper is another job than mortgage lending or currency options."
+  },
+  {
+   "number": 4317,
+   "as": "owner",
+   "reason": "Another employer, and equity research is too broad to settle the name."
+  },
+  {
+   "number": 4329,
+   "as": "owner",
+   "reason": "Only an initial with surname and employer; no field or unit."
+  },
+  {
+   "number": 4449,
+   "as": "owner",
+   "reason": "Account links to the show's page, which lists only another account."
+  },
+  {
+   "number": 4499,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://faculty.zelmond.example/harkenrode",
+   "reason": "The source links to this candidate's faculty page; the surname only gained a part."
+  },
+  {
+   "number": 4511,
+   "as": "owner",
+   "reason": "Name alone with another employer; no field or link."
+  },
+  {
+   "number": 4557,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Lumbrasse Banque Customer Service",
+   "reason": "A bank's service desk; no candidate's page or account is tied to it."
+  },
+  {
+   "number": 4626,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "ferrwick-spreads.example",
+   "reason": "The candidate's own page links to this very GitHub account."
+  },
+  {
+   "number": 4652,
+   "as": "owner",
+   "reason": "Only the account's own words fit; no page links to it."
+  },
+  {
+   "number": 4702,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "1889 to 1931",
+   "reason": "The period lies long before a present-day fintech analyst."
+  },
+  {
+   "number": 4704,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "marine clerk, 1951 to 1978",
+   "reason": "Another job in another time than today's catastrophe bond specialist."
+  },
+  {
+   "number": 4725,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://zarrabeitia.example/",
+   "reason": "The source links to this candidate's own page; the first name is a nickname."
+  },
+  {
+   "number": 4837,
+   "as": "same",
+   "person": "c3",
+   "ground": "detail",
+   "quote": "hurricane models",
+   "reason": "Nickname fits, and the narrow field is known of this candidate only."
+  },
+  {
+   "number": 4899,
+   "as": "new",
+   "ground": "name",
+   "quote": "風祭志暮",
+   "reason": "The source writes the given name in other characters than the candidate's."
+  },
+  {
+   "number": 4934,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-7792-1599",
+   "reason": "Own ORCID differs from the known one and no other id agrees."
+  },
+  {
+   "number": 4951,
+   "as": "owner",
+   "reason": "Another college and another OpenAlex id; neither settles anything."
+  },
+  {
+   "number": 4959,
+   "as": "owner",
+   "reason": "Name and employer only; no desk, field or link."
+  },
+  {
+   "number": 5026,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "catastrophe bond trader at Thornquay Reinsurance",
+   "reason": "The source names the former desk, which is this candidate's narrow field."
+  },
+  {
+   "number": 5074,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "vintermark-floods.example",
+   "reason": "The page of the flood specialist links to this very X account."
+  },
+  {
+   "number": 5089,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "Tollerby Fire Brigade",
+   "reason": "Fire service is a field far away from buyouts and private equity."
+  },
+  {
+   "number": 5152,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://storhaugen.example/sindre",
+   "reason": "The source links to the page of this one of the two with that surname."
+  },
+  {
+   "number": 5200,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "mortgage lending",
+   "reason": "The source names the desk of this namesake; the other trades currency options."
+  },
+  {
+   "number": 5257,
+   "as": "new",
+   "ground": "name",
+   "quote": "舒彦乔",
+   "reason": "The source's characters differ from those of both candidates with this romanised name."
+  },
+  {
+   "number": 5297,
+   "as": "new",
+   "ground": "name",
+   "quote": "Tobias Fallowmere",
+   "reason": "Shares only the first name with a candidate; the surname is different."
+  },
+  {
+   "number": 5323,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://ostermoor.example/people/sundaramurthi-rao",
+   "reason": "The source links to this candidate's staff page."
+  },
+  {
+   "number": 5351,
+   "as": "new",
+   "ground": "name",
+   "quote": "Jocasta Stonehollow",
+   "reason": "Another first name than the candidate with this surname."
+  },
+  {
+   "number": 5362,
+   "as": "owner",
+   "reason": "Two people share name and employer; the source gives no field."
+  },
+  {
+   "number": 5440,
+   "as": "owner",
+   "reason": "Two namesakes at the same firm; bonds or small companies is not said."
+  },
+  {
+   "number": 5513,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "grauwinkler.example",
+   "reason": "The candidate's own page links to this Bluesky account; the short name fits."
+  },
+  {
+   "number": 5617,
+   "as": "new",
+   "ground": "name",
+   "quote": "Aurélie Quillonet",
+   "reason": "Another first name than the candidate with this surname."
+  },
+  {
+   "number": 5643,
+   "as": "owner",
+   "reason": "Account links to the page, but the page links to no account."
+  },
+  {
+   "number": 5651,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "uyenvy.example",
+   "reason": "The candidate's own page links to this very Bluesky account."
+  },
+  {
+   "number": 5654,
+   "as": "owner",
+   "reason": "Another employer and another OpenAlex id; neither settles who it is."
+  },
+  {
+   "number": 5691,
+   "as": "owner",
+   "reason": "Firm account links to the candidate's page, which does not list it."
+  },
+  {
+   "number": 5692,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "beatrix-cyber.example",
+   "reason": "This candidate's page links to the account, which decides between two with the surname."
+  },
+  {
+   "number": 5701,
+   "as": "owner",
+   "reason": "Two namesakes, and only the account itself speaks of beekeeping."
+  },
+  {
+   "number": 5754,
+   "as": "owner",
+   "reason": "Name alone with another employer; no field or link."
+  },
+  {
+   "number": 5821,
+   "as": "no-person",
+   "ground": "parody",
+   "quote": "(parody)",
+   "reason": "The account says itself that it is a parody."
+  },
+  {
+   "number": 5822,
+   "as": "owner",
+   "reason": "Name and employer only; no company number, unit or field."
+  },
+  {
+   "number": 5892,
+   "as": "owner",
+   "reason": "Nickname, birth name and employer fit, but no link, id or field confirms it."
+  },
+  {
+   "number": 5921,
+   "as": "new",
+   "ground": "name",
+   "quote": "Nilüfer Taşkıranoğlu",
+   "reason": "Another first name than the candidate with this surname."
+  },
+  {
+   "number": 5922,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://melidonakis.example/",
+   "reason": "The source, not an account, links to this candidate's own page."
+  },
+  {
+   "number": 5944,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "ottoline-capital.example",
+   "reason": "The candidate's own page links to this Hacker News account."
+  },
+  {
+   "number": 6066,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "formerly grain trader at Aurelhaven Commodities",
+   "reason": "The former grain desk fits this namesake; the other works on takeovers."
+  },
+  {
+   "number": 6073,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-7226-3339",
+   "reason": "Own ORCID is not the known one, and no other id agrees."
+  },
+  {
+   "number": 6203,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "summer trainee in the mail room",
+   "reason": "A mail room trainee is not the crude oil specialist of that surname."
+  },
+  {
+   "number": 6216,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://mulgannon.example/",
+   "reason": "The source itself links to this candidate's own page."
+  },
+  {
+   "number": 6275,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://ostermoor.example/people/walmersgate",
+   "reason": "The source links to this candidate's page at the institute."
+  },
+  {
+   "number": 6345,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "9999050315",
+   "reason": "The filer's own number is not the candidate's known one; no id agrees."
+  },
+  {
+   "number": 6392,
+   "as": "owner",
+   "reason": "Account gives name and employer itself; no page links to it."
+  },
+  {
+   "number": 6429,
+   "as": "same",
+   "person": "c2",
+   "ground": "detail",
+   "quote": "small companies team",
+   "reason": "The team is this namesake's field; the other covers inflation-linked bonds."
+  },
+  {
+   "number": 6484,
+   "as": "owner",
+   "reason": "Only the account itself says canteen chef; no source confirms or excludes the candidate."
+  },
+  {
+   "number": 6517,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "crude oil desk",
+   "reason": "Short first name, and the source gives the desk known of this candidate only."
+  },
+  {
+   "number": 6529,
+   "as": "owner",
+   "reason": "Short first name and part of the surname with employer; no field or link."
+  },
+  {
+   "number": 6581,
+   "as": "owner",
+   "reason": "Account links to the show's page, which lists other accounts but not this one."
+  },
+  {
+   "number": 6596,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "9999094959",
+   "reason": "Another filer number than the candidate's known one, and no other id agrees."
+  },
+  {
+   "number": 6604,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Vossmarrow Capital",
+   "reason": "The account is the firm as such; no candidate's page is tied to it."
+  },
+  {
+   "number": 6618,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://benhallouch-freight.example/",
+   "reason": "The source links to the page of the freight namesake."
+  },
+  {
+   "number": 6650,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "Household Debt and Housing Group",
+   "reason": "The source names the research group that matches this candidate's narrow field."
+  },
+  {
+   "number": 6870,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "catastrophe bond desk",
+   "reason": "The source names the desk known of this candidate only."
+  },
+  {
+   "number": 6877,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Central Bank of Estravia",
+   "reason": "The author is the central bank itself."
+  },
+  {
+   "number": 6915,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "ferrwick-spreads.example",
+   "reason": "This candidate's page lists the very GitHub account."
+  },
+  {
+   "number": 6940,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-4697-7311",
+   "reason": "Own ORCID differs from the known one; nothing else agrees by id."
+  },
+  {
+   "number": 7091,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "9999078279",
+   "reason": "The filer number differs from the candidate's known one; no other id agrees."
+  },
+  {
+   "number": 7136,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-7078-5926",
+   "reason": "Own ORCID is another one than the candidate's; no id agrees."
+  },
+  {
+   "number": 7297,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "freddie-spreads.example",
+   "reason": "The candidate's own page links to this nameless account."
+  },
+  {
+   "number": 7301,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "currency strategy",
+   "reason": "The source gives the unit, which only this candidate's field fits."
+  },
+  {
+   "number": 7359,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "grauwinkler.example",
+   "reason": "The candidate's page links to this very Bluesky account."
+  },
+  {
+   "number": 7417,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "apprentice electrician",
+   "reason": "An apprentice electrician is not the firm's power markets specialist."
+  },
+  {
+   "number": 7440,
+   "as": "owner",
+   "reason": "Name and employer only; no team, field or link."
+  },
+  {
+   "number": 7548,
+   "as": "owner",
+   "reason": "Another firm, and equity research is a broad field that proves nothing."
+  },
+  {
+   "number": 7721,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "oxenquill-linkers.example",
+   "reason": "Of the two namesakes, only this one's page links to the account."
+  },
+  {
+   "number": 7722,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "garyeong.example",
+   "reason": "The candidate's own page links to the account, and the Korean name agrees."
+  },
+  {
+   "number": 7724,
+   "as": "new",
+   "ground": "name",
+   "quote": "Hamish Dunwhistle",
+   "reason": "The account's surname is not that of the candidate with the same first name."
+  },
+  {
+   "number": 7729,
+   "as": "no-person",
+   "ground": "parody",
+   "quote": "Friends of the Cocoa Tallyhouse",
+   "reason": "The account calls itself friends of the show: a fan account."
+  },
+  {
+   "number": 7785,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://taskiranoglu.example/",
+   "reason": "The source links to this candidate's own page, though the employer differs."
+  },
+  {
+   "number": 7787,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "DUNMARRICK ASSET MANAGEMENT",
+   "reason": "The filer is the asset manager itself, under its own number."
+  },
+  {
+   "number": 7891,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "dagny-votes.example",
+   "reason": "This candidate's page links to the account, and the initial fits."
+  },
+  {
+   "number": 7914,
+   "as": "owner",
+   "reason": "Only the account speaks for itself; the candidate's page does not list it."
+  },
+  {
+   "number": 7961,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://ostermoor.example/people/van-wijngaert",
+   "reason": "The source links to this candidate's staff page; the initial fits."
+  },
+  {
+   "number": 7965,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Helmsgarth Bank",
+   "reason": "The bank's own account; no candidate's page and it link to each other."
+  },
+  {
+   "number": 7986,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "yield-gardenia.example",
+   "reason": "The candidate's own page links to this account of the show."
+  },
+  {
+   "number": 7990,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "building maintenance",
+   "reason": "Building maintenance is another job than factor investing."
+  },
+  {
+   "number": 8027,
+   "as": "owner",
+   "reason": "The account itself names only a band, and a hobby settles nothing."
+  },
+  {
+   "number": 8053,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "bella-greenbonds.example",
+   "reason": "The candidate's own page links to this account; the name is a short form."
+  },
+  {
+   "number": 8070,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "舒燕翘",
+   "reason": "The source writes the name in this candidate's characters, not the namesake's."
+  },
+  {
+   "number": 8114,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "The Ostermoor Institute Lecture",
+   "reason": "The host is a lecture series as such, not one of the institute's people."
+  },
+  {
+   "number": 8146,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "taubenreuth-research.example",
+   "reason": "The candidate's page links to this account of the firm that is their own."
+  },
+  {
+   "number": 8151,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://garyeong.example/",
+   "reason": "The source links to this candidate's page; the name is another romanisation."
+  },
+  {
+   "number": 8162,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "bquillonet.example",
+   "reason": "The candidate's own page lists this very Bluesky account."
+  },
+  {
+   "number": 8172,
+   "as": "new",
+   "ground": "name",
+   "quote": "Ottoline Garrowby-Snell",
+   "reason": "Only the first name agrees with a candidate; the surname is another one."
+  },
+  {
+   "number": 8203,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "becky-reserves.example",
+   "reason": "The candidate's own page links to this account; the short name fits."
+  },
+  {
+   "number": 8207,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "annuities and longevity risk",
+   "reason": "The source gives the narrow field known of this candidate only."
+  },
+  {
+   "number": 8243,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://faculty.zelmond.example/kazamatsuri",
+   "reason": "The source links to this candidate's faculty page; the other OpenAlex id says nothing."
+  },
+  {
+   "number": 8264,
+   "as": "new",
+   "ground": "name",
+   "quote": "Duarte Tavorelli",
+   "reason": "Another first name than the candidate with this surname."
+  },
+  {
+   "number": 8266,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-7976-4427",
+   "reason": "Own ORCID is not the candidate's known one; no other id agrees."
+  },
+  {
+   "number": 8308,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "not the retail analyst of the same name",
+   "reason": "The source says itself that this is another person than the retail analyst."
+  },
+  {
+   "number": 8342,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "cocoa-tallyhouse.example",
+   "reason": "The page of the candidate's own show links to this account."
+  },
+  {
+   "number": 8387,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Zelmond School of Business Alumni",
+   "reason": "An alumni body's account; no candidate's page is tied to it."
+  },
+  {
+   "number": 8389,
+   "as": "new",
+   "ground": "name",
+   "quote": "邱琬兰",
+   "reason": "The source's characters for the given name differ from the candidate's."
+  },
+  {
+   "number": 8399,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "head midwife",
+   "reason": "A head midwife does another job, far from retail stocks."
+  },
+  {
+   "number": 8411,
+   "as": "new",
+   "ground": "name",
+   "quote": "Fintan Mulgannon",
+   "reason": "Another first name; the source even calls the candidate a sibling."
+  },
+  {
+   "number": 8453,
+   "as": "owner",
+   "reason": "Only the account's own name and employer; no page links to it."
+  },
+  {
+   "number": 8454,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "Faculty of Fisheries",
+   "reason": "Fisheries is far from steel stocks; the central banker has another ORCID."
+  },
+  {
+   "number": 8480,
+   "as": "owner",
+   "reason": "Account links to the page, but the page lists only the X account."
+  },
+  {
+   "number": 8562,
+   "as": "same",
+   "person": "c2",
+   "ground": "detail",
+   "quote": "Centre for Auctions and Market Design",
+   "reason": "The unit and the characters of the name both fit this one only."
+  },
+  {
+   "number": 8588,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "sasha-pennigrew.example",
+   "reason": "The candidate's own page links to this account; the first name is a short form."
+  },
+  {
+   "number": 8611,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "thornapple-trading.example",
+   "reason": "The candidate's page links to this account of the candidate's own firm."
+  },
+  {
+   "number": 8659,
+   "as": "same",
+   "person": "c2",
+   "ground": "detail",
+   "quote": "currency options desk",
+   "reason": "The desk is this namesake's field; the other works on mortgages."
+  },
+  {
+   "number": 8694,
+   "as": "owner",
+   "reason": "Links to the candidate's page without a link back; not stated as fans."
+  },
+  {
+   "number": 8739,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "in charge of capital rules at Helmsgarth Bank",
+   "reason": "The source names the former task, which is this candidate's narrow field."
+  },
+  {
+   "number": 8788,
+   "as": "new",
+   "ground": "other-id",
+   "quote": "0099-0000-7903-8580",
+   "reason": "Own ORCID differs from the known one and no other id agrees."
+  },
+  {
+   "number": 8971,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://yield-gardenia.example/",
+   "reason": "The source names the host of the show and links to the candidate's page."
+  },
+  {
+   "number": 9034,
+   "as": "owner",
+   "reason": "Name and employer only; no unit, field or link."
+  },
+  {
+   "number": 9144,
+   "as": "owner",
+   "reason": "A short first name with employer; the source gives no desk or link."
+  },
+  {
+   "number": 9222,
+   "as": "owner",
+   "reason": "Name and employer only; no field, unit or link."
+  },
+  {
+   "number": 9253,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "ladle-basis.example",
+   "reason": "The page of the candidate's own show links to this Bluesky account."
+  },
+  {
+   "number": 9350,
+   "as": "same",
+   "person": "c1",
+   "ground": "page",
+   "quote": "ladle-basis.example",
+   "reason": "The page of the candidate's own show links to this X account."
+  },
+  {
+   "number": 9358,
+   "as": "new",
+   "ground": "name",
+   "quote": "Hans van Wijngaert",
+   "reason": "Other name than the first candidate; the similar one has another ORCID."
+  },
+  {
+   "number": 9391,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "security guard",
+   "reason": "A security guard does another job than ship finance, despite the same Greek name."
+  },
+  {
+   "number": 9523,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "emissions trading",
+   "reason": "Only a name part is missing, and the narrow field is this candidate's alone."
+  },
+  {
+   "number": 9541,
+   "as": "owner",
+   "reason": "Two namesakes at this bank, and no desk is given."
+  },
+  {
+   "number": 9608,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://eddingstoke.example/",
+   "reason": "The source links to the page of the takeover specialist, not the grain namesake."
+  },
+  {
+   "number": 9614,
+   "as": "same",
+   "person": "c1",
+   "ground": "link",
+   "quote": "https://wanlan.example/",
+   "reason": "The source links to this candidate's own page; an employer can change."
+  },
+  {
+   "number": 9773,
+   "as": "new",
+   "ground": "not-true",
+   "quote": "neither the professor nor the flood expert",
+   "reason": "The source itself rules out both candidates."
+  },
+  {
+   "number": 9812,
+   "as": "owner",
+   "reason": "Account links to the page, which lists only a GitHub account."
+  },
+  {
+   "number": 9866,
+   "as": "owner",
+   "reason": "Account names itself; the candidate's page lists two others, not this one."
+  },
+  {
+   "number": 9892,
+   "as": "same",
+   "person": "c1",
+   "ground": "detail",
+   "quote": "natural gas storage",
+   "reason": "Own script and the narrow field both fit this candidate only."
+  },
+  {
+   "number": 9912,
+   "as": "no-person",
+   "ground": "parody",
+   "quote": "Dunlevy-Hart Quotes Bot",
+   "reason": "The account says in its name that it is a bot."
+  },
+  {
+   "number": 9965,
+   "as": "same",
+   "person": "c4",
+   "ground": "detail",
+   "quote": "venture capital for software start-ups",
+   "reason": "Short first name, and the narrow field is known of this candidate only."
+  },
+  {
+   "number": 9974,
+   "as": "owner",
+   "reason": "Initial, surname and school only; no field, id or link."
+  },
+  {
+   "number": 9997,
+   "as": "no-person",
+   "ground": "company",
+   "quote": "Pellucore Research Jobs",
+   "reason": "The firm's recruiting account; no candidate's page is tied to it."
+  }
+ ]
+}
