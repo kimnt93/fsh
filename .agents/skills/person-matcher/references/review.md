@@ -1,5 +1,7 @@
 # How to review: whom does a text mean?
 
+Until FSH-23 (issue 20) is merged, an agent answers only the questions of the score (`fsh eval prepare people`) with this page, never those about real data.
+
 A question holds a `mention` (one person, or company, or channel, as a source names it) and `candidates` (people we know, best hints first).
 The data did not prove which one is meant, or something speaks against the proof. You decide, from what the question shows.
 

@@ -85,7 +85,7 @@
    "--help"
   ],
   "code": 0,
-  "out": "usage: fsh kb person link add [-h] [--db DB] [--run RUN] [--format {json,text}] --file FILE [--person PERSON]\n\noptions:\n  -h, --help            show this help message and exit\n  --db DB               database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)\n  --run RUN             run id (or env FSH_RUN_ID); required by write commands\n  --format {json,text}\n  --file FILE           JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?,\n                        confidence?, match_status?, evidence, quote?, quote_in?}; without a quote or proof it waits in\n                        the review list\n  --person PERSON       default person_id for links in the file that have none\n",
+  "out": "usage: fsh kb person link add [-h] [--db DB] [--run RUN] [--format {json,text}] --file FILE [--person PERSON]\n\noptions:\n  -h, --help            show this help message and exit\n  --db DB               database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)\n  --run RUN             run id (or env FSH_RUN_ID); required by write commands\n  --format {json,text}\n  --file FILE           JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?,\n                        confidence?, match_status?, evidence, quote?, quote_in?}; without proof it waits in the review\n                        list; with a quote it is a decision, which agents leave to the user until FSH-23\n  --person PERSON       default person_id for links in the file that have none\n",
   "err": ""
  },
  {

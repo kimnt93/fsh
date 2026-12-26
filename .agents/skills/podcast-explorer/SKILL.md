@@ -14,7 +14,7 @@ metadata:
 
 # Podcast Explorer
 
-Cheapest transcript first: published transcript → same episode on YouTube (captions) → Whisper. Guest names parsed from titles are hints only: `person-matcher` links with proof, or after a decision with a quote.
+Cheapest transcript first: published transcript → same episode on YouTube (captions) → Whisper. Guest names parsed from titles are hints only: `person-matcher` links with proof; the rest waits for the user.
 
 ## When to use
 

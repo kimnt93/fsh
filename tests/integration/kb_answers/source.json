@@ -39,7 +39,7 @@
    "s.json"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"status\":\"created\",\"owner\":{\"match_status\":\"needs_review\",\"review_id\":2},\"note\":\"the owner counts after `fsh review decide`, or with `person appearance add` (role owner, evidence, quote)\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"status\":\"created\",\"owner\":{\"match_status\":\"needs_review\",\"review_id\":2},\"note\":\"the owner counts when the user has decided: `fsh review list --type person`\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

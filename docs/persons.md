@@ -26,18 +26,20 @@ Readers store the people whom a source states as data (authors with their ids, t
 
 ### The review list
 
+**You decide, no agent does yet.** On 2026-12-26 agents reviewed both sets of the [score](../evals/README.md): of the links after the review 94 of 99 and 151 of 162 were right, less than the 95 % that is wanted. Until FSH-23 (issue 20) repairs the review, agents leave every question open. The command does not stop them; their skills do.
+
 ```bash
 fsh review list --type person                     # open questions, best hints first; --status owner|settled
-fsh review decide 12 --as same --person jane-professor --reason "…" --quote "…" --run $R
+fsh review decide 12 --as same --person jane-professor --reason "…"   # typed by you
 ```
 
-The answers are `same`, `not-same` (one candidate less, the question stays), `new`, `no-person` (a company, a channel) and `owner` (the agent leaves it to you). Every decision has a reason and a quote, copied word for word from the question or a stored text. Typed by you in a terminal it is stored as `by: owner` and needs no quote; an agent's is `by: agent`. An agent cannot decide what is settled or waits for you.
+The answers are `same`, `not-same` (one candidate less, the question stays), `new`, `no-person` (a company, a channel) and `owner` (an agent leaves it to you). Typed by you in a terminal a decision is stored as `by: owner` and needs a reason, no quote. An agent's is `by: agent` and needs a quote, too, copied word for word from the question or a stored text. An agent cannot decide what is settled or waits for you.
 
 **"Not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. Only you take it back, in a terminal: `fsh review decide 12 --as reopen --reason "…"`.
 
 `fsh persons review` works as before, on the same list. Links from before migration 011 that have only a name as evidence are not changed; they stand in the list.
 
-An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof, or with a reason and a quote; otherwise they wait in the list, too.
+An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof, or with a reason and a quote, which is a decision; otherwise they wait in the list, too. Until FSH-23 agents give no quote there.
 
 How well this works is measured: [`evals/README.md`](../evals/README.md).
 
@@ -66,8 +68,8 @@ Each person can have pictures stored **as files** (`data/media/persons/<id>/<has
 ```bash
 # 1. a platform profile gives the picture URL; --ingest stores the source and downloads its icon
 uv run .agents/skills/github-explorer/scripts/github.py profile <name> --ingest --run $R
-# 2. link the source to the person (the agent does this when matching); the quote stands on the profile
-echo '{"person_id": "<person id>", "source_id": "<source id of the answer>", "role": "owner", "evidence": "…", "quote": "…"}' > app.json
+# 2. link the source to the person (the agent does this when matching); without proof it waits for you
+echo '{"person_id": "<person id>", "source_id": "<source id of the answer>", "role": "owner", "evidence": "…"}' > app.json
 fsh kb person appearance add --file app.json --run $R
 # 3. download every known avatar URL of the person (person field + linked sources); errors are listed per URL
 fsh kb person avatar fetch --person kristjan-qullamaggie --run $R

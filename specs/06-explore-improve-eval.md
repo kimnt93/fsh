@@ -60,7 +60,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
         fetch      → content stored → run market-idea-miner on it (03 §1) now, or leave status=new for a miner run
         list       → enqueue unknown items (agent filters obviously irrelevant ones, but records them as 'skipped'
                      rather than dropping them, so the decision is visible)
-        profile    → kb source upsert; person-matcher (the owner: `person appearance add` with a quote); enqueue crawl of the source if relevant
+        profile    → kb source upsert; person-matcher (the owner: `person appearance add`; without proof it waits for the user, 03 §5.2); enqueue crawl of the source if relevant
         search     → enqueue results the agent judges promising (priority by relevance)
    d. kb queue update <id> --status done|failed|deferred [--retry-after S] --run R   (CONFLICT: another run has the item by now)
 4. Error handling: exit 3 → stop the platform, tell the user (04); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → `fsh browser doctor`

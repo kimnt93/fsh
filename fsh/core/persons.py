@@ -171,7 +171,7 @@ def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any
         else:
             waiting.append(_propose(known, s, pid, run_id))
     add_alias(conn, pid, person["canonical_name"], "", quiet=True)
-    return {"id": pid, "status": "updated", "aliases_added": added, **({"waiting": waiting, "note": "an account or an id counts after `fsh review decide`"} if waiting else {})}
+    return {"id": pid, "status": "updated", "aliases_added": added, **({"waiting": waiting, "note": "an account or an id counts when the user has decided: `fsh review list --type person`"} if waiting else {})}
 
 
 def _record_of(said: dict[str, Any]) -> dict[str, Any]:
@@ -1357,7 +1357,7 @@ def own(conn: sqlite3.Connection, person_id: str, source_id: str) -> dict[str, A
     aid, _ = _appear(conn, pid, None, source_id, "owner", 1.0, "needs_review", None, None)
     done = _settle(known, "appearance", aid, s, pid, None, None, None, None)
     if done["match_status"] != "confirmed":
-        return {"owner": done, "note": "the owner counts after `fsh review decide`, or with `person appearance add` (role owner, evidence, quote)"}
+        return {"owner": done, "note": "the owner counts when the user has decided: `fsh review list --type person`"}
     _appear(conn, pid, None, source_id, "owner", 1.0, "confirmed", "; ".join(done["proof"]), None)
     conn.execute("UPDATE sources SET person_id = ? WHERE id = ?", (pid, source_id))
     return {"status": "updated", "owner": done}

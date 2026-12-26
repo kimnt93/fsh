@@ -706,7 +706,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | `kb person alias add --person P --alias A [--platform X] [--reason R --quote Q [--in ID]]` W | an account without proof or reason and quote waits |
 | `kb person appearance add --file F` W / `kb person link add --file F` W | `evidence` and `quote` (`quote_in`), else `needs_review` |
 | `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates and up to 3 texts |
-| `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent`; `CONFLICT` against a decision that holds |
+| `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent` (no agent on real data until FSH-23, 03 §5.2); `CONFLICT` against a decision that holds |
 | `kb person get ID` / `kb person list [--needs-review]` / `kb person cards ID [--category]` | |
 | `kb person merge --from A --into B` W | moves aliases, appearances, citations, sources, skills |
 | `kb skill upsert --file F` W | person_skill.schema.json |

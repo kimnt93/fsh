@@ -18,7 +18,7 @@ Common rules for every pipeline:
 1. kb content claim <id>                        → a lease of 30 minutes, renewed by every write of the run (01 §3.4); CONFLICT if another run holds it
 2. kb content get <id> --meta-only              → title, platform, source, author, duration, process_status
 3. Person context (§5): identify owner/host/guests BEFORE transforming
-     kb person match --content <id> ; kb person match --file mentions.json  → linked | review (kb review decide) | new (kb person upsert)
+     kb person match --content <id> ; kb person match --file mentions.json  → linked | review (waits, §5.2) | new (kb person upsert)
 4. kb content chunks <id> --max-chars 12000 --overlap 2
 5. for each chunk:
      a. kb content view <id> --from-seq A --to-seq B
@@ -223,6 +223,8 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 `logic.json` holds the rules word for word with their tests and planted faults. `kb person candidates` searches with the same function: score 1.0 is proof, any other is the points / 100.
 
 ### 5.2 What waits, and who decides
+
+**Until FSH-23 (issue 20) is merged, no agent reviews people on real data**: the score of 2026-12-26 missed its targets after the review (`evals/README.md`). Agents leave the questions open, and give no quote in the ways of point 5; the owner decides. Point 3 describes what the command can do. It does not refuse an agent.
 
 1. The agent collects who speaks: title ("ft.", "with", "interview", "×"), description, channel owner, self-introduction in the first segments ("I'm …", "my name is …"), host introductions ("today my guest is …"), byline, profile links. `kb person match` stores and matches it.
 2. **Linked** with proof. **New:** no proof and no hints; a record is made only for somebody who states knowledge (would receive at least one citation) or owns a source being crawled. **The rest** is a question in the review list.
