@@ -222,7 +222,7 @@
    "list"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"youtube:abc123def45\",\"platform\":\"youtube\",\"content_type\":\"video\",\"medium\":\"video\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"source_id\":null,\"person_id\":null,\"published_at\":null,\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"yt-dlp\",\"segments\":2},{\"id\":\"reddit:aaa111\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":2},{\"id\":\"reddit:bbb222\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1},{\"id\":\"reddit:ccc333\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"skipped_duplicate\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1},{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"youtube:abc123def45\",\"platform\":\"youtube\",\"content_type\":\"video\",\"medium\":\"video\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"source_id\":null,\"person_id\":null,\"published_at\":null,\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"yt-dlp\",\"segments\":2,\"lease_until\":null},{\"id\":\"reddit:aaa111\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":2,\"lease_until\":null},{\"id\":\"reddit:bbb222\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1,\"lease_until\":null},{\"id\":\"reddit:ccc333\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"skipped_duplicate\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1,\"lease_until\":null},{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -233,7 +233,7 @@
    "metadata_only"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -252,7 +252,7 @@
    "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"youtube:abc123def45\",\"platform\":\"youtube\",\"content_type\":\"video\",\"medium\":\"video\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"source_id\":null,\"person_id\":null,\"published_at\":null,\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"yt-dlp\",\"segments\":2}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"youtube:abc123def45\",\"platform\":\"youtube\",\"content_type\":\"video\",\"medium\":\"video\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"source_id\":null,\"person_id\":null,\"published_at\":null,\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"yt-dlp\",\"segments\":2,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -276,7 +276,7 @@
    "Sizing"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"reddit:aaa111\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":2},{\"id\":\"reddit:bbb222\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1},{\"id\":\"reddit:ccc333\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"skipped_duplicate\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1},{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.list\",\"data\":{\"contents\":[{\"id\":\"reddit:aaa111\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":2,\"lease_until\":null},{\"id\":\"reddit:bbb222\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"new\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1,\"lease_until\":null},{\"id\":\"reddit:ccc333\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"skipped_duplicate\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":1,\"lease_until\":null},{\"id\":\"reddit:ddd444\",\"platform\":\"reddit\",\"content_type\":\"post\",\"medium\":\"social\",\"title\":\"Sizing after losses\",\"url\":\"https://www.reddit.com/r/example/comments/aaa111/x/\",\"source_id\":\"reddit:subreddit:example\",\"person_id\":null,\"published_at\":\"2025-03-04T05:06:07Z\",\"process_status\":\"metadata_only\",\"cards_count\":0,\"fetch_method\":\"reddit-json\",\"segments\":0,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -288,7 +288,7 @@
    "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.claim\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":-1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.claim\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":-1,\"lease\":1,\"lease_until\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -326,7 +326,7 @@
    "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.done\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":0,\"max_seq\":1,\"cards_count\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.done\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":0,\"max_seq\":1,\"cards_count\":1,\"lease_until\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -385,7 +385,19 @@
    "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.content.claim\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":-1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.content.claim\",\"data\":{\"id\":\"reddit:aaa111\",\"process_status\":\"processing\",\"processed_upto_seq\":-1,\"lease\":2,\"lease_until\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "content",
+   "claim",
+   "reddit:bbb222",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.content.claim\",\"data\":{\"id\":\"reddit:bbb222\",\"process_status\":\"processing\",\"processed_upto_seq\":-1,\"lease\":1,\"lease_until\":\"<now>\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

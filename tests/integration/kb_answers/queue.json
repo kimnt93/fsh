@@ -22,7 +22,7 @@
    "list"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"pending\",\"attempts\":0,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"pending\",\"attempts\":0,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\",\"lease\":null,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -124,19 +124,23 @@
    "--limit",
    "2",
    "--platform",
-   "web"
+   "web",
+   "--run",
+   "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"lease\":1,\"lease_until\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
   "argv": [
    "queue",
-   "next"
+   "next",
+   "--run",
+   "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\"},{\"id\":3,\"target\":\"size after losses\",\"target_kind\":\"query\",\"platform\":\"\",\"action\":\"search\",\"origin\":\"gap\",\"origin_ref\":null,\"reason\":null,\"priority\":0.5,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.queue.next\",\"data\":{\"items\":[{\"id\":1,\"target\":\"https://www.reddit.com/r/swingtrading\",\"target_kind\":\"url\",\"platform\":\"reddit\",\"action\":\"profile\",\"origin\":\"user\",\"origin_ref\":null,\"reason\":\"added by the user\",\"priority\":0.95,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":4,\"created_at\":\"2026-12-25T11:27:19Z\",\"updated_at\":\"2026-12-25T11:27:19Z\",\"lease\":1,\"lease_until\":\"<now>\"},{\"id\":3,\"target\":\"size after losses\",\"target_kind\":\"query\",\"platform\":\"\",\"action\":\"search\",\"origin\":\"gap\",\"origin_ref\":null,\"reason\":null,\"priority\":0.5,\"status\":\"in_progress\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"lease\":1,\"lease_until\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -209,7 +213,7 @@
    "1"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"done\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.queue.list\",\"data\":{\"items\":[{\"id\":2,\"target\":\"https://example.org/a\",\"target_kind\":\"url\",\"platform\":\"web\",\"action\":\"fetch\",\"origin\":\"user\",\"origin_ref\":\"r\",\"reason\":\"why\",\"priority\":0.7,\"status\":\"done\",\"attempts\":1,\"not_before\":null,\"last_error\":null,\"run_id\":5,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"lease\":1,\"lease_until\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

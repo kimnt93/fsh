@@ -17,7 +17,7 @@ from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
 from fsh.core.output import CliError
 from fsh.core.records import schema_errors
-from fsh.core.runs import produced_by
+from fsh.core.runs import produced_by, renew
 
 
 GRAMMAR = {
@@ -640,6 +640,8 @@ def commit_decisions(conn: sqlite3.Connection, decisions: list[dict[str, Any]], 
                 if e.details:
                     err["details"] = e.details
                 results.append({"index": i, "status": "error", "error": err})
+        if any(r["status"] == "committed" for r in results):
+            renew(conn, run_id)
     return results
 
 
@@ -746,6 +748,7 @@ def update_card(conn: sqlite3.Connection, card_id: int, patch: dict[str, Any], r
                 raise CliError(probs[0]["code"], "update rejected", details=probs)
         _snapshot(conn, card_id, reason, run_id)
         _set_cols(conn, card_id, {**changes, **direct})
+        renew(conn, run_id)
     return get_card(conn, card_id)
 
 
@@ -754,6 +757,7 @@ def retire_card(conn: sqlite3.Connection, card_id: int, reason: str, run_id: int
         _require_active(conn, card_id)
         _snapshot(conn, card_id, f"retire: {reason}", run_id)
         _set_cols(conn, card_id, {"status": "retired"})
+        renew(conn, run_id)
     return {"card_id": card_id, "status": "retired"}
 
 
@@ -783,6 +787,7 @@ def merge_cards(conn: sqlite3.Connection, src: int, dst: int, reason: str, run_i
                               "entities_json": dumps(_union(b["entities"], a["entities"])[:20]),
                               "terms_json": dumps(_union(b["terms"], a["terms"])[:MAX_TERMS])})
         _set_cols(conn, src, {"status": "merged", "merged_into": dst})
+        renew(conn, run_id)
     return {"merged": src, "into": dst, "citations_moved": moved, "citations_skipped": skipped}
 
 
@@ -799,6 +804,7 @@ def link_cards(conn: sqlite3.Connection, src: int, dst: int, relation: str, reas
             return {"from_card": src, "to_card": dst, "relation": relation, "status": "exists"}
         _snapshot(conn, src, f"link {relation} -> {dst}: {reason}", run_id)
         conn.execute("INSERT INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)", (src, dst, relation, reason, run_id))
+        renew(conn, run_id)
     return {"from_card": src, "to_card": dst, "relation": relation, "status": "created"}
 
 
@@ -809,6 +815,7 @@ def unlink_cards(conn: sqlite3.Connection, src: int, dst: int, relation: str, re
             raise CliError("NOT_FOUND", f"no {relation} link {src} -> {dst}")
         _snapshot(conn, src, f"unlink {relation} -> {dst}: {reason}", run_id)
         conn.execute("DELETE FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (src, dst, relation))
+        renew(conn, run_id)
     return {"from_card": src, "to_card": dst, "relation": relation, "status": "removed"}
 
 
@@ -834,6 +841,7 @@ def undo(conn: sqlite3.Connection, history_id: int, run_id: int) -> dict[str, An
         for l in snap.get("links", []):
             conn.execute("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)",
                          (l["from_card"], l["to_card"], l["relation"], l["rationale"], run_id))
+        renew(conn, run_id)
     return {"card_id": cid, "restored_from": history_id, "citations_moved_back": back}
 
 
@@ -850,6 +858,7 @@ def attribute_citation(conn: sqlite3.Connection, citation_id: int, person_id: st
                      (person_id, role, confidence, citation_id))
         if role != "unknown":
             _ensure_appearance(conn, person_id, c["content_id"], role, confidence, run_id)
+        renew(conn, run_id)
     return {"citation_id": citation_id, "person_id": person_id, "role": role, "confidence": confidence}
 
 
@@ -868,11 +877,12 @@ def list_decisions(conn: sqlite3.Connection, since: str | None = None, reviewed:
     return [dict(r) for r in conn.execute(sql, args)]
 
 
-def review_decision(conn: sqlite3.Connection, decision_id: int, verdict: str, note: str | None) -> dict[str, Any]:
+def review_decision(conn: sqlite3.Connection, decision_id: int, verdict: str, note: str | None, run_id: int | None = None) -> dict[str, Any]:
     if verdict not in ("agreed", "overturned"):
         raise CliError("USAGE", "verdict must be agreed or overturned")
     with transaction(conn):
         if conn.execute("SELECT 1 FROM dedup_decisions WHERE id = ?", (decision_id,)).fetchone() is None:
             raise CliError("NOT_FOUND", f"decision {decision_id} not found")
         conn.execute("UPDATE dedup_decisions SET reviewed = ?, review_note = ? WHERE id = ?", (verdict, note, decision_id))
+        renew(conn, run_id)
     return {"decision_id": decision_id, "reviewed": verdict}

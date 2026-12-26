@@ -19,19 +19,18 @@ def add_(call: Call) -> Result:
 
 
 def next_(call: Call) -> Result:
-    """A write: it hands the items out."""
-    return Result({"items": queue.next_items(call.conn(), call.args.limit, call.args.platform)})
+    """A write: it hands the items out, to the run of the caller when it has one."""
+    run = call.run_id() if call.given_run() is not None else None
+    return Result({"items": queue.next_items(call.conn(), call.args.limit, call.args.platform, run)})
 
 
 def update(call: Call) -> Result:
-    call.run_id()
-    a = call.args
-    return Result(queue.update(call.conn(), a.id, a.status, a.error, a.retry_after))
+    a, run = call.args, call.run_id()
+    return Result(queue.update(call.conn(), a.id, a.status, a.error, a.retry_after, run, a.lease))
 
 
 def remove(call: Call) -> Result:
-    call.run_id()
-    return Result(queue.remove(call.conn(), call.args.id))
+    return Result(queue.remove(call.conn(), call.args.id, call.run_id()))
 
 
 def list_(call: Call) -> Result:
@@ -57,6 +56,7 @@ def add(g: Leaves) -> None:
     p.add_argument("--status", required=True, choices=queue.STATUSES)
     p.add_argument("--error")
     p.add_argument("--retry-after", type=int)
+    p.add_argument("--lease", type=int, help="the number that `queue next` answered with; without it the lease of your run counts")
     p = g.leaf("remove", remove, "delete a queue item (use update --status skipped to keep the history)")
     p.add_argument("id", type=int)
     p = g.leaf("list", list_)

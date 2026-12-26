@@ -6,7 +6,7 @@ import json
 import sqlite3
 from typing import Any
 
-from fsh.core import fts
+from fsh.core import fts, runs
 from fsh.core.db import loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import alias_key
@@ -445,6 +445,7 @@ def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int) -> dict[str
                          "avatar_mime = (SELECT avatar_mime FROM persons WHERE id = ?) WHERE id = ?", (src, src, src, dst))
         conn.execute("UPDATE persons SET status = 'merged', merged_into = ?, updated_at = ? WHERE id = ?", (dst, utc_now(), src))
         conn.execute("UPDATE persons SET updated_at = ? WHERE id = ?", (utc_now(), dst))  # fires the persons_fts refresh trigger (aliases moved)
+        runs.renew(conn, run_id)
     return {"merged": src, "into": dst, "moved": moved, "note": "rebuild the rulebook of the target person (`person-skill-synthesizer`)"}
 
 

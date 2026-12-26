@@ -8,7 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fsh.core import fts
+from fsh.core import fts, runs
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.normalize import alias_key, strip_diacritics
 from fsh.core.output import CliError
@@ -220,6 +220,8 @@ def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int) -> dict[str
         conn.execute("UPDATE vocabulary SET status = 'merged', merged_into = ?, aliases_json = '[]' WHERE term = ?", (dst, src))
         conn.execute("UPDATE vocabulary SET aliases_json = ? WHERE term = ?", (dumps(b["aliases"] + moved), dst))
         conn.execute("UPDATE vocabulary SET broader = ? WHERE broader = ?", (dst, src))
+        if changed:
+            runs.renew(conn, run_id)
     return {"merged": src, "into": dst, "cards_rewritten": changed, "aliases_moved": moved}
 
 

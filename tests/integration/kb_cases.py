@@ -123,7 +123,7 @@ SCENARIOS: dict[str, list[Case]] = {
         c("content list"), c("content list --status metadata_only"), c("content list --platform youtube --provenance fetched --type video --medium video --limit 5"), c("content list --person example-swing-trader"),
         c("content list --source reddit:subreddit:example --search Sizing"), c("content claim reddit:aaa111 --run 5"), c("content claim reddit:aaa111"), c("content claim reddit:ddd444 --run 5"),
         c("content done reddit:aaa111 --upto-seq 0 --cards 1 --run 5"), c("content done reddit:aaa111 --upto-seq 1 --cards 0 --transformer kt-1.0 --run 5"), c("content done reddit:aaa111 --upto-seq 9 --cards 0 --run 5"),
-        c("content claim reddit:aaa111 --run 5"), c("content claim reddit:aaa111 --reprocess --run 5"), c("content fail reddit:bbb222 --error unreadable --run 5"), c("content fail nosuch:1 --error x --run 5"),
+        c("content claim reddit:aaa111 --run 5"), c("content claim reddit:aaa111 --reprocess --run 5"), c("content claim reddit:bbb222 --run 5"), c("content fail reddit:bbb222 --error unreadable --run 5"), c("content fail nosuch:1 --error x --run 5"),
         c("content link-duplicate reddit:ddd444 --of reddit:aaa111 --run 5"), c("content link-duplicate reddit:ddd444 --of nosuch:1 --run 5"), c("content search snowballing"),
         c("content search", "sell a third", "--platform", "youtube", "--person", WHO, "--limit", "1"), c("content search losses --content reddit:aaa111"), c("content search", "!!! ???"), c("content nosuch"), c("content")],
     "vocab": [
@@ -175,7 +175,7 @@ SCENARIOS: dict[str, list[Case]] = {
     "queue": [
         START, c("queue list"), c("queue add --run 5 --target https://example.org/a --target-kind url --platform web --origin user --origin-ref r --reason why --priority 0.7"), c("queue add --run 5 --target https://example.org/a --target-kind url --platform web --origin user"),
         c("queue add --run 5 --file q.json", q=[{"target": "size after losses", "target_kind": "query", "origin": "gap", "action": "search"}]), c("queue add --run 5 --file q.json", q={"target": "x"}), c("queue add --run 5"), c("queue add --target x"),
-        c("queue next --limit 2 --platform web"), c("queue next"), c("queue update 2 --status done --run 5"), c("queue update 3 --status deferred --retry-after 60 --error later --run 5"), c("queue update 99 --status done --run 5"), c("queue update 2 --status nosuch --run 5"),
+        c("queue next --limit 2 --platform web --run 5"), c("queue next --run 5"), c("queue update 2 --status done --run 5"), c("queue update 3 --status deferred --retry-after 60 --error later --run 5"), c("queue update 99 --status done --run 5"), c("queue update 2 --status nosuch --run 5"),
         c("queue list --status done --limit 1"), c("queue remove 2 --run 5"), c("queue remove 2 --run 5"), c("queue remove 1"),
         c("gap add --run 5 --verdict weak_answer --query", "How do traders size after losses?"), c("gap add --run 5 --verdict no_answer --query-card q.json --query", "how do traders size after losses", q=QUERY_CARD), c("gap add --verdict no_answer --query x"), c("gap add --run 5 --verdict nosuch --query x"),
         c("gap list"), c("gap list --status any --limit 1"), c("gap update 1 --status filled --run 5"), c("gap update 1 --status filled --filled-by 1 --run 5"), c("gap update 99 --status exploring --run 5"), c("gap update 1 --status open"), c("gap update 1 --status filled --filled-by a --run 5"),
@@ -239,6 +239,13 @@ def prepare(folder: Path, name: str) -> None:
     db.commit()
     db.execute("PRAGMA journal_mode = WAL")
     db.close()
+    if name in ("queue", "content"):  # who works on what is kept since migration 010
+        from fsh.core import migrations
+        from fsh.core.db import connect
+        conn = connect(folder / "home/knowledge.db")
+        migrations.migrate(conn)
+        conn.close()
+        shutil.rmtree(folder / "home/backups", ignore_errors=True)
     make_v1_db(folder / "v1.db")
     chunks = (b"IHDR" + struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0), b"IDAT" + zlib.compress((b"\0" + b"\x0a\x14\x1e" * 16) * 16, 0), b"IEND")  # not packed, so the same bytes everywhere
     (folder / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"".join(struct.pack(">I", len(k) - 4) + k + struct.pack(">I", zlib.crc32(k)) for k in chunks))
