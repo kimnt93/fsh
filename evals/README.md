@@ -8,6 +8,7 @@ Golden cases for `fsh eval` (specs/06-explore-improve-eval.md). Cases are fictio
 | `dedup/<case>.json` | `new_card`, `candidates` (full cards with ids), `expected_decision`, `expected_target` | accuracy, wrong-merge rate |
 | `attribution/<case>.json` | `chunk_view`, `cast`, `expected` (`{seq: person_id}`) | accuracy |
 | `search/<case>.json` | `question`, `expected_card_refs`, `must_not` over `search/fixture_db.sql` | recall@10, MRR |
+| `people/` ([README](people/README.md)) | `set_a.json`: invented people and 200 mentions with the truth; `set_b_ids.json`: ids of 500 authors of real papers | links made without a review that are right, true persons found |
 
 Run: `fsh eval prepare <set> --out DIR`, let the agent write outputs following the *current* skill instructions
 (`<case>.cards.json`, `<case>.decision.json`, `<case>.attribution.json`, `<case>.query_card.json`), then
