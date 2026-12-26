@@ -113,6 +113,29 @@ def test_mrg_r5_only_a_human_in_a_terminal_merges_without_proof(home):
     conn.close()
 
 
+def test_mrg_r5_the_user_says_who_it_is_not_and_who_it_is_and_the_two_are_not_merged(tmp_path):
+    folder = tmp_path
+    conn = connect(folder / "knowledge.db")
+    migrations.migrate(conn)
+    run = runs.start_run(conn, "test", "g", "manual", "none")
+    for pid in ("ada-one", "ada-two"):
+        persons.upsert(conn, {"id": pid, "canonical_name": "Ada Example"}, run)
+    content.add_content(conn, ESSAY, run)
+    asked = persons.match(conn, run, given=[{"content_id": TEXT, "role": "account", "name": "Ada Example", "platform": "x", "account_id": "88"}])[0]
+    conn.close()
+    rid = str(asked["review_id"])
+
+    def decide(*how: str) -> dict:
+        return terminal.fsh(folder, "review", "decide", rid, "--as", *how, "--reason", "I know them", types=f"{rid}\n")
+    assert decide("not-same", "--person", "ada-one")["data"]["by"] == "owner" and decide("same", "--person", "ada-two")["data"]["status"] == "settled"
+    for a, b in (("ada-two", "ada-one"), ("ada-one", "ada-two")):
+        got = terminal.fsh(folder, "person", "merge", "--from", a, "--into", b, types=f"{a}\n")
+        assert got["ok"] is False and got["error"]["code"] == "CONFLICT" and "not the same person" in got["error"]["message"], f"MRG-R5: {got}"
+    assert decide("reopen")["ok"]
+    got = terminal.fsh(folder, "person", "merge", "--from", "ada-two", "--into", "ada-one", types="ada-two\n")
+    assert got["ok"] and got["data"]["status"] == "merged", f"MRG-R5: {got}"
+
+
 # --- migration 012 ---------------------------------------------------------------------------------------------------------------------
 
 NEW = {"person_merges", "person_merge_rows", "forgotten", "forget_salt", "forget_work", "card_suspensions"}

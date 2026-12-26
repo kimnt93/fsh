@@ -1105,8 +1105,8 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
         _must_quote(conn, r, s, quote, within)
         if answer in ("same", "new", "no-person"):  # asked again, because a text has stated more: this answer takes the place of the last one
             conn.execute("UPDATE person_decisions SET removed_at = ? WHERE review_id = ? AND removed_at IS NULL AND answer IN ('same', 'new', 'no_person')", (utc_now(), review_id))
-    else:  # the owner's word replaces what stands against it
-        undo = {d["id"] for d in held if not (answer == "not-same" and d["answer"] == "not_same")} if answer != "owner" else set()
+    else:  # the owner's word replaces what stands against it; of whom it was said that it is not them, that stays until the question is opened again
+        undo = {d["id"] for d in held if answer == "reopen" or answer != "owner" and d["answer"] != "not_same"}
         if pid:
             undo |= {d["id"] for d in known.decisions(s) if d["person_id"] and known.real(d["person_id"]) == pid and d["answer"] != stored}
         conn.execute(f"UPDATE person_decisions SET removed_at = ? WHERE id {AMONG}", (utc_now(), dumps(sorted(undo))))

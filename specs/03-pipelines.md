@@ -228,7 +228,7 @@ A view of the tables of 01 §2, with no table of its own (FSH-13). `docs/graph.m
 - **The order** is part of the answer: the node asked for, its neighbours, then what stands behind them; within each, the strongest edge first, then the lower id. `--limit` cuts at the end of this list, so every node that is left has its way to the first one. `total` is the count before the cut, an edge has both of its nodes, and the same store gives the same answer.
 - **A period** is about the day a quote was said, never about the day it was stored.
 - **A timeline** is about what the store knew: a quote belongs to the month in which it began to count (`CNF-R5`), and `support` is `support()` of the last day of the month, in the current month of today.
-- **Limits:** depth 2, 500 nodes. Two steps in 100 ms at size L (`bench/scale.py --check graph`) for a card, a person and a term. What is cut away is counted without its edges.
+- **Limits:** depth 2, 500 nodes. The target for two steps is 100 ms at size L (`bench/scale.py --check graph`) for a card, a person and a term. It is not reached reliably yet: usual nodes took 35 to 216 ms on a computer that other work shares, the busiest ones up to about 2 s (issue 27). What is cut away is counted without its edges.
 
 ---
 
@@ -262,7 +262,7 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 1. The agent collects who speaks: title ("ft.", "with", "interview", "×"), description, channel owner, self-introduction in the first segments ("I'm …", "my name is …"), host introductions ("today my guest is …"), byline, profile links. `kb person match` stores and matches it.
 2. **Linked** with proof. **New:** no proof and no hints; a record is made only for somebody who states knowledge (would receive at least one citation) or owns a source being crawled. **The rest** is a question in the review list.
 3. The agent answers a question with a reason and a quote (`references/review.md` of the skill), or leaves it to the owner (`owner`). The decision is stored with `by: agent`, or `by: owner` when it is typed in a terminal; no option, pipe or setting makes an agent the owner.
-4. A decision is about the account or the id, else about the name in its source, so the next text of the same account does not ask again. When a later text states something that speaks against it, the question opens again.
+4. A decision is about the account or the id, else about the name in its source, so the next text of the same account does not ask again. A new `same`, `new` or `no-person` takes the place of the one before; a `not-same` about somebody else stays beside it, whoever answers. When a later text states something that speaks against it, the question opens again.
 5. Every other way to a link goes through the same door: `person alias add` with a platform, `person link add`, `person appearance add`, a `person_id` in `source upsert`, `person upsert --update` with a new account or id, the speaker of a card. Each needs proof, a decision, or a reason with a quote; else it is `needs_review` and waits.
 6. `fsh persons review` answers the questions about appearances one by one, for the owner.
 

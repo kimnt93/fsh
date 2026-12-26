@@ -226,7 +226,8 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 ### 2.9i Graph and timeline (issue 24)
 
 - [x] `fsh graph <node>` and `fsh timeline <node>`, both reads and the same with and without the helper process; no table, indexes in migration `013` (03 §4.3).
-- [x] Compared with a second, slow way to work out all edges, over random histories of quotes, merges, links and decisions (`tests/integration/test_graph.py`); the 100 ms at size L in `bench/scale.py`.
+- [x] Compared with a second, slow way to work out all edges, over random histories of quotes, merges, links and decisions (`tests/integration/test_graph.py`).
+- [ ] Two steps in 100 ms at size L (`bench/scale.py --size L --check graph`): missed, usual nodes took 35 to 216 ms, the busiest ones up to about 2 s. Issue 27.
 - [ ] The web pages do not show them yet.
 
 ### 2.9c People first (specs/16)
