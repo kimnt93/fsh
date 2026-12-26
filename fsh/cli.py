@@ -26,6 +26,7 @@ PASSTHROUGH = {
     "daemon": ("fsh.commands.daemon", "main"),
     "home": ("fsh.core.home", "main"),
     "site": ("fsh.commands.site", "main"),  # it asks the user in a terminal, and shows switches that change without a word to the helper process
+    "forget": ("fsh.commands.forget", "main"),  # it asks the user in a terminal, and ends the helper process
     "read": ("fsh.commands.read", "main"),  # it waits for its turn, up to minutes
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.

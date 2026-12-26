@@ -7,7 +7,7 @@ written by
     python -m tests.integration.kb_cases <the fsh command of 1ee432cd>
 
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
-its answers were read one by one when they were recorded."""
+its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09)."""
 
 from __future__ import annotations
 
@@ -183,7 +183,7 @@ SCENARIOS: dict[str, list[Case]] = {
         c("person classes"), c("person coverage example-swing-trader"), c("person coverage nosuch"), c("person cards example-swing-trader"), c("person cards example-swing-trader --category risk_and_sizing"), c("person cards nosuch"),
         c("person avatar add --run 5 --person example-author --file {dir}/a.png --primary --platform x"), c("person avatar add --run 5 --person example-author"), c("person avatar add --run 5 --person example-author --file nosuch.png --kind photo"),
         c("person avatar list --person example-author"), c("person avatar fetch --person nosuch --run 5"), c("person avatar fetch --person example-author"),
-        c("person merge --from example-author --into example-economist --run 5"), c("person merge --from example-author --into example-economist --run 5"), c("person remove example-swing-trader --reason x --run 5"), c("person remove example-economist --reason x --run 5"), c("person remove example-economist --reason x"),
+        c("person merge --from example-author --into example-economist --run 5"), c("person merge --from example-author --into example-author --run 5"), c("person merge --undo 1 --run 5"), c("person merge --undo 1 --from example-author --run 5"), c("person merges"), c("person merges --person nosuch --limit 0"), c("person remove example-swing-trader --reason x --run 5"), c("person remove example-economist --reason x --run 5"), c("person remove example-economist --reason x"),
         c("person upsert --run 5 --file p.json", p={"id": "by-mistake", "canonical_name": "By Mistake"}), c("person remove by-mistake --reason mistake --run 5")],
     "rulebook": [
         START, c("skill list"), c("skill get example-swing-trader"), c("skill get example-swing-trader --render markdown"), c("skill upsert --run 5 --file k.json", k=RULEBOOK), c("skill upsert --run 5 --file k.json", k=[RULEBOOK]), c("skill upsert --run 5 --file k.json", k={}),

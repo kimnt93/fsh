@@ -47,8 +47,24 @@ How well this works is measured: [`evals/README.md`](../evals/README.md).
 fsh kb person list --ui
 fsh kb person get tom-dante --ui          # profile, aliases, images, sources, appearances
 fsh kb person cards tom-dante             # active cards he is cited in, by category
-fsh kb person merge --from dup-id --into tom-dante     # moves aliases, citations, images; history kept
 ```
+
+### Two records of one person
+
+```bash
+fsh person merge --from dup-id --into tom-dante   # everything of dup-id belongs to tom-dante
+fsh person merges --person tom-dante              # the merges with their numbers
+fsh person merge --undo 12                        # exactly the rows that merge 12 has moved go back
+```
+
+- **An agent merges only with [proof](#matching)** that the two are one person, by the same function that links a text. The same name, or the same name and employer, is none. **Without proof only you merge**, in a terminal, where you type the id of the first record. What you have merged or taken back yourself, no agent changes.
+- **"Not the same person" holds here, too:** as long as such a decision stands between the two, nobody merges them, you neither. Take it back first (`fsh review decide … --as reopen`).
+- **Both have the same** (the same link, the same picture, a rulebook of the same name): the row of the first record stays with it and still counts for the person whom it leads to. The record of the second person is not changed, its main picture included.
+- **Undo:** what came after the merge stays with the second person. A row that somebody has given to another person since stays there, a deleted one stays deleted, and what you or an agent changed in a row stays changed. A later merge of the second person into a third does not matter. A question that was decided while the two were one opens again. Undoing twice does nothing.
+- A merge from before migration 012 was not written down and cannot be undone.
+- Merges make no circle: a merged person is not merged again; name the person that they are now.
+
+To remove a person or a text for good: [Forgetting](forget.md).
 
 ## Rulebooks
 

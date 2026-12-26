@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+
 from fsh.commands._call import Call, Leaves
-from fsh.core import persons
+from fsh.core import person_merge, persons
 from fsh.core.output import CliError, Result
 
 
@@ -116,7 +118,26 @@ def avatar_list(call: Call) -> Result:
 
 
 def merge(call: Call) -> Result:
-    return Result(persons.merge(call.conn(), call.args.src, call.args.dst, call.run_id()))
+    """By a human only when it is typed in a terminal, as `fsh review decide` and `fsh site on` check it (MRG-R5)."""
+    a = call.args
+    if (a.undo is None) == (a.src is None and a.dst is None) or a.undo is None and not (a.src and a.dst):
+        raise CliError("USAGE", "give --from and --into, or --undo with the number of a merge")
+    conn = call.conn()
+    by = "owner" if a.by != "agent" and sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty() else "agent"
+    if by == "owner":
+        from fsh.commands.site import typed
+        if a.undo is None:
+            typed(a.src, f"You decide as the owner: {a.src} is {a.dst}.\nEverything of {a.src} becomes a part of {a.dst}. `fsh person merge --undo` takes it back.")
+        else:
+            typed(str(a.undo), f"You decide as the owner: merge {a.undo} is taken back.\nEvery row that it moved goes back.")
+    run = call.run_id() if by == "agent" else call.given_run()
+    return Result(person_merge.merge(conn, a.src, a.dst, run, by) if a.undo is None else person_merge.undo(conn, a.undo, run, by))
+
+
+def merges(call: Call) -> Result:
+    if call.args.limit < 1:
+        raise CliError("USAGE", "--limit starts at 1")
+    return Result({"merges": person_merge.merges(call.conn(), call.args.person, call.args.limit)})
 
 
 def add(g: Leaves) -> None:
@@ -195,6 +216,11 @@ def add(g: Leaves) -> None:
     p.add_argument("--person", required=True)
     p = avatar.leaf("list", avatar_list, None)
     p.add_argument("--person", required=True)
-    p = g.leaf("merge", merge)
-    p.add_argument("--from", dest="src", required=True)
-    p.add_argument("--into", dest="dst", required=True)
+    p = g.leaf("merge", merge, "two records of one person become one: an agent needs proof, only the user in a terminal does it without; --undo takes it back exactly")
+    p.add_argument("--from", dest="src", help="the record that ends")
+    p.add_argument("--into", dest="dst", help="the record that stays")
+    p.add_argument("--undo", type=int, metavar="NUMBER", help="take this merge back: every row that it moved, and nothing that came later")
+    p.add_argument("--by", choices=["agent"], help="for an agent that works in a terminal: the decision is not the owner's")
+    p = g.leaf("merges", merges, "the merges with their numbers, newest first")
+    p.add_argument("--person", help="only those of this person")
+    p.add_argument("--limit", type=int, default=50)

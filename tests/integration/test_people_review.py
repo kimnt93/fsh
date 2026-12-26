@@ -3,26 +3,21 @@ and the speed of the list. Every person and account here is invented."""
 
 from __future__ import annotations
 
-import fcntl
 import json
-import os
-import pty
-import select
 import shutil
-import signal
 import subprocess
 import sys
-import termios
 import time
 from pathlib import Path
 
 import pytest
 
 from fsh.adapters import github, research
-from fsh.core import cards, content, evidence, migrations, persons, runs
+from fsh.core import cards, content, evidence, migrations, person_merge, persons, runs
 from fsh.core.db import connect
 from fsh.core.output import CliError
 from tests.conftest import clean_env, make_decision, old_database
+from tests.integration import terminal
 
 ROOT = Path(__file__).resolve().parents[2]
 VIDEO = "youtube:abc123def45"
@@ -30,48 +25,8 @@ VIDEO = "youtube:abc123def45"
 
 # --- a terminal, and what is none ------------------------------------------------------------------------------------------------------
 
-def own_terminal() -> None:
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
-
-
-def review(home: Path, *argv: str, types: str = "", stdin: bool = True, stdout: bool = True, **env: str) -> dict:
-    """`fsh review …` in a terminal, into which `types` goes when it asks. Without `stdin` or `stdout` that end is a pipe."""
-    ours, theirs = pty.openpty()
-    pipe = subprocess.PIPE
-    p = subprocess.Popen([sys.executable, "-c", "from fsh.cli import main; main()", "review", *argv], stdin=theirs if stdin else pipe, stdout=theirs if stdout else pipe, stderr=subprocess.STDOUT if stdout else subprocess.DEVNULL,
-                         env=clean_env(HOME=str(home), FSH_HOME=str(home), **{"PYTHONPATH": f"{clean_env()['PYTHONPATH']}:{ROOT}", **env}), start_new_session=True, preexec_fn=own_terminal if stdin else None)
-    os.close(theirs)
-    said, sent = b"", 0.0
-    try:
-        if not stdin:
-            p.stdin.write(types.encode())
-            p.stdin.close()
-        until = time.monotonic() + 30
-        source = ours if stdout else p.stdout.fileno()
-        while time.monotonic() < until:
-            if select.select([source], [], [], 0.1)[0]:
-                try:
-                    part = os.read(source, 65536)
-                except OSError:
-                    break
-                if not part:
-                    break
-                said += part
-            # Python's `input` misses a Ctrl-C that comes between its question and its first look at the keys, and hears the next one.
-            if stdin and (b"to go on" in said or not stdout) and (not sent or types == "\x03" and time.monotonic() > sent + 0.5):
-                os.write(ours, types.encode())
-                sent = time.monotonic()
-        p.wait(10)
-    finally:
-        if p.poll() is None:
-            p.kill()
-        os.close(ours)
-        for s in (p.stdin, p.stdout):
-            if s:
-                s.close()
-    text = said.decode().replace("\r\n", "\n")
-    return json.loads(text[text.rindex('{"ok"'):])
+def review(home: Path, *argv: str, **how) -> dict:
+    return terminal.fsh(home, "review", *argv, **how)
 
 
 @pytest.fixture
@@ -186,7 +141,7 @@ def test_an_equal_answer_again_is_the_same_answer_and_a_later_one_never_reaches_
         persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-other", run_id=int(run))
     assert e.value.code == "CONFLICT" and conn.execute("SELECT COUNT(*) FROM mentions WHERE person_id IS NOT NULL").fetchone()[0] == 0
     persons.upsert(conn, {"id": "ada-third", "canonical_name": "Ada Example", "affiliation": "Fabrikam"}, int(run))
-    persons.merge(conn, "ada-third", "ada-example", int(run))  # and one who was merged stands for the person they are now
+    person_merge.merge(conn, "ada-third", "ada-example", int(run), "owner")  # and one who was merged stands for the person they are now
     with pytest.raises(CliError) as e:
         persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-third", run_id=int(run))
     assert e.value.code == "CONFLICT" and "ada-example" in e.value.message

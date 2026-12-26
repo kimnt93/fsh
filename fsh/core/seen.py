@@ -31,6 +31,8 @@ def lookup(conn: sqlite3.Connection, keys: Iterable[str]) -> dict[str, dict[str,
 
 def mark_seen(conn: sqlite3.Connection, platform: str, items: list[dict[str, Any]], run_id: int | None, source_id: str | None = None) -> int:
     """Upsert one row per item (search / list results). Counts the sighting, never lowers a status."""
+    from fsh.core import forget
+    items = forget.allowed(conn, items)
     if not items:
         return 0
     with transaction(conn):
@@ -49,6 +51,8 @@ def set_status(conn: sqlite3.Connection, key: str, status: str, run_id: int | No
     """Record a decision about an item. Creates the row when the item was never listed (e.g. a URL pasted by the user)."""
     if status not in STATUSES:
         raise CliError("USAGE", f"unknown status {status!r}", f"one of {', '.join(STATUSES)}")
+    from fsh.core import forget
+    forget.refuse(conn, [*forget.item_keys(key), *forget.item_keys(url or "")])
     with transaction(conn):
         cur = conn.execute("SELECT status FROM seen_items WHERE key = ?", (key,)).fetchone()
         if cur is None:

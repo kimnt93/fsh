@@ -1,8 +1,11 @@
 name = "logic"
-defaultTargets = ["Limits", "limitsmodel"]
+defaultTargets = ["Limits", "Merge", "limitsmodel"]
 
 [[lean_lib]]
 name = "Limits"
+
+[[lean_lib]]
+name = "Merge"
 
 [[lean_exe]]
 name = "limitsmodel"

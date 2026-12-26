@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from fsh.core import cards, person_skills, persons
+from fsh.core import cards, person_merge, person_skills, persons
 from fsh.core.output import CliError
 from tests.conftest import make_card, make_decision
 from tests.integration.test_cards import commit
@@ -79,13 +79,13 @@ def test_person_merge_moves_everything(seeded, run_id):
     skill = _mk_rulebook(seeded, run_id)
     person_skills.upsert_skill(seeded, skill, run_id)
     persons.upsert(seeded, {"id": "handle-dup", "canonical_name": "Swing Dup", "aliases": [{"alias": "@swingdup", "platform": "x"}]}, run_id)
-    out = persons.merge(seeded, "example-swing-trader", "handle-dup", run_id)
+    out = person_merge.merge(seeded, "example-swing-trader", "handle-dup", run_id, "owner")
     assert out["moved"]["card_citations"] == 1
     assert seeded.execute("SELECT status, merged_into FROM persons WHERE id = 'example-swing-trader'").fetchone()[:] == ("merged", "handle-dup")
     assert seeded.execute("SELECT person_id FROM person_skills").fetchone()[0] == "handle-dup"
     assert persons.candidates(seeded, name="Example Swing Trader")[0]["person"]["id"] == "handle-dup"
-    with pytest.raises(CliError):
-        persons.merge(seeded, "example-swing-trader", "handle-dup", run_id)
+    again = person_merge.merge(seeded, "example-swing-trader", "handle-dup", run_id, "owner")
+    assert (again["status"], again["merge_id"], again["moved"]) == ("unchanged", out["merge_id"], {})
 
 
 def test_cli_person_and_skill_flow(repo, capsys, tmp_path):

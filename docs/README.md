@@ -24,4 +24,4 @@ Design and decisions (the *why*, normative detail, acceptance tests): [`specs/`]
 
 1. **Scripts never call an LLM and never decide.** They fetch, store, validate, search, score. The agent reads and judges (ADR-002). Language detection and translation are the agent's job too ([`translator`](../.agents/skills/translator/SKILL.md)).
 2. **One SQLite file.** Relational tables, FTS5 for keywords, a vectors table for meaning ([ADR-001, ADR-009](../specs/README.md)). Back it up with `fsh kb backup`.
-3. **Nothing is ignored and nothing is deleted.** Everything fetched is stored; duplicates are linked, merged with history, never erased.
+3. **Nothing is ignored and nothing is deleted.** Everything fetched is stored; duplicates are linked, merged with history, never erased. Only you can [forget](forget.md) a text or a person.

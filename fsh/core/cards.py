@@ -475,7 +475,10 @@ def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any]
     if seq is not None:
         r = conn.execute("SELECT locator_json FROM content_segments WHERE content_id = ? AND seq = ?", (cit["content_id"], seq)).fetchone()
         locator = loads(r["locator_json"], {}) if r else locator
+    from fsh.core import persons
     sp = cit["speaker"]
+    if sp.get("person_id"):
+        sp = {**sp, "person_id": persons.resolve_id(conn, sp["person_id"])}
     role = sp["role"]
     verified = 0 if seq is None else int(quote_in(cit["quote"], " ".join(
         r[0] for r in conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq BETWEEN ? AND ? ORDER BY seq", (cit["content_id"], seq, seq + SEG_LOOKAHEAD)))))
@@ -487,7 +490,6 @@ def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any]
          cit["quote"], verified, stance, run_id),
     )
     if sp.get("person_id") and role != "unknown":
-        from fsh.core import persons
         persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle"))
     return int(cur.lastrowid) if cur.rowcount else None
 
@@ -848,10 +850,11 @@ def attribute_citation(conn: sqlite3.Connection, citation_id: int, person_id: st
             raise CliError("NOT_FOUND", f"citation {citation_id} not found")
         if conn.execute("SELECT 1 FROM persons WHERE id = ?", (person_id,)).fetchone() is None:
             raise CliError("NOT_FOUND", f"person {person_id} not found")
+        from fsh.core import persons
+        person_id = persons.resolve_id(conn, person_id)
         conn.execute("UPDATE card_citations SET person_id = ?, speaker_role = ?, attribution_confidence = ? WHERE id = ?",
                      (person_id, role, confidence, citation_id))
         if role != "unknown":
-            from fsh.core import persons
             persons.cited(conn, person_id, c["content_id"], role, confidence, run_id, c["author_handle"], strict=True)
         renew(conn, run_id)
     return {"citation_id": citation_id, "person_id": person_id, "role": role, "confidence": confidence}

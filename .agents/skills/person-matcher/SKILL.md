@@ -99,7 +99,9 @@ Every confirmed or newly created person gets a picture when one can be found (`p
 | list people | `kb person list` (with card/appearance counts) |
 | one person | `kb person get <id>` |
 | fix a wrong speaker on a citation | `kb citation attribute <citation_id> --person <id> --role <role> --confidence <c> --run R` |
-| merge duplicates | `kb person merge --from <dup> --into <keep> --run R` (moves aliases, appearances, citations, sources, rulebooks) — confirm with the user first |
+| merge duplicates | `kb person merge --from <dup> --into <keep> --run R`: only with proof (the same account, ORCID iD or CIK). `CONFLICT`: tell the user, who can merge them in a terminal |
+| take a merge back | `kb person merges --person <id>`, then `kb person merge --undo <number> --run R`; a merge of the user only the user takes back |
+| remove a person or a text for good | only the user, in a terminal: `fsh forget` (`docs/forget.md`). Never do it for them |
 | uncertain matches | `fsh review list --type person` shows them; the user decides, there or with `fsh persons review` |
 
 ## Speaker attribution in interviews

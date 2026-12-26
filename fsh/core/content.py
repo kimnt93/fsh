@@ -31,6 +31,8 @@ def _json_cols(row: dict[str, Any]) -> dict[str, Any]:
 
 def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, Any]:
     """Insert a source; update title/url (and status/notes when given) if it exists. An owner is named only with proof, else that waits in the review list."""
+    from fsh.core import forget
+    forget.refuse(conn, forget.source_keys(src))
     if not src.get("person_id"):
         return _upsert_source(conn, src)
     from fsh.core import persons
@@ -128,6 +130,8 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
     errs = schema_errors("content_record", record) + check_contiguous(record.get("segments", []))
     if errs:
         raise CliError("VALIDATION_ERROR", f"content record failed validation ({len(errs)} problem(s))", details=errs)
+    from fsh.core import forget
+    record = forget.without(conn, record)
 
     segments = []
     for i, s in enumerate(record["segments"]):

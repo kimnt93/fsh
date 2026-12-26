@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import content, evidence, migrations, persons
+from fsh.core import content, evidence, migrations, person_merge, persons
 from fsh.core.output import CliError
 from logic.every import every
 
@@ -210,9 +210,9 @@ def step(db: sqlite3.Connection, what: str, said: dict[str, Any], ada: str) -> A
     if what == "reader":  # a reader stores the text again, with what its source states
         persons.store_mentions(db, TEXTS[0], [evidence.mention(role="author", **said)], [], 1)
     if what == "merge away":
-        return tried(persons.merge, db, ada, "cleo", 1)
+        return tried(person_merge.merge, db, ada, "cleo", 1, "owner")
     if what == "merge into":
-        return tried(persons.merge, db, "ben", ada, 1)
+        return tried(person_merge.merge, db, "ben", ada, 1, "owner")
     if what == "same call":
         return tried(persons.upsert, db, person("ada-example", "Ada Example", external_ids={"orcid": ORCID}), 1)
     if what == "other":

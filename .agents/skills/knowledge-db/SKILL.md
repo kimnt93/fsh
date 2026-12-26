@@ -25,7 +25,7 @@ One SQLite file, `data/knowledge.db`, holds everything: relational tables plus F
 
 1. Every workflow starts with `kb run start` and ends with `kb run end`. Every write command needs `--run <run_id>` (or `FSH_RUN_ID`).
 2. Never write to `knowledge.db` with raw SQL or `sqlite3`, and never write a populate script that holds names, texts, quotes or URLs from memory. Read-only `sqlite3` queries for debugging are fine. Report completeness from `kb audit`, not from your own summary (`docs/agent-guide.md`).
-3. Never delete contents, segments, citations or decisions. Use statuses (`retire`, `fail`, `merged`).
+3. Never delete contents, segments, citations or decisions. Use statuses (`retire`, `fail`, `merged`). `fsh forget` is for the user alone; `GONE` means that something was forgotten: leave it.
 4. Every command prints one JSON envelope: `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint"}}`. Read `error.hint` before retrying.
 5. Before any migration, a backup is made automatically; still confirm with the user before migrating the real database.
 
@@ -49,7 +49,7 @@ All commands: `uv run fsh kb <group> <command> …` (same as `uv run .agents/ski
 | decision | `decision list [--reviewed none]`; `decision review ID --verdict agreed\|overturned` W |
 | person link | `person link add --file F [--person P]` W (confirmed with proof, else `needs_review` for the user; platform+handle of a confirmed link also becomes an alias); `person link list --person P [--all]`; `person link remove --person P --url U` W |
 | review | `review list --type person [--status open\|owner\|settled]`; `review decide ID --as same\|not-same\|new\|no-person\|owner --reason R --quote Q [--person P]` W: the user's alone until FSH-23 (skill `person-matcher`) |
-| person | `person candidates\|upsert\|get\|cards\|merge`; `person match --file F \| --content C [--create]` W (links with proof, else the review list); `person list [--class C] [--search T] [--no-cards] [--no-sources] [--missing avatar\|bio\|homepage\|links\|…] [--sort cards\|name\|sources\|recent]`; `person classes` (the static classification, `other` is the catch-all); `person coverage ID` (what we hold and the `gaps` to fill); `person alias add\|remove`; `person appearance add\|list\|remove` ; `person remove ID --reason R` (refused when cited: merge) — writes W |
+| person | `person candidates\|upsert\|get\|cards`; `person merge --from A --into B \| --undo N` W (with proof only), `person merges`; `person match --file F \| --content C [--create]` W (links with proof, else the review list); `person list [--class C] [--search T] [--no-cards] [--no-sources] [--missing avatar\|bio\|homepage\|links\|…] [--sort cards\|name\|sources\|recent]`; `person classes` (the static classification, `other` is the catch-all); `person coverage ID` (what we hold and the `gaps` to fill); `person alias add\|remove`; `person appearance add\|list\|remove` ; `person remove ID --reason R` (refused when cited: merge) — writes W |
 | skill | `skill upsert\|get\|list` (person fields: profession, affiliation, domains, homepage, relevance, external_ids) |
 | queue / gap / history | `queue add\|list\|remove`; `queue next [--limit 5] --run R` W (yours for 30 minutes from your last write); `queue update ID --status done\|failed\|deferred\|skipped\|pending [--lease N]` W; `gap add\|list\|update`; `history pending\|mark` |
 
