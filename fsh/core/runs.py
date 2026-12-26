@@ -1,9 +1,10 @@
-"""Agent runs, lessons and feedback (specs/01-database.md §2.1, §2.7)."""
+"""Agent runs, the leases they hold, lessons and feedback (specs/01-database.md §2.1, §2.7, §3.4)."""
 
 from __future__ import annotations
 
 import sqlite3
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, NamedTuple
 
 from fsh.core import config
 from fsh.core.db import dumps, loads, transaction
@@ -77,6 +78,110 @@ def list_runs(conn: sqlite3.Connection, skill: str | None = None, since: str | N
         d["errors"] = loads(d.pop("errors_json"), [])
         out.append(d)
     return out
+
+
+# --- leases ---------------------------------------------------------------------------------------------
+# The right of one run to work on a queue item or on a content (QUE-R1 to QUE-R5 in logic.json). Nothing hands work back in the background:
+# whether a lease has ended is decided when somebody asks. The functions of the first part decide and read no clock; those of the second
+# part read and write the table `leases` inside the transaction of their caller.
+#
+# A time is always UTC text with whole seconds, `2026-12-25T10:00:00Z`: such texts compare as the times do.
+
+LEASE = timedelta(minutes=30)
+HAND_OUTS = 5
+_FORM = "%Y-%m-%dT%H:%M:%SZ"
+
+
+class Lease(NamedTuple):
+    """The newest lease of an item. An item that was never handed out has number 0."""
+
+    number: int = 0
+    hand_outs: int = 0  # since the count began
+    run: int | None = None  # None: whoever knows the number holds it
+    ends_at: str | None = None  # None: over, because something ended it or nobody was ever given one
+    result: str | None = None  # what ended it
+    answer: dict[str, Any] | None = None  # what the call that ended it was told
+
+    def held(self, now: str) -> bool:
+        return self.ends_at is not None and now < self.ends_at
+
+
+def later(now: str, by: timedelta) -> str:
+    return (datetime.strptime(now, _FORM) + by).strftime(_FORM)
+
+
+def ask(lease: Lease, run: int | None, now: str) -> tuple[str, Lease]:
+    """Somebody asks for an item that waits, or that is being worked on. `held`: no. `spent`: it was handed out five times, so it has failed.
+    `handed`: the new lease. A lease cannot end later than 30 minutes from now, unless the clock was ahead when it began: then it counts from now."""
+    if lease.held(now):
+        return "held", lease._replace(ends_at=min(lease.ends_at, later(now, LEASE)))
+    if lease.hand_outs >= HAND_OUTS:
+        return "spent", lease._replace(ends_at=None, result=lease.result or "given up")
+    return "handed", Lease(lease.number + 1, lease.hand_outs + 1, run, later(now, LEASE))
+
+
+def speak(lease: Lease, run: int | None, number: int | None, result: str) -> str:
+    """May this call end the item with `result`? It names its lease, or its run holds the newest one. `yes`: also when the 30 minutes are over, as
+    long as nobody else got the item. `again`: it has done so already and gets the same answer. `no`: another lease is newer, or this one ended otherwise."""
+    if lease.number == 0 or (number != lease.number if number is not None else lease.run is None) or lease.run not in (None, run):
+        return "no"
+    if lease.ends_at is not None:
+        return "yes"
+    return "again" if lease.result == result else "no"
+
+
+def has_leases(conn: sqlite3.Connection) -> bool:
+    """False before migration 010."""
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'leases'").fetchone() is not None
+
+
+def lease_of(conn: sqlite3.Connection, kind: str, ref: int | str, working: bool) -> Lease:
+    """`working`: the item is `in_progress` or `processing`. In any other state nobody holds it."""
+    if not has_leases(conn):
+        raise CliError("CONFLICT", "this database cannot say yet who works on what", "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).")
+    r = conn.execute("SELECT * FROM leases WHERE kind = ? AND ref = ?", (kind, str(ref))).fetchone()
+    if r is None:
+        return Lease()
+    return Lease(r["number"], r["hand_outs"], r["run_id"], r["ends_at"] if working and r["result"] is None else None, r["result"], loads(r["answer_json"]))
+
+
+def keep_lease(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, now: str) -> None:
+    conn.execute(
+        "INSERT INTO leases (kind, ref, number, hand_outs, run_id, ends_at, result, answer_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT (kind, ref) DO UPDATE SET number = excluded.number, hand_outs = excluded.hand_outs, run_id = excluded.run_id, "
+        "ends_at = excluded.ends_at, result = excluded.result, answer_json = excluded.answer_json",
+        (kind, str(ref), lease.number, lease.hand_outs, lease.run, lease.ends_at or now, lease.result, dumps(lease.answer) if lease.answer is not None else None))
+
+
+def end_lease(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, result: str, answer: dict[str, Any], now: str) -> None:
+    keep_lease(conn, kind, ref, lease._replace(ends_at=None, result=result, answer=answer), now)
+
+
+def by_hand(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, now: str, afresh: bool) -> None:
+    """Somebody else sets an item that nobody holds: a lease that has only run out is over for good. `afresh`: it is new work, so its hand-outs
+    count from 0 again."""
+    if lease.number:
+        keep_lease(conn, kind, ref, lease._replace(ends_at=None, result=lease.result or "set by hand", hand_outs=0 if afresh else lease.hand_outs), now)
+
+
+def renew(conn: sqlite3.Connection, run_id: int | None, now: str | None = None) -> None:
+    """Every write of a run calls this in its own transaction: what the run holds, it holds for 30 minutes from now."""
+    if run_id is not None and has_leases(conn):
+        conn.execute("UPDATE leases SET ends_at = ? WHERE run_id = ? AND result IS NULL", (later(now or utc_now(), LEASE), run_id))
+
+
+def not_yours(what: str, lease: Lease, number: int | None, now: str, hint: str) -> CliError:
+    """Why a call that is not from the holder of the newest lease changes nothing."""
+    name = f"lease {lease.number}" + (f" of run {lease.run}" if lease.run else " (given without a run: name it with `--lease`)")
+    if lease.number == 0:
+        why = "nobody was given it"
+    elif lease.held(now):
+        why = f"{name} holds it until {lease.ends_at}"
+    elif lease.ends_at is not None:
+        why = f"its newest one is {name}"
+    else:
+        why = f"lease {lease.number} is over ({lease.result})"
+    return CliError("CONFLICT", f"{what}: {why}" + (f", not lease {number}" if number not in (None, lease.number) else ""), hint)
 
 
 # --- lessons --------------------------------------------------------------------------------------------

@@ -145,7 +145,8 @@ def test_metadata_only_cannot_be_claimed_and_fail(conn, run_id, reddit):
     with pytest.raises(CliError):
         content.claim_content(conn, "youtube:catalogOnly", run_id)
     content.add_content(conn, reddit(), run_id)
-    content.set_failed(conn, "reddit:1xg9xq1", "unreadable")
+    content.claim_content(conn, "reddit:1xg9xq1", run_id)
+    content.set_failed(conn, "reddit:1xg9xq1", "unreadable", run_id)
     row = conn.execute("SELECT process_status, process_error FROM contents WHERE id = 'reddit:1xg9xq1'").fetchone()
     assert (row[0], row[1]) == ("failed", "unreadable")
 

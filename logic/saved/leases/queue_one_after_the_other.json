@@ -1,0 +1,1 @@
+[{"event":"hand out","worker":1,"item":1,"lease":1},{"event":"held","item":1},{"event":"hand out","worker":2,"item":2,"lease":1},{"event":"end","worker":1,"item":1,"as":"done"},{"event":"held","item":1},{"event":"end","worker":2,"item":2,"as":"failed"},{"event":"again","worker":2,"item":2,"as":"failed"},{"event":"refused","worker":2,"item":2,"as":"done"}]

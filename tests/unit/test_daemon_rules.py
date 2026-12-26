@@ -321,7 +321,7 @@ KNOWN = {
     ("core/config.py", "home"): "in `find_home`, which only the client asks; the daemon has FSH_HOME", ("core/config.py", "expanduser"): "`~` in `--db`, which the client has made a full path; no stored path begins with it",
     ("commands/_help.py", "getenv"): "COLUMNS: the client sends the width", ("core/output.py", "getenv"): "colours: `for_stdout`, only the client",
     ("core/output.py", "setting"): "the same", ("core/embed.py", "setting"): "provider and model: the daemon passes `Vectors`", ("core/embed.py", "environ"): "it switches telemetry off",
-    ("core/budgets.py", "home"): "`queue next`, a write", ("core/ids.py", "now"): "`utc_now` for writes; `parse_since`: see `alone`", ("core/content.py", "now"): "writes", ("core/queue.py", "now"): "writes", ("core/db.py", "now"): "the name of a backup",
+    ("core/budgets.py", "home"): "`queue next`, a write", ("core/ids.py", "now"): "`utc_now` for writes; `parse_since`: see `alone`", ("core/db.py", "now"): "the name of a backup",
     ("commands/db.py", "gmtime"): "`prune`, a write", ("core/ui.py", "getenv"): "`console`, which nothing calls", ("core/ui.py", "setting"): "the same",
 }
 

@@ -24,7 +24,7 @@ def things(c: sqlite3.Connection) -> dict[str, str]:
 def seven(tmp_path):
     """A database of version 7 with rows."""
     d = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "010*", "__pycache__"))
     c = connect(tmp_path / "home" / "knowledge.db")
     migrations.migrate(c, d)
     for i in range(3):
@@ -35,10 +35,11 @@ def seven(tmp_path):
 
 
 def test_it_adds_only_its_own_things_and_keeps_every_row(seven, tmp_path):
-    c, _ = seven
+    c, d = seven
+    shutil.copy(ROOT / "migrations" / "008_search_index.sql", d)
     before, rows = things(c), [tuple(r) for r in c.execute("SELECT * FROM embeddings ORDER BY ref")]
     assert max(migrations.applied_versions(c)) == 7
-    res = migrations.migrate(c, ROOT / "migrations")
+    res = migrations.migrate(c, d)
     after = things(c)
     assert res["applied"] == ["008_search_index"] and set(after) - set(before) == NEW and set(before) <= set(after)
     assert {k for k in before if before[k] != after[k]} == {"embeddings"} and "seq INTEGER NOT NULL DEFAULT 0" in after["embeddings"]
@@ -47,7 +48,7 @@ def test_it_adds_only_its_own_things_and_keeps_every_row(seven, tmp_path):
     old = sqlite3.connect(res["backups"][0])
     assert len(res["backups"]) == 1 and [tuple(r) for r in old.execute("SELECT * FROM embeddings ORDER BY ref")] == rows and "vector_log" not in things(old)
     old.close()
-    assert migrations.migrate(c, ROOT / "migrations")["applied"] == []
+    assert migrations.migrate(c, d)["applied"] == []
 
 
 def test_every_way_to_write_a_vector_takes_the_next_number(seven):
@@ -79,14 +80,15 @@ def test_every_way_to_write_a_vector_takes_the_next_number(seven):
 def test_an_empty_database_and_numbers_that_come_later(tmp_path):
     """Another package may bring 009 before 008 is there: the runner applies what is missing."""
     d = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "010*", "__pycache__"))
     (d / "009_other.sql").write_text("CREATE TABLE other (id INTEGER);", encoding="utf-8")
     c = connect(tmp_path / "a.db")
     assert migrations.migrate(c, d)["backups"] == [] and max(migrations.applied_versions(c)) == 9
     shutil.copy(ROOT / "migrations" / "008_search_index.sql", d)
     assert migrations.migrate(c, d)["applied"] == ["008_search_index"]
+    (d / "009_other.sql").unlink()
     fresh = connect(tmp_path / "b.db")
-    migrations.migrate(fresh, ROOT / "migrations")
+    migrations.migrate(fresh, d)
     assert things(fresh) == {k: v for k, v in things(c).items() if k != "other"}
     for x in (c, fresh):
         assert embed.has_vectors(x) is False and x.execute("SELECT COUNT(*), MIN(kind) FROM vector_log").fetchone()[0] == 1

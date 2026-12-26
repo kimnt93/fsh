@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from fsh.core import runs
 from fsh.core.db import transaction
 from fsh.core.output import CliError
 
@@ -110,6 +111,8 @@ def put(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> d
             conn.execute("INSERT INTO segment_translations (content_id, seq, source_lang, text_en, run_id) VALUES (?, ?, ?, ?, ?) "
                          "ON CONFLICT(content_id, seq) DO UPDATE SET source_lang = excluded.source_lang, text_en = excluded.text_en, run_id = excluded.run_id",
                          (cid, seq, lang, text, run_id))
+        if rows:
+            runs.renew(conn, run_id)
     return {"stored": len(rows)}
 
 

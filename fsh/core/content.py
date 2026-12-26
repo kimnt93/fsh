@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fsh.core import fts
+from fsh.core import fts, runs
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import clean_text, hash_text
@@ -18,7 +17,6 @@ from fsh.core.output import CliError
 from fsh.core.records import check_contiguous, schema_errors
 
 DUPLICATE_MIN_CHARS = 500
-CLAIM_TTL = timedelta(hours=2)
 IDENTITY_KEYS = ("comment_id", "message_id", "start_sec", "page", "para")
 SOURCE_STATUSES = ("active", "paused", "blocked", "gone", "needs_review")
 
@@ -146,6 +144,7 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
             result = _insert_content(conn, record, segments, source_id, author)
         else:
             result = _update_content(conn, existing, record, segments, source_id, author, warnings)
+        runs.renew(conn, run_id)
     result["warnings"] = warnings
     return result
 
@@ -209,15 +208,13 @@ def _update_content(conn, existing, record, segments, source_id, author, warning
             else:
                 conn.execute("UPDATE content_segments SET text = ? WHERE content_id = ? AND seq = ?", (s["text"], cid, match["seq"]))
 
-    extra = dict(record.get("extra") or {})
-    old_extra = loads(existing["extra_json"], {})
-    if "_claim" in old_extra:
-        extra["_claim"] = old_extra["_claim"]
     texts = [r[0] for r in conn.execute("SELECT text FROM content_segments WHERE content_id = ? ORDER BY seq", (cid,))]
     status = existing["process_status"]
     if added and status in ("processed", "metadata_only"):
         status = "new"
-    elif not texts:
+        if runs.has_leases(conn):  # new work: its hand-outs count from 0
+            runs.by_hand(conn, "content", cid, runs.lease_of(conn, "content", cid, False), utc_now(), afresh=True)
+    elif not texts and status != "processing":
         status = "metadata_only"
     conn.execute(
         """UPDATE contents SET source_id = COALESCE(?, source_id), url = COALESCE(?, url), title = COALESCE(?, title),
@@ -231,7 +228,7 @@ def _update_content(conn, existing, record, segments, source_id, author, warning
          author.get("platform_user_id"), record.get("published_at"), record.get("language"), record.get("duration_sec"),
          dumps(record.get("metrics") or loads(existing["metrics_json"], {})), dumps(record.get("links") or loads(existing["links_json"], [])),
          dumps(record.get("mentions") or loads(existing["mentions_json"], [])), dumps(record.get("media") or loads(existing["media_json"], [])),
-         dumps(extra), record.get("raw_path"), record.get("fetch_method"), record.get("fetched_at") or utc_now(),
+         dumps(record.get("extra") or {}), record.get("raw_path"), record.get("fetch_method"), record.get("fetched_at") or utc_now(),
          _content_hash(texts), status, utc_now(), cid),
     )
     return {"id": cid, "status": "updated", "segments_added": added, "duplicate_of": existing["duplicate_of"],
@@ -354,12 +351,15 @@ def chunks(conn: sqlite3.Connection, content_id: str, max_chars: int = 12000, ov
 
 # --- status changes -------------------------------------------------------------------------------------
 
-def _claim_info(extra_json: str | None) -> dict[str, Any] | None:
-    return (loads(extra_json, {}) or {}).get("_claim")
+NO_CLAIM = "json_remove(extra_json, '$._claim')"  # where a claim stood before migration 010
+CLAIM_FIRST = "Claim it first: `fsh kb content claim <id> --run <run>` answers with the number and the end of the lease."
 
 
-def claim_content(conn: sqlite3.Connection, content_id: str, run_id: int, reprocess: bool = False) -> dict[str, Any]:
+def claim_content(conn: sqlite3.Connection, content_id: str, run_id: int, reprocess: bool = False, now: str | None = None) -> dict[str, Any]:
+    """Hands the content to the run for 30 minutes, which each of its writes begins anew. The run that holds it keeps its lease; every other one
+    waits for the end. `reprocess` begins again at the first segment; for a content that is processed or failed it is new work."""
     with transaction(conn):
+        now = now or utc_now()
         c = _require(conn, content_id)
         status = c["process_status"]
         if status in ("metadata_only", "skipped_duplicate"):
@@ -367,64 +367,101 @@ def claim_content(conn: sqlite3.Connection, content_id: str, run_id: int, reproc
                            "metadata_only has no text yet; skipped_duplicate points to duplicate_of.")
         if status == "processed" and not reprocess:
             raise CliError("CONFLICT", f"{content_id} is already processed", "Use --reprocess to mine it again (decisions are idempotent).")
-        claim = _claim_info(c["extra_json"])
-        if status == "processing" and claim and claim.get("run_id") != run_id:
-            held = datetime.strptime(claim["at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-            if datetime.now(timezone.utc) - held < CLAIM_TTL:
-                raise CliError("CONFLICT", f"{content_id} is being processed by run {claim['run_id']}",
-                               "Wait (claims expire after 2 hours) or pick another content.")
-        extra = loads(c["extra_json"], {}) or {}
-        extra["_claim"] = {"run_id": run_id, "at": utc_now()}
-        upto = -1 if reprocess else c["processed_upto_seq"]
-        conn.execute("UPDATE contents SET process_status = 'processing', extra_json = ?, processed_upto_seq = ?, updated_at = ? WHERE id = ?",
-                     (dumps(extra), upto, utc_now(), content_id))
-    return {"id": content_id, "process_status": "processing", "processed_upto_seq": upto}
+        if status == "failed" and not reprocess:
+            raise CliError("CONFLICT", f"{content_id} has failed: {c['process_error']}", "Use --reprocess to mine it all the same.")
+        old = runs.lease_of(conn, "content", content_id, status == "processing")
+        if status in ("processed", "failed"):
+            old = old._replace(hand_outs=0)
+        if old.held(now) and old.run == run_id:
+            said, lease = "handed", old._replace(ends_at=runs.later(now, runs.LEASE))
+        else:
+            said, lease = runs.ask(old, run_id, now)
+        if lease != old:
+            runs.keep_lease(conn, "content", content_id, lease, now)
+        if said == "handed":
+            upto = -1 if reprocess else c["processed_upto_seq"]
+            conn.execute(f"UPDATE contents SET process_status = 'processing', extra_json = {NO_CLAIM}, processed_upto_seq = ?, updated_at = ? WHERE id = ?", (upto, now, content_id))
+        elif said == "spent":
+            why = f"handed out {lease.hand_outs} times and never finished" + (f"; before that: {c['process_error']}" if c["process_error"] else "")
+            conn.execute(f"UPDATE contents SET process_status = 'failed', process_error = ?, extra_json = {NO_CLAIM}, updated_at = ? WHERE id = ?", (why, now, content_id))
+    if said == "held":
+        raise CliError("CONFLICT", f"{content_id} is being processed by run {lease.run} until {lease.ends_at}", "Pick another content: each write of that run gives it 30 more minutes.")
+    if said == "spent":
+        raise CliError("CONFLICT", f"{content_id} has failed: {why}", "Use --reprocess to mine it all the same.")
+    return {"id": content_id, "process_status": "processing", "processed_upto_seq": upto, "lease": lease.number, "lease_until": lease.ends_at}
 
 
-def set_done(conn: sqlite3.Connection, content_id: str, upto_seq: int, cards: int, transformer: str | None, run_id: int) -> dict[str, Any]:
+def set_done(conn: sqlite3.Connection, content_id: str, upto_seq: int, cards: int, transformer: str | None, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
+    """The holder has mined the segments up to `upto_seq`. Below the last segment that is a checkpoint, which renews the lease; at the last one the
+    content is processed and the lease is over."""
     with transaction(conn):
+        now = now or utc_now()
         c = _require(conn, content_id)
         max_seq = conn.execute("SELECT COALESCE(MAX(seq), -1) FROM content_segments WHERE content_id = ?", (content_id,)).fetchone()[0]
         if upto_seq > max_seq:
             raise CliError("VALIDATION_ERROR", f"upto-seq {upto_seq} is beyond the last segment ({max_seq})")
+        held = runs.lease_of(conn, "content", content_id, c["process_status"] == "processing")
+        said = runs.speak(held, run_id, lease, "done")
+        if said == "again" and upto_seq <= held.answer["processed_upto_seq"]:
+            return held.answer
+        if said != "yes":
+            raise runs.not_yours(content_id, held, lease, now, CLAIM_FIRST)
         upto = max(upto_seq, c["processed_upto_seq"])
         finished = upto >= max_seq
-        extra = loads(c["extra_json"], {}) or {}
-        if finished:
-            extra.pop("_claim", None)
-            status = "processed"
-        else:
-            status = "processing" if c["process_status"] == "processing" else "new"
-            if status == "processing":
-                extra["_claim"] = {"run_id": run_id, "at": utc_now()}
+        status = "processed" if finished else "processing"
         conn.execute(
-            """UPDATE contents SET processed_upto_seq = ?, cards_count = ?, process_status = ?, extra_json = ?,
+            """UPDATE contents SET processed_upto_seq = ?, cards_count = ?, process_status = ?,
                    processed_with = COALESCE(?, processed_with), processed_at = CASE WHEN ? THEN ? ELSE processed_at END,
                    process_error = NULL, updated_at = ? WHERE id = ?""",
-            (upto, cards, status, dumps(extra), transformer, 1 if finished else 0, utc_now(), utc_now(), content_id),
+            (upto, cards, status, transformer, 1 if finished else 0, now, now, content_id),
         )
-    return {"id": content_id, "process_status": status, "processed_upto_seq": upto, "max_seq": max_seq, "cards_count": cards}
+        answer = {"id": content_id, "process_status": status, "processed_upto_seq": upto, "max_seq": max_seq, "cards_count": cards}
+        if finished:
+            runs.end_lease(conn, "content", content_id, held, "done", answer, now)
+        else:
+            answer["lease_until"] = runs.later(now, runs.LEASE)
+            runs.keep_lease(conn, "content", content_id, held._replace(ends_at=answer["lease_until"]), now)
+    return answer
 
 
-def set_failed(conn: sqlite3.Connection, content_id: str, error: str) -> dict[str, Any]:
+def set_failed(conn: sqlite3.Connection, content_id: str, error: str, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
     with transaction(conn):
+        now = now or utc_now()
         c = _require(conn, content_id)
-        extra = loads(c["extra_json"], {}) or {}
-        extra.pop("_claim", None)
-        conn.execute("UPDATE contents SET process_status = 'failed', process_error = ?, extra_json = ?, updated_at = ? WHERE id = ?",
-                     (error, dumps(extra), utc_now(), content_id))
-    return {"id": content_id, "process_status": "failed"}
+        held = runs.lease_of(conn, "content", content_id, c["process_status"] == "processing")
+        said = runs.speak(held, run_id, lease, "failed")
+        if said == "again":
+            return held.answer
+        if said == "no":
+            raise runs.not_yours(content_id, held, lease, now, CLAIM_FIRST)
+        conn.execute("UPDATE contents SET process_status = 'failed', process_error = ?, updated_at = ? WHERE id = ?", (error, now, content_id))
+        answer = {"id": content_id, "process_status": "failed"}
+        runs.end_lease(conn, "content", content_id, held, "failed", answer, now)
+    return answer
 
 
-def link_duplicate(conn: sqlite3.Connection, content_id: str, of: str) -> dict[str, Any]:
+def link_duplicate(conn: sqlite3.Connection, content_id: str, of: str, run_id: int, now: str | None = None) -> dict[str, Any]:
+    """An end of the work on the content: also for one that nobody holds, but not while another run does."""
     if content_id == of:
         raise CliError("VALIDATION_ERROR", "a content cannot duplicate itself")
     with transaction(conn):
-        _require(conn, content_id)
+        now = now or utc_now()
+        c = _require(conn, content_id)
         _require(conn, of)
-        conn.execute("UPDATE contents SET duplicate_of = ?, process_status = 'skipped_duplicate', updated_at = ? WHERE id = ?",
-                     (of, utc_now(), content_id))
-    return {"id": content_id, "duplicate_of": of, "process_status": "skipped_duplicate"}
+        result = f"duplicate of {of}"
+        held = runs.lease_of(conn, "content", content_id, c["process_status"] == "processing") if runs.has_leases(conn) else runs.Lease()
+        said = runs.speak(held, run_id, None, result)
+        if said == "again":
+            return held.answer
+        if said == "no" and held.held(now):
+            raise runs.not_yours(content_id, held, None, now, "Wait until its lease has ended.")
+        conn.execute("UPDATE contents SET duplicate_of = ?, process_status = 'skipped_duplicate', updated_at = ? WHERE id = ?", (of, now, content_id))
+        answer = {"id": content_id, "duplicate_of": of, "process_status": "skipped_duplicate"}
+        if said == "yes":
+            runs.end_lease(conn, "content", content_id, held, result, answer, now)
+        else:
+            runs.by_hand(conn, "content", content_id, held, now, afresh=False)
+    return answer
 
 
 # --- listing and search ---------------------------------------------------------------------------------
@@ -434,7 +471,9 @@ def list_contents(conn: sqlite3.Connection, status: str | None = None, platform:
                   search: str | None = None, content_type: str | None = None, medium: str | None = None) -> list[dict[str, Any]]:
     from fsh.core import taxonomy
     sql = ("SELECT id, platform, content_type, " + taxonomy._type_case() + " AS medium, title, url, source_id, person_id, published_at, process_status, cards_count, fetch_method, "
-           "(SELECT COUNT(*) FROM content_segments s WHERE s.content_id = c.id) AS segments FROM contents c WHERE 1=1")
+           "(SELECT COUNT(*) FROM content_segments s WHERE s.content_id = c.id) AS segments" +
+           (", CASE WHEN process_status = 'processing' THEN (SELECT ends_at FROM leases l WHERE l.kind = 'content' AND l.ref = c.id AND l.result IS NULL) END AS lease_until"
+            if runs.has_leases(conn) else "") + " FROM contents c WHERE 1=1")
     args: list[Any] = []
     for col, val, dim in (("process_status", status, None), ("platform", platform, None), ("source_id", source, None), ("person_id", person, None),
                           ("content_type", content_type, "content.type"), (taxonomy.DIMENSIONS["content.medium"]["column"], medium, "content.medium")):

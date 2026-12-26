@@ -47,17 +47,16 @@ def claim(call: Call) -> Result:
 
 def done(call: Call) -> Result:
     a = call.args
-    return Result(content.set_done(call.conn(), a.id, a.upto_seq, a.cards, a.transformer, call.run_id()))
+    return Result(content.set_done(call.conn(), a.id, a.upto_seq, a.cards, a.transformer, call.run_id(), a.lease))
 
 
 def fail(call: Call) -> Result:
-    call.run_id()
-    return Result(content.set_failed(call.conn(), call.args.id, call.args.error))
+    a = call.args
+    return Result(content.set_failed(call.conn(), a.id, a.error, call.run_id(), a.lease))
 
 
 def link_duplicate(call: Call) -> Result:
-    call.run_id()
-    return Result(content.link_duplicate(call.conn(), call.args.id, call.args.of))
+    return Result(content.link_duplicate(call.conn(), call.args.id, call.args.of, call.run_id()))
 
 
 def search(call: Call) -> Result:
@@ -97,9 +96,11 @@ def add(g: Leaves) -> None:
     p.add_argument("--upto-seq", type=int, required=True)
     p.add_argument("--cards", type=int, required=True)
     p.add_argument("--transformer")
+    p.add_argument("--lease", type=int, help="the number that `content claim` answered with; without it the lease of your run counts")
     p = g.leaf("fail", fail)
     p.add_argument("id")
     p.add_argument("--error", required=True)
+    p.add_argument("--lease", type=int, help="the number that `content claim` answered with; without it the lease of your run counts")
     p = g.leaf("link-duplicate", link_duplicate)
     p.add_argument("id")
     p.add_argument("--of", required=True)

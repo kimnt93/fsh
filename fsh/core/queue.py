@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Any
 
-from fsh.core import budgets
+from fsh.core import budgets, runs
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
@@ -47,64 +47,102 @@ def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str
     return {"id": int(cur.lastrowid), "status": "created"}
 
 
-def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = None) -> list[dict[str, Any]]:
-    """Highest priority first. Skips items with `not_before` in the future and platforms with exhausted budgets. Returned items are
-    marked `in_progress`."""
-    now = utc_now()
+def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None) -> list[dict[str, Any]]:
+    """Hands out what waits and is due, and what a lease that has ended has left behind; highest priority first. Items of a source whose budget
+    is used up stay where they are and are not counted. Without `run_id` the lease is held by its number alone."""
     out: list[dict[str, Any]] = []
     with transaction(conn):
-        rows = conn.execute("SELECT * FROM explore_queue WHERE status = 'pending' AND (not_before IS NULL OR not_before <= ?) " +
+        now = now or utc_now()  # only now: this process may have waited for another one
+        _clock_was_ahead(conn, now)
+        rows = conn.execute("SELECT * FROM explore_queue WHERE (status = 'in_progress' OR status IN ('pending', 'deferred') AND (not_before IS NULL OR not_before <= ?)) " +
                             ("AND platform = ? " if platform else "") + "ORDER BY priority DESC, id", ([now, platform] if platform else [now])).fetchall()
         blocked: dict[str, bool] = {}
         for r in rows:
+            if len(out) >= limit:
+                break
             pf = r["platform"]
             if pf and pf not in blocked:
                 blocked[pf] = budgets.exhausted(conn, pf)
             if pf and blocked.get(pf):
                 continue
-            conn.execute("UPDATE explore_queue SET status = 'in_progress', attempts = attempts + 1, updated_at = ? WHERE id = ?", (now, r["id"]))
-            d = dict(r)
-            d["status"], d["attempts"] = "in_progress", r["attempts"] + 1
-            out.append(d)
-            if len(out) >= limit:
-                break
+            old = runs.lease_of(conn, "queue", r["id"], r["status"] == "in_progress")
+            said, lease = runs.ask(old, run_id, now)
+            if lease != old:
+                runs.keep_lease(conn, "queue", r["id"], lease, now)
+            if said == "spent":
+                why = f"handed out {lease.hand_outs} times and never finished" + (f"; before that: {r['last_error']}" if r["last_error"] else "")
+                conn.execute("UPDATE explore_queue SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ?", (why, now, r["id"]))
+            elif said == "handed":
+                conn.execute("UPDATE explore_queue SET status = 'in_progress', attempts = attempts + 1, updated_at = ? WHERE id = ?", (now, r["id"]))
+                out.append({**dict(r), "status": "in_progress", "attempts": r["attempts"] + 1, "lease": lease.number, "lease_until": lease.ends_at})
     return out
 
 
-def update(conn: sqlite3.Connection, queue_id: int, status: str, error: str | None = None, retry_after_sec: int | None = None) -> dict[str, Any]:
+def _clock_was_ahead(conn: sqlite3.Connection, now: str) -> None:
+    """An item that was put off "in the future" was put off by a clock that has been corrected since: it waits as long as was asked, from now."""
+    conn.execute("UPDATE explore_queue SET not_before = strftime('%Y-%m-%dT%H:%M:%SZ', unixepoch(?) + unixepoch(not_before) - unixepoch(updated_at), 'unixepoch'), updated_at = ? "
+                 "WHERE status = 'pending' AND not_before > ? AND updated_at > ?", (now, now, now, now))
+
+
+BY_HAND = ("skipped", "pending")
+
+
+def update(conn: sqlite3.Connection, queue_id: int, status: str, error: str | None = None, retry_after_sec: int | None = None, run_id: int | None = None,
+           lease: int | None = None, now: str | None = None) -> dict[str, Any]:
+    """Whoever holds the newest lease ends the item with any status but `in_progress`; the same lease again gets the same answer. An item that
+    nobody holds can be set to `skipped` or `pending` by hand, and `pending` counts its hand-outs from 0 again."""
     if status not in STATUSES:
         raise CliError("USAGE", f"status must be one of {', '.join(STATUSES)}")
-    not_before = (datetime.now(timezone.utc) + timedelta(seconds=retry_after_sec)).strftime("%Y-%m-%dT%H:%M:%SZ") if retry_after_sec else None
+    if status == "in_progress":
+        raise CliError("USAGE", "only `queue next` hands an item out", "`fsh kb queue next --run <id>` answers with the number and the end of the lease.")
     with transaction(conn):
-        if conn.execute("SELECT 1 FROM explore_queue WHERE id = ?", (queue_id,)).fetchone() is None:
+        now = now or utc_now()
+        row = conn.execute("SELECT status FROM explore_queue WHERE id = ?", (queue_id,)).fetchone()
+        if row is None:
             raise CliError("NOT_FOUND", f"queue item {queue_id} not found")
-        # a deferred item goes back to pending when it becomes due
+        held = runs.lease_of(conn, "queue", queue_id, row["status"] == "in_progress")
+        said = runs.speak(held, run_id, lease, status)
+        if said == "again":
+            return held.answer
+        if said == "no" and (lease is not None or status not in BY_HAND or held.held(now)):
+            raise runs.not_yours(f"queue item {queue_id}", held, lease, now, "`fsh kb queue next --run <id>` hands items out; only the newest lease ends one. What nobody holds can be set to `skipped` or `pending` by hand.")
+        # a deferred item goes back to pending when it becomes due; without a time it is due at once
+        not_before = runs.later(now, timedelta(seconds=retry_after_sec)) if retry_after_sec else None
         eff = "pending" if (status == "deferred" and not_before) else status
-        conn.execute("UPDATE explore_queue SET status = ?, last_error = ?, not_before = ?, updated_at = ? WHERE id = ?", (eff, error, not_before, utc_now(), queue_id))
-    return {"id": queue_id, "status": eff, "not_before": not_before}
+        conn.execute("UPDATE explore_queue SET status = ?, last_error = ?, not_before = ?, updated_at = ? WHERE id = ?", (eff, error, not_before, now, queue_id))
+        answer = {"id": queue_id, "status": eff, "not_before": not_before}
+        if said == "yes":
+            runs.end_lease(conn, "queue", queue_id, held, status, answer, now)
+        else:
+            runs.by_hand(conn, "queue", queue_id, held, now, afresh=status == "pending")
+    return answer
 
 
-def remove(conn: sqlite3.Connection, queue_id: int) -> dict[str, Any]:
+def remove(conn: sqlite3.Connection, queue_id: int, run_id: int | None = None, now: str | None = None) -> dict[str, Any]:
     with transaction(conn):
+        now = now or utc_now()
+        row = conn.execute("SELECT status FROM explore_queue WHERE id = ?", (queue_id,)).fetchone()
+        if row is None:
+            raise CliError("NOT_FOUND", f"queue item {queue_id} not found")
+        if runs.has_leases(conn):
+            held = runs.lease_of(conn, "queue", queue_id, row["status"] == "in_progress")
+            if held.held(now) and held.run != run_id:
+                raise runs.not_yours(f"queue item {queue_id}", held, None, now, "Wait until its lease has ended.")
+            conn.execute("DELETE FROM leases WHERE kind = 'queue' AND ref = ?", (str(queue_id),))
         n = conn.execute("DELETE FROM explore_queue WHERE id = ?", (queue_id,)).rowcount
-    if not n:
-        raise CliError("NOT_FOUND", f"queue item {queue_id} not found")
     return {"id": queue_id, "removed": n}
 
 
 def list_items(conn: sqlite3.Connection, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
-    sql, args = "SELECT * FROM explore_queue WHERE 1=1", []
+    """`lease_until` stands there while somebody has the item: once that time is over, `next` hands it out again."""
+    sql, args = "SELECT * FROM explore_queue q WHERE 1=1", []
+    if runs.has_leases(conn):
+        sql = ("SELECT q.*, l.number AS lease, CASE WHEN q.status = 'in_progress' AND l.result IS NULL THEN l.ends_at END AS lease_until "
+               "FROM explore_queue q LEFT JOIN leases l ON l.kind = 'queue' AND l.ref = CAST(q.id AS TEXT) WHERE 1=1")
     if status:
         sql += " AND status = ?"
         args.append(status)
     return [dict(r) for r in conn.execute(sql + " ORDER BY priority DESC, id LIMIT ?", [*args, limit])]
-
-
-def release_stuck(conn: sqlite3.Connection, max_age_minutes: int = 120) -> int:
-    """Put `in_progress` items that no run is working on any more back to pending."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=max_age_minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    with transaction(conn):
-        return conn.execute("UPDATE explore_queue SET status = 'pending', updated_at = ? WHERE status = 'in_progress' AND updated_at < ?", (utc_now(), cutoff)).rowcount
 
 
 # --- gaps -------------------------------------------------------------------------------------------------

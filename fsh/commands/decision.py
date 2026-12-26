@@ -13,9 +13,8 @@ def list_(call: Call) -> Result:
 
 
 def review(call: Call) -> Result:
-    call.run_id()
     a = call.args
-    return Result(cards.review_decision(call.conn(), a.id, a.verdict, a.note))
+    return Result(cards.review_decision(call.conn(), a.id, a.verdict, a.note, call.run_id()))
 
 
 def add(g: Leaves) -> None:
