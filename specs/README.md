@@ -164,6 +164,15 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **What it cannot do.** It counts what this store has read. It does not see that two people had it from the same third one, and it is no estimate of whether the claim holds. Texts and screens say so; no text of fsh calls it anything else.
 **Revisit when** cards with a high number are found wrong as often as others in the samples of the self-improvement (`FSH-16`).
 
+### ADR-014 — An agent settles only "somebody new"; whom a text means is for the owner. *(accepted plan of issue #20)*
+
+**Decision.** In a review an agent's `new` takes effect when nobody known is tied to the mention and nobody has answered before. Every other answer is a proposal: a row in `person_decisions` that changes nothing else. Only proof or the owner links a text, an account or a page to a person who is there (`PPL-R4` to `PPL-R7`).
+**Why.** On 2026-12-26 agents were right in 94 of 99 and 151 of 162 links, below the 95 % that was wanted, and those sets are too small to show 95 % in any case: that takes 0 wrong of 59 or at most 4 of 181 (`PPL-R8`). The two errors do not cost the same. A wrong link puts the words of one person into the mouth of another and proves the next texts of that account, too. A wrong `new` makes a second record, which a merge puts right. A question that waits harms nothing, and costs the owner about half a minute.
+**The owner's answers are the cases.** `fsh persons review` hides the agent's answer until the owner has given theirs, and `kb audit` counts how often they agree. No invented set can show it: its author and the reviewer would be one model with one page.
+**Choices the plan left open.** (1) The owner's `owner` ("leave it open") is no earlier answer in the sense of `PPL-R6`, but no agent answers such a question again. (2) An answer typed with `fsh review decide` is the owner's but no case for the audit, because there the proposal is visible. (3) Links that agents made before stay; the owner can open them again. (4) An agent's "not the same person" from before still refuses a link, but forbids no merge.
+**What it cannot do.** A program under the user's own name can imitate a terminal and answer as the owner (as ADR-007 says).
+**Revisit when** the audit shows more than 95 % for an answer of a model (`PPL-R9`): then `evidence.ALONE` may get that answer, by a decision of the owner and not by itself.
+
 ### ADR-008 — Self-changes to instructions go through git review.
 
 **Decision.** The self-improver may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.

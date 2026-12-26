@@ -253,18 +253,29 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 | `PPL-R2` | "not the same person" holds until a human removes it; no later run links the two | removed in a terminal, then proposed again | a later run with new proof: review |
 | `PPL-R3` | a new person with an existing name gets an own record; the first is not changed, and the caller sees the other one | `lee-oskarson`, `lee-oskarson-2` | the second overwrites the first |
 
-`logic.json` holds the rules word for word with their tests and planted faults. `kb person candidates` searches with the same function: score 1.0 is proof, any other is the points / 100.
+`PPL-R4` to `PPL-R9` stand in §5.2. `logic.json` holds all of them word for word with their tests and planted faults. `kb person candidates` searches with the same function: score 1.0 is proof, any other is the points / 100.
 
 ### 5.2 What waits, and who decides
 
-**Until FSH-23 (issue 20) is merged, no agent reviews people on real data**: the score of 2026-12-26 missed its targets after the review (`evals/README.md`). Agents leave the questions open, and give no quote in the ways of point 5; the owner decides. Point 3 describes what the command can do. It does not refuse an agent.
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `PPL-R4` | an agent's answer links no text, account or page to a person who had a record before it; such a link rests on proof or on an answer of the owner that still holds | an agent's `same` on each of the 4 ways: 0 links; the owner's: 1 | a text that is still linked after `reopen` |
+| `PPL-R5` | an agent's answer that takes no effect is kept as one proposal, and its question waits for the owner | `same`, then `new` of another run: 1 proposal, the second is refused | 0 or 2 proposals; the question still `open` |
+| `PPL-R6` | an agent's `new` takes effect exactly when the question is about a mention, no known person is tied to it and no earlier answer holds for it | equal name and employer, 35 points: an own record | an own record although the account links to the page of a known person |
+| `PPL-R7` | what the owner types is stored as theirs, also when an agent gave the same answer | an agent's `new`, then the owner's: 2 decisions, 1 person | 1 decision; or 2 people |
+| `PPL-R8` | n judged answers with k wrong show more than 95 % exactly when 20 · Σ(i ≤ k) C(n, i) · 19^(n − i) ≤ 20^n | 0 wrong of 59; 4 of 181 | 0 wrong of 58; 5 of 181 |
+| `PPL-R9` | from 59 judged cases on the audit reads `PPL-R8` at the first 59 of an answer, from 181 on at the first 181, and at no other number | 0 wrong of the first 59, now 1 of 80: shown | 1 wrong of the first 59, now 1 of 93: shown |
 
 1. The agent collects who speaks: title ("ft.", "with", "interview", "×"), description, channel owner, self-introduction in the first segments ("I'm …", "my name is …"), host introductions ("today my guest is …"), byline, profile links. `kb person match` stores and matches it.
 2. **Linked** with proof. **New:** no proof and no hints; a record is made only for somebody who states knowledge (would receive at least one citation) or owns a source being crawled. **The rest** is a question in the review list.
-3. The agent answers a question with a reason and a quote (`references/review.md` of the skill), or leaves it to the owner (`owner`). The decision is stored with `by: agent`, or `by: owner` when it is typed in a terminal; no option, pipe or setting makes an agent the owner.
-4. A decision is about the account or the id, else about the name in its source, so the next text of the same account does not ask again. A new `same`, `new` or `no-person` takes the place of the one before; a `not-same` about somebody else stays beside it, whoever answers. When a later text states something that speaks against it, the question opens again.
-5. Every other way to a link goes through the same door: `person alias add` with a platform, `person link add`, `person appearance add`, a `person_id` in `source upsert`, `person upsert --update` with a new account or id, the speaker of a card. Each needs proof, a decision, or a reason with a quote; else it is `needs_review` and waits.
-6. `fsh persons review` answers the questions about appearances one by one, for the owner.
+3. The agent answers a question with a ground, a reason and a quote (`references/review.md` of the skill), or leaves it to the owner (`owner`). `evidence.ALONE` names the answers that take effect without the owner: only `new`, and only as `PPL-R6` allows it. *Tied* (`evidence.tied`) is a known person for whom the data hold proof, a page link to or from the account, or the same OpenAlex author id; an equal name, employer, field or co-author does not tie, and neither does somebody whom the owner has refused. Everybody near is looked at, not only the ten who are shown. Any other answer of an agent is a proposal; `not-same` is one only about an appearance or a link.
+4. What is typed in a terminal is `by: owner`; no option, pipe or setting makes an agent the owner. An agent answers only a question that is `open`. A new `same`, `new` or `no-person` of the owner takes the place of the one before; their `not-same` about somebody else stays beside it. A decision is about the account or the id, else about the name in its source, so the next text of the same account does not ask again. When a later text states something that speaks against it, the question opens again, and then no agent's answer takes effect.
+5. `reopen` (the owner alone) takes back every answer to the question and what it did: its texts are open again, their appearances wait, an account or id that only this decision gave goes, and so does a record that it made and nothing uses. What has proof links itself again.
+6. Every other way to a link goes through the same door: `person alias add` with a platform, `person link add`, `person appearance add`, a `person_id` in `source upsert`, `person upsert --update` with a new account or id, the speaker of a card. Each needs proof or an answer of the owner; else it is `needs_review` and waits, with reason, quote and ground as a proposal.
+7. `fsh persons review` asks the owner, in a terminal, what an agent has seen: questions they left open come last, then those with the most cards first, then mention, appearance, link, then the number. It shows no trace of an agent's answer before the owner's, and after it only one that differs. Each answer is stored with its `seconds`.
+8. `kb audit` counts under `people_review` for each model, answer and ground how many answers of agents the owner has judged there and how many were wrong. A case is a question that the owner has answered with other than `owner` there; the cases stand in the order of the owner's first answers; compared are the agent's last answer before it and the owner's last. Right is the same answer, about the same person after merges.
+
+What agents answered before migration `017` stays: their links hold, and their "not the same person" still refuses a link, but no merge.
 
 ### 5.3 `person.schema.json`
 
@@ -289,7 +300,7 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 | `MRG-R4` | a merge makes no circle | A into B, B into C: A leads to C | A into B, B into A |
 | `MRG-R5` | an agent merges only with proof as `PPL-R1` defines it; everything else is for a human | the same ORCID iD | the same name |
 
-Each merge has a number, and `person_merge_rows` holds the key of every row that it moved. `person_merge.MOVES` names the tables, and a test compares it with the schema. Where both people have the same row, the one of A stays with A and counts for B, because reading follows `merged_into`. A decision "not the same person" between the two refuses the merge for everybody until it is taken back. What a person holds only through an agent's `same` or `new`, or through a text that was linked by such facts alone, is no proof for `MRG-R5`: an agent could make its own. What the owner has decided is.
+Each merge has a number, and `person_merge_rows` holds the key of every row that it moved. `person_merge.MOVES` names the tables, and a test compares it with the schema. Where both people have the same row, the one of A stays with A and counts for B, because reading follows `merged_into`. The owner's "not the same person" between the two refuses the merge for everybody until it is taken back; an agent's, from before `PPL-R5`, refuses none. What a person holds only through an agent's `same` or `new`, or through a text that was linked by such facts alone, is no proof for `MRG-R5`: an agent could make its own. What the owner has decided is.
 
 ---
 

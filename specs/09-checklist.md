@@ -208,8 +208,9 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `PPL-R1` to `PPL-R3` in `logic.json`, with two processes at once and a real pseudo-terminal.
 - [x] `fsh eval prepare|score people`; the OpenAlex author id is right for 480 of 500 (96.0 %) and therefore a hint.
 - [x] Both sets reviewed by separate agents and scored on 2026-12-26 (`evals/README.md`).
-- [ ] Four numbers miss their target: links by themselves on set B (0 of 0), all cases after the review on set A (157 of 166), links after the review on set A (94 of 99) and on set B (151 of 162).
-- [ ] FSH-23 (issue 20) repairs the review. Until it is merged, no agent reviews people on real data; the owner decides (03 §5.2).
+- [x] FSH-23 (issue 20) repairs the review: an agent settles only `new`, everything else is a proposal for the owner (03 §5.2, ADR-014; `PPL-R4` to `PPL-R9`).
+- [x] The three sets reviewed again on 2026-12-27 (`evals/README.md`): 171 `new` take effect, 0 wrong; 0 links by agents.
+- [ ] Two numbers miss their target: links by themselves on set B (0 of 0), and true persons found on set A (67 of 110), because the page leaves a guess to the owner.
 - [ ] `fsh review --type sample`: a later package.
 
 ### 2.9g Merge, undo, forget (issue 22)

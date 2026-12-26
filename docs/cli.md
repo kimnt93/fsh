@@ -100,9 +100,9 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | Command | Where | Purpose |
 |---|---|---|
 | `fsh eval prepare|score|run` | server | golden sets: `eval score search --search-mode lexical|semantic|hybrid`; `eval prepare people`, `eval score people [--check]` measure who is linked to whom ([how](../evals/README.md)) |
-| `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source or a live quote, open contradictions, thin links, people without cards, per-person backlog, todo list) |
+| `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source or a live quote, open contradictions, thin links, people without cards, per-person backlog, todo list; how many questions about people wait, your minutes for them, and how often agents were right) |
 | `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
-| `fsh persons review`, `fsh feedback` | server | resolve uncertain appearances one by one (the same list as `fsh review`; you do this, no agent until FSH-23); rate an answer or card |
+| `fsh persons review`, `fsh feedback` | server | you decide whom a text means, question after question, in a terminal (`--list` only shows them; [People](persons.md#the-review-list)); rate an answer or card |
 | `fsh forget content:<id>|person:<id>` | the user, in a terminal | delete a text or a person for good, and never read them again ([Forgetting](forget.md)) |
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
 | `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |

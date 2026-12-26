@@ -9,7 +9,7 @@ Signals, strongest first:
 5. **Same picture**: compare the stored avatar with the candidate's. Medium; stock photos and logos prove nothing.
 6. **Name only**: weak. Never enough.
 
-Store a link with `evidence`: your reason, with the words on the page. Without proof it waits in `fsh review list --type person` for the user. Until FSH-23 give no `quote`: a reason with a quote is a decision, and no agent decides about people on real data yet (`person-matcher`).
+Store a link with `evidence`: your reason, with the words on the page. Without proof it waits in `fsh review list --type person` for the user. With a `quote` and a `ground` it is your proposal; only the user confirms it (`person-matcher`).
 
 Red flags (do not store, or `needs_review` with the doubt written down):
 - the account was created recently and has few posts but copies the person's brand;

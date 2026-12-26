@@ -165,7 +165,7 @@ evals/
   dedup/<case_id>.json                   # {new_card, candidates: [cards], expected_decision, expected_target?}
   search/<case_id>.json                  # {question, expected_card_refs: [...], must_not: [...]} over evals/search/fixture_db.sql
   attribution/<case_id>.json             # {chunk_view, cast, expected: {seq: person_id}}
-  people/set_a.json, set_b_ids.json      # who is meant: 200 invented mentions with the truth; ids of 500 authors of real papers
+  people/set_a.json, set_b_ids.json, set_c.json  # who is meant: twice 200 invented mentions with the truth; ids of 500 authors of real papers
   README.md                              # how to add cases, and how each number of `people` is computed
 ```
 Minimum sizes before Phase 5 is done: transform 30, dedup 40, search 30, attribution 15. Cases are hand-checked by the user (golden).
@@ -184,7 +184,7 @@ fsh eval run --all        # convenience: prints the prepare → produce → scor
 ```
 `eval` scripts never call an LLM (ADR-002); the agent produces outputs, scripts score them.
 
-`fsh eval prepare people` needs no `--out`: it fetches the works of set B once (their ids go to api.openalex.org, nothing else), and writes the questions of both sets to `evals/` in the home folder, readable by the user only. An agent that has seen neither the matcher nor the truth answers. The answers of set A are kept in `evals/baseline/<date>/people_a.json`, those of set B never leave the home folder. `fsh eval score people --check` fails when a target is missed, or when the records or a review are not there.
+`fsh eval prepare people` needs no `--out`: it fetches the works of set B once (their ids go to api.openalex.org, nothing else), and writes the questions of the three sets, each with the page for reviewers, to `evals/` in the home folder, readable by the user only. An agent that has seen neither the matcher nor the truth answers. The answers of the sets A and C are kept in `evals/baseline/<date>/people_a.json` and `people_c.json`, those of set B never leave the home folder. Whoever changes the rule, the page or the questions does not open set C. `fsh eval score people --check` fails when a target is missed, or when the records or a review are not there.
 
 ### 3.3 Scoring (deterministic)
 
@@ -197,7 +197,7 @@ fsh eval run --all        # convenience: prints the prepare → produce → scor
 | dedup | wrong-merge rate | expected `new/related/contradicts` but produced `same/refines` (most important; target < 3%) |
 | search | recall@10, MRR | over expected card refs using `kb card search` with the produced Query Card, plus the agent's final selection |
 | attribution | accuracy | per segment with an expected speaker |
-| people | links by itself right; right after the review; found | each for set A and set B: `evals/README.md` |
+| people | links by itself right; right after the review; found; `new` of agents that take effect | for each of the sets A, B and C: `evals/README.md` |
 
 Reports: `{set, n, metrics, failures: [{case, reason}]}`. `kb lesson add` is created automatically by the agent for each failure cluster.
 
@@ -213,3 +213,4 @@ Reports: `{set, n, metrics, failures: [{case, reason}]}`. `kb lesson add` is cre
 | search recall@10 | ≥ 0.80 (ADR-001 revisit threshold) |
 | attribution accuracy | ≥ 0.85 |
 | people: links by itself right / right after the review / true persons found | ≥ 0.98 / ≥ 0.95 / ≥ 0.85, each for set A and set B |
+| people: links by an agent's answer / wrong `new` that take effect, the three sets together | 0 / not more than `PPL-R8` allows (03 §5.2) |

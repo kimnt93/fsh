@@ -76,6 +76,29 @@ Files: the questions, the page and the review of each set lie in `evals/people/`
 `evals/baseline/<date>/people_a.json` and `people_c.json`, where the score reads the newest. The records are fetched once, 100 works in a request, from api.openalex.org; what is sent are the ids of the works. No test
 and no CI run does it.
 
+### Results of 2026-12-27, with the page and the questions of FSH-23
+
+Three agents answered, one for each set, all on claude-opus-5-6. Each saw only the page and the questions of its set, and none had built anything here. No answer was thrown away, no set was answered twice, and the
+score ran once.
+
+| Number | Target | Set A | Set B | Set C |
+|---|---|---|---|---|
+| `links_by_itself` | 0.98 | 60 of 60 | **0 of 0, missed** | 0 of 0, no target |
+| `after_review` | 0.95 | 124 of 126 (98.4 %) | 464 of 472 (98.3 %) | 191 of 200 (95.5 %) |
+| `links_after_review` | 0.95 | 67 of 67 | 153 of 161 (95.03 %) | 67 of 67 |
+| `found` | 0.85 | **67 of 110 (60.9 %), missed** | 153 of 153 | not counted |
+| `settled_by_agents`: `new` that take effect | | 20 of 20 | 99 of 99 | 52 of 52 |
+| `links_by_agents` | 0 | 0 | 0 | 0 |
+| `left_to_the_owner`, of them without a proposal | | 99, 74 | 189, 28 | 148, 67 |
+| right proposals: `same`; `new`; `no-person` | | 7 of 7; 3 of 3; 14 of 15 | 153 of 161; none; none | 67 of 67; 1 of 1; 12 of 13 |
+
+- **What takes effect without the owner:** 171 answers `new` in the three sets together, 0 wrong. `PPL-R8` allows 3 for that number.
+- **`found` on set A is missed** because the page prefers `owner` to a guess: 74 of its 119 questions were left open. An open question costs the owner half a minute; before, 5 of 99 links went to the wrong person.
+- **Set B says little about anything but the OpenAlex id:** every `same` rests on it, as its reviewer said, and 8 of 161 were wrong. As proposals they link nobody.
+- The points and hints beside a candidate show the reviewer how the program sees a question, as in the real list.
+- **All three sets are used now.** They show whether a change makes something worse, and no longer that a target is reached. That is for the owner's own answers to say (`people_review` in `fsh audit`).
+- The answers for the sets A and C: `evals/baseline/2026-12-27/`, as the reviewers gave them. Those for set B stay in the home folder.
+
 ### Results of 2026-12-26, with the page and the questions of FSH-08
 
 These reviews answered other questions (no `text`, no ground), so the score no longer takes them; they stay here as they were counted then. Two agents reviewed, one for each set; neither had built the matcher or seen the truth.
