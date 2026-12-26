@@ -601,7 +601,7 @@
    "5"
   ],
   "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"nothing proves that example-author and example-economist are one person\",\"hint\":\"proof is the same account, the same ORCID iD or company number, or a page and an account that link to each other; without it only the user merges, in a terminal: `fsh person merge --from … --into …`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"nothing proves that example-author and example-economist are one person\",\"hint\":\"proof is the same account, the same ORCID iD or company number, or a page and an account that link to each other, and not what an agent has decided; without it only the user merges, in a terminal: `fsh person merge --from … --into …`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

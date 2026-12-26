@@ -78,7 +78,7 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "person_aliases": {"kept": "alias_key alias person_id", "fixed": "platform"},
     "person_appearances": {"kept": "person_id content_id source_id", "free": "evidence", "fixed": "role match_status created_at"},
     "person_calls": {"kept": "person_id", "fixed": "call"},
-    "person_decisions": {"kept": "person_id", "free": "reason quote", "fixed": "answer by created_at removed_at"},
+    "person_decisions": {"kept": "person_id", "free": "reason quote *", "fixed": "answer by created_at removed_at"},  # *: and every column that a later migration adds
     "person_images": {"kept": "person_id source_url path", "fixed": "kind platform sha256 mime fetched_at"},
     "person_links": {"kept": "person_id url handle source_id", "free": "label evidence", "fixed": "kind platform match_status created_at updated_at"},
     "person_merge_rows": {"row": "key", "fixed": "tab"},
@@ -112,7 +112,7 @@ def _columns(conn: sqlite3.Connection, table: str) -> dict[str, str]:
     for c in conn.execute(f'PRAGMA table_info("{table}")'):
         if c["type"].upper() in ("INTEGER", "REAL"):
             continue
-        if (how := COLUMNS.get(table, {}).get(c["name"])) is None:
+        if (how := COLUMNS.get(table, {}).get(c["name"], COLUMNS.get(table, {}).get("*"))) is None:
             raise CliError("INTERNAL", f"nobody has decided what `forget` does with {table}.{c['name']}", "report this; nothing was changed")
         out[c["name"]] = how
     return out

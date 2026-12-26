@@ -44,32 +44,102 @@ def _key(table: str, prefix: str = "") -> str:
 
 # --- may the two be one? --------------------------------------------------------------------------------------------------------
 
-def _as_mentions(known: persons._Known, pid: str) -> list[dict[str, Any]]:
-    """A person as sources would name them: one mention for each account, all with the name, the employer and every id."""
-    p = known.person(pid)
-    assert p
-    family = dumps([pid, *(i for i in known.merged if known.real(i) == pid)])
-    said = [loads(r[0], {}) for r in known.conn.execute(f"SELECT said_json FROM mentions WHERE person_id {persons.AMONG} LIMIT 1000", (family,))]
+def _as_mentions(p: evidence.Person, said: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A person as sources would name them: one mention for each account, all with the name, the employer and every id. `said`: the texts that are linked to them."""
     about = {"name": p.names[0] if p.names else None, "affiliation": "; ".join(p.employers), "registry": {k: sorted(v) for k, v in p.registry.items()}}
     found = [evidence.mention(**about, platform=a.platform, account_id=a.account_id, handle=a.handle, links=sorted({u for m in said if evidence.same_account(evidence.account(m), a) for u in m.get("links", [])}))
              for a in p.accounts]
     return found or [evidence.mention(**about)]
 
 
+def _family(known: persons._Known, pid: str) -> str:
+    return dumps([pid, *(i for i in known.merged if known.real(i) == pid)])
+
+
+def _said(known: persons._Known, pid: str) -> list[dict[str, Any]]:
+    return [loads(r[0], {}) for r in known.conn.execute(f"SELECT said_json FROM mentions WHERE person_id {persons.AMONG} LIMIT 1000", (_family(known, pid),))]
+
+
+class _Facts:
+    """The accounts, ids and pages of some statements."""
+
+    def __init__(self) -> None:
+        self.accounts: list[evidence.Account] = []
+        self.ids: set[tuple[str, str]] = set()
+        self.pages: set[str] = set()
+
+    def add(self, said: dict[str, Any], but: _Facts | None = None) -> None:
+        a = evidence.account(said)
+        if a and not (but and but.has(a)):
+            self.accounts.append(a)
+        self.ids |= {(k, i) for k, found in evidence.registry_of(said.get("registry")).items() for i in found} - (but.ids if but else set())
+
+    def has(self, a: evidence.Account) -> bool:
+        return any(evidence.same_account(a, b) for b in self.accounts)
+
+
+def _without_agents_word(known: persons._Known, pid: str) -> tuple[evidence.Person, list[dict[str, Any]]]:
+    """The person and the texts linked to them, without what rests only on an agent's `same` or `new`: that proves no merge, or an agent could make its own proof (MRG-R5).
+    Out goes what the question said that it answered, all that a record holds which it made, and what a text states that was linked by such facts alone. What the
+    owner has decided stays, and so does what a text states that was linked by other proof."""
+    conn, p, family = known.conn, known.person(pid), _family(known, pid)
+    assert p
+    owner, agent, texts = _Facts(), _Facts(), []
+    decided = conn.execute(f"SELECT d.by, d.answer, d.person_id, r.kind, r.subject, r.status, r.said_json FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.person_id {persons.AMONG} "
+                           "AND d.answer IN ('same', 'new') AND (d.by <> 'owner' OR d.removed_at IS NULL)", (family,)).fetchall()
+    for d in decided:
+        if d["by"] == "owner" and d["status"] == "settled":  # asked again, it may say more than the owner has seen
+            owner.add(loads(d["said_json"], {}))
+            owner.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE id = ? AND ? = 'link'", (d["subject"], d["kind"]))}
+    for d in decided:
+        if d["by"] != "owner":
+            agent.add(loads(d["said_json"], {}), owner)
+            agent.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE id = ? AND ? = 'link'", (d["subject"], d["kind"]))} - owner.pages
+            if d["answer"] == "new":
+                r = conn.execute("SELECT external_ids FROM persons WHERE id = ?", (d["person_id"],)).fetchone()
+                agent.add({"registry": persons._registry(r[0]) if r else {}}, owner)
+                for a in conn.execute("SELECT platform, alias AS handle FROM person_aliases WHERE person_id = ? AND platform <> ''", (d["person_id"],)):
+                    agent.add(dict(a), owner)
+    for r in conn.execute(f"SELECT said_json, proof FROM mentions WHERE person_id {persons.AMONG} LIMIT 1000", (family,)):
+        said, why = loads(r["said_json"], {}), r["proof"] or ""
+        if why.startswith("decided by the agent: "):
+            agent.add(said, owner)
+        else:
+            texts.append((said, set(why.split("; "))))
+    grows = True
+    while grows:
+        only = evidence.Person(pid, accounts=tuple(agent.accounts), registry={k: frozenset(i for kind, i in agent.ids if kind == k) for k in evidence.REGISTRY},
+                               pages=tuple(page for page in p.pages if page.url in agent.pages))
+        weak = [t for t in texts if t[1] <= {w for c in evidence.judge(t[0], [only]).candidates for w in c.proof}]
+        texts = [t for t in texts if t not in weak]
+        for said, _ in weak:
+            agent.add(said, owner)
+        grows = bool(weak)
+    good = owner
+    for said, _ in texts:
+        good.add(said)
+    return p._replace(accounts=tuple(a for a in p.accounts if good.has(a) or not agent.has(a)), pages=tuple(page for page in p.pages if page.url not in agent.pages),
+                      registry={k: frozenset(i for i in found if (k, i) in good.ids or (k, i) not in agent.ids) for k, found in p.registry.items()}), [said for said, _ in texts]
+
+
 def proof(known: persons._Known, a: str, b: str) -> tuple[list[str], list[str]]:
-    """What proves that the two are one person, and what speaks against it: `evidence.judge` is asked about each as if a text named them (PPL-R1)."""
+    """What proves that the two are one person, and what speaks against it: `evidence.judge` is asked about each as if a text named them (PPL-R1).
+    Everything that is known speaks against it, but an agent's own decisions do not speak for it."""
     found: dict[str, None] = {}
     against: dict[str, None] = {}
     for one, other in ((a, b), (b, a)):
-        for m in _as_mentions(known, one):
+        for m in _as_mentions(known.person(one), _said(known, one)):  # type: ignore[arg-type]
             near = {p.id: p for p in known.near(persons._Subject(m, None), frozenset()) if p.id != one}
             near.setdefault(other, known.person(other))  # type: ignore[arg-type]
             for c in evidence.judge(m, near.values()).candidates:
                 if c.id == other:
-                    found |= dict.fromkeys(c.proof)
                     against |= dict.fromkeys(c.against)
                 elif c.proof:
                     against[f"there is proof for {c.id}, too"] = None
+    alone = {pid: _without_agents_word(known, pid) for pid in (a, b)}
+    for one, other in ((a, b), (b, a)):
+        for m in _as_mentions(*alone[one]):
+            found |= dict.fromkeys(w for c in evidence.judge(m, [alone[other][0]]).candidates for w in c.proof)
     return list(found), list(against)
 
 
@@ -143,7 +213,7 @@ def _allowed(conn: sqlite3.Connection, src: str, dst: str, by: str) -> str:
     for_, against = proof(known, src, dst)
     if not for_ or against:
         raise CliError("CONFLICT", f"nothing proves that {src} and {dst} are one person" if not for_ else f"something speaks against it: {'; '.join(against)}",
-                       "proof is the same account, the same ORCID iD or company number, or a page and an account that link to each other; without it only the user merges, in a terminal: `fsh person merge --from … --into …`")
+                       "proof is the same account, the same ORCID iD or company number, or a page and an account that link to each other, and not what an agent has decided; without it only the user merges, in a terminal: `fsh person merge --from … --into …`")
     return "; ".join(for_)
 
 
