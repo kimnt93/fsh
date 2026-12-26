@@ -77,7 +77,7 @@ A later sighting never undoes a decision. `--no-track` disables recording for on
 
 | Source | Gap | At most |
 |---|---|---|
-| arXiv | 3 s | 1,000 a day |
+| arXiv | 15 s | 1,000 a day |
 | Semantic Scholar | 3 s | 500 a day |
 | podcasts (Apple) | 3 s | 1,000 a day |
 | Hugging Face, OpenAlex, Hacker News, Bluesky | 1 s | 1,000 a day each |

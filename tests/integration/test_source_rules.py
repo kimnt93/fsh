@@ -97,7 +97,7 @@ def test_src_r1_any_history_of_requests(memory_home):
 
 
 def test_src_r1_the_border(net):
-    where = Place("arxiv", sources.entries()["arxiv"].fast)
+    where = Place("semanticscholar", sources.entries()["semanticscholar"].fast)
     assert where.fast.min_gap_ms == 3000 and sources.reserve(where) is None
     net.clock.now += 2.999
     assert sources.reserve(where) == sources.Wait(1)
@@ -107,9 +107,18 @@ def test_src_r1_the_border(net):
     net.clock.now += 10
     start = net.clock.now
     net.answer(lambda r: page())
-    for url in ("https://arxiv.org/abs/2401.00001", "https://arxiv.org/abs/2401.00002", "https://export.arxiv.org/x"):
-        http.get("arxiv", url)
-    assert [round(t - start, 3) for t in net.at] == [0, 3, 6, 9, 12] and net.urls[3] == "https://export.arxiv.org/robots.txt"
+    for url in ("https://semanticscholar.org/a", "https://semanticscholar.org/b", "https://api.semanticscholar.org/x"):
+        http.get("semanticscholar", url)
+    assert [round(t - start, 3) for t in net.at] == [0, 3, 6, 9, 12] and net.urls[3] == "https://api.semanticscholar.org/robots.txt"
+
+
+def test_src_r1_arxiv_waits_as_long_as_its_robots_txt_asks(net):
+    where = Place("arxiv", sources.entries()["arxiv"].fast)
+    assert sources.reserve(where) is None
+    net.clock.now += 14.999
+    assert sources.reserve(where) == sources.Wait(1)
+    net.clock.now += 0.001
+    assert sources.reserve(where) is None
 
 
 def two(what: str, *numbers: int, rounds: int = 5, home: Path) -> list[list[list[float]]]:

@@ -13,7 +13,8 @@
 
 # --- open sources -------------------------------------------------------------------------------------------------------------------------
 
-arxiv: {class: open, hosts: [arxiv.org], robots: true, fast: {hosts: [export.arxiv.org], min_gap_ms: 3000, per_day: 1000},
+# Its terms allow a request every three seconds, its robots.txt asks for 15 (`Crawl-delay`): the slower one counts.
+arxiv: {class: open, hosts: [arxiv.org], robots: true, fast: {hosts: [export.arxiv.org], min_gap_ms: 15000, per_day: 1000},
   terms: "https://info.arxiv.org/help/api/tou.html", read_on: 2026-12-25, quote: "no more than one request every three seconds"}
 huggingface: {class: open, hosts: [huggingface.co], robots: true, fast: {min_gap_ms: 1000, per_day: 1000}}
 openalex: {class: open, hosts: [openalex.org], robots: true, fast: {hosts: [api.openalex.org], min_gap_ms: 1000, per_day: 1000},
