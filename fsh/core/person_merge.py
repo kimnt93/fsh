@@ -262,7 +262,7 @@ def undo(conn: sqlite3.Connection, merge_id: int, run_id: int | None, by: str = 
 def _who_it_was(conn: sqlite3.Connection, m: sqlite3.Row, quotes: list[int]) -> None:
     """What was written about these quotes since the merge named the person they were merged into: it was the first one."""
     later, step = [], conn.execute("SELECT merged_into FROM persons WHERE id = ?", (m["src"],)).fetchone()[0]
-    while step:
+    while step and step not in later:
         later.append(step)
         step = conn.execute("SELECT merged_into FROM persons WHERE id = ?", (step,)).fetchone()[0]
     for quote in quotes:
