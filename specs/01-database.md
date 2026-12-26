@@ -288,7 +288,7 @@ CREATE TABLE quote_states (            -- what the store knew about a quote from
     citation_id    INTEGER NOT NULL REFERENCES card_citations(id),
     at             TEXT NOT NULL,
     said_on        TEXT NOT NULL,
-    person_id      TEXT,               -- read through persons.merged_into; NULL: nobody, or the link of the text to the person is not confirmed
+    person_id      TEXT,               -- read through persons.merged_into; NULL: nobody, or it is not settled that they speak there
     stance         TEXT NOT NULL,
     evidence_level TEXT NOT NULL,
     kind           TEXT NOT NULL,      -- of the card
@@ -296,6 +296,7 @@ CREATE TABLE quote_states (            -- what the store knew about a quote from
 );
 CREATE INDEX idx_quote_states_citation ON quote_states(citation_id, id, person_id);
 CREATE INDEX idx_quote_states_doubt    ON quote_states(citation_id) WHERE person_id IS NULL;
+-- VIEW quote_now: each quote as it is now, with the person it counts for (§3.7); the triggers read it
 
 CREATE TABLE contradictions (          -- two cards that say the opposite; follows both through merges
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -612,7 +613,7 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 
 ### 3.7 Support and contradictions (`fsh/core/support.py`, `fsh/core/contradictions.py`, migration `013`)
 
-`support(citations, contradictions, day)` is pure; `of_cards(conn, cards, day)` reads the rows for it. Triggers write `quote_states` when a citation is stored, moved, corrected, taken back or brought back, when its card changes its kind, and when the link of its text to its person is settled or doubted. A merge of two people writes nothing there. A row is never older than the one before it, so a clock that is set back changes no day that is over. The links `contradicts` in `card_links` are derived: one for each contradiction that is not withdrawn, between the cards both sides are now. `kb run start` turns contradictions that are open for 14 days into gaps. Rules: 03 §3.6.
+`support(citations, contradictions, day)` is pure; `of_cards(conn, cards, day)` reads the rows for it. Triggers write `quote_states` when a citation is stored, moved, corrected, taken back or brought back, when its card changes its kind, and when it is settled or doubted that its person speaks in its text. `card_citations.person_id` is only the claimed speaker: the quote counts for them when `person_appearances` has a `confirmed` row for them and the text, or, when no row names them for the text, one for its source (view `quote_now`; merged records are one person). All others count together as one. A merge of two people writes nothing there. A row is never older than the one before it, so a clock that is set back changes no day that is over. The links `contradicts` in `card_links` are derived: one for each contradiction that is not withdrawn, between the cards both sides are now. `kb run start` turns contradictions that are open for 14 days into gaps. Rules: 03 §3.6.
 
 ---
 

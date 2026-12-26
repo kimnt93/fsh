@@ -29,7 +29,9 @@ fsh card get 40 --why                  # the chain of every quote, and what it c
 | `rule`, `setup`, `practice` | until day 1,095 | 50 % |
 | `observation` | until day 90 | 50 % until day 365, then 20 % |
 
-**A person counts once**, on the side of their newest statement (of one day: the one stored later), with the strongest statement they made on that side. Two records that were merged are one person. Everybody of whom it is not settled who they are, or whether they speak there at all, counts together as **one** person: nobody knows that five unnamed voices are five people.
+**A person counts once**, on the side of their newest statement (of one day: the one stored later), with the strongest statement they made on that side. Two records that were merged are one person; two records of one person count twice until somebody [merges them](persons.md). Everybody of whom it is not settled who they are, or whether they speak there at all, counts together as **one** person: nobody knows that five unnamed voices are five people.
+
+**The speaker of a quote is a claim** of the agent who stored it. They count by name once it is settled that they speak in the text, or in all of its source ([matching](persons.md#matching)); a question about the text itself goes before its source. Until then the quote counts with the unnamed. So it is, too, with quotes from an older database whose link was never recorded. `--why` shows for each quote the state of the `link` and by what it was `settled_by`: `proof`, `owner` (you decided it), `agent` (an agent did) or `not recorded` (a link from before the reviews).
 
 **Against** are the people who dispute the claim (decision `disputes`), and those who support a card with an *open* contradiction to it.
 

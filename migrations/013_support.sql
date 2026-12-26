@@ -80,7 +80,7 @@ CREATE TABLE quote_states (
     citation_id    INTEGER NOT NULL REFERENCES card_citations(id),
     at             TEXT NOT NULL,
     said_on        TEXT NOT NULL,
-    person_id      TEXT,             -- as it was; read through `persons.merged_into`. NULL: nobody, or the link of the text to the person is not confirmed
+    person_id      TEXT,             -- as it was; read through `persons.merged_into`. NULL: nobody, or it is not settled that they speak there
     stance         TEXT NOT NULL,
     evidence_level TEXT NOT NULL,
     kind           TEXT NOT NULL,    -- of the card: it decides how the weight falls with age
@@ -88,18 +88,24 @@ CREATE TABLE quote_states (
 );
 CREATE INDEX idx_quote_states_citation ON quote_states(citation_id, id, person_id);
 CREATE INDEX idx_quote_states_doubt ON quote_states(citation_id) WHERE person_id IS NULL;  -- few, so a quote is soon found not to be among them
+-- Each quote as it is now, with the person it counts for. The quote itself only claims who speaks. The person counts when a row says that it is settled that they
+-- appear in the text; when no row names them for the text, one that says so of its source is enough. A person here is also everybody who was merged into them.
+CREATE INDEX idx_persons_merged_into ON persons(merged_into) WHERE merged_into IS NOT NULL;
+CREATE VIEW quote_now AS
+SELECT c.id AS citation_id, c.card_id, c.content_id, c.said_on, CASE COALESCE(
+           (SELECT MAX(a.match_status = 'confirmed') FROM person_appearances a WHERE a.content_id = c.content_id AND a.person_id IN (
+                WITH RECURSIVE f(id) AS (SELECT c.person_id UNION SELECT p.id FROM f JOIN persons p ON p.merged_into = f.id) SELECT id FROM f)),
+           (SELECT MAX(a.match_status = 'confirmed') FROM contents t JOIN person_appearances a ON a.source_id = t.source_id AND a.content_id IS NULL WHERE t.id = c.content_id AND a.person_id IN (
+                WITH RECURSIVE f(id) AS (SELECT c.person_id UNION SELECT p.id FROM f JOIN persons p ON p.merged_into = f.id) SELECT id FROM f)))
+       WHEN 1 THEN c.person_id END AS person_id, c.stance, c.evidence_level, k.kind, c.withdrawn_at IS NULL AS live
+FROM card_citations c JOIN knowledge_cards k ON k.id = c.card_id;
+
 INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
-SELECT c.id, c.added_at, c.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END,
-       c.stance, c.evidence_level, k.kind, 1 FROM card_citations c JOIN knowledge_cards k ON k.id = c.card_id ORDER BY c.id;
+SELECT n.citation_id, c.added_at, n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, 1 FROM quote_now n JOIN card_citations c ON c.id = n.citation_id ORDER BY c.id;
 
 CREATE TRIGGER quote_states_ai AFTER INSERT ON card_citations BEGIN
   INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
-  SELECT NEW.id, NEW.added_at, NEW.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = NEW.person_id AND a.content_id = NEW.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = NEW.person_id AND a.content_id = NEW.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE NEW.person_id END,
-         NEW.stance, NEW.evidence_level, k.kind, NEW.withdrawn_at IS NULL FROM knowledge_cards k WHERE k.id = NEW.card_id;
+  SELECT NEW.id, NEW.added_at, said_on, person_id, stance, evidence_level, kind, live FROM quote_now WHERE citation_id = NEW.id;
 END;
 -- A merge of two people and its undo write nothing here: whom an old row means is read through `persons.merged_into`. A clock that was set back changes no
 -- day that is over: a row is never older than the one before it.
@@ -110,41 +116,37 @@ WHEN NOT (OLD.person_id IS NOT NEW.person_id AND OLD.card_id = NEW.card_id AND O
 BEGIN
   INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
   SELECT NEW.id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), COALESCE((SELECT at FROM quote_states WHERE citation_id = NEW.id ORDER BY id DESC LIMIT 1), '')),
-         NEW.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = NEW.person_id AND a.content_id = NEW.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = NEW.person_id AND a.content_id = NEW.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE NEW.person_id END,
-         NEW.stance, NEW.evidence_level, k.kind, NEW.withdrawn_at IS NULL FROM knowledge_cards k WHERE k.id = NEW.card_id;
+         said_on, person_id, stance, evidence_level, kind, live FROM quote_now WHERE citation_id = NEW.id;
 END;
 CREATE TRIGGER quote_states_kind AFTER UPDATE OF kind ON knowledge_cards WHEN OLD.kind <> NEW.kind BEGIN
   INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
-  SELECT c.id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), COALESCE((SELECT at FROM quote_states WHERE citation_id = c.id ORDER BY id DESC LIMIT 1), '')),
-         c.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END,
-         c.stance, c.evidence_level, NEW.kind, c.withdrawn_at IS NULL FROM card_citations c WHERE c.card_id = NEW.id ORDER BY c.id;
+  SELECT n.citation_id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), COALESCE((SELECT at FROM quote_states WHERE citation_id = n.citation_id ORDER BY id DESC LIMIT 1), '')),
+         n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, n.live FROM quote_now n WHERE n.card_id = NEW.id ORDER BY n.citation_id;
 END;
--- The link of a text to a person is settled, or doubted again: from now on its quotes count for that person, or for nobody in particular.
-CREATE TRIGGER quote_states_link_ai AFTER INSERT ON person_appearances WHEN NEW.content_id IS NOT NULL BEGIN
+-- It is settled that a person appears in a text or owns its source, or that is doubted again: from now on the quotes count for them, or for nobody in particular.
+CREATE TRIGGER quote_states_link_ai AFTER INSERT ON person_appearances BEGIN
   INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
-  SELECT c.id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), c.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END,
-         c.stance, c.evidence_level, k.kind, c.withdrawn_at IS NULL
-  FROM card_citations c JOIN knowledge_cards k ON k.id = c.card_id JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = c.id)
-  WHERE c.content_id = NEW.content_id AND c.person_id = NEW.person_id AND s.person_id IS NOT CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END;
+  SELECT n.citation_id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, n.live
+  FROM quote_now n JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = n.citation_id)
+  WHERE n.content_id IN (SELECT NEW.content_id UNION ALL SELECT id FROM contents WHERE NEW.content_id IS NULL AND source_id = NEW.source_id) AND (n.person_id IS NULL) <> (s.person_id IS NULL) ORDER BY n.citation_id;
 END;
-CREATE TRIGGER quote_states_link_au AFTER UPDATE OF match_status ON person_appearances WHEN NEW.content_id IS NOT NULL AND OLD.match_status <> NEW.match_status BEGIN
+CREATE TRIGGER quote_states_link_au AFTER UPDATE OF match_status ON person_appearances WHEN OLD.match_status <> NEW.match_status BEGIN
   INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
-  SELECT c.id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), c.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END,
-         c.stance, c.evidence_level, k.kind, c.withdrawn_at IS NULL
-  FROM card_citations c JOIN knowledge_cards k ON k.id = c.card_id JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = c.id)
-  WHERE c.content_id = NEW.content_id AND c.person_id = NEW.person_id AND s.person_id IS NOT CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
-                        AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
-                   THEN NULL ELSE c.person_id END;
+  SELECT n.citation_id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, n.live
+  FROM quote_now n JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = n.citation_id)
+  WHERE n.content_id IN (SELECT NEW.content_id UNION ALL SELECT id FROM contents WHERE NEW.content_id IS NULL AND source_id = NEW.source_id) AND (n.person_id IS NULL) <> (s.person_id IS NULL) ORDER BY n.citation_id;
+END;
+CREATE TRIGGER quote_states_link_ad AFTER DELETE ON person_appearances BEGIN
+  INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
+  SELECT n.citation_id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, n.live
+  FROM quote_now n JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = n.citation_id)
+  WHERE n.content_id IN (SELECT OLD.content_id UNION ALL SELECT id FROM contents WHERE OLD.content_id IS NULL AND source_id = OLD.source_id) AND (n.person_id IS NULL) <> (s.person_id IS NULL) ORDER BY n.citation_id;
+END;
+CREATE TRIGGER quote_states_source AFTER UPDATE OF source_id ON contents WHEN OLD.source_id IS NOT NEW.source_id BEGIN
+  INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
+  SELECT n.citation_id, MAX(strftime('%Y-%m-%dT%H:%M:%SZ','now'), s.at), n.said_on, n.person_id, n.stance, n.evidence_level, n.kind, n.live
+  FROM quote_now n JOIN quote_states s ON s.id = (SELECT MAX(id) FROM quote_states WHERE citation_id = n.citation_id)
+  WHERE n.content_id = NEW.id AND (n.person_id IS NULL) <> (s.person_id IS NULL) ORDER BY n.citation_id;
 END;
 
 -- 3. Contradictions. The links with the relation `contradicts` in `card_links` are those that are not withdrawn.
@@ -178,7 +180,6 @@ FROM contradictions x JOIN card_links l ON l.relation = 'contradicts' AND MIN(l.
 CREATE INDEX idx_cards_merged_into ON knowledge_cards(merged_into) WHERE merged_into IS NOT NULL;
 -- For `fsh graph` (FSH-13): which cards are no longer active, who was merged, and the links from both ends, each without the rows.
 CREATE INDEX idx_cards_gone ON knowledge_cards(id) WHERE status <> 'active';
-CREATE INDEX idx_persons_merged_into ON persons(merged_into) WHERE merged_into IS NOT NULL;
 CREATE INDEX idx_links_from ON card_links(from_card, to_card, relation, created_at);
 DROP INDEX IF EXISTS idx_links_to;
 CREATE INDEX idx_links_to ON card_links(to_card, from_card, relation, created_at);
