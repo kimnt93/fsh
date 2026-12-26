@@ -700,13 +700,30 @@ def found_in(path: Path, needles: Iterable[str]) -> set[str]:
         return {n for n in needles if any(m.find(form) >= 0 for form in _forms(n))}
 
 
+def _as_a_word(path: Path, needle: str) -> bool:
+    """Does it stand there with no letter beside it? Values lie in the file without a gap, so the end of one and the start of the next can spell a word by chance."""
+    if not needle.isalpha():
+        return bool(found_in(path, [needle]))
+    if not path.is_file() or path.stat().st_size == 0:
+        return False
+    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for form in _forms(needle):
+            i = m.find(form)
+            while i >= 0:
+                if not (m[max(i - 1, 0):i].isalpha() or m[i + len(form):i + len(form) + 1].isalpha()):
+                    return True
+                i = m.find(form, i + 1)
+    return False
+
+
 def database_files(conn: sqlite3.Connection) -> list[Path]:
     db = db_file(conn)
     return [db, db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm"), db.with_name(db.name + "-journal")]
 
 
-def _said_by_others(conn: sqlite3.Connection, needle: str) -> bool:
-    """Does it stand where fsh leaves things as they are: in the text of somebody else, as a part of a longer word, or in the comments of fsh's own tables?"""
+def _is_left(conn: sqlite3.Connection, needle: str) -> bool:
+    """Is a word that the file holds one of the item? Not where fsh leaves things as they are: in the text of somebody else, as a part of a longer word, or in
+    the comments of fsh's own tables. When no row holds it, it is a rest of what was deleted, unless two values spell it by chance."""
     low, alone = needle.lower(), re.compile(r"(?<![^\W_])" + re.escape(needle) + r"(?![^\W_])", re.I)
     there = conn.execute("SELECT 1 FROM sqlite_master WHERE INSTR(LOWER(sql), ?)", (low,)).fetchone() is not None
     for table in _tables(conn):
@@ -714,10 +731,10 @@ def _said_by_others(conn: sqlite3.Connection, needle: str) -> bool:
             for (value,) in conn.execute(f"SELECT {c} FROM {table} WHERE INSTR(LOWER({c}), ?)", (low,)):
                 there = True
                 if how != "kept" and isinstance(value, str) and alone.search(value):
-                    return False
-                if how == "kept":
                     return True
-    return there
+                if how == "kept":
+                    return False
+    return not there and any(_as_a_word(f, needle) for f in database_files(conn))
 
 
 # --- the command -------------------------------------------------------------------------------------------------------------
@@ -790,7 +807,7 @@ def forget(conn: sqlite3.Connection, it: Item, at: Callable[[str], None] = lambd
     write_anew(conn)
     at("written anew")
     left = {n for f in database_files(conn) for n in found_in(f, work["needles"])}
-    if stays := [n for n in left if not _said_by_others(conn, n)]:
+    if stays := [n for n in left if _is_left(conn, n)]:
         raise _unfinished(f"{len(stays)} of {len(work['needles'])} words are still there")
     conn.execute("PRAGMA secure_delete = ON")  # the note itself leaves only zeros
     with transaction(conn):
