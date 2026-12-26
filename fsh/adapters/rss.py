@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 
 import feedparser
 
-from fsh.core import http, ids
+from fsh.core import evidence, http, ids
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, save_raw
 from fsh.core.segments import html_paragraphs, refs
@@ -45,7 +45,7 @@ def entry_record(e: Any, feed_url: str, src: dict[str, Any], body_html: str | No
     segs = html_paragraphs(html_body) or [{"seq": 0, "kind": "paragraph", "locator": {"para": 0}, "text": e.get("title") or link}]
     r = refs(re.sub(r"<[^>]+>", " ", html_body) + " " + " ".join(re.findall(r'href="([^"]+)"', html_body)))
     return content_record(ids.web_content_id(link), "web", "article", segs, url=link, title=e.get("title"), author={"handle": e.get("author")}, published_at=entry_date(e),
-                          links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="rss", extra={"feed": feed_url, "guid": e.get("id")}, source=src)
+                          links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="rss", extra={"feed": feed_url, "guid": e.get("id"), **evidence.authors(a.get("name") for a in e.get("authors") or [{"name": e.get("author")}])}, source=src)
 
 
 class _LinkFinder(HTMLParser):

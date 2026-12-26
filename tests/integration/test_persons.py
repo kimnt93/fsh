@@ -17,9 +17,10 @@ def test_upsert_aliases_and_candidates(conn, run_id):
     persons.upsert(conn, {"id": "other-person", "canonical_name": "Other Person", "aliases": [{"alias": "@qullamaggie_fan", "platform": "x"}]}, run_id)
     c = persons.candidates(conn, handle="@qullamaggie", platform="x")
     assert c[0]["person"]["id"] == "kristjan-qullamaggie" and c[0]["score"] == 1.0
-    assert persons.candidates(conn, handle="qullamaggie", platform="youtube")[0]["score"] == 0.9
+    elsewhere = persons.candidates(conn, handle="qullamaggie", platform="youtube")[0]  # the same handle on another platform is only a name
+    assert elsewhere["person"]["id"] == "kristjan-qullamaggie" and elsewhere["score"] == 0.2 and elsewhere["reasons"] == ["equal full name (20)"]
     by_name = persons.candidates(conn, name="Kristjan Kullamagi", context="interview with Kristjan Kullamägi today")
-    assert by_name[0]["person"]["id"] == "kristjan-qullamaggie" and by_name[0]["score"] >= 0.6
+    assert by_name[0]["person"]["id"] == "kristjan-qullamaggie" and by_name[0]["score"] == 0.2
     assert persons.candidates(conn, name="Nobody Atall") == []
     with pytest.raises(CliError) as e:
         persons.alias_add(conn, "other-person", "@Qullamaggie", "x")
@@ -31,7 +32,7 @@ def test_owner_signal_and_appearance_updates_source_and_content(seeded, run_id):
     seeded.execute("INSERT INTO sources (id, platform, kind, person_id) VALUES ('youtube:channel:UCx', 'youtube', 'channel', 'example-owner')")
     seeded.execute("UPDATE contents SET source_id = 'youtube:channel:UCx' WHERE id = 'youtube:abc123def45'")
     c = persons.candidates(seeded, name="Someone Else", content_id="youtube:abc123def45")
-    assert c and c[0]["person"]["id"] == "example-owner" and c[0]["score"] == 0.9
+    assert c and c[0]["person"]["id"] == "example-owner" and c[0]["score"] == 0.0 and c[0]["reasons"] == ["owner of the content's source"]
     r = persons.add_appearance(seeded, {"person_id": "example-owner", "content_id": "youtube:abc123def45", "role": "owner", "match_confidence": 0.95}, run_id)
     assert r["status"] == "created"
     assert persons.add_appearance(seeded, {"person_id": "example-owner", "content_id": "youtube:abc123def45", "role": "owner", "match_confidence": 0.5}, run_id)["status"] == "updated"

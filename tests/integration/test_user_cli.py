@@ -60,7 +60,7 @@ def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys):
     a = persons.add_appearance(seeded, {"person_id": "example-swing-trader", "content_id": "youtube:abc123def45", "role": "guest", "match_confidence": 0.5}, run_id)["appearance_id"]
     seeded.close()
     code, env = run(capsys, persons_main, "review", "--list")
-    assert env["data"]["needs_review"][0]["appearance_id"] == a
+    assert a in [x["appearance_id"] for x in env["data"]["needs_review"]]
     code, env = run(capsys, persons_main, "review", "--reassign", str(a), "--to", "example-owner")
     assert code == 0
     from fsh.core.db import connect

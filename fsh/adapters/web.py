@@ -8,7 +8,7 @@ from urllib.parse import urljoin, urlsplit
 
 from lxml import html as lhtml
 
-from fsh.core import http, ids
+from fsh.core import evidence, http, ids
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, save_raw
 from fsh.core.segments import paragraph_segments, refs
@@ -66,7 +66,7 @@ def page_record(url: str, html: str, raw_path: str | None = None, final_url: str
     media += [{"kind": "caption_track", "url": urljoin(final, u)} for u in root.xpath("//track/@src")]
     return content_record(ids.web_content_id(canon), "web", "page", segs, url=canon, title=meta.get("title"), description=meta.get("description"),
                           author={"handle": meta.get("author")}, published_at=(meta.get("date") or None), links=list(dict.fromkeys(r["links"] + anchors))[:300], mentions=r["mentions"],
-                          media=media, raw_path=raw_path, fetch_method="http+trafilatura", extra={"extraction": meta.get("fallback") or "trafilatura", "final_url": final},
+                          media=media, raw_path=raw_path, fetch_method="http+trafilatura", extra={"extraction": meta.get("fallback") or "trafilatura", "final_url": final, **evidence.authors((meta.get("author") or "").split(";"))},
                           source={"id": f"web:site:{host}", "kind": "site", "title": meta.get("sitename") or host, "url": f"https://{host}"})
 
 

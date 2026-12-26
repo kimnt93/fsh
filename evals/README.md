@@ -10,12 +10,44 @@ Golden cases for `fsh eval` (specs/06-explore-improve-eval.md). Cases are fictio
 | `search/<case>.json` | `question`, `expected_card_refs`, `must_not` over `search/fixture_db.sql` | recall@10, MRR |
 | `people/` ([README](people/README.md)) | `set_a.json`: invented people and 200 mentions with the truth; `set_b_ids.json`: ids of 500 authors of real papers | links made without a review that are right, true persons found |
 
-Run: `fsh eval prepare <set> --out DIR`, let the agent write outputs following the *current* skill instructions
+The other sets: `fsh eval prepare <set> --out DIR`, let the agent write outputs following the *current* skill instructions
 (`<case>.cards.json`, `<case>.decision.json`, `<case>.attribution.json`, `<case>.query_card.json`), then
 `fsh eval score <set> --outputs DIR [--out report.json]`. Scripts never call an LLM (ADR-002).
 
 Adding a case: copy an existing one, keep people and content ids fictional, never put a case in the same branch as the
 instruction change it is meant to test, and have the user review it.
+
+## The set `people`: how each number is computed
+
+Written before the first run (FSH-08). `fsh eval prepare people` asks the matcher (`judge` in `fsh/core/evidence.py`, the same function that the database uses) about every case and writes down the questions
+that it would put into the review list. An agent that has seen neither the matcher nor the truth answers them. `fsh eval score people` counts, for each set on its own.
+
+- **Set A:** each of the 200 mentions stands alone against the 65 people.
+- **Set B:** entry by entry, in the order of `set_b_ids.json`. Known are the people that the entries before it make up, grouped by the truth, with what a source says about them: names, `author.id`, employers,
+  topics, co-authors. So a mistake does not spoil the next case. The matcher gets a work only through `without_truth`, which drops `raw_orcid`, `author.orcid` and `author.observed_orcids` of every author. The truth
+  of an entry is the earlier person with the same `raw_orcid`, else "somebody new".
+
+The **outcome** of a case is a person, "new", "no person", or open. The matcher alone gives a person (a link by itself) or "new"; a question gets the reviewer's answer; `owner` and an unanswered question stay open.
+It is **right** when it is the truth: a link when it goes to the true person, "new" when nobody known is meant and it is a person, "no person" when it is a company or a channel of nobody known (in set A `person: null`
+in the group `company_or_channel`; there "new" is wrong, too). Set B has no companies.
+
+| Number | Right | Of | Target |
+|---|---|---|---|
+| `links_by_itself` | links by itself to the true person | all links by itself. With none (0 of 0) the target is missed: a matcher that links nothing has shown nothing | 0.98 |
+| `after_review` | cases with the right outcome | all cases that are not open, "new" and "no person" included | 0.95 |
+| `links_after_review` | links to the true person, by itself or by the reviewer | all links | 0.95 |
+| `found` | cases linked to the true person after the review | all cases whose truth is a known person; one that is open counts as not found | 0.85 |
+
+"0.95 or more right after the review" is met only when both numbers after the review reach it, since many right "new" could hide wrong links. Shares are compared unrounded.
+
+- **An entry of set B is missing** when its work, its place or its `raw_orcid` is gone. It is counted and named by its id, it is in no other number, nobody is made up from it, and it is never filled in.
+- **`author.id` is right** for an entry when it is there, no entry of another person (another `raw_orcid`) has the same one, and `author.orcid` is empty or equal to `raw_orcid`. Of all entries that are not missing.
+  An author with two ids or more is counted beside it: that loses a link and makes no wrong one. Under 98 % the OpenAlex id is a hint and no proof.
+- **`--check`** fails when a target is missed, when the records of set B are not there, when more than 25 of its 500 entries are missing, and when a review is missing, does not answer every question once with a reason
+  and a quote from the question (`owner` needs no quote), or belongs to other questions than the matcher asks now (a hash of the questions stands in both files).
+
+Files: the questions and the review of set B and the records lie in `evals/` of the home folder, for the user only; the review of set A is `evals/baseline/<date>/people_a.json`. A question has a drawn number and
+holds nothing of `id`, `group`, `person`, `proof`, `alone`, `misleads` or `why`. The records are fetched once, 100 works in a request, from api.openalex.org; what is sent are the ids of the works. No test and no CI run does it.
 
 ## Sizes and baseline
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import refs
@@ -41,6 +41,20 @@ def oa_ref(w: dict[str, Any]) -> dict[str, Any]:
                     {"citations": w.get("cited_by_count"), "year": w.get("publication_year")})
 
 
+def people_of(w: dict[str, Any]) -> list[dict[str, Any]]:
+    """The authors as OpenAlex states them (contract C5). The name and the ORCID iD of the paper go before those of the OpenAlex author, which may be a mix-up of two people."""
+    out = []
+    for a in w.get("authorships") or []:
+        who = a.get("author") or {}
+        out.append(evidence.mention(role="author", name=a.get("raw_author_name") or who.get("display_name"), affiliation="; ".join(i["display_name"] for i in a.get("institutions") or [] if i.get("display_name")),
+                                    registry={"orcid": a.get("raw_orcid") or who.get("orcid"), "openalex": who.get("id")}))
+    return out
+
+
+def topics_of(w: dict[str, Any]) -> list[str]:
+    return [t["display_name"] for t in w.get("topics") or [] if t.get("display_name")]
+
+
 def build_record(w: dict[str, Any], raw_path: str | None) -> dict[str, Any]:
     abstract = abstract_of(w) or "(no abstract available)"
     authors = [(a.get("author") or {}).get("display_name") for a in w.get("authorships", [])]
@@ -52,7 +66,7 @@ def build_record(w: dict[str, Any], raw_path: str | None) -> dict[str, Any]:
         author={"handle": authors[0] if authors else None}, published_at=w.get("publication_date"), language=w.get("language"), metrics={"citations": w.get("cited_by_count")},
         links=r["links"], mentions=[a for a in authors if a], raw_path=raw_path, fetch_method="openalex",
         extra={"authors": authors, "year": w.get("publication_year"), "open_access_pdf": (w.get("open_access") or {}).get("oa_url") or loc.get("pdf_url"), "venue": (loc.get("source") or {}).get("display_name"),
-               "openalex_id": w["id"]}, source={"id": "paper:site:openalex.org", "kind": "site", "title": "OpenAlex"})
+               "openalex_id": w["id"], "people": people_of(w), "topics": topics_of(w)}, source={"id": "paper:site:openalex.org", "kind": "site", "title": "OpenAlex"})
 
 
 class Research(PlatformAdapter):

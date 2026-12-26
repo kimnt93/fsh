@@ -239,8 +239,8 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
                 if conn is not None and "persons" in {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}:
                     cands = persons.candidates(conn, name=prof.get("display_name"), handle=prof.get("handle"), platform=adapter.platform)
                     data["person_candidates"] = cands
-                    if cands and cands[0]["score"] >= 0.9:
-                        prof["known_person_id"] = cands[0]["person"]["id"]
+                    if known := persons.known_account(conn, adapter.platform, prof):
+                        prof["known_person_id"] = known
                 if args.ingest:
                     if conn is None:
                         raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")

@@ -77,8 +77,11 @@ def test_local_file(conn, run_id, person, tmp_path):
 
 def test_fetch_uses_person_and_source_urls_and_reports_errors(conn, run_id, person, web):
     conn.execute("UPDATE persons SET avatar_url = 'https://img.example/a.png' WHERE id = ?", (person,))
-    content.upsert_source(conn, {"id": "youtube:channel:UCexample0000000000000000", "title": "Example", "person_id": person, "avatar_url": "https://img.example/b.png"})
-    content.upsert_source(conn, {"id": "x:user:example", "title": "x", "person_id": person, "avatar_url": "https://img.example/fake.png"})
+    content.upsert_source(conn, {"id": "youtube:channel:UCexample0000000000000000", "title": "Example", "avatar_url": "https://img.example/b.png"})
+    content.upsert_source(conn, {"id": "x:user:example", "title": "x", "avatar_url": "https://img.example/fake.png"})
+    for source in ("youtube:channel:UCexample0000000000000000", "x:user:example"):
+        got = persons.add_appearance(conn, {"person_id": person, "source_id": source, "role": "owner", "match_confidence": 0.95, "evidence": "the profile says so", "quote": source}, run_id)
+        assert got["match_status"] == "confirmed", got
     res = persons.image_fetch(conn, person, run_id)
     assert len(res["stored"]) == 2 and [e["url"] for e in res["errors"]] == ["https://img.example/fake.png"]
     assert persons.image_fetch(conn, person, run_id)["already_stored"] == 2
@@ -120,8 +123,8 @@ def test_person_links_need_evidence_dedupe_by_url_and_feed_aliases(conn, run_id)
     assert any(d["path"] == "/evidence" for d in e.value.details)
     with pytest.raises(CliError):
         persons.link_add(conn, {"person_id": "ann-analyst", "url": "ann.example", "kind": "social", "evidence": "x"}, run_id)
-    ok = persons.link_add(conn, {"person_id": "ann-analyst", "url": "https://x.com/ann/", "kind": "social", "platform": "x", "handle": "@ann", "evidence": "linked from her site"}, run_id)
-    assert ok["status"] == "created" and ok["alias_added"] is True
+    ok = persons.link_add(conn, {"person_id": "ann-analyst", "url": "https://x.com/ann/", "kind": "social", "platform": "x", "handle": "@ann", "evidence": "linked from her site", "quote": "Ann Analyst"}, run_id)
+    assert ok["status"] == "created" and ok["match_status"] == "confirmed" and ok["alias_added"] is True
     again = persons.link_add(conn, {"person_id": "ann-analyst", "url": "https://x.com/ann", "kind": "social", "platform": "x", "handle": "@ann", "evidence": "linked from her site", "label": "X"}, run_id)
     assert again["status"] == "updated" and again["link_id"] == ok["link_id"]
     clash = persons.link_add(conn, {"person_id": "ann-analyst", "url": "https://x.com/taken", "kind": "social", "platform": "x", "handle": "@taken", "evidence": "guess", "confidence": 0.5}, run_id)

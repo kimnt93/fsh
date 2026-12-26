@@ -28,6 +28,7 @@ TABLE: dict[str, tuple[str, str]] = {
     "citation": ("citation", "citations"),
     "decision": ("decision", "dedup decisions"),
     "person": ("person", "canonical persons"),
+    "review": ("review", "whom a text means, when the data do not prove it: list the questions, decide them"),
     "skill": ("rulebook", "person rulebooks"),
     "queue": ("queue", "exploration queue"),
     "search": ("search", "search cards, content text, persons and rulebooks together (semantic + lexical), filter, rank"),

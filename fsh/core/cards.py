@@ -487,15 +487,9 @@ def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any]
          cit["quote"], verified, stance, run_id),
     )
     if sp.get("person_id") and role != "unknown":
-        _ensure_appearance(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id)
+        from fsh.core import persons
+        persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle"))
     return int(cur.lastrowid) if cur.rowcount else None
-
-
-def _ensure_appearance(conn: sqlite3.Connection, person_id: str, content_id: str, role: str, confidence: float, run_id: int | None) -> None:
-    if conn.execute("SELECT 1 FROM person_appearances WHERE person_id = ? AND content_id = ? AND role = ?", (person_id, content_id, role)).fetchone():
-        return
-    conn.execute("INSERT INTO person_appearances (person_id, content_id, role, match_confidence, match_status, evidence, run_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                 (person_id, content_id, role, confidence, "confirmed" if confidence >= 0.7 else "needs_review", "card citation", run_id))
 
 
 def _union(old: list[Any], add: list[Any]) -> list[Any]:
@@ -857,7 +851,8 @@ def attribute_citation(conn: sqlite3.Connection, citation_id: int, person_id: st
         conn.execute("UPDATE card_citations SET person_id = ?, speaker_role = ?, attribution_confidence = ? WHERE id = ?",
                      (person_id, role, confidence, citation_id))
         if role != "unknown":
-            _ensure_appearance(conn, person_id, c["content_id"], role, confidence, run_id)
+            from fsh.core import persons
+            persons.cited(conn, person_id, c["content_id"], role, confidence, run_id, c["author_handle"], strict=True)
         renew(conn, run_id)
     return {"citation_id": citation_id, "person_id": person_id, "role": role, "confidence": confidence}
 

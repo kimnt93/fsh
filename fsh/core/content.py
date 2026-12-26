@@ -10,7 +10,7 @@ import sqlite3
 from typing import Any
 
 from fsh.core import fts, runs
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import clean_text, hash_text
 from fsh.core.output import CliError
@@ -30,7 +30,16 @@ def _json_cols(row: dict[str, Any]) -> dict[str, Any]:
 # --- sources --------------------------------------------------------------------------------------------
 
 def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, Any]:
-    """Insert a source; update title/url (and status/notes/person when given) if it exists."""
+    """Insert a source; update title/url (and status/notes when given) if it exists. An owner is named only with proof, else that waits in the review list."""
+    if not src.get("person_id"):
+        return _upsert_source(conn, src)
+    from fsh.core import persons
+    with savepoint(conn, "source"):
+        done = _upsert_source(conn, {k: v for k, v in src.items() if k != "person_id"})
+        return {**done, **persons.own(conn, src["person_id"], done["id"])}
+
+
+def _upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, Any]:
     sid = src.get("id")
     if not sid or ":" not in sid:
         raise CliError("VALIDATION_ERROR", "source needs an id like '<platform>:<kind>:<native>'",
@@ -44,9 +53,9 @@ def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, An
     existing = conn.execute("SELECT * FROM sources WHERE id = ?", (sid,)).fetchone()
     if existing is None:
         conn.execute(
-            """INSERT INTO sources (id, platform, kind, url, title, person_id, requires_session, status, notes, avatar_url, avatar_path, avatar_sha256)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (sid, platform, kind, src.get("url"), src.get("title"), src.get("person_id"),
+            """INSERT INTO sources (id, platform, kind, url, title, requires_session, status, notes, avatar_url, avatar_path, avatar_sha256)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (sid, platform, kind, src.get("url"), src.get("title"),
              1 if src.get("requires_session") else 0, status or "active", src.get("notes"), src.get("avatar_url"), src.get("avatar_path"), src.get("avatar_sha256")),
         )
         return {"id": sid, "status": "created"}
@@ -54,8 +63,6 @@ def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, An
     for col in ("url", "title", "notes", "avatar_url", "avatar_path", "avatar_sha256"):
         if src.get(col) and src[col] != existing[col]:
             changes[col] = src[col]
-    if src.get("person_id") and src["person_id"] != existing["person_id"]:
-        changes["person_id"] = src["person_id"]
     if status and status != existing["status"]:
         changes["status"] = status
     if src.get("requires_session") is not None and int(bool(src["requires_session"])) != existing["requires_session"]:
@@ -133,6 +140,8 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
     cid = record["id"]
     warnings: list[str] = []
     author = record.get("author") or {}
+    people = (record.get("extra") or {}).get("people")  # contract C5, what the source states as data: it has a table of its own
+    record = {**record, "extra": {k: v for k, v in (record.get("extra") or {}).items() if k != "people"}}
     with transaction(conn):
         source_id = None
         if record.get("source"):
@@ -144,6 +153,8 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
             result = _insert_content(conn, record, segments, source_id, author)
         else:
             result = _update_content(conn, existing, record, segments, source_id, author, warnings)
+        from fsh.core import persons
+        persons.store_mentions(conn, cid, people, record.get("links") or [], run_id)
         runs.renew(conn, run_id)
     result["warnings"] = warnings
     return result

@@ -30,7 +30,7 @@ PASSTHROUGH = {
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
 GROUPS = ("init migrate backup doctor stats audit query taxonomy schema prune run lesson feedback source content vocab card citation decision "
-          "person rulebook queue search seen embed translate gap history").split()
+          "person review rulebook queue search seen embed translate gap history").split()
 
 
 # --- the commands of the database -----------------------------------------------------------------------
@@ -138,9 +138,11 @@ def print_strategy(name: str) -> int:
     from fsh.core.output import CliError
     conn = connect()
     try:
-        key = name.lower().strip()
-        row = conn.execute("SELECT id FROM persons WHERE id = ? OR id LIKE ? ORDER BY id LIMIT 1", (key, f"%{key}%")).fetchone()
-        pid = row["id"] if row else (persons.candidates(conn, name=name, handle=name)[:1] or [{}])[0].get("person", {}).get("id")
+        found = persons.named(conn, name)
+        if len(found) > 1:  # never the first one: a name says too little
+            print(f"{name!r} may be one of {len(found)} people; give the id:\n" + "\n".join(f"  {p['id']}  {p['name']}" for p in found), file=sys.stderr)
+            return 2
+        pid = found[0]["id"] if found else None
         if not pid:
             print(f"No person matches {name!r}. List them with: fsh kb person list", file=sys.stderr)
             return 5

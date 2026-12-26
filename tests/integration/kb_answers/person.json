@@ -24,7 +24,7 @@
    "Example Swing Trader"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[{\"person\":{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"},\"score\":0.9,\"reasons\":[\"name alias 'Example Swing Trader' (any platform)\",\"name search rank 1\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[{\"person\":{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"},\"score\":0.2,\"reasons\":[\"equal full name (20)\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -41,7 +41,7 @@
    "youtube:abc123def45"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[{\"person\":{\"id\":\"example-swing-trader\",\"canonical_name\":\"Example Swing Trader\"},\"score\":0.6,\"reasons\":[\"name search rank 1\"]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.candidates\",\"data\":{\"candidates\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -118,7 +118,7 @@
    "@example_author"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.alias.add\",\"data\":{\"person_id\":\"example-author\",\"alias\":\"@example_author\",\"platform\":\"x\",\"added\":true},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.alias.add\",\"data\":{\"person_id\":\"example-author\",\"alias\":\"@example_author\",\"platform\":\"x\",\"added\":false,\"review_id\":2},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -149,8 +149,8 @@
    "--alias",
    "@example_author"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.alias.remove\",\"data\":{\"person_id\":\"example-author\",\"alias\":\"@example_author\",\"platform\":\"x\",\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.alias.remove\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"alias '@example_author' (x) not found for example-author\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -201,7 +201,7 @@
    "l.json"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.link.add\",\"data\":{\"links\":[{\"link_id\":1,\"status\":\"created\"},{\"link_id\":2,\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.add\",\"data\":{\"links\":[{\"link_id\":1,\"status\":\"created\",\"match_status\":\"needs_review\",\"review_id\":3},{\"link_id\":2,\"status\":\"created\",\"match_status\":\"rejected\",\"review_id\":4}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -227,7 +227,7 @@
    "example-economist"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"needs_review\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -240,7 +240,7 @@
    "--all"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":2,\"url\":\"https://x.com/example_econ\",\"kind\":\"social\",\"platform\":\"x\",\"handle\":\"example_econ\",\"label\":null,\"confidence\":1.0,\"match_status\":\"rejected\",\"evidence\":\"another person\",\"source_id\":null},{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.link.list\",\"data\":{\"person_id\":\"example-economist\",\"links\":[{\"id\":2,\"url\":\"https://x.com/example_econ\",\"kind\":\"social\",\"platform\":\"x\",\"handle\":\"example_econ\",\"label\":null,\"confidence\":1.0,\"match_status\":\"rejected\",\"evidence\":\"another person\",\"source_id\":null},{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"needs_review\",\"evidence\":\"names itself there\",\"source_id\":null}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -255,8 +255,8 @@
    "--url",
    "https://x.com/example_econ"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.link.remove\",\"data\":{\"person_id\":\"example-economist\",\"url\":\"https://x.com/example_econ\",\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.link.remove\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"this link is decided to be not theirs, and that holds\",\"hint\":\"only the user takes that back, in a terminal\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -286,7 +286,7 @@
    "a.json"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.add\",\"data\":{\"appearance_id\":2,\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.add\",\"data\":{\"appearance_id\":2,\"status\":\"created\",\"match_status\":\"needs_review\",\"review_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -372,7 +372,7 @@
    "example-economist"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.get\",\"data\":{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"bio\":\"Writes about inflation.\",\"avatar_url\":null,\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"visibility\":\"public\",\"status\":\"active\",\"merged_into\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"avatar_path\":null,\"avatar_sha256\":null,\"avatar_mime\":null,\"avatar_fetched_at\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"external_ids\":{},\"aliases\":[{\"alias\":\"Example Economist\",\"platform\":\"\"},{\"alias\":\"@example_econ\",\"platform\":\"x\"}],\"stats\":{\"cards\":0,\"appearances\":0,\"sources\":0},\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"confirmed\",\"evidence\":\"names itself there\",\"source_id\":null}],\"images\":[],\"sources\":[],\"appearances\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.get\",\"data\":{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"bio\":\"Writes about inflation.\",\"avatar_url\":null,\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"visibility\":\"public\",\"status\":\"active\",\"merged_into\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"avatar_path\":null,\"avatar_sha256\":null,\"avatar_mime\":null,\"avatar_fetched_at\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"external_ids\":{},\"aliases\":[{\"alias\":\"Example Economist\",\"platform\":\"\"}],\"stats\":{\"cards\":0,\"appearances\":0,\"sources\":0},\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"needs_review\",\"evidence\":\"names itself there\",\"source_id\":null}],\"images\":[],\"sources\":[],\"appearances\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -425,7 +425,7 @@
    "1"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"persons\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.list\",\"data\":{\"persons\":[{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"visibility\":\"public\",\"status\":\"active\",\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"avatar_path\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"cards\":0,\"appearances\":0,\"sources\":0,\"cards_count\":0}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -601,7 +601,7 @@
    "5"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.merge\",\"data\":{\"merged\":\"example-author\",\"into\":\"example-economist\",\"moved\":{\"aliases\":3,\"card_citations\":0,\"content_segments\":0,\"contents\":0,\"sources\":0,\"person_skills_skipped\":0,\"links\":0,\"images\":1},\"note\":\"rebuild the rulebook of the target person (`person-skill-synthesizer`)\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.merge\",\"data\":{\"merged\":\"example-author\",\"into\":\"example-economist\",\"moved\":{\"aliases\":2,\"card_citations\":0,\"content_segments\":0,\"contents\":0,\"sources\":0,\"person_skills_skipped\":0,\"links\":0,\"images\":1},\"note\":\"rebuild the rulebook of the target person (`person-skill-synthesizer`)\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

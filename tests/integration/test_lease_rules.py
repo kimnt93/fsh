@@ -600,7 +600,7 @@ def test_what_writes_nothing_renews_nothing(seeded, run_id, monkeypatch):
 WRITERS = {
     ("cards", "_insert_card"): "in `commit_one`", ("cards", "_insert_citation"): "in `commit_one`", ("cards", "commit_one"): "in `commit_decisions`", ("cards", "_set_cols"): "in the functions that renew",
     ("cards", "_snapshot"): "the same", ("content", "_insert_segment"): "in `add_content`", ("content", "_update_content"): "in `add_content`",
-    ("persons", "remove"): "no run: a person is deleted", ("persons", "review_appearance"): "no run: the user reviews", ("eval_cli", "*"): "a database of its own", ("db", "*"): "the word index is built again",
+    ("persons", "remove"): "no run: a person is deleted", ("persons", "_reject_appearance"): "in `decide`", ("persons", "cited"): "in `commit_one` and `attribute_citation`", ("eval_cli", "*"): "a database of its own", ("db", "*"): "the word index is built again",
 }
 
 

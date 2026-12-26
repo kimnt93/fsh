@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from fsh.core import config, http, transcribe
+from fsh.core import config, evidence, http, transcribe
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record
 from fsh.core.segments import html_to_markdown, paragraph_segments, refs, transcript_windows
@@ -116,7 +116,7 @@ def build_record(path: Path, source_id: str | None = None, title: str | None = N
     platform = cid.split(":", 1)[0] if cid.split(":", 1)[0] in ("book", "arxiv", "file") else "file"
     r = refs("\n".join(s["text"] for s in segs[:200]))
     return content_record(cid, platform, ctype if ctype != "recording" else "file", segs, url=url, title=title or meta.get("title") or path.stem, author={"handle": author or meta.get("author")},
-                          language=meta.get("language"), links=r["links"][:200], mentions=[], fetch_method=f"document:{kind}", extra={**meta, "file": path.name, "kind": kind, "sha256": sha256_file(path), "recording": kind == "recording"},
+                          language=meta.get("language"), links=r["links"][:200], mentions=[], fetch_method=f"document:{kind}", extra={**meta, "file": path.name, "kind": kind, "sha256": sha256_file(path), "recording": kind == "recording", **evidence.authors([author or meta.get("author")])},
                           source={"id": f"file:site:local", "kind": "site", "title": "Local files"} if cid.startswith("file:") else None)
 
 

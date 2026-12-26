@@ -1,0 +1,217 @@
+"""How `fsh eval prepare|score people` counts, on invented records. The real records of set B are on no other computer than the one that fetched them:
+no test reads or fetches them."""
+
+from __future__ import annotations
+
+import json
+import stat
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from fsh.core import config, eval_cli, evidence, http
+from fsh.core.eval_cli import Case, cases_b, measure, questions, read_review
+from fsh.core.output import CliError
+
+ORCIDS = ["0099-0000-0000-0011", "0099-0000-0000-0038", "0099-0000-0000-0089"]
+
+
+def author(name: str, orcid: str | None, openalex: str | None, firm: str = "Fabrikam", **more: Any) -> dict[str, Any]:
+    who = {"id": openalex and f"https://openalex.org/{openalex}", "display_name": f"{name} of OpenAlex", "orcid": orcid and f"https://orcid.org/{orcid}", "observed_orcids": [f"https://orcid.org/{orcid}"], **more}
+    return {"author": who, "raw_author_name": name, "raw_orcid": orcid and f"https://orcid.org/{orcid}", "institutions": [{"display_name": firm}], "countries": ["XX"], "author_position": "first"}
+
+
+WORKS: dict[str, Any] = {
+    "W1": {"id": "https://openalex.org/W1", "authorships": [author("Ada Example", ORCIDS[0], "A1"), author("Ben Sample", ORCIDS[1], "A2")], "topics": [{"display_name": "Credit Risk"}]},
+    "W2": {"id": "https://openalex.org/W2", "authorships": [author("A. Example", ORCIDS[0], "A1"), author("Cleo Invented", ORCIDS[2], "A3")], "topics": []},
+    "W3": {"id": "https://openalex.org/W3", "authorships": [author("Ben Sample", ORCIDS[1], "A7"), author("Dan Nobody", None, "A4")], "topics": []},
+    "W4": None}
+ENTRIES = [("W1", 0), ("W1", 1), ("W2", 0), ("W3", 0), ("W3", 1), ("W4", 0), ("W2", 5)]
+
+
+@pytest.fixture
+def small(tmp_path, monkeypatch) -> Path:
+    """A home folder and two sets of our own."""
+    folder = tmp_path / "evals"
+    (folder / "people").mkdir(parents=True)
+    a = {"people": [{"id": "ada", "names": ["Ada Example"], "topics": [], "accounts": [{"platform": "x", "handle": "ada"}]}], "mentions": [
+        {"id": "a1", "group": "known_account", "person": "ada", "proof": ["ada"], "alone": True, "why": "TRUTH", "mention": {"content_id": "c1", "seq": 0, "role": "account", "platform": "x", "handle": "ada"}},
+        {"id": "a2", "group": "exact_name", "person": "ada", "proof": [], "alone": False, "why": "TRUTH", "mention": {"content_id": "c2", "seq": 0, "role": "guest", "name": "Ada Example"}},
+        {"id": "a3", "group": "same_full_name", "person": None, "proof": [], "alone": False, "misleads": "ada", "why": "TRUTH", "mention": {"content_id": "c3", "seq": 0, "role": "guest", "name": "Ada Example", "affiliation": "Contoso"}},
+        {"id": "a4", "group": "company_or_channel", "person": None, "proof": [], "alone": False, "why": "TRUTH", "mention": {"content_id": "c4", "seq": 0, "role": "author", "name": "Fabrikam Capital"}},
+        {"id": "a5", "group": "same_first_or_last_name", "person": None, "proof": [], "alone": False, "why": "TRUTH", "mention": {"content_id": "c5", "seq": 0, "role": "guest", "name": "Cleo Invented"}}]}
+    (folder / "people" / "set_a.json").write_text(json.dumps(a), encoding="utf-8")
+    (folder / "people" / "set_b_ids.json").write_text(json.dumps({"entries": [{"work": w, "place": p} for w, p in ENTRIES]}), encoding="utf-8")
+    monkeypatch.setattr(eval_cli, "evals_dir", lambda: folder)
+    monkeypatch.setattr(config, "data_dir", lambda: tmp_path / "home")
+    return tmp_path
+
+
+@pytest.fixture
+def openalex(monkeypatch) -> list[dict]:
+    """A stand-in for the client: keeps what would be sent."""
+    sent: list[dict] = []
+
+    def get_json(source: str, url: str, params: dict | None = None, **kw: Any) -> dict:
+        sent.append({"source": source, "url": url, **(params or {})})
+        return {"results": [WORKS[w] for w in params["filter"].removeprefix("openalex:").split("|") if WORKS.get(w)]}
+    monkeypatch.setattr(http, "get_json", get_json)
+    return sent
+
+
+def everything(value: Any) -> str:
+    return json.dumps(value, default=lambda o: sorted(o) if isinstance(o, frozenset) else o.__dict__ if hasattr(o, "__dict__") else str(o), ensure_ascii=False)
+
+
+def test_the_matcher_never_sees_the_hidden_fields_also_not_of_known_people_or_co_authors(small):
+    cases, _ = cases_b(WORKS)
+    seen = everything([{"m": c.mention, "p": c.people, "b": c.beside, "t": c.topics} for c in cases]) + everything(questions(cases, eval_cli.judged(cases)))
+    assert "A1" in seen and "ada example" in seen.casefold()  # the search does look into what the matcher gets
+    for hidden in [*ORCIDS, *(o.replace("-", "") for o in ORCIDS), "orcid"]:
+        assert hidden not in seen
+    assert not any(k in json.dumps(eval_cli.without_truth(WORKS["W1"])) for k in ("orcid", *ORCIDS)) and eval_cli.without_truth(WORKS["W1"])["authorships"][1]["raw_author_name"] == "Ben Sample"
+
+
+def test_set_b_entry_by_entry_with_the_people_of_the_entries_before(small):
+    cases, missing = cases_b(WORKS)
+    assert missing == ["W3/1", "W4/0", "W2/5"]  # no iD of the publisher, no work, no such place: counted, never filled in
+    assert [(c.id, len(c.people)) for c in cases] == [("W1/0", 0), ("W1/1", 1), ("W2/0", 2), ("W3/0", 2)]
+    ada, ben = cases[2].people
+    assert [c.truth for c in cases] == ["new", "new", ada.id, ben.id] and ada.names == ("Ada Example",) and cases[2].mention["name"] == "A. Example"
+    assert [v.status for v in eval_cli.judged(cases)] == ["new", "new", "linked", "review"] and cases[1].beside == {"with ada example"} and cases[0].topics == ("Credit Risk",)
+    assert eval_cli.author_ids_right(WORKS) == {"right": 4, "of": 4, "share": 1.0, "without_an_id": 0, "one_id_for_two_people": 0, "another_orcid_at_the_author": 0, "authors_with_two_ids_or_more": 1}
+
+
+def test_how_often_the_author_id_is_right(small):
+    mixed = json.loads(json.dumps(WORKS))
+    mixed["W1"]["authorships"][1]["author"]["id"] = "https://openalex.org/A1"  # one id for two people: wrong for all three entries of it
+    mixed["W3"]["authorships"][0]["author"]["orcid"] = f"https://orcid.org/{ORCIDS[2]}"
+    got = eval_cli.author_ids_right(mixed)
+    assert (got["right"], got["of"], got["one_id_for_two_people"], got["another_orcid_at_the_author"]) == (0, 4, 1, 1)
+
+
+def test_works_are_asked_for_once_with_nothing_but_their_ids(small, openalex):
+    got = eval_cli.prepare_people()
+    assert openalex == [{"source": "openalex", "url": "https://api.openalex.org/works", "select": "id,authorships,topics", "per-page": 100, "filter": "openalex:W1|W2|W3|W4"}]
+    assert got["fetched"] == {"requests": 1, "works": 3, "gone": 1} and got["set_b"]["missing"] == 3
+    assert eval_cli.prepare_people()["fetched"]["requests"] == 0 and len(openalex) == 1
+    kept = [p for p in (small / "home" / "evals").rglob("*")]
+    assert {stat.S_IMODE(p.stat().st_mode) for p in kept if p.is_file()} == {0o600} and {stat.S_IMODE(p.stat().st_mode) for p in [small / "home" / "evals", *kept] if p.is_dir()} == {0o700}
+    beside = "".join(p.read_text(encoding="utf-8") for p in (small / "home" / "evals" / "people").iterdir())
+    assert not any(o in beside for o in ORCIDS)  # the records with the truth lie in another folder
+
+
+def answers_for(q: dict[str, Any], **by_name: Any) -> dict[str, Any]:
+    return {"of": q["of"], "answers": [{"number": x["number"], "reason": "because", "quote": x["mention"]["name"], **(by_name.get(x["mention"].get("affiliation") or x["mention"]["name"].split()[0], {"as": "owner"}))} for x in q["questions"]]}
+
+
+def test_a_question_shows_nothing_that_tells_the_case_or_the_truth(small):
+    cases = eval_cli.cases_a()
+    q = questions(cases, eval_cli.judged(cases))
+    assert [x["mention"]["name"] for x in q["questions"]] and len(q["questions"]) == 3 and all(1000 <= x["number"] < 10000 for x in q["questions"])
+    assert set().union(*map(set, q["questions"])) == {"number", "mention", "candidates", "note"} and not {"content_id", "seq"} & set().union(*(x["mention"] for x in q["questions"]))
+    assert not any(w in json.dumps(q) for w in ("TRUTH", "misleads", "alone", "group", '"a2"', "exact_name"))
+    assert questions(cases, eval_cli.judged(cases)) == q
+
+
+def test_the_numbers_of_a_set(small):
+    cases = eval_cli.cases_a()
+    verdicts = eval_cli.judged(cases)
+    q = questions(cases, verdicts)
+    assert [c.truth for c in cases] == ["ada", "ada", "new", "no-person", "new"]
+    path = small / "answers.json"
+
+    def score(**by_name: Any) -> dict[str, Any]:
+        path.write_text(json.dumps(answers_for(q, **by_name)), encoding="utf-8")
+        answers, why = read_review(path, q)
+        assert why is None
+        return measure(cases, verdicts, answers)
+
+    all_right = score(Ada={"as": "same", "person": "ada"}, Contoso={"as": "new"}, Fabrikam={"as": "no-person"})
+    share = lambda got: {k: (got[k]["right"], got[k]["of"]) for k in eval_cli.PEOPLE_TARGETS}
+    assert share(all_right) == {"links_by_itself": (1, 1), "after_review": (5, 5), "links_after_review": (2, 2), "found": (2, 2)} and all_right["wrong"] == []
+    wrong = score(Ada={"as": "owner"}, Contoso={"as": "same", "person": "ada"}, Fabrikam={"as": "new"})
+    assert share(wrong) == {"links_by_itself": (1, 1), "after_review": (2, 4), "links_after_review": (1, 2), "found": (1, 2)} and wrong["left_to_the_owner"] == 1
+    assert wrong["wrong"] == [{"case": "a3", "by_itself": False}, {"case": "a4", "by_itself": False}]
+    alone = measure(cases, verdicts, None)
+    assert alone["found_by_itself"] == {"right": 1, "of": 2, "share": 0.5} and "after_review" not in alone
+
+
+def test_a_wrong_link_by_itself_is_counted():
+    p = evidence.person({"id": "ada", "names": ["Ada Example"], "registry": {"openalex": ["A1"]}})
+    m = evidence.mention(role="author", name="Ben Sample", registry={"openalex": "A1"})
+    got = measure([Case("one", m, [p], "new")], eval_cli.judged([Case("one", m, [p], "new")]), {})
+    assert got["links_by_itself"] == {"right": 0, "of": 1, "share": 0.0} and got["wrong"] == [{"case": "one", "by_itself": True}]
+
+
+def test_a_review_that_does_not_count(small):
+    cases = eval_cli.cases_a()
+    q = questions(cases, eval_cli.judged(cases))
+    path, good = small / "answers.json", answers_for(q, Ada={"as": "same", "person": "ada"})
+    assert read_review(path, q) == (None, "there is no review yet")
+
+    def why(change: Any) -> str | None:
+        given = json.loads(json.dumps(good))
+        change(given)
+        path.write_text(json.dumps(given), encoding="utf-8")
+        return read_review(path, q)[1]
+    first = next(i for i, a in enumerate(good["answers"]) if a["as"] == "same")
+    assert why(lambda g: None) is None
+    assert "other questions" in why(lambda g: g.update(of="x"))
+    assert "every question once" in why(lambda g: g["answers"].pop()) and "every question once" in why(lambda g: g["answers"].append(g["answers"][0]))
+    for bad in ({"reason": " "}, {"quote": ""}, {"quote": "not in the question"}, {"person": "somebody"}, {"person": None}, {"as": "maybe"}):
+        assert why(lambda g: g["answers"][first].update(bad)).startswith("1 answers"), bad
+
+
+def evaluate(capsys, *argv: str) -> tuple[int, dict[str, Any]]:
+    code = 0
+    try:
+        eval_cli.main(list(argv))
+    except SystemExit as e:
+        code = int(e.code or 0)
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_check_fails_without_the_records_without_a_review_and_below_a_target(small, openalex, capsys):
+    code, got = evaluate(capsys, "score", "people")
+    assert code == 0 and set(got["data"]["sets"]) == {"a"}
+    code, got = evaluate(capsys, "score", "people", "--check")
+    assert code == 6 and "its records are not here" in json.dumps(got) and "there is no review yet" in json.dumps(got)
+    evaluate(capsys, "prepare", "people")
+    code, got = evaluate(capsys, "score", "people", "--check")
+    assert code == 6 and "its records are not here" not in json.dumps(got) and "set b: there is no review yet" in json.dumps(got)
+    folder, base = small / "home/evals/people", small / "evals/baseline/2026-12-26"
+    base.mkdir(parents=True)
+    qa, qb = (json.loads((folder / f"set_{n}_questions.json").read_text(encoding="utf-8")) for n in "ab")
+    (base / "people_a.json").write_text(json.dumps(answers_for(qa, Ada={"as": "same", "person": "ada"}, Contoso={"as": "new"}, Fabrikam={"as": "no-person"})), encoding="utf-8")
+    who = qb["questions"][0]["candidates"][0]["who"]
+    (folder / "set_b_answers.json").write_text(json.dumps({"of": qb["of"], "answers": [{"number": x["number"], "as": "same", "person": who, "reason": "r", "quote": "Ben Sample"} for x in qb["questions"]]}), encoding="utf-8")
+    code, got = evaluate(capsys, "score", "people", "--check")
+    assert code == 0, got
+    (folder / "set_b_answers.json").write_text(json.dumps({"of": qb["of"], "answers": [{"number": x["number"], "as": "owner", "reason": "r"} for x in qb["questions"]]}), encoding="utf-8")
+    code, got = evaluate(capsys, "score", "people", "--check")
+    assert code == 6 and "set b: found 1 of 2, the target is 0.85" in json.dumps(got)
+
+
+def test_what_is_said_about_set_b_holds_no_name_and_no_id(small, openalex, capsys):
+    said = [evaluate(capsys, *argv)[1] for argv in (("prepare", "people"), ("score", "people"), ("score", "people", "--check"))]
+    records = small / "home/evals/records/openalex_works.json"
+    for damage in ('{"W1": {"authorships": "Ada Example"}}', '{"W1": Ada Example', '{"W1": {"authorships": [{"raw_orcid": "' + ORCIDS[0] + '", "author": "Ada Example"}]}}'):
+        records.write_text(damage, encoding="utf-8")
+        code, got = evaluate(capsys, "score", "people")
+        said.append(got)
+        assert code != 0, damage
+    b = json.dumps([{**s, "data": {**s["data"], "sets": {"b": s["data"]["sets"].get("b")}}} if s.get("data") and "sets" in s["data"] else s for s in said])
+    assert not any(w in b for w in ("Ada", "Ben", "Cleo", "Fabrikam", "A1", *ORCIDS))
+
+
+def test_the_people_set_takes_no_folder(small, capsys):
+    assert evaluate(capsys, "prepare", "people", "--out", "x")[0] == 2 and evaluate(capsys, "score", "search", "--check")[0] == 2
+
+
+def test_no_network_error_text_tells_what_was_asked(small, monkeypatch, capsys):
+    def broken(*a: Any, **k: Any) -> dict:
+        raise CliError("NETWORK_ERROR", "openalex does not answer")
+    monkeypatch.setattr(http, "get_json", broken)
+    assert evaluate(capsys, "prepare", "people")[1]["error"]["message"] == "openalex does not answer" and not (small / "home/evals/records").exists()

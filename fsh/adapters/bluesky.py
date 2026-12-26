@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import refs
@@ -72,7 +72,7 @@ def build_record(thread: dict[str, Any], raw_path: str | None) -> dict[str, Any]
     media = [{"kind": "image", "url": i.get("fullsize")} for i in (root.get("embed") or {}).get("images", [])]
     return content_record(cid(root), "bluesky", "thread" if len(segs) > 1 else "post", segs, url=post_url(root), author={"handle": root["author"]["handle"], "platform_user_id": author_did},
                           published_at=root["record"].get("createdAt"), language=(root["record"].get("langs") or [None])[0], metrics={"likes": root.get("likeCount"), "reposts": root.get("repostCount"), "replies": root.get("replyCount")},
-                          links=r["links"], mentions=r["mentions"], media=media, raw_path=raw_path, fetch_method="appview",
+                          links=r["links"], mentions=r["mentions"], media=media, raw_path=raw_path, fetch_method="appview", extra=evidence.posters("bluesky", segs),
                           source={"id": f"bluesky:user:{root['author']['handle'].lower()}", "kind": "user", "title": root["author"].get("displayName") or root["author"]["handle"]})
 
 

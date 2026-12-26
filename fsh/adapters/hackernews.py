@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import html_to_markdown, refs
@@ -62,7 +62,7 @@ def parse_item(data: dict[str, Any], raw_path: str | None = None) -> dict[str, A
     return content_record(
         hn_id(data["id"]), "hackernews", "thread" if data.get("children") else "post", segments, url=f"https://news.ycombinator.com/item?id={data['id']}", title=data.get("title"),
         author={"handle": data.get("author")}, published_at=created, language="en", metrics={"score": data.get("points"), "comments": len(segments) - 1},
-        links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="algolia", source={"id": "hackernews:site:news.ycombinator.com", "kind": "site", "title": "Hacker News"})
+        links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="algolia", extra=evidence.posters("hackernews", segments), source={"id": "hackernews:site:news.ycombinator.com", "kind": "site", "title": "Hacker News"})
 
 
 class HackerNews(PlatformAdapter):
