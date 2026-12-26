@@ -26,7 +26,13 @@ POINTS = {"page links to the account": 40, "same OpenAlex author id": 40, "accou
 REVIEW_FROM = 10  # points: every hint opens a question, but the same topics alone (5) do not: true of thousands, they would bury the good ones
 SHARED = frozenset(("same employer", "same co-author or show", "same topics"))  # true of many people at once
 SAME_OPENALEX = "same OpenAlex author id"
+TIES = frozenset(("page links to the account", "account links to the page", SAME_OPENALEX))  # with proof: what ties a known person to a mention, see `tied`
 MOST_CANDIDATES = 10  # shown for one mention; everybody with proof is always shown
+
+# What an agent's answer may do without the owner (issue 20). Empty: nothing.
+ALONE = ("new",)
+_NOT_THEM = ("name", "other-id", "not-true")
+GROUNDS = {"same": ("page", "link", "detail", "id"), "new": _NOT_THEM, "not-same": _NOT_THEM, "no-person": ("company", "parody")}  # the words of `references/review.md`
 
 FIELDS = ("content_id", "seq", "role", "name", "platform", "account_id", "handle", "affiliation", "registry", "links")
 ROLES = ("account", "author", "host", "guest", "filer", "speaker")
@@ -427,6 +433,13 @@ def judge(m: Mapping[str, Any], people: Iterable[Person], *, beside: Collection[
         return Verdict("review", None, tuple(shown[:max(MOST_CANDIDATES, len(proven))]), may_be_no_person(m))
     why = may_be_no_person(m)
     return Verdict("review" if why else "new", None, (), why)
+
+
+def tied(m: Mapping[str, Any], people: Iterable[Person], refused: Collection[str] = ()) -> list[str]:
+    """The known people whom the data tie to this mention: with proof, a page link in one direction, or the same OpenAlex author id. An equal name, employer,
+    field or co-author ties nobody. `refused`: those of whom the owner has said that they are not the one meant (PPL-R6)."""
+    found = ((p.id, _weigh(m, p, frozenset(), frozenset())) for p in people if p.id not in refused)
+    return [pid for pid, c in found if c.proof or any(what in TIES for what, _ in c.hints)]
 
 
 # --- the same subject ---------------------------------------------------------------------------------------------------------

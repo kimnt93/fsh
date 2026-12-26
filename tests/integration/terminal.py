@@ -61,3 +61,45 @@ def fsh(home: Path, *argv: str, types: str = "", stdin: bool = True, stdout: boo
                 s.close()
     text = said.decode().replace("\r\n", "\n")
     return json.JSONDecoder().raw_decode(text[text.rindex('{"ok"'):])[0]  # the terminal may show a second Ctrl-C behind the answer
+
+
+def talk(home: Path, *argv: str, steps: list[tuple[str, str]], hang_up: bool = False, **env: str) -> tuple[str, dict | None]:
+    """A conversation: at each step wait until the terminal shows these words after what was typed last, then type. What the terminal got in the end, and the
+    answer of the command. `hang_up`: close the terminal after the last step."""
+    ours, theirs = pty.openpty()
+    p = subprocess.Popen([sys.executable, "-c", "from fsh.cli import main; main()", *argv], stdin=theirs, stdout=theirs, stderr=theirs,
+                         env=clean_env(HOME=str(home), FSH_HOME=str(home), **{"PYTHONPATH": f"{clean_env()['PYTHONPATH']}:{ROOT}", **env}), start_new_session=True, preexec_fn=own_terminal)
+    os.close(theirs)
+    said, seen, left, again = b"", 0, list(steps), 0.0
+    try:
+        until = time.monotonic() + 60
+        while time.monotonic() < until:
+            if select.select([ours], [], [], 0.1)[0]:
+                try:
+                    part = os.read(ours, 65536)
+                except OSError:
+                    break
+                if not part:
+                    break
+                said += part
+            if left and (at := said.find(left[0][0].encode(), seen)) >= 0:
+                keys = left.pop(0)[1]
+                seen = at + 1
+                os.write(ours, keys.encode())
+                again = time.monotonic() if keys == "\x03" else 0.0
+                if not left and hang_up:
+                    break
+            elif again and time.monotonic() > again + 0.5:  # see `fsh`
+                os.write(ours, b"\x03")
+                again = time.monotonic()
+        if hang_up:
+            os.close(ours)
+        p.wait(20)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        if not hang_up:
+            os.close(ours)
+    text = said.decode().replace("\r\n", "\n")
+    assert not left, f"never asked: {[words for words, _ in left]}; it said: {text[-2000:]}"
+    return text, None if hang_up else json.JSONDecoder().raw_decode(text[text.rindex('{"ok"'):])[0]

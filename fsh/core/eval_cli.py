@@ -14,9 +14,9 @@ import sys
 import tempfile
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Callable, Iterator, NamedTuple
+from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
-from fsh.core import cards as cards_mod, config, content as content_mod, evidence, migrations, output
+from fsh.core import audit, cards as cards_mod, config, content as content_mod, evidence, migrations, output, persons
 from fsh.core.db import connect
 from fsh.core.normalize import quote_in
 from fsh.core.output import CliError, Result
@@ -285,9 +285,9 @@ def with_targets(report: dict[str, Any]) -> dict[str, Any]:
     return report
 
 
-# --- people: who said it (FSH-08) -----------------------------------------------------------------------
+# --- people: who said it (FSH-08, FSH-23) ---------------------------------------------------------------
 # How each number is computed stands in evals/README.md. Of set B, names, iDs and records stay in the home folder of the user: what this part prints
-# or raises about it holds counts, and ids that stand in set_b_ids.json.
+# or raises about it holds counts, and ids that stand in set_b_ids.json. Of set C it prints and raises counts only: who changes the rule learns no case of it.
 
 WORKS = "https://api.openalex.org/works"
 PEOPLE_SEED = 8
@@ -304,6 +304,9 @@ class Case(NamedTuple):
     truth: str
     beside: frozenset[str] = frozenset()
     topics: tuple[str, ...] = ()
+    text: dict[str, Any] = {}  # what the question shows of the text; only read
+    group: str = ""
+    settled: bool | None = None  # set C says it: False when nobody can tell who is meant, so the right answer is `owner`
 
 
 def people_dir() -> Path:
@@ -322,10 +325,19 @@ def _keep(path: Path, data: Any) -> None:
     part.replace(path)
 
 
-def cases_a() -> list[Case]:
-    given = read(evals_dir() / "people" / "set_a.json")
+def _invented(name: str) -> list[Case]:
+    """Set A or C. Of a mention only `mention` goes into a question."""
+    given = read(evals_dir() / "people" / f"set_{name}.json")
     people = [evidence.person(p) for p in given["people"]]
-    return [Case(m["id"], m["mention"], people, m["person"] or (NOBODY if m["group"] == "company_or_channel" else SOMEBODY_NEW)) for m in given["mentions"]]
+    return [Case(m["id"], m["mention"], people, m["person"] or (NOBODY if m["group"] == "company_or_channel" else SOMEBODY_NEW), group=m["group"], settled=m.get("settled")) for m in given["mentions"]]
+
+
+def cases_a() -> list[Case]:
+    return _invented("a")
+
+
+def cases_c() -> list[Case]:
+    return _invented("c")
 
 
 def _entries_b() -> list[tuple[str, int]]:
@@ -396,7 +408,9 @@ def cases_b(works: dict[str, Any]) -> tuple[list[Case], list[str]]:
         beside = {evidence.beside_key(o["name"]) for i, o in enumerate(everybody) if i != place and o.get("name")} - {me}
         truth = _orcid(author, "raw_orcid") or ""
         p = known.get(truth)
-        cases.append(Case(f"{work}/{place}", m, [evidence.person(k) for k in known.values()], p["id"] if p else SOMEBODY_NEW, frozenset(beside), tuple(topics)))
+        others = list(dict.fromkeys(o["name"] for i, o in enumerate(everybody) if i != place and o.get("name")))[:persons.MOST_OTHERS]
+        # Both fields always: one that stands in some questions only would be a hint of its own.
+        cases.append(Case(f"{work}/{place}", m, [evidence.person(k) for k in known.values()], p["id"] if p else SOMEBODY_NEW, frozenset(beside), tuple(topics), {"topics": topics[:12], "others": others}))
         p = known.setdefault(truth, {"id": label, "names": [], "registry": {"openalex": []}, "employer": [], "topics": [], "beside": []})
         for field, more in (("names", [m.get("name")]), ("employer", [m.get("affiliation")]), ("topics", topics), ("beside", sorted(beside))):
             p[field] = list(dict.fromkeys([*p[field], *filter(None, more)]))
@@ -426,46 +440,51 @@ def judged(cases: list[Case]) -> list[evidence.Verdict]:
     return [evidence.judge(c.mention, c.people, beside=c.beside, topics=c.topics) for c in cases]
 
 
-def _numbers(cases: list[Case]) -> list[int]:
-    """Drawn once for every case, so a question says nothing about its place in the set, and keeps its number when another one falls away."""
-    return random.Random(PEOPLE_SEED).sample(range(1000, 10000), len(cases))
+def _numbers(name: str, cases: list[Case]) -> list[int]:
+    """Drawn once for every case of a set, so a question says nothing about its place in the set, and keeps its number when another one falls away."""
+    return random.Random(f"numbers {name} {PEOPLE_SEED}").sample(range(1000, 10000), len(cases))
 
 
-def people_behind(cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[int, dict[str, str]]:
-    """The person behind each label of a question that shows its own labels: c1 is the first candidate. This key is never written down."""
-    return {n: {f"c{i}": c.id for i, c in enumerate(v.candidates, 1)} for n, v in zip(_numbers(cases), verdicts) if v.status == "review"}
+def people_behind(name: str, cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[int, dict[str, str]]:
+    """The person behind each label of a question: c1 is the first candidate. This key is never written down."""
+    return {n: {f"c{i}": c.id for i, c in enumerate(v.candidates, 1)} for n, v in zip(_numbers(name, cases), verdicts) if v.status == "review"}
 
 
-def questions(cases: list[Case], verdicts: list[evidence.Verdict], own_labels: bool = False) -> dict[str, Any]:
-    """What `fsh review list --type person` would show, without anything that tells the case or the truth. With `own_labels` a label holds in one question
-    only: the people of set B are made up from its entries, and one label in two questions would tie an entry to the person it made."""
+def questions(name: str, cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[str, Any]:
+    """What `fsh review list --type person` would show, without anything that tells the case or the truth. A label holds in one question only: the people of set B
+    are made up from its entries, so one label in two questions would tie an entry to the person it made, and the ids of sets A and C are written for a reader."""
     asked = []
-    for number, c, v in zip(_numbers(cases), cases, verdicts):
+    for number, c, v in zip(_numbers(name, cases), cases, verdicts):
         if v.status == "review":
             people = {p.id: p for p in c.people}
-            asked.append({"number": number, "mention": {k: x for k, x in c.mention.items() if k not in ("content_id", "seq")}, "candidates": [evidence.shown(x, people[x.id]) for x in v.candidates],
-                          **({"note": v.why} if v.why else {})})
-    if own_labels:
-        behind = people_behind(cases, verdicts)
-        for q in asked:
-            for label, who in behind[q["number"]].items():
-                q["candidates"][int(label[1:]) - 1]["who"] = label
-                for c in q["candidates"]:
-                    c["speaks_against"] = [re.sub(rf"\b{re.escape(who)}\b", label, x) for x in c["speaks_against"]]
+            q = {"number": number, "mention": {k: x for k, x in c.mention.items() if k not in ("content_id", "seq")}, "candidates": [evidence.shown(x, people[x.id]) for x in v.candidates],
+                 **({"text": c.text} if c.text else {}), **({"note": v.why} if v.why else {})}
+            label = {x.id: f"c{i}" for i, x in enumerate(v.candidates, 1)}
+            for x in q["candidates"]:
+                x["who"] = label[x["who"]]
+                x["speaks_against"] = [_labelled(t, label, people) for t in x["speaks_against"]]
+            asked.append(q)
     asked.sort(key=lambda q: q["number"])
     return {"of": sha256(json.dumps(asked, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16], "questions": asked}
+
+
+def _labelled(text: str, label: dict[str, str], people: dict[str, evidence.Person]) -> str:
+    """The ids of people in what speaks against somebody, each as its label."""
+    return re.sub(r"[\w-]+", lambda m: label.get(m[0], "somebody else") if m[0] in people else m[0], text)
 
 
 INSTRUCTIONS = """
 
 ## The files
 
-`{questions}` holds the questions. Write your answers to `{answers}`, one for each question:
+`{questions}` holds the questions. Write your answers to `{answers}`, one for each question, as one JSON object:
 
-    {{"of": "<the value of `of` in the questions>", "answers": [{{"number": 1234, "as": "same", "person": "<who>", "reason": "…", "quote": "…"}}]}}
+    {{"of": "<the value of `of` in the questions>", "answers": [{{"number": 1234, "as": "same", "person": "c1", "ground": "detail", "quote": "…", "reason": "…"}}]}}
 
-`as` is `same`, `new`, `no-person` or `owner`; `person` stands only with `same`. Decide from the question alone: read no other file about these people,
-no code and no website. Judge each question yourself; no script decides.
+`number` takes the place of `id`; no question here is about one appearance or one link, so `not-same` does not occur. The review counts only when every number stands there
+once, `person` is a `who` of that question, `ground` is a word for that answer, and the quote stands word for word in one candidate, in the mention or in `text`.
+
+Decide from the question alone: read no other file about these people, no code and no website. Judge each question yourself; no script decides.
 """
 
 
@@ -475,25 +494,43 @@ def prepare_people() -> dict[str, Any]:
     b, missing = cases_b(works)
     how = (config.repo_root() / ".agents/skills/person-matcher/references/review.md").read_text(encoding="utf-8").rstrip()
     out: dict[str, Any] = {"set": "people", "fetched": fetched}
-    for name, cases in (("a", cases_a()), ("b", b)):
-        q = questions(cases, judged(cases), own_labels=name == "b")
-        asked, answers = people_dir() / f"set_{name}_questions.json", people_dir() / f"set_{name}_answers.json"
-        _keep(asked, q)
-        _keep(people_dir() / f"set_{name}_instructions.md", how + INSTRUCTIONS.format(questions=asked.name, answers=answers.name))
-        out[f"set_{name}"] = {"cases": len(cases), "questions": len(q["questions"]), "of": q["of"], "file": str(asked), "answers": str(answers)}
+    asked = {name: questions(name, cases, judged(cases)) for name, cases in (("a", cases_a()), ("b", b), ("c", cases_c()))}
+    if given_away(asked["b"], works):
+        raise CliError("INTERNAL", "a question of set b would hold a hidden iD: nothing was written")
+    for name, q in asked.items():
+        file, answers = people_dir() / f"set_{name}_questions.json", people_dir() / f"set_{name}_answers.json"
+        page = people_dir() / f"set_{name}_instructions.md"
+        _keep(file, q)
+        _keep(page, how + INSTRUCTIONS.format(questions=file.name, answers=answers.name))
+        out[f"set_{name}"] = {"questions": len(q["questions"]), "of": q["of"], "file": str(file), "page": str(page), "answers": str(answers)}
     out["set_b"]["missing"] = len(missing)
-    out["then"] = "an agent that has seen neither the matcher nor the truth answers; the answers of set A go to evals/baseline/<date>/people_a.json; fsh eval score people"
+    out["then"] = "an agent that has seen neither the matcher nor the truth answers; the answers of sets A and C go to evals/baseline/<date>/people_a.json and people_c.json; fsh eval score people"
     return out
+
+
+def given_away(asked: dict[str, Any], works: dict[str, Any]) -> int:
+    """How many of the iDs that have to stay hidden stand in these questions."""
+    def hidden(value: Any, inside: bool = False) -> Iterator[str]:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                yield from hidden(v, inside or k in HIDDEN)
+        elif isinstance(value, list):
+            for v in value:
+                yield from hidden(v, inside)
+        elif inside and value:
+            yield from re.findall(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]", str(value).upper())
+    text = json.dumps(asked, ensure_ascii=False).upper()
+    return sum(i in text or i.replace("-", "") in text for i in set(hidden(works)))
 
 
 def _answers_file(name: str) -> Path:
     if name == "b":
         return people_dir() / "set_b_answers.json"
-    recorded = sorted((evals_dir() / "baseline").glob("*/people_a.json"))
-    return recorded[-1] if recorded else evals_dir() / "baseline" / "people_a.json"
+    recorded = sorted((evals_dir() / "baseline").glob(f"*/people_{name}.json"))
+    return recorded[-1] if recorded else evals_dir() / "baseline" / f"people_{name}.json"
 
 
-def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]] | None = None) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
+def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]]) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
     """The answers by number, or why this review does not count. `behind`: whom the labels of each question mean."""
     if not path.exists():
         return None, "there is no review yet"
@@ -507,58 +544,71 @@ def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]]
     for x in q["questions"]:
         a = answers[x["number"]]
         named = a.get("person") in {c["who"] for c in x["candidates"]} if a.get("as") == "same" else not a.get("person")
+        ground = a.get("ground") in evidence.GROUNDS.get(a.get("as"), ()) or a.get("as") == "owner" and not a.get("ground")
         quote = str(a.get("quote") or "").strip()
-        wrong += not (a.get("as") in REVIEWED and named and str(a.get("reason") or "").strip() and (a["as"] == "owner" and not quote or quote and quote_in(quote, " ".join(_values(x)))))
-    return (None, f"{wrong} answers have no reason, no quote from the question, or name nobody of the candidates") if wrong else (
-        {n: {**a, "person": behind[n][a["person"]]} if behind and a["as"] == "same" else a for n, a in answers.items()}, None)
+        wrong += not (a.get("as") in REVIEWED and named and ground and str(a.get("reason") or "").strip() and (a["as"] == "owner" and not quote or quote and any(quote_in(quote, t) for t in persons.quotable(x))))
+    return (None, f"{wrong} answers have no reason, no ground, no quote from the question, or name nobody of the candidates") if wrong else (
+        {n: {**a, "person": behind[n][a["person"]]} if a["as"] == "same" else a for n, a in answers.items()}, None)
 
 
-def _values(value: Any) -> Iterator[str]:
-    if isinstance(value, (dict, list)):
-        for v in value.values() if isinstance(value, dict) else value:
-            yield from _values(v)
-    elif value is not None:
-        yield str(value)
+def _right(c: Case, outcome: str | None) -> bool:
+    """Where nobody can tell who is meant, only the open question is right: a guess is wrong, also when it hits."""
+    return outcome is None if c.settled is False else outcome == c.truth
 
 
-def measure(cases: list[Case], verdicts: list[evidence.Verdict], answers: dict[int, dict[str, Any]] | None) -> dict[str, Any]:
-    """The three numbers of one set. An outcome is the id of a person, `new`, `no-person`, or None while it waits for the owner."""
-    outcome: list[str | None] = []
-    for number, v in zip(_numbers(cases), verdicts):
-        a = (answers or {}).get(number)
-        outcome.append(v.person if v.status == "linked" else SOMEBODY_NEW if v.status == "new" else None if not a or a["as"] == "owner" else a["person"] if a["as"] == "same" else a["as"])
-    alone = [(c, o) for c, v, o in zip(cases, verdicts, outcome) if v.status == "linked"]
-    decided = [(c, o) for c, o in zip(cases, outcome) if o is not None]
-    links = [(c, o) for c, o in decided if o not in (NOBODY, SOMEBODY_NEW)]
-    known = [(c, o) for c, o in zip(cases, outcome) if c.truth not in (NOBODY, SOMEBODY_NEW)]
+def measure(name: str, cases: list[Case], verdicts: list[evidence.Verdict], answers: dict[int, dict[str, Any]] | None) -> dict[str, Any]:
+    """The numbers of one set. An outcome is the id of a person, `new`, `no-person`, or None while it is open. The first numbers take every answer of the reviewer at
+    its word: they say how good the answers are. `take_effect` and what follows say what the database does with them."""
+    given = [(answers or {}).get(number) for number in _numbers(name, cases)]
+    outcome = [v.person if v.status == "linked" else SOMEBODY_NEW if v.status == "new" else None if not a or a["as"] == "owner" else a["person"] if a["as"] == "same" else a["as"] for v, a in zip(verdicts, given)]
+    done = list(zip(cases, verdicts, given, outcome))
 
-    def right(of: list[tuple[Case, str | None]]) -> dict[str, Any]:
-        n = sum(c.truth == o for c, o in of)
+    def right(of: Iterable[tuple[Case, str | None]]) -> dict[str, Any]:
+        of = list(of)
+        n = sum(_right(c, o) for c, o in of)
         return {"right": n, "of": len(of), "share": _share(n, len(of))}
 
-    out = {"cases": len(cases), "questions": sum(v.status == "review" for v in verdicts), "links_by_itself": right(alone)}
-    if answers is not None:
-        out |= {"after_review": right(decided), "links_after_review": right(links), "found": right(known), "left_to_the_owner": sum(a["as"] == "owner" for a in answers.values())}
+    links = [(c, o) for c, _, _, o in done if o not in (None, NOBODY, SOMEBODY_NEW)]
+    known = [(c, v, o) for c, v, _, o in done if c.truth not in (NOBODY, SOMEBODY_NEW)]
+    out: dict[str, Any] = {"cases": len(cases), "questions": sum(v.status == "review" for v in verdicts), "links_by_itself": right((c, o) for c, v, _, o in done if v.status == "linked")}
+    if answers is None:
+        out["found_by_itself"] = right((c, o if v.status == "linked" else None) for c, v, o in known)
     else:
-        out["found_by_itself"] = right([(c, o if v.status == "linked" else None) for c, v, o in zip(cases, verdicts, outcome) if c.truth not in (NOBODY, SOMEBODY_NEW)])
-    out["wrong"] = [{"case": c.id, "by_itself": v.status != "review"} for c, v, o in zip(cases, verdicts, outcome) if o is not None and o != c.truth]
+        every = any(c.settled is not None for c in cases)  # a set that says which cases can be settled counts all of them
+        out |= {"after_review": right((c, o) for c, _, _, o in done if every or o is not None), "links_after_review": right(links)}
+        if not every:
+            out["found"] = right((c, o) for c, _, o in known)
+        effect = [(c, a, o) for c, v, a, o in done if v.status == "review" and a and a["as"] in evidence.ALONE and not evidence.tied(c.mention, c.people)]
+        wait = [(c, a, o) for c, v, a, o in done if v.status == "review" and a and not any(a is b for _, b, _ in effect)]
+        settled = right((c, o) for c, _, o in effect)
+        out |= {"settled_by_agents": settled, "links_by_agents": sum(a["as"] == "same" for _, a, _ in effect), "left_to_the_owner": len(wait), "of_them_without_a_proposal": sum(a["as"] == "owner" for _, a, _ in wait),
+                "proposals": {what: right((c, o) for c, a, o in wait if a["as"] == what) for what in ("same", "new", "no-person")},
+                "wrong_by_agents": {"a_known_person": sum(c.settled is not False and c.truth not in (NOBODY, SOMEBODY_NEW) for c, _, o in effect if not _right(c, o)),
+                                    "no_person": sum(c.settled is not False and c.truth == NOBODY for c, _, o in effect if not _right(c, o)), "nobody_can_tell": sum(c.settled is False for c, _, _ in effect)}}
+        if every:
+            out["groups"] = {g: {"cases": sum(c.group == g for c in cases), "right": sum(_right(c, o) for c, _, _, o in done if c.group == g), "left_open": sum(o is None for c, _, _, o in done if c.group == g),
+                                 "links": right((c, o) for c, o in links if c.group == g), "settled_by_agents": right((c, o) for c, _, o in effect if c.group == g)} for g in sorted({c.group for c in cases})}
+    if name != "c":
+        out["wrong"] = [{"case": c.id, "by_itself": v.status != "review"} for c, v, _, o in done if o is not None and not _right(c, o)]
     return out
 
 
 PEOPLE_TARGETS = {"links_by_itself": 0.98, "after_review": 0.95, "links_after_review": 0.95, "found": 0.85}
+C_TARGETS = ("after_review", "links_after_review")  # a condition for links by agents: a miss is printed and blocks nothing (issue 20)
 
 
 def score_people() -> dict[str, Any]:
-    """Both sets, each on its own, and what stands between them and the targets."""
-    report: dict[str, Any] = {"set": "people", "sets": {}, "not_met": []}
+    """Each set on its own, and what stands between them and the targets."""
+    report: dict[str, Any] = {"set": "people", "sets": {}, "not_met": [], "missed_on_set_c": []}
     works = read(_records_file()) if _records_file().exists() else None
     if works is None:
         report["not_met"].append("set b: its records are not here; `fsh eval prepare people` fetches them once")
-    for name in ("a", "b") if works is not None else ("a",):
-        cases, missing = (cases_a(), []) if name == "a" else cases_b(works or {})
+    settled = []
+    for name in ("a", "b", "c") if works is not None else ("a", "c"):
+        cases, missing = cases_b(works or {}) if name == "b" else (_invented(name), [])
         verdicts = judged(cases)
-        answers, why = read_review(_answers_file(name), questions(cases, verdicts, own_labels=name == "b"), people_behind(cases, verdicts) if name == "b" else None)
-        got = measure(cases, verdicts, answers)
+        answers, why = read_review(_answers_file(name), questions(name, cases, verdicts), people_behind(name, cases, verdicts))
+        got = measure(name, cases, verdicts, answers)
         if name == "b":
             got |= {"missing": len(missing), "missing_entries": missing, "author_id": author_ids_right(works or {})}
             if len(missing) > MOST_MISSING:
@@ -566,14 +616,24 @@ def score_people() -> dict[str, Any]:
         if why:
             got["review"] = why
             report["not_met"].append(f"set {name}: {why}")
+        else:
+            settled.append(got["settled_by_agents"])
+            if got["links_by_agents"]:
+                report["not_met"].append(f"set {name}: {got['links_by_agents']} links by agents, and there may be none")
         got["targets"] = {}
         for number, target in PEOPLE_TARGETS.items():
-            if number in got:
+            if number in got and (name != "c" or number in C_TARGETS):
                 met = got[number]["share"] is not None and got[number]["right"] >= target * got[number]["of"]
                 got["targets"][number] = {"target": f">= {target}", "met": met}
                 if not met:
-                    report["not_met"].append(f"set {name}: {number} {got[number]['right']} of {got[number]['of']}, the target is {target}")
+                    report["missed_on_set_c" if name == "c" else "not_met"].append(f"set {name}: {number} {got[number]['right']} of {got[number]['of']}, the target is {target}")
         report["sets"][name] = got
+    if len(settled) == 3:
+        n, wrong = sum(x["of"] for x in settled), sum(x["of"] - x["right"] for x in settled)
+        most = audit.most_wrong(n)
+        report["take_effect"] = {"answers": n, "wrong": wrong, "wrong_at_most": most, "met": most is not None and wrong <= most}
+        if not report["take_effect"]["met"]:
+            report["not_met"].append(f"{wrong} of {n} answers that take effect without the owner are wrong; that many may be: {most if most is not None else 'too few answers to say'}")
     return report
 
 
@@ -635,7 +695,7 @@ def main(argv: list[str] | None = None) -> None:
         steps = [{"set": s, "cases": len(case_files(s)), "steps": [f"fsh eval prepare {s} --out data/work/<run>/eval_inputs/",
                  "write the outputs with the CURRENT skill instructions into data/work/<run>/eval_outputs/",
                  f"fsh eval score {s} --outputs data/work/<run>/eval_outputs/ --out data/work/<run>/eval_{s}.json"]} for s in SETS if case_files(s)]
-        steps.append({"set": "people", "cases": 700, "steps": ["fsh eval prepare people", "an agent that has seen neither the matcher nor the truth answers the questions", "fsh eval score people --check"]})
+        steps.append({"set": "people", "cases": 900, "steps": ["fsh eval prepare people", "an agent that has seen neither the matcher nor the truth answers the questions", "fsh eval score people --check"]})
         return Result({"sets": steps, "note": "eval never calls an LLM; you (the agent) produce the outputs"})
 
     output.run_command(command, run)

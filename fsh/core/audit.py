@@ -6,15 +6,70 @@ An agent's own report is not evidence; this is. Provenance means a content was f
 from __future__ import annotations
 
 import sqlite3
-from typing import Any
+from collections import defaultdict
+from math import comb
+from typing import Any, Iterable
 
-from fsh.core import contradictions
+from fsh.core import contradictions, persons
+from fsh.core.ids import parse_since
 
 PROFILE_FIELDS = ("bio", "moniker", "profession", "affiliation", "domains", "homepage", "relevance")
 
 
 def _n(conn: sqlite3.Connection, sql: str, *a: Any) -> int:
     return conn.execute(sql, a).fetchone()[0]
+
+
+# --- how good the answers of agents about people are -----------------------------------------------------------
+
+READ_AT = (59, 181)  # judged answers. A count that is looked at after every answer gives luck more chances (PPL-R9)
+
+
+def shows(judged: int, wrong: int) -> bool:
+    """Do that many wrong ones show more than 95 % right? Somebody with a true 95 % makes so few mistakes in at most 5 % of the runs (PPL-R8). Whole numbers only."""
+    return 20 * sum(comb(judged, i) * 19 ** (judged - i) for i in range(wrong + 1)) <= 20 ** judged
+
+
+def most_wrong(judged: int) -> int | None:
+    """The most wrong ones that still show it; None: that many answers can show nothing."""
+    k, tail = -1, 0
+    while k < judged and 20 * (tail := tail + comb(judged, k + 1) * 19 ** (judged - k - 1)) <= 20 ** judged:
+        k += 1
+    return k if k >= 0 else None
+
+
+def read(right: Iterable[bool]) -> dict[str, Any]:
+    """The answers of one kind in the order in which the owner judged them: how many, and what they show at the last of the two moments."""
+    order = list(right)
+    at = next((n for n in reversed(READ_AT) if len(order) >= n), None)
+    return {"judged": len(order), "wrong": order.count(False), "shows_more_than_95_percent": at is not None and shows(at, order[:at].count(False)), "read_at": at}
+
+
+def answers_of_agents(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """For each model: how often the owner agreed. A case is a question that the owner has answered in `fsh persons review`, where the answer of the agent is hidden
+    (`seconds` is set). The agent's last answer before the first of the owner is compared with the last one of the owner; who was merged since is one person."""
+    if not persons.has_proposals(conn):
+        return {}
+    rows: dict[int, list[sqlite3.Row]] = defaultdict(list)
+    for d in conn.execute("SELECT d.*, a.model FROM person_decisions d LEFT JOIN agent_runs a ON a.id = d.run_id "
+                          "WHERE d.review_id IN (SELECT review_id FROM person_decisions WHERE seconds IS NOT NULL AND by = 'owner' AND answer <> 'owner') ORDER BY d.id"):
+        rows[d["review_id"]].append(d)
+    cases = []
+    for answers in rows.values():
+        first = next(d for d in answers if d["by"] == "owner" and d["seconds"] is not None and d["answer"] != "owner")
+        last = [d for d in answers if d["by"] == "owner" and d["answer"] != "owner"][-1]
+        said = [d for d in answers if d["by"] == "agent" and d["id"] < first["id"]]
+        if said and said[-1]["ground"]:  # else the agent has left it to the owner, or it is an answer from before migration 017
+            agent, what = said[-1], said[-1]["proposed"] or said[-1]["answer"]
+            who = [persons.resolve_id(conn, d["person_id"]) if d["person_id"] else None for d in (agent, last)]
+            cases.append((first["id"], (agent["model"] or "").strip() or "not stated", what.replace("_", "-"), agent["ground"], what == last["answer"] and (what not in ("same", "not_same") or who[0] == who[1])))
+    out: dict[str, dict[str, Any]] = {}
+    for _, model, what, ground, right in sorted(cases):
+        entry = out.setdefault(model, {}).setdefault(what, {"right": [], "by_ground": {}})
+        entry["right"].append(right)
+        of = entry["by_ground"].setdefault(ground, {"judged": 0, "wrong": 0})
+        of["judged"], of["wrong"] = of["judged"] + 1, of["wrong"] + (not right)
+    return {model: {what: {**read(e["right"]), "by_ground": e["by_ground"]} for what, e in kinds.items()} for model, kinds in out.items()}
 
 
 def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
@@ -56,6 +111,9 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
         "rejected": _n(conn, "SELECT COUNT(*) FROM person_links WHERE match_status = 'rejected'"),
         "confirmed_with_thin_evidence": _n(conn, "SELECT COUNT(*) FROM person_links WHERE match_status = 'confirmed' AND (LENGTH(COALESCE(evidence, '')) < 30 OR evidence LIKE 'Official homepage%' OR evidence LIKE 'Wikipedia biography%')"),
     }
+    if persons.has_reviews(conn):
+        waiting = persons.review_list(conn, limit=0)["waiting"]
+        out["people_review"] = {"wait_for_an_agent": waiting["open"], "wait_for_the_owner": waiting["owner"], "owner_minutes_last_7_days": round(persons.owner_seconds(conn, parse_since("7d") or "") / 60, 1), "agents": answers_of_agents(conn)}
     out["sources"] = {"total": _n(conn, "SELECT COUNT(*) FROM sources"),
                       "without_person": _n(conn, "SELECT COUNT(*) FROM sources WHERE person_id IS NULL"),
                       "by_platform": {r[0]: r[1] for r in conn.execute("SELECT platform, COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC")}}

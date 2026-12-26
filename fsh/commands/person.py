@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 
 from fsh.commands._call import Call, Leaves
-from fsh.core import person_merge, persons
+from fsh.core import evidence, person_merge, persons
 from fsh.core.output import CliError, Result
 
 
@@ -34,7 +34,7 @@ def match(call: Call) -> Result:
 
 def alias_add(call: Call) -> Result:
     a, run = call.args, call.run_id()
-    return Result(persons.alias_add(call.conn(), a.person, a.alias, a.platform or "", run, a.reason, a.quote, a.within))
+    return Result(persons.alias_add(call.conn(), a.person, a.alias, a.platform or "", run, a.reason, a.quote, a.within, a.ground))
 
 
 def link_add(call: Call) -> Result:
@@ -158,9 +158,10 @@ def add(g: Leaves) -> None:
     p = alias.leaf("add", alias_add, None)
     p.add_argument("--person", required=True)
     p.add_argument("--alias", required=True)
-    p.add_argument("--platform", help="the alias is an account: without proof it waits in the review list")
+    p.add_argument("--platform", help="the alias is an account: without proof it waits in the review list, and the user decides")
     p.add_argument("--reason", help="why it is theirs")
-    p.add_argument("--quote", help="the words that say so, from a stored text; with a reason this is a decision, which agents leave to the user until FSH-23")
+    p.add_argument("--quote", help="the words that say so, from the question or from the text that --in names; with a reason and a ground this is your proposal to the user")
+    p.add_argument("--ground", choices=evidence.GROUNDS["same"], help="what settles it: a word of `references/review.md` of the skill person-matcher")
     p.add_argument("--in", dest="within", help="the content id of that text")
     p = alias.leaf("remove", alias_remove, None)
     p.add_argument("--person", required=True)
@@ -168,7 +169,7 @@ def add(g: Leaves) -> None:
     p.add_argument("--platform")
     appearance = g.group("appearance", "appearance commands")
     p = appearance.leaf("add", appearance_add, None)
-    p.add_argument("--file", required=True)
+    p.add_argument("--file", required=True, help="JSON: one appearance or a list; each {person_id, content_id or source_id, role, match_confidence?, match_status?, evidence?, quote?, quote_in?, ground?}; without proof it waits in the review list; with evidence, quote and ground it is your proposal to the user")
     p = appearance.leaf("list", appearance_list, None)
     p.add_argument("--person", required=True)
     p.add_argument("--limit", type=int, default=200)
@@ -176,7 +177,7 @@ def add(g: Leaves) -> None:
     p.add_argument("id", type=int)
     link = g.group("link", "websites, social accounts, newsletters, papers of a person (specs/16)")
     p = link.leaf("add", link_add, None)
-    p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence, quote?, quote_in?}; without proof it waits in the review list; with a quote it is a decision, which agents leave to the user until FSH-23")
+    p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence, quote?, quote_in?, ground?}; without proof it waits in the review list; with quote and ground it is your proposal to the user")
     p.add_argument("--person", help="default person_id for links in the file that have none")
     p = link.leaf("list", link_list, None)
     p.add_argument("--person", required=True)

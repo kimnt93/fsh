@@ -75,7 +75,7 @@ SAID = st.fixed_dictionaries({"name": st.none() | NAME, "affiliation": FIRM, "re
                               "links": st.sampled_from([[], [], ["https://ada.example/"], ["https://ben.example"]])})
 SCENE = st.tuples(st.lists(RECORD, min_size=1, max_size=3), st.lists(st.tuples(st.sampled_from(TEXTS), SAID), min_size=1, max_size=4))
 OF_ITSELF = ("same account on", "same ORCID iD", "same company number", "a page of the person and the account link to each other")
-DECIDED = "decided by the agent: they say so"  # the link to the page, with its reason and quote
+DECIDED = "decided by the owner: they say so"  # the link to the page
 
 
 @pytest.fixture(scope="module")
@@ -88,7 +88,9 @@ def scene(empty):
                 given = person(f"p{i}", r["name"], affiliation=r["firm"], external_ids=r["ids"], aliases=[{"platform": r["handle"][0], "alias": r["handle"][1]}] if r["handle"] else [])
                 done = tried(persons.upsert, db, {k: v for k, v in given.items() if v is not None}, 1)
                 if r["page"] and not isinstance(done, CliError):
-                    tried(persons.link_add, db, {"person_id": done["id"], "url": r["page"], "kind": "website", "evidence": "they say so", "quote": r["name"]}, 1)
+                    asked = tried(persons.link_add, db, {"person_id": done["id"], "url": r["page"], "kind": "website", "evidence": "they say so"}, 1)
+                    if not isinstance(asked, CliError) and "review_id" in asked:
+                        persons.decide(db, asked["review_id"], "same", "they say so", person=done["id"], by="owner")
             for content_id, said in texts:
                 own = dict(zip(("platform", "account_id", "handle"), said["account"])) if said["account"] else {}
                 m = evidence.mention(role="guest", name=said["name"], affiliation=said["affiliation"], registry=said["registry"], links=said["links"], **own)
@@ -123,7 +125,8 @@ def test_ppl_r1_the_database_links_what_the_rule_links(scene):
 
 def test_ppl_r1_allowed_the_same_orcid_and_refused_55_points(db):
     persons.upsert(db, person("ada-example", "Ada Example", affiliation="Fabrikam", external_ids={"orcid": ORCID}), 1)
-    persons.link_add(db, {"person_id": "ada-example", "url": "https://ada.example", "kind": "website", "evidence": "the site says who writes it", "quote": "Ada Example"}, 1)
+    site = persons.link_add(db, {"person_id": "ada-example", "url": "https://ada.example", "kind": "website", "evidence": "the site says who writes it"}, 1)
+    persons.decide(db, site["review_id"], "same", "she told me", person="ada-example", by="owner")
     got = tell(db, TEXTS[0], name="A. Example", registry={"orcid": f"https://orcid.org/{ORCID}"})
     assert (got["status"], got["person_id"], got["proof"]) == ("linked", "ada-example", ["same ORCID iD"]), f"PPL-R1: {got}"
     got = tell(db, TEXTS[2], name="Ada Example", affiliation="Fabrikam", platform="bluesky", handle="ada", links=["https://ada.example/"])
@@ -140,7 +143,7 @@ def test_ppl_r1_allowed_the_same_orcid_and_refused_55_points(db):
     lambda db: content.upsert_source(db, {"id": "rss:feed:1", "title": "Ada Example", "person_id": "ada-example"}),
     lambda db: persons.upsert(db, person("ada-example", "Ada Example", aliases=[{"platform": "x", "alias": "ada_x"}], external_ids={"orcid": ORCID}), 1, update=True),
     lambda db: persons.cited(db, "ada-example", TEXTS[0], "guest", 1.0, 1)], ids=["appearance", "owner", "link", "alias", "source", "feed", "update", "citation"])
-def test_ppl_r1_no_other_way_to_a_link_goes_without_proof_or_a_reason_and_a_quote(db, call):
+def test_ppl_r1_no_other_way_to_a_link_goes_without_proof_or_the_owner(db, call):
     persons.upsert(db, person("ada-example", "Ada Example"), 1)
     call(db)
     facts = {"appearances": "SELECT COUNT(*) FROM person_appearances WHERE match_status = 'confirmed'", "links": "SELECT COUNT(*) FROM person_links WHERE match_status = 'confirmed'",
@@ -158,7 +161,7 @@ def test_the_owner_of_a_source_is_named_with_proof_or_by_a_decision(db):
     owner = lambda: db.execute("SELECT person_id FROM sources WHERE id = 'rss:feed:1'").fetchone()[0]
     asked = content.upsert_source(db, feed)["owner"]
     assert asked["match_status"] == "needs_review" and owner() is None
-    persons.decide(db, asked["review_id"], "same", "the feed is the one on their site", "Ada Example", person="ada-example", run_id=1)
+    persons.decide(db, asked["review_id"], "same", "the feed is the one on their site", person="ada-example", by="owner")
     assert owner() == "ada-example" and content.upsert_source(db, feed)["status"] == "unchanged"
 
 
@@ -169,7 +172,7 @@ def test_ppl_r1_proof_for_two_people_or_against_one_goes_to_review(db):
     assert got["status"] == "review" and {c["who"] for c in got["candidates"]} == {"ada-example", "ben-sample"}, f"PPL-R1: {got}"
     persons.upsert(db, person("ben-sample", "Ben Sample", external_ids={"orcid": OTHER_ORCID}), 1, update=True)
     question = next(r for r in persons.review_list(db)["reviews"] if r["mention"].get("registry") == {"orcid": OTHER_ORCID})
-    persons.decide(db, question["id"], "same", "their page shows it", OTHER_ORCID, person="ben-sample", run_id=1)
+    persons.decide(db, question["id"], "same", "their page shows it", person="ben-sample", by="owner")
     got = tell(db, TEXTS[1], name="Ben Sample", registry={"orcid": ORCID}, platform="x", handle="ben_s")
     assert got["status"] == "review", f"PPL-R1: {got}"
 
@@ -178,7 +181,7 @@ def test_ppl_r1_proof_for_two_people_or_against_one_goes_to_review(db):
 
 SUBJECTS = {"account": {"name": "Ada Example", "platform": "x", "account_id": "7", "handle": "ada_x"}, "handle": {"name": "Ada Example", "platform": "x", "handle": "ada_x"},
             "orcid": {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}, "name": {"name": "Ada Example"}}
-STEPS = ("again", "next text", "more proof", "alias", "link", "appearance", "guest", "source", "update", "decide", "confirm", "citation", "owner of a source", "reader", "merge away", "merge into", "same call", "other")
+STEPS = ("again", "next text", "more proof", "alias", "link", "appearance", "guest", "source", "update", "decide", "citation", "owner of a source", "reader", "merge away", "merge into", "same call", "other")
 HISTORY = st.tuples(st.sampled_from(sorted(SUBJECTS)), st.lists(st.sampled_from(STEPS), max_size=12))
 
 
@@ -190,19 +193,17 @@ def step(db: sqlite3.Connection, what: str, said: dict[str, Any], ada: str) -> A
     if what == "more proof":  # the source now states the ORCID iD of the refused person, too
         return tried(tell, db, TEXTS[1], **{**said, "registry": {"orcid": [*said.get("registry", {}).values(), ORCID]}})
     if what == "alias":
-        return tried(persons.alias_add, db, ada, "@Ada_X", "twitter", run_id=1, reason="they say so", quote="Ada")
+        return tried(persons.alias_add, db, ada, "@Ada_X", "twitter", run_id=1, reason="they say so", quote="Ada", ground="page")
     if what == "link":
-        return tried(persons.link_add, db, {"person_id": ada, "url": "https://twitter.com/ada_x", "kind": "social", "evidence": "they say so", "quote": "Ada"}, 1)
+        return tried(persons.link_add, db, {"person_id": ada, "url": "https://twitter.com/ada_x", "kind": "social", "evidence": "they say so", "quote": "Ada", "ground": "page"}, 1)
     if what in ("appearance", "guest"):
-        return tried(persons.add_appearance, db, {"person_id": ada, "content_id": TEXTS[0], "role": "author" if what == "appearance" else "guest", "evidence": "they say so", "quote": name}, 1)
+        return tried(persons.add_appearance, db, {"person_id": ada, "content_id": TEXTS[0], "role": "author" if what == "appearance" else "guest", "evidence": "they say so", "quote": name, "ground": "detail"}, 1)
     if what == "source":
-        return tried(persons.add_appearance, db, {"person_id": ada, "source_id": "x:user:ada_x", "role": "owner", "evidence": "they say so", "quote": "ada_x"}, 1)
+        return tried(persons.add_appearance, db, {"person_id": ada, "source_id": "x:user:ada_x", "role": "owner", "evidence": "they say so", "quote": "ada_x", "ground": "page"}, 1)
     if what == "update":
         return tried(persons.upsert, db, person(ada, "Ada Example", aliases=[{"platform": "x", "alias": "ada_x"}], external_ids={"orcid": OTHER_ORCID}), 1, update=True)
     if what == "decide":
-        return [tried(persons.decide, db, r[0], "same", "I think so", "Ada", person=ada, run_id=1) for r in db.execute("SELECT id FROM person_reviews ORDER BY id").fetchall()]
-    if what == "confirm":
-        return [tried(persons.review_appearance, db, r[0], "confirm", run_id=1) for r in db.execute("SELECT id FROM person_appearances ORDER BY id").fetchall()]
+        return [tried(persons.decide, db, r[0], "same", "I think so", "Ada", person=ada, ground="detail", run_id=1) for r in db.execute("SELECT id FROM person_reviews ORDER BY id").fetchall()]
     if what == "citation":
         return tried(persons.cited, db, ada, TEXTS[0], "author", 1.0, 1)
     if what == "owner of a source":
@@ -242,7 +243,7 @@ def refused_once(db: sqlite3.Connection, said: dict[str, Any]) -> int:
     persons.upsert(db, person("cleo", "Cleo Invented"), 1)
     asked = tell(db, TEXTS[0], **said)
     assert asked["status"] == "review"
-    persons.decide(db, asked["review_id"], "not-same", "another employer", "Ada Example", person="ada-example", run_id=1)
+    persons.decide(db, asked["review_id"], "not-same", "another employer", person="ada-example", by="owner")
     return asked["review_id"]
 
 
@@ -267,14 +268,14 @@ def test_ppl_r2_not_the_same_person_holds_whatever_comes_later(empty):
 def test_ppl_r2_a_later_run_is_refused_and_after_a_human_removed_it_the_two_are_proposed_again(db, subject):
     said = SUBJECTS[subject]
     rid = refused_once(db, said)
-    e = tried(persons.decide, db, rid, "same", "I think so", "Ada", person="ada-example", run_id=1)
+    e = tried(persons.decide, db, rid, "same", "I think so", "Ada", person="ada-example", ground="detail", run_id=1)
     assert isinstance(e, CliError) and e.code == "CONFLICT", f"PPL-R2: {e}"
     e = tried(persons.decide, db, rid, "reopen", "I think so", "", run_id=1)
     assert isinstance(e, CliError) and e.code == "USAGE", f"PPL-R2: only a human takes it back: {e}"
     assert persons.decide(db, rid, "reopen", "I was wrong", by="owner")["status"] == "open", "PPL-R2"
     got = tell(db, TEXTS[1], **said)
     assert got["status"] == "review" and [c["who"] for c in got["candidates"]] == ["ada-example"], f"PPL-R2: proposed again after that: {got}"
-    persons.decide(db, got["review_id"], "same", "she says so", "Ada Example", person="ada-example", run_id=1)
+    persons.decide(db, got["review_id"], "same", "she says so", person="ada-example", by="owner")
     assert db.execute("SELECT COUNT(*) FROM mentions WHERE person_id = 'ada-example'").fetchone()[0] == 2, "PPL-R2: and linked when somebody decides it"
     assert db.execute("SELECT COUNT(*) FROM person_decisions WHERE answer = 'not_same' AND removed_at IS NOT NULL").fetchone()[0] == 1, "PPL-R2: the old decision is kept"
 
@@ -288,7 +289,7 @@ BY_HAND = {
     "update": lambda db, more: persons.upsert(db, person("ada-example", "Ada Example", aliases=[{"platform": "x", "alias": "ada_x"}]), 1, update=True)}
 
 
-@pytest.mark.parametrize("quote", ({}, {"quote": "Ada Example"}), ids=("without a quote", "with a quote"))
+@pytest.mark.parametrize("quote", ({}, {"quote": "Ada Example", "ground": "page"}), ids=("without a quote", "with a quote"))
 @pytest.mark.parametrize("way", BY_HAND)
 def test_ppl_r2_every_way_by_hand_is_refused_and_asks_nothing_again(db, way, quote):
     """The caller is told at once; a question that is settled does not come back to the list."""
@@ -306,7 +307,7 @@ def test_ppl_r2_a_link_that_was_made_is_taken_back(db):
     assert linked["person_id"] == "ada-example"
     persons.link_add(db, {"person_id": "ada-example", "url": "https://x.com/ada_x", "kind": "social", "evidence": "their account"}, 1)
     a = db.execute("SELECT id FROM person_appearances").fetchone()[0]
-    persons.review_appearance(db, a, "reject", run_id=1)
+    persons.review_appearance(db, a, "reject")
     assert links_between(db, SUBJECTS["handle"], "ada-example") == [], "PPL-R2"
     assert tell(db, TEXTS[1], **SUBJECTS["handle"])["status"] != "linked", "PPL-R2: the account's next text"
     assert tell(db, TEXTS[1], name="Ada Example", platform="x", account_id="9", handle="ada_new")["candidates"][0]["who"] == "ada-example"  # another account of that name is another question
@@ -376,6 +377,6 @@ def test_ppl_r3_also_when_a_text_makes_the_new_person(db, way):
         got = persons.match(db, 1, given=[{"content_id": TEXTS[0], "role": "guest", "name": "Lee Oskarson"}], make=True)[0]
     else:
         asked = tell(db, TEXTS[0], name="Lee Oskarson")
-        got = persons.decide(db, asked["review_id"], "new", "another employer", "Lee Oskarson", run_id=1)
+        got = persons.decide(db, asked["review_id"], "new", "another employer", "Lee Oskarson", ground="not-true", run_id=1)
         assert everything_about(db)["lee-oskarson"] == first and got["same_name"][0]["id"] == "lee-oskarson", f"PPL-R3: {got}"
     assert got["person_id"] == "lee-oskarson-2", f"PPL-R3: {got}"

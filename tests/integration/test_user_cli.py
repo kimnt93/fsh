@@ -54,13 +54,21 @@ def test_explore_add_person_queues_a_profile_action_for_person_explorer(conn, ru
     assert (item["action"], item["origin_ref"], item["origin"]) == ("profile", "person-explore", "user")
 
 
-def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys):
+def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys, monkeypatch):
+    """What each of the three does once the owner has typed the word. That it takes a real terminal: `test_owner_review.py`."""
     persons.upsert(seeded, {"id": "example-owner", "canonical_name": "Example Owner"}, run_id)
     commit(seeded, run_id, make_decision())
-    a = persons.add_appearance(seeded, {"person_id": "example-swing-trader", "content_id": "youtube:abc123def45", "role": "guest", "match_confidence": 0.5}, run_id)["appearance_id"]
+    a = persons.add_appearance(seeded, {"person_id": "example-swing-trader", "content_id": "youtube:abc123def45", "role": "guest", "match_confidence": 0.5}, run_id)
+    seeded.execute("UPDATE person_reviews SET status = 'owner' WHERE id = ?", (a["review_id"],))
     seeded.close()
     code, env = run(capsys, persons_main, "review", "--list")
-    assert a in [x["appearance_id"] for x in env["data"]["needs_review"]]
+    assert a["review_id"] in [q["id"] for q in env["data"]["reviews"]] and env["data"]["waiting"]["owner"] == 1
+    a = a["appearance_id"]
+    code, env = run(capsys, persons_main, "review", "--reassign", str(a), "--to", "example-owner")
+    assert code == 2 and env["error"]["code"] == "USAGE", "no terminal"
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda _="": "people")
     code, env = run(capsys, persons_main, "review", "--reassign", str(a), "--to", "example-owner")
     assert code == 0
     from fsh.core.db import connect
@@ -68,6 +76,7 @@ def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys):
     assert c.execute("SELECT match_status FROM person_appearances WHERE id = ?", (a,)).fetchone()[0] == "rejected"
     assert c.execute("SELECT person_id FROM card_citations WHERE id = 1").fetchone()[0] == "example-owner"
     assert c.execute("SELECT match_status FROM person_appearances WHERE person_id = 'example-owner' AND role = 'guest'").fetchone()[0] == "confirmed"
+    assert c.execute("SELECT DISTINCT by FROM person_decisions").fetchall()[0][0] == "owner"
     c.close()
     code, env = run(capsys, persons_main, "review", "--reject", "9999")
     assert code == 5

@@ -1,0 +1,394 @@
+"""What the answer of an agent does, and what the owner's: PPL-R4 to PPL-R7 of `logic.json`, on the real tables. The count of right answers (PPL-R8, PPL-R9) is
+in `tests/unit/test_answer_count.py`, the owner's terminal in `test_owner_review.py`. Every person, account and id here is invented."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+import pytest
+from hypothesis import strategies as st
+
+from fsh.core import content, evidence, migrations, person_merge, persons
+from fsh.core.output import CliError
+from logic.every import every
+
+ORCID, OTHER_ORCID = "0099-0000-0000-0011", "0099-0000-0000-0038"
+SHOW, TEXTS = "podcast:show:one", ("podcast:one:1", "podcast:one:2", "bluesky:post:3", "web:page:4")
+RECORDS = ("ada-example", "ada-example-2", "ben-sample")
+TABLES = ("persons", "person_aliases", "person_names", "person_links", "person_appearances", "mentions", "card_citations", "contents", "sources")
+
+
+@pytest.fixture(scope="module")
+def empty():
+    """Two people of one name and a third one. The site of the first is confirmed by the owner, and it links to an account on X."""
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.row_factory = sqlite3.Row
+    migrations.migrate(db)
+    db.execute("INSERT INTO sources (id, platform, kind) VALUES (?, 'podcast', 'show'), ('x:user:ada', 'x', 'user')", (SHOW,))
+    db.executemany("INSERT INTO contents (id, platform, content_type, url, title, source_id, links_json, process_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'new')", [
+        (TEXTS[0], "podcast", "podcast_episode", "https://one.example/1", "One", SHOW, "[]"), (TEXTS[1], "podcast", "podcast_episode", "https://one.example/2", "Two", SHOW, "[]"),
+        (TEXTS[2], "bluesky", "post", "https://bsky.app/profile/a/post/3", "Three", None, "[]"), (TEXTS[3], "web", "article", "https://page.example/4", "Four", None, "[]"),
+        (persons.web_content_id("https://ada.example"), "web", "article", "https://ada.example", "Ada", None, '["https://x.com/ada"]')])
+    persons.upsert(db, {"id": "ada-example", "canonical_name": "Ada Example", "affiliation": "Fabrikam", "external_ids": {"orcid": ORCID}}, 1)
+    persons.upsert(db, {"id": "ada-example", "canonical_name": "Ada Example", "affiliation": "Contoso Research", "external_ids": {"openalex": "A1"}}, 1)
+    persons.upsert(db, {"id": "ben-sample", "canonical_name": "Ben Sample", "aliases": [{"platform": "x", "alias": "ben_s"}]}, 1)
+    site = persons.link_add(db, {"person_id": "ada-example", "url": "https://ada.example", "kind": "website", "evidence": "the site says who writes it"}, 1)
+    persons.decide(db, site["review_id"], "same", "she told me", person="ada-example", by="owner")
+    yield db
+    db.close()
+
+
+def copy_of(db: sqlite3.Connection) -> sqlite3.Connection:
+    new = sqlite3.connect(":memory:", isolation_level=None)
+    new.row_factory = sqlite3.Row
+    db.backup(new)
+    return new
+
+
+@pytest.fixture
+def db(empty):
+    c = copy_of(empty)
+    yield c
+    c.close()
+
+
+def tried(call: Any, *args: Any, **kw: Any) -> Any:
+    try:
+        return call(*args, **kw)
+    except CliError as e:
+        return e
+
+
+def tell(db: sqlite3.Connection, content_id: str, **said: Any) -> dict[str, Any]:
+    return persons.match(db, 1, given=[{"content_id": content_id, "role": "guest", **said}])[0]
+
+
+def stored(db: sqlite3.Connection) -> dict[str, list[tuple]]:
+    """All that says who somebody is."""
+    return {t: [tuple(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY 1, 2")] for t in TABLES}
+
+
+GROUND = {"same": "detail", "new": "name", "not-same": "name", "no-person": "company", "owner": None}
+
+
+def agent(db: sqlite3.Connection, rid: int, answer: str, who: str | None = None, run: int = 1) -> Any:
+    quote = json.loads(db.execute("SELECT said_json FROM person_reviews WHERE id = ?", (rid,)).fetchone()[0])
+    words = next((str(quote[k]) for k in ("name", "handle") if quote.get(k)), None) or next(iter(quote.get("registry", {"": "Ada"}).values()))
+    return persons.decide(db, rid, answer, "the source says so", words if isinstance(words, str) else words[0], person=who, ground=GROUND[answer], run_id=run)
+
+
+def owner(db: sqlite3.Connection, rid: int, answer: str, who: str | None = None) -> Any:
+    return persons.decide(db, rid, answer, "I know them", person=who, by="owner")
+
+
+# --- what may be linked, worked out a second time --------------------------------------------------------------------------------------
+
+def holds(db: sqlite3.Connection, by: str, answers: tuple[str, ...] = ("same", "new")) -> list[tuple[str | None, dict[str, Any], str | None]]:
+    """Whom each answer that holds names, about whom, and where a name counts."""
+    out = []
+    for d in db.execute(f"SELECT d.person_id, r.* FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.by = ? AND d.removed_at IS NULL AND d.answer {persons.AMONG}", (by, json.dumps(answers))):
+        out.append((d["person_id"] and persons.resolve_id(db, d["person_id"]), json.loads(d["said_json"]), d["source"]))
+    return out
+
+
+def without_a_reason(db: sqlite3.Connection, records: dict[str, evidence.Person]) -> list[str]:
+    """Every link to a person who had a record that neither the data nor an answer of the owner explains. What a text states counts from the moment that the
+    text itself is explained, so a circle of texts that prove each other counts for nothing."""
+    now = lambda pid: persons.resolve_id(db, pid)
+    by_owner, wrong = holds(db, "owner"), []
+    for pid in sorted({now(p) for p in records}):
+        mine = [records[p] for p in records if now(p) == pid]
+        facts = [*mine, *(evidence.person({"id": pid, "names": [], "accounts": [said], "registry": said.get("registry")}) for who, said, _ in by_owner if who == pid)]
+        meant = lambda said, place: any(who == pid and evidence.same_subject(said, place, s, p) for who, s, p in by_owner)
+        proven = lambda said, place: meant(said, place) or any(c.proof for c in evidence.judge(said, facts).candidates)
+        left = [r for r in db.execute("SELECT * FROM mentions WHERE person_id IS NOT NULL ORDER BY id") if now(r["person_id"]) == pid]
+        while found := [r for r in left if proven(json.loads(r["said_json"]), persons._place(db, r["content_id"]))]:
+            left = [r for r in left if r not in found]
+            facts += [evidence.person({"id": pid, "names": [], "accounts": [json.loads(r["said_json"])], "registry": json.loads(r["said_json"]).get("registry")}) for r in found]
+        wrong += [f"text {r['content_id']} to {pid}: {r['proof']}" for r in left]
+        accounts = [a for p in facts for a in p.accounts]
+        for r in db.execute("SELECT * FROM person_aliases WHERE platform <> ''"):
+            if now(r["person_id"]) == pid and not any(evidence.same_account(evidence.account({"platform": r["platform"], "handle": r["alias"]}), a) for a in accounts):
+                wrong.append(f"account {r['alias']} to {pid}")
+        for r in db.execute("SELECT * FROM person_links WHERE match_status = 'confirmed'"):
+            if now(r["person_id"]) == pid and r["url"] != "https://ada.example" and not any(evidence.same_account(persons._link_account(r), a) for a in accounts):
+                wrong.append(f"page {r['url']} to {pid}")
+        given = {(a["content_id"], a["source_id"], a["role"]) for a in db.execute("SELECT a.*, d.person_id AS who FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id AND r.kind = 'appearance' JOIN person_appearances a ON a.id = CAST(r.subject AS INTEGER) "
+                                                                                  "WHERE d.by = 'owner' AND d.answer = 'same' AND d.removed_at IS NULL") if now(a["who"]) == pid}
+        explained = {r["content_id"] for r in db.execute("SELECT content_id, person_id FROM mentions WHERE person_id IS NOT NULL") if now(r["person_id"]) == pid}
+        for r in db.execute("SELECT * FROM person_appearances WHERE match_status = 'confirmed'"):
+            if now(r["person_id"]) == pid and r["content_id"] not in explained and (r["content_id"], r["source_id"], r["role"]) not in given:
+                q = db.execute("SELECT * FROM person_reviews WHERE kind = 'appearance' AND subject = ?", (str(r["id"]),)).fetchone()
+                s = persons._speaker(db, r["person_id"], r["content_id"], r["source_id"], r["role"])
+                if not (q and meant(json.loads(q["said_json"]), q["source"]) or proven(s.said, s.place)):
+                    wrong.append(f"appearance in {r['content_id'] or r['source_id']} to {pid}: {r['evidence']}")
+        there = {(r["content_id"], r["source_id"]) for r in db.execute("SELECT * FROM person_appearances WHERE match_status = 'confirmed' AND role IN ('owner', 'author')") if now(r["person_id"]) == pid}
+        wrong += [f"author of {r['id']}: {pid}" for r in db.execute("SELECT id, person_id FROM contents WHERE person_id IS NOT NULL") if now(r["person_id"]) == pid and r["id"] not in {c for c, _ in there}]
+        wrong += [f"owner of {r['id']}: {pid}" for r in db.execute("SELECT id, person_id FROM sources WHERE person_id IS NOT NULL") if now(r["person_id"]) == pid and r["id"] not in {s for _, s in there}]
+        ids = {k: v for r in db.execute("SELECT external_ids FROM persons WHERE id = ?", (pid,)) for k, v in persons._registry(r[0]).items() if k in evidence.PROVES}
+        if records[pid] and ids != {k: sorted(v)[0] for k, v in records[pid].registry.items() if k in evidence.PROVES}:
+            wrong.append(f"ids of {pid}: {ids}")
+    return wrong
+
+
+def may_be_alone(db: sqlite3.Connection, r: sqlite3.Row) -> bool:
+    """PPL-R6 without the search for people worth a look, and without the keys of a question: everybody and every answer is looked at."""
+    said, known = json.loads(r["said_json"]), persons._Known(db)
+    s, refused = persons._Subject(said, r["source"]), {who for who, about, place in holds(db, "owner", ("not_same",)) if evidence.same_subject(said, r["source"], about, place)}
+    for p in db.execute("SELECT id FROM persons WHERE status = 'active'").fetchall():
+        person = known.person(p["id"])
+        own, links, ids = evidence.account(said), {evidence.page_key(u) for u in said.get("links", [])}, evidence.registry_of(said.get("registry"))
+        page = any(evidence.page_key(x.url) in links or any(evidence.same_account(own, a) for a in x.accounts) for x in person.pages)
+        if p["id"] not in refused and (page or any(evidence.same_account(own, a) for a in person.accounts) or any(ids[k] & person.registry.get(k, frozenset()) for k in ids)):
+            return False
+    answered = [x for by in ("agent", "owner") for x in holds(db, by, ("same", "new", "no_person"))]
+    return r["kind"] == "mention" and not any(evidence.same_subject(said, r["source"], about, place) for _, about, place in answered) and s is not None
+
+
+# --- any calls of agents and of the owner ------------------------------------------------------------------------------------------------
+
+SAID = st.sampled_from([
+    {"name": "Ada Example"}, {"name": "Ada Example", "affiliation": "Fabrikam"}, {"name": "Ada Example", "platform": "x", "handle": "ada"}, {"platform": "x", "handle": "ada_two", "name": "Ada Example"},
+    {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}, {"name": "Ada Example", "registry": {"openalex": "A1"}},
+    {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}, {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}, {"name": "Ben Sample", "platform": "bluesky", "handle": "ben"},
+    {"name": "Ada Example", "registry": {"orcid": ORCID}}, {"name": "Ben Sample"}])
+ANSWER = st.tuples(st.sampled_from(["same", "same", "new", "new", "not-same", "no-person", "owner"]), st.sampled_from(RECORDS))
+HAND = st.sampled_from(["alias", "link", "not their link", "appearance", "not their appearance", "owner", "source", "update", "citation"])
+STEP = st.one_of(st.tuples(st.just("text"), st.sampled_from(TEXTS), SAID), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER),
+                 st.tuples(st.just("owner"), st.integers(0, 5), ANSWER | st.just(("reopen", ""))), st.tuples(st.just("by hand"), HAND, st.sampled_from(RECORDS)),
+                 st.sampled_from([("merge", "ada-example-2", "ada-example"), ("merge", "ada-example", "ben-sample")]))
+
+
+def by_hand(db: sqlite3.Connection, way: str, who: str) -> Any:
+    """The other ways on which an agent can say whom something means, each with a reason, a quote and a ground."""
+    said = {"evidence": "they say so", "quote": "ada_two", "ground": "page"}
+    return {"alias": lambda: persons.alias_add(db, who, "ada_two", "x", run_id=1, reason="they say so", quote="ada_two", ground="page"),
+            "link": lambda: persons.link_add(db, {"person_id": who, "url": "https://x.com/ada_two", "kind": "social", "match_status": "confirmed", **said}, 1),
+            "not their link": lambda: persons.link_add(db, {"person_id": who, "url": "https://ada.example" if who == "ada-example" else "https://x.com/ada_two", "kind": "website", "match_status": "rejected", **said, "quote": "ada", "ground": "name"}, 1),
+            "appearance": lambda: persons.add_appearance(db, {"person_id": who, "content_id": TEXTS[0], "role": "guest", **said, "quote": "One"}, 1),
+            "not their appearance": lambda: persons.add_appearance(db, {"person_id": who, "content_id": TEXTS[0], "role": "guest", "match_status": "rejected", **said, "quote": "One", "ground": "name"}, 1),
+            "owner": lambda: persons.add_appearance(db, {"person_id": who, "source_id": "x:user:ada", "role": "owner", **said, "quote": "ada"}, 1),
+            "source": lambda: content.upsert_source(db, {"id": "x:user:ada", "platform": "x", "kind": "user", "person_id": who}),
+            "update": lambda: persons.upsert(db, {"id": who, "canonical_name": "Ada Example", "aliases": [{"platform": "x", "alias": "ada_two"}], "external_ids": {"orcid": OTHER_ORCID}}, 1, update=True),
+            "citation": lambda: persons.cited(db, who, TEXTS[0], "guest", 1.0, 1)}[way]()
+
+
+def play(empty: sqlite3.Connection, steps: list[tuple]) -> None:
+    db = copy_of(empty)
+    try:
+        known = persons._Known(db)
+        records = {p: known.person(p) for p in RECORDS}
+        for n, (what, *how) in enumerate(steps):
+            so_far, before = steps[:n + 1], stored(db)
+            if what == "text":
+                tried(tell, db, how[0], **how[1])
+            elif what == "merge":
+                tried(person_merge.merge, db, *how, None, "owner")
+            elif what == "by hand":
+                got = tried(by_hand, db, *how)
+                assert isinstance(got, (CliError, bool)) or "proposed" not in got, f"PPL-R5: {got}"
+            else:
+                asked = db.execute("SELECT * FROM person_reviews ORDER BY id").fetchall()
+                if not asked:
+                    continue
+                r, (answer, who) = asked[how[0] % len(asked)], how[1]
+                about = json.loads(r["said_json"])
+                before_answers = db.execute("SELECT COUNT(*) FROM person_decisions").fetchone()[0]
+                alone = what == "agent" and answer == "new" and r["status"] == "open" and may_be_alone(db, r)
+                got = tried(agent if what == "agent" else owner, db, r["id"], answer, who if answer in ("same", "not-same") else None)
+                now = db.execute("SELECT * FROM person_reviews WHERE id = ?", (r["id"],)).fetchone()
+                rows = db.execute("SELECT * FROM person_decisions ORDER BY id").fetchall()
+                if isinstance(got, CliError):
+                    assert len(rows) == before_answers and stored(db) == before, f"PPL-R5: refused, and yet something is stored: {so_far}"
+                elif what == "agent":
+                    if len(rows) > before_answers:
+                        assert (rows[-1]["answer"] == "new") == alone, f"PPL-R6: {dict(rows[-1])} for {about}, alone: {alone}; {so_far}"
+                    if got["answer"] == "owner":
+                        assert stored(db) == before and now["status"] == "owner", f"PPL-R5: a proposal changes nothing, and waits: {so_far}"
+                else:
+                    if answer != "reopen":
+                        assert (got["by"], got["answer"]) == ("owner", answer) and rows[-1]["by"] == "owner" or len(rows) == before_answers, f"PPL-R7: {got}; {so_far}"
+                        assert db.execute("SELECT 1 FROM person_decisions WHERE review_id = ? AND by = 'owner' AND answer = ? AND removed_at IS NULL", (r["id"], answer.replace("-", "_"))).fetchone(), f"PPL-R7: {so_far}"
+            assert (wrong := without_a_reason(db, records)) == [], f"PPL-R4: {wrong}; {so_far}"
+            waiting = db.execute("SELECT r.id, r.status, COUNT(*) AS n FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.proposed IS NOT NULL AND d.removed_at IS NULL GROUP BY r.id").fetchall()
+            assert all(w["n"] == 1 and w["status"] != "open" for w in waiting), f"PPL-R5: {[tuple(w) for w in waiting]}; {so_far}"
+    finally:
+        db.close()
+
+
+TWO = {"platform": "x", "handle": "ada_two", "name": "Ada Example"}
+ACCOUNT = ("text", TEXTS[2], TWO)
+
+
+def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
+    fixed = [
+        [ACCOUNT, ("owner", 1, ("same", "ada-example")), ("by hand", "link", "ada-example"), ("owner", 1, ("reopen", ""))],
+        [ACCOUNT, ("owner", 1, ("same", "ada-example")), ("text", TEXTS[3], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}),
+         ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}), ("owner", 1, ("reopen", ""))],
+        [ACCOUNT, ("agent", 1, ("new", "")), ("owner", 1, ("same", "ben-sample")), ("owner", 1, ("same", "ada-example")), ("owner", 1, ("no-person", ""))],
+        [("by hand", "not their link", "ada-example"), ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada"}), ("agent", 1, ("new", ""))],
+        [("by hand", "source", "ada-example"), ("owner", 1, ("same", "ada-example")), ("by hand", "alias", "ada-example"), ("owner", 1, ("reopen", ""))]]
+
+    def history(steps: list[tuple]) -> None:
+        play(empty, steps)
+
+    every(st.tuples(st.lists(STEP, min_size=2, max_size=8)), *((steps,) for steps in fixed), at_once=1)(history)()
+
+
+# --- the examples of `logic.json` -----------------------------------------------------------------------------------------------------------
+
+def links(db: sqlite3.Connection, pid: str) -> int:
+    return sum(db.execute(f"SELECT COUNT(*) FROM {table} WHERE person_id = ? AND {what}", (pid,)).fetchone()[0]
+               for table, what in (("mentions", "1"), ("person_links", "match_status = 'confirmed' AND url <> 'https://ada.example'"), ("person_appearances", "match_status = 'confirmed'"), ("person_aliases", "platform <> ''"), ("contents", "1"), ("sources", "1")))
+
+
+SAME = {"reason": "they say so", "quote": "ada_two", "ground": "page"}
+WAYS = {
+    "review decide": lambda db: agent(db, tell(db, TEXTS[2], **TWO)["review_id"], "same", "ada-example"),
+    "person link add": lambda db: persons.link_add(db, {"person_id": "ada-example", "url": "https://x.com/ada_two", "kind": "social", "evidence": "they say so", "quote": "ada_two", "ground": "page"}, 1),
+    "person alias add": lambda db: persons.alias_add(db, "ada-example", "ada_two", "x", run_id=1, **SAME),
+    "person appearance add": lambda db: persons.add_appearance(db, {"person_id": "ada-example", "content_id": TEXTS[0], "role": "guest", "match_status": "confirmed", "evidence": "they say so", "quote": "One", "ground": "detail"}, 1),
+}
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_ppl_r4_an_agents_same_links_nothing_and_the_owners_does(db, way):
+    got = WAYS[way](db)
+    rid = got["review_id"]
+    assert links(db, "ada-example") == 0, f"PPL-R4: {way} linked something"
+    assert got.get("status") == "owner" or got["match_status"] == "needs_review" and not got.get("added"), f"what is stored is what it says: {got}"
+    assert db.execute("SELECT status FROM person_reviews WHERE id = ?", (rid,)).fetchone()[0] == "owner"
+    assert [d["proposed"] for d in db.execute("SELECT * FROM person_decisions WHERE review_id = ?", (rid,))] == ["same"], f"PPL-R5: {way}"
+    owner(db, rid, "same", "ada-example")
+    assert links(db, "ada-example") >= 1, f"PPL-R4: the owner's word links, {way}"
+    persons.decide(db, rid, "reopen", "I was wrong", by="owner")
+    assert links(db, "ada-example") == 0, f"PPL-R4: a link without a decision after `reopen`, {way}"
+
+
+@pytest.mark.parametrize("way", [w for w in WAYS if w != "review decide"])
+def test_a_reason_without_a_quote_or_a_ground_only_opens_the_question(db, way):
+    calls = {"person link add": lambda: persons.link_add(db, {"person_id": "ada-example", "url": "https://x.com/ada_two", "kind": "social", "evidence": "they say so", "quote": "ada_two"}, 1),
+             "person alias add": lambda: persons.alias_add(db, "ada-example", "ada_two", "x", run_id=1, reason="they say so", quote="ada_two"),
+             "person appearance add": lambda: persons.add_appearance(db, {"person_id": "ada-example", "content_id": TEXTS[0], "role": "guest", "evidence": "they say so", "ground": "detail"}, 1)}
+    got = calls[way]()
+    assert got["match_status"] == "needs_review" and db.execute("SELECT status FROM person_reviews WHERE id = ?", (got["review_id"],)).fetchone()[0] == "open"
+    assert db.execute("SELECT COUNT(*) FROM person_decisions WHERE review_id = ?", (got["review_id"],)).fetchone()[0] == 0
+
+
+def test_ppl_r5_the_second_agent_is_refused(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    before = stored(db)
+    first = agent(db, rid, "same", "ada-example", run=1)
+    assert (first["answer"], first["proposed"], first["status"], first["ground"]) == ("owner", "same", "owner", "detail")
+    assert agent(db, rid, "same", "ada-example", run=2) == first, "the same answer again gives the same reply"
+    for answer, who in (("new", None), ("same", "ben-sample"), ("owner", None)):
+        assert tried(agent, db, rid, answer, who, run=2).code == "CONFLICT", f"PPL-R5: {answer} {who}"
+    assert db.execute("SELECT COUNT(*) FROM person_decisions WHERE review_id = ? AND proposed IS NOT NULL", (rid,)).fetchone()[0] == 1 and stored(db) == before
+
+
+def test_ppl_r6_equal_name_and_employer_an_own_record(db):
+    asked = tell(db, TEXTS[0], name="Ada Example", affiliation="Fabrikam")
+    assert asked["candidates"][0]["points"] == 35
+    got = agent(db, asked["review_id"], "new")
+    assert (got["answer"], got["status"], got["person_id"]) == ("new", "settled", "ada-example-3"), f"PPL-R6: {got}"
+
+
+def test_ppl_r6_a_tied_person_whom_the_question_does_not_show(db):
+    """Eleven others of the same name have more points; the page of the last one links to the account."""
+    for i in range(11):
+        persons.upsert(db, {"id": f"ada-other-{i:02}", "canonical_name": "Ada Example", "affiliation": f"Contoso Research {i}"}, 1)
+    db.execute("UPDATE persons SET affiliation = 'Contoso Research' WHERE id GLOB 'ada-other-*'")
+    db.execute("UPDATE persons SET canonical_name = 'Zoe Other' WHERE id = 'ada-example'")
+    for table in ("person_names", "person_aliases", "name_words"):
+        db.execute(f"DELETE FROM {table} WHERE person_id = 'ada-example'")
+    db.execute("DELETE FROM person_names WHERE person_id = 'ada-example'")
+    rid = tell(db, TEXTS[2], name="Ada Example", platform="x", handle="ada_new", affiliation="Contoso Research", links=["https://ada.example"])["review_id"]
+    shown = [c["who"] for c in persons.review_list(db)["reviews"][0]["candidates"]]
+    assert len(shown) == 10 and "ada-example" not in shown
+    got = agent(db, rid, "new")
+    assert got["answer"] == "owner" and got["proposed"] == "new", f"PPL-R6: {got}"
+
+
+def test_ppl_r6_after_the_owners_same_a_second_text_opens_the_question(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    owner(db, rid, "same", "ada-example")
+    db.execute("UPDATE person_reviews SET status = 'open' WHERE id = ?", (rid,))
+    got = agent(db, rid, "new")
+    assert got["answer"] == "owner" and db.execute("SELECT person_id FROM mentions").fetchone()[0] == "ada-example", f"PPL-R6: {got}"
+
+
+def test_ppl_r7_the_same_answer_of_both_is_two_decisions_and_one_person(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    made = agent(db, rid, "new")["person_id"]
+    got = owner(db, rid, "new")
+    assert (got["by"], got["person_id"]) == ("owner", made), f"PPL-R7: {got}"
+    assert [d["by"] for d in db.execute("SELECT by FROM person_decisions WHERE review_id = ? ORDER BY id", (rid,))] == ["agent", "owner"]
+    assert db.execute("SELECT COUNT(*) FROM persons WHERE canonical_name = 'Ada Example'").fetchone()[0] == 3
+
+
+def test_an_agent_says_not_the_same_about_one_appearance_or_one_link_only(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    assert tried(persons.decide, db, rid, "not-same", "r", "Ada Example", person="ada-example", ground="name").code == "USAGE"
+    row = persons.add_appearance(db, {"person_id": "ada-example", "content_id": TEXTS[1], "role": "guest"}, 1)
+    before = stored(db)
+    got = persons.decide(db, row["review_id"], "not-same", "another one", "Two", person="ada-example", ground="not-true")
+    assert (got["answer"], got["proposed"], got["status"]) == ("owner", "not-same", "owner") and stored(db) == before
+    assert owner(db, row["review_id"], "not-same", "ada-example")["status"] == "settled"
+
+
+def test_a_ground_belongs_to_its_answer(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    for answer, who, ground in (("same", "ada-example", None), ("same", "ada-example", "name"), ("new", None, "page"), ("no-person", None, "other-id"), ("owner", None, "page"), ("new", None, "because")):
+        got = tried(persons.decide, db, rid, answer, "r", "Ada Example", person=who, ground=ground)
+        assert got.code == "VALIDATION_ERROR" and got.details[0]["path"] == "/ground", f"{answer} with {ground}"
+    assert persons.decide(db, rid, "owner", "I do not know")["status"] == "owner"
+
+
+# --- a proposal is no decision, wherever decisions are read ------------------------------------------------------------------------------------
+
+def test_a_proposal_goes_with_a_merge_and_comes_back_and_decides_nothing(db):
+    rid = tell(db, TEXTS[0], name="Ada Example")["review_id"]
+    agent(db, rid, "same", "ada-example")
+    before = stored(db)
+    done = person_merge.merge(db, "ada-example", "ben-sample", None, "owner")
+    assert persons.proposal(db, rid)["person_id"] == "ben-sample", "whom it names now"
+    assert db.execute("SELECT person_id FROM mentions").fetchone()[0] is None and persons._Known(db).decisions(persons._Subject({"name": "Ada Example"}, SHOW)) == []
+    assert db.execute("SELECT COUNT(*) FROM person_decisions WHERE answer = 'same' AND review_id = ?", (rid,)).fetchone()[0] == 0
+    person_merge.undo(db, done["merge_id"], None, "owner")
+    assert persons.proposal(db, rid)["person_id"] == "ada-example" and stored(db) == before
+
+
+# --- what stands around a name -----------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,said,want", [
+    ("I met Ada Example in Oslo.", {"name": "Ada Example"}, "I met Ada Example in Oslo."), ("今天安娜例子来了。", {"name": "安娜例子"}, "今天安娜例子来了。"), ("Адa Пример говорит", {"name": "Пример"}, "Адa Пример говорит"),
+    ("Nobody we know.", {"name": "Ada Example"}, None), ("", {"name": "Ada Example"}, None), ("Said @ada_two today", {"name": "Ada Example", "handle": "ada_two"}, "Said @ada_two today"),
+    ("Canada Example", {"name": "Ada Example"}, None), ("Ada\n  Example\there", {"name": "Ada Example"}, "Ada Example here"), ("By Ada Example.", {"name": "Example, Ada"}, "By Ada Example."), ("x", {}, None)])
+def test_the_words_around_a_name(text, said, want):
+    assert persons.around(text, said) == want
+
+
+def test_the_words_around_a_name_are_whole_words_and_300_characters_at_most():
+    def cut(before: list[int], after: list[int], name: str) -> None:
+        text = " ".join([*("a" * n for n in before), name, *("b" * n for n in after)])
+        got = persons.around(text, {"name": name})
+        assert got is not None and got in text and len(got) <= 300 and (name in got or len(name) > 300) and (len(text) > 300 or got == text), f"{before} {after}: {got}"
+        if len(name) < 300 and max([*before, *after], default=0) < 40:
+            assert set(got.replace(name, " ").split()) <= set(text.split()), "whole words"
+    every(st.tuples(st.lists(st.integers(1, 30) | st.just(500), max_size=30), st.lists(st.integers(1, 30) | st.just(500), max_size=30), st.sampled_from(["Ada Example", "Z" * 299, "Z" * 400])))(cut)()
+
+
+def test_a_question_shows_the_text_around_the_name_and_whom_it_names_beside_them(db):
+    db.execute("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, 0, 'text', '{}', 'Hello. Today Ada Example talks about bonds.')", (TEXTS[0],))
+    db.execute("UPDATE contents SET extra_json = '{\"topics\": [\"Bonds\", 3]}', description = 'With Ada Example' WHERE id IN (?, ?)", TEXTS[:2])
+    persons.match(db, 1, given=[{"content_id": TEXTS[0], "role": "guest", "name": "Ada Example"}, {"content_id": TEXTS[0], "role": "host", "name": "Zoe Other"}, *({"content_id": TEXTS[0], "role": "guest", "name": f"Guest Number{chr(97 + i)}"} for i in range(12))])
+    tell(db, TEXTS[1], name="Ada Example")
+    q = next(q for q in persons.review_list(db)["reviews"] if q["mention"].get("name") == "Ada Example")
+    by_text = {e["content_id"]: e["text"] for e in q["examples"]}
+    assert by_text[TEXTS[1]] == {"title": "Two", "around": "With Ada Example", "topics": ["Bonds"]}, "without a text the description"
+    first = by_text[TEXTS[0]]
+    assert first["around"] == "Hello. Today Ada Example talks about bonds." and first["others"][0] == "Zoe Other" and len(first["others"]) == 8 and "Ada Example" not in first["others"]
+    for quote in ("talks about bonds", "Zoe Other"):
+        persons._must_quote(db, db.execute("SELECT * FROM person_reviews WHERE id = ?", (q["id"],)).fetchone(), quote, None)

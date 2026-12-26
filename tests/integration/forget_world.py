@@ -123,6 +123,8 @@ def places(conn: sqlite3.Connection, kind: str) -> list[tuple[str, str]]:
     out = []
     for table in forget._tables(conn):
         for column, how in forget._columns(conn, table).items():
+            if table == "person_decisions" and column in ("proposed", "ground", "seconds"):  # the schema takes the words of the program only: `test_migration_017.py`
+                continue
             if how in ("free", "row", "clear") and not (table, column) in (("leases", "ref"), ("embeddings", "ref")) or column == "term":
                 out.append((table, column))
             elif how == "kept" and column not in NOT_A_WORD and mine(kind, table) != "0" and (kind, table, column) != ("person", "content_segments", "author_handle"):  # by that their part in a thread is found

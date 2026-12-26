@@ -144,9 +144,9 @@ def proof(known: persons._Known, a: str, b: str) -> tuple[list[str], list[str]]:
 
 
 def told_apart(known: persons._Known, a: str, b: str) -> list[int]:
-    """The questions of which a decision that holds says "not the same person" of one of the two about something that is the other one's."""
+    """The questions of which the owner says "not the same person" of one of the two about something that is the other one's. An agent's word forbids no merge."""
     conn, found = known.conn, []
-    for d in conn.execute("SELECT d.person_id, r.* FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.answer = 'not_same' AND d.removed_at IS NULL AND d.person_id IS NOT NULL ORDER BY r.id").fetchall():
+    for d in conn.execute("SELECT d.person_id, r.* FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.answer = 'not_same' AND d.by = 'owner' AND d.removed_at IS NULL AND d.person_id IS NOT NULL ORDER BY r.id").fetchall():
         refused = known.real(d["person_id"])
         if refused not in (a, b):
             continue

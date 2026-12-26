@@ -17,6 +17,7 @@ from fsh.core.output import CliError
 from logic import merge_adapter, saved
 from logic.every import every
 from tests.conftest import clean_env, old_database
+from tests.integration.old_answers import by_an_agent
 
 ORCID, OTHER_ORCID = "0099-0000-0000-0011", "0099-0000-0000-0038"
 WHO = ("ada", "ada-two", "ben", "cleo")
@@ -392,67 +393,109 @@ def test_mrg_r5_not_the_same_person_refuses_it_until_a_human_removes_it(db, by, 
     assert person_merge.merge(db, "ada", "ada-two", 1, by)["status"] == "merged", "MRG-R5: and after that it is made"
 
 
+GROUND = {"same": "detail", "new": "name", "not-same": "name", "no-person": "company"}
+
+
 def answer(db: sqlite3.Connection, rid: int, what: str, pid: str | None, by: str) -> Any:
-    new = {"record": {"id": "ada-new", "canonical_name": "Ada Example"}} if what == "new" else {}
-    return tried(persons.decide, db, rid, what, "a reason", "Ada Example", person=pid if what in ("same", "not-same") else None, by=by, run_id=1, **new)
+    return tried(persons.decide, db, rid, what, "a reason", "Ada Example", person=pid if what in ("same", "not-same") else None, by=by, run_id=1, ground=GROUND.get(what))
 
 
-@pytest.mark.parametrize("second", ["agent", "owner"])
-@pytest.mark.parametrize("first", ["agent", "owner"])
 @pytest.mark.parametrize("what", ["same", "new"])
-def test_mrg_r5_not_the_same_person_stands_when_the_question_is_answered_with_somebody_else(db, what, first, second):
+def test_mrg_r5_not_the_same_person_stands_when_the_question_is_answered_with_somebody_else(db, what):
     rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "account", "name": "Ada Example", "platform": "x", "handle": "ada_x"}])[0]["review_id"]
-    answer(db, rid, "not-same", "ada", first)
-    other = answer(db, rid, what, "ada-two", second)["person_id"]
-    assert other == {"same": "ada-two", "new": "ada-new"}[what]
+    answer(db, rid, "not-same", "ada", "owner")
+    other = answer(db, rid, what, "ada-two", "owner")["person_id"]
+    assert other == {"same": "ada-two", "new": "ada-example"}[what]
     for a, b in (("ada", other), (other, "ada")):
         for by in ("owner", "agent"):
             e = tried(person_merge.merge, db, a, b, 1, by)
             assert isinstance(e, CliError) and e.code == "CONFLICT" and "not the same person" in e.message, f"MRG-R5: {a} into {b}: {e}"
+
+
+@pytest.mark.parametrize("what", ["same", "new"])
+def test_mrg_r5_after_the_reopening_nothing_stands_against_the_merge(db, what):
+    rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "account", "name": "Ada Example", "platform": "x", "handle": "ada_x"}])[0]["review_id"]
+    answer(db, rid, "not-same", "ada", "owner")
+    other = answer(db, rid, what, "ada-two", "owner")["person_id"]
+    db.execute("INSERT INTO sources (id, platform, kind, person_id) VALUES ('rss:feed:9', 'rss', 'feed', ?)", (other,))  # so that a record made by the answer stays
     answer(db, rid, "reopen", None, "owner")
     assert person_merge.merge(db, "ada", other, None, "owner")["status"] == "merged", "MRG-R5: the question is open again"
+
+
+@pytest.mark.parametrize("by", ["agent", "owner"])
+def test_mrg_r5_only_the_owners_not_the_same_person_forbids_a_merge(db, by):
+    """Both have the ORCID iD, so only the answer can refuse. An agent's is from before migration 017, or a proposal."""
+    for pid in ("ada", "ada-two"):
+        db.execute("UPDATE persons SET external_ids = ? WHERE id = ?", (json.dumps({"orcid": ORCID}), pid))
+    rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "account", "name": "Ada Example", "platform": "x", "handle": "ada_x"}])[0]["review_id"]
+    db.execute("INSERT INTO person_aliases (alias_key, alias, platform, person_id) VALUES ('ada_x', 'ada_x', 'x', 'ada-two')")
+    if by == "owner":
+        answer(db, rid, "not-same", "ada", "owner")
+    else:
+        by_an_agent(db, rid, "not-same", "ada")
+        link = persons.link_add(db, {"person_id": "ada", "url": "https://ada.example", "kind": "website", "evidence": "a guess"}, 1)
+        assert persons.decide(db, link["review_id"], "not-same", "another one writes there", "ada.example", person="ada", ground="name", run_id=1)["proposed"] == "not-same"
+        db.execute("UPDATE person_links SET person_id = 'ada-two'")
+    got = tried(person_merge.merge, db, "ada", "ada-two", 1)
+    assert isinstance(got, CliError) == (by == "owner"), f"MRG-R5: {got}"
+    assert by == "agent" or "not the same person" in got.message
 
 
 ANSWER = st.tuples(st.sampled_from(["same", "same", "new", "not-same", "not-same", "no-person", "owner", "reopen"]), st.sampled_from(["ada", "ada-two", "ben"]), st.sampled_from(["agent", "owner"]))
 
 
 def test_mrg_r5_and_ppl_r2_any_history_of_answers_to_one_question(empty):
-    """`apart` and `who` are what the test itself writes down: of whom it was said that it is not them, and who it is. A name in a text is asked about, so
-    that nothing but the answers says who it is."""
+    """`apart`, `who` and `nobody` are what the test itself writes down: of whom the owner has said that it is not them, who it is, and that it is no person. A
+    name in a text is asked about, so that nothing but the answers says who it is."""
     def play(steps: list[tuple[str, str, str]]) -> None:
-        db, apart, who, open_ = copy_of(empty), set(), None, True
+        db, apart, who, nobody, status, proposed = copy_of(empty), set(), None, False, "open", None
         try:
             rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "guest", "name": "Ada Example"}])[0]["review_id"]
             for n, (what, pid, by) in enumerate(steps):
                 got, said = answer(db, rid, what, pid, by), f"{steps[:n + 1]}"
-                if by == "agent" and (what == "reopen" or what == "same" and pid in apart):
-                    assert isinstance(got, CliError), f"PPL-R2: {said}: {got}"
-                if isinstance(got, CliError):
-                    assert by == "agent" and (not open_ or what == "reopen" or what == "same" and pid in apart), f"PPL-R2: {said}: {got}"
-                elif what == "reopen":
-                    apart, who, open_ = set(), None, True
-                elif what == "not-same" and pid not in apart:
-                    apart, who, open_ = apart | {pid}, None, got["status"] == "open"
-                elif what in ("same", "new"):
-                    who, open_ = got["person_id"], False
-                    apart -= {who}
-                elif what in ("no-person", "owner"):
-                    who, open_ = None if what == "no-person" else who, False
+                if by == "agent":
+                    mine = (what, pid if what == "same" else None)
+                    if what in ("reopen", "not-same"):
+                        assert isinstance(got, CliError) and got.code == "USAGE", f"PPL-R2: {said}: {got}"
+                    elif isinstance(got, CliError):
+                        again = status == "owner" and proposed == mine or status == "settled" and (what == "no-person" and nobody or what == "same" and pid == who)
+                        assert not again and (status != "open" or what == "same" and pid in apart), f"PPL-R2: {said}: {got}"
+                    elif status == "open" and what == "new" and not who and not nobody:
+                        who, status = got["person_id"], "settled"
+                    elif status == "open":
+                        assert got["answer"] == "owner" and got["status"] == "owner", f"PPL-R5: {said}: {got}"
+                        status, proposed = "owner", mine
+                else:
+                    assert not isinstance(got, CliError), f"{said}: {got}"
+                    if what == "reopen":
+                        apart, who, nobody = set(), None, False
+                    elif what == "not-same":
+                        apart, who = apart | {pid}, None if who == pid else who
+                    elif what in ("same", "new"):
+                        assert what == "same" or who is None or got["person_id"] == who or who in WHO, f"PPL-R7: {said}: {got}"
+                        who, nobody = got["person_id"], False
+                        apart -= {who}
+                    elif what == "no-person":
+                        who, nobody = None, True
+                    status = got["status"]
+                    proposed = proposed if status == "owner" and what == "owner" else None
                 held = {r[0] for r in db.execute("SELECT person_id FROM person_decisions WHERE answer = 'not_same' AND removed_at IS NULL")}
                 assert held == apart, f"PPL-R2: {said}: {held}, not {apart}"
-                assert who is None or [r[0] for r in db.execute("SELECT person_id FROM person_decisions WHERE answer IN ('same', 'new') AND removed_at IS NULL")] == [who], f"PPL-R2: {said}"
+                is_ = [r[0] for r in db.execute("SELECT person_id FROM person_decisions WHERE answer IN ('same', 'new') AND removed_at IS NULL")]
+                assert is_ == ([who] if who else []) and [r[0] for r in db.execute("SELECT person_id FROM mentions")] == [who], f"PPL-R2: {said}: {is_}, not {who}"
             for a, b in ((who, p) for p in sorted(apart) if who):
                 for src, dst in ((a, b), (b, a)):
                     e = tried(person_merge.merge, db, src, dst, None, "owner")
                     assert isinstance(e, CliError) and "not the same person" in e.message, f"MRG-R5: {steps}: {src} into {dst}: {e}"
             answer(db, rid, "reopen", None, "owner")
             for p in sorted(apart):
-                assert who is None or person_merge.merge(db, p, who, None, "owner")["status"] == "merged", f"MRG-R5: {steps}: after the reopening"
+                assert who not in WHO or person_merge.merge(db, p, who, None, "owner")["status"] == "merged", f"MRG-R5: {steps}: after the reopening"
         finally:
             db.close()
 
-    by_hand = [([("not-same", "ada", a), (what, "ada-two", b)],) for what in ("same", "new", "no-person") for a in ("agent", "owner") for b in ("agent", "owner")]
-    every(st.tuples(st.lists(ANSWER, max_size=7)), *by_hand, ([("not-same", "ada", "owner"), ("same", "ada-two", "owner"), ("same", "ada", "owner")],), at_once=1)(play)()
+    by_hand = [([("not-same", "ada", "owner"), (what, "ada-two", b)],) for what in ("same", "new", "no-person") for b in ("agent", "owner")]
+    every(st.tuples(st.lists(ANSWER, max_size=7)), *by_hand, ([("not-same", "ada", "owner"), ("same", "ada-two", "owner"), ("same", "ada", "owner")],),
+          ([("same", "ada-two", "owner"), ("not-same", "ada", "owner")],), at_once=1)(play)()
 
 
 def test_mrg_r5_what_the_user_has_taken_back_an_agent_does_not_do_again(db):
@@ -484,7 +527,7 @@ def test_mrg_r5_what_an_agent_has_answered_is_no_proof_and_what_the_owner_has_is
     has_account(db, "ada-two", "two_x")
     q = asks(db, name="Some Body", registry={"orcid": ORCID}, platform="x", handle="two_x")
     assert q["status"] == "review"  # there is proof for both
-    persons.decide(db, q["review_id"], "same", "it is them", "two_x", person="ada-two", by=by, run_id=1)
+    by_an_agent(db, q["review_id"], "same", "ada-two") if by == "agent" else persons.decide(db, q["review_id"], "same", "it is them", person="ada-two", by="owner")
     for a, b in (("ada", "ada-two"), ("ada-two", "ada")):
         got = tried(person_merge.proof, persons._Known(db), a, b)
         assert got[0] == ([] if by == "agent" else ["same ORCID iD"]), f"MRG-R5: {got}"
@@ -498,14 +541,14 @@ def test_mrg_r5_the_record_that_an_agent_makes_is_no_proof(db):
     has_account(db, "ada", "ada_x")
     q = asks(db, name="Ada Example")
     record = {"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}, "aliases": [{"alias": "ada_y", "platform": "x"}]}
-    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record=record, run_id=1)
+    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record=record, ground="not-true", run_id=1)
     assert tried(person_merge.merge, db, "ada", "ada-new", 1).code == "CONFLICT", "MRG-R5: the agent has written the iD itself"
 
 
 def test_mrg_r5_what_was_linked_through_an_agents_answer_is_no_proof_either(db):
     """The agent gives the account to one of them; the next text of the account is linked by proof, and it states an iD."""
     q = asks(db, name="A. Example", platform="x", handle="new_x")
-    persons.decide(db, q["review_id"], "same", "it is them", "new_x", person="ada-two", run_id=1)
+    by_an_agent(db, q["review_id"], "same", "ada-two")
     assert asks(db, name="A. Example", platform="x", handle="new_x", registry={"orcid": ORCID})["person_id"] == "ada-two"
     known(db, "ada", ids={"orcid": ORCID})
     assert tried(person_merge.merge, db, "ada", "ada-two", 1).code == "CONFLICT", "MRG-R5"
@@ -518,7 +561,7 @@ def test_mrg_r5_what_was_linked_through_an_agents_answer_is_no_proof_either(db):
 def test_mrg_r5_nor_is_what_a_text_states_that_only_the_agents_record_has_drawn_in(db):
     """The agent writes an iD into its record; a text with this iD is linked by proof, and it states an account."""
     q = asks(db, name="Ada Example")
-    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record={"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}}, run_id=1)
+    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record={"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}}, ground="not-true", run_id=1)
     drawn = asks(db, name="Ada Example", registry={"orcid": ORCID}, platform="x", handle="ada_z")
     assert drawn["person_id"] == "ada-new" and db.execute("SELECT proof FROM mentions ORDER BY id DESC").fetchone()[0] == "same ORCID iD"
     has_account(db, "ada", "ada_z")
@@ -530,7 +573,7 @@ def test_mrg_r5_a_text_that_was_linked_by_other_proof_stays_proof(db):
     has_account(db, "ada-two", "two_x")
     assert asks(db, name="A. Example", platform="x", handle="two_x", registry={"orcid": ORCID})["person_id"] == "ada-two"
     q = asks(db, name="A. Example", affiliation="Fabrikam")
-    persons.decide(db, q["review_id"], "same", "it is them", "Fabrikam", person="ada-two", run_id=1)
+    by_an_agent(db, q["review_id"], "same", "ada-two")
     known(db, "ada", ids={"orcid": ORCID})
     assert person_merge.merge(db, "ada", "ada-two", 1)["why"] == "same ORCID iD"
 
@@ -538,7 +581,7 @@ def test_mrg_r5_a_text_that_was_linked_by_other_proof_stays_proof(db):
 def test_undo_does_not_care_for_columns_that_a_later_migration_adds(db):
     db.execute("ALTER TABLE person_decisions ADD COLUMN shown_json TEXT NOT NULL DEFAULT '[]'")
     q = asks(db, name="Ada Example")
-    persons.decide(db, q["review_id"], "same", "it is them", "Ada Example", person="ada", run_id=1)
+    persons.decide(db, q["review_id"], "same", "it is them", person="ada", by="owner")
     db.execute("UPDATE person_decisions SET shown_json = '[1]'")
     rows = lambda: [tuple(r) for r in db.execute("SELECT * FROM person_decisions ORDER BY id")]  # noqa: E731
     before = rows()

@@ -20,17 +20,13 @@ def test_ppl_r1_set_a_without_a_review():
             assert evidence.SAME_OPENALEX in dict(who.hints) and not who.proof, f"PPL-R1: {case.id} is {v.status}"
         if case.truth not in (eval_cli.NOBODY, eval_cli.SOMEBODY_NEW):
             assert case.truth in {c.id for c in v.candidates}, f"{case.id}: the one who is meant is not among the candidates"
-    numbers = eval_cli.measure(cases, verdicts, None)
+    numbers = eval_cli.measure("a", cases, verdicts, None)
     assert numbers["links_by_itself"] == {"right": 60, "of": 60, "share": 1.0} and numbers["questions"] == 119
 
 
-def test_the_recorded_review_of_set_a_gives_the_numbers_of_the_readme():
-    """A regression check. Two of these numbers miss their target; that is recorded in `evals/README.md`, not hidden here."""
+def test_the_review_from_before_the_grounds_no_longer_counts():
+    """It answered other questions (`evals/README.md`). The newest review is the one that the score reads."""
     cases = eval_cli.cases_a()
     verdicts = eval_cli.judged(cases)
-    answers, why = eval_cli.read_review(eval_cli.evals_dir() / "baseline" / "2026-12-26" / "people_a.json", eval_cli.questions(cases, verdicts))
-    assert why is None
-    got = eval_cli.measure(cases, verdicts, answers)
-    assert {k: (got[k]["right"], got[k]["of"]) for k in eval_cli.PEOPLE_TARGETS} == {
-        "links_by_itself": (60, 60), "after_review": (157, 166), "links_after_review": (94, 99), "found": (94, 110)}
-    assert got["left_to_the_owner"] == 34 and len(got["wrong"]) == 9 and sum(w["by_itself"] for w in got["wrong"]) == 1
+    _, why = eval_cli.read_review(eval_cli.evals_dir() / "baseline" / "2026-12-26" / "people_a.json", eval_cli.questions("a", cases, verdicts), eval_cli.people_behind("a", cases, verdicts))
+    assert why == "the review belongs to other questions than the matcher asks now"
