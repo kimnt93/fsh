@@ -66,7 +66,7 @@ def everything(value: Any) -> str:
 
 def test_the_matcher_never_sees_the_hidden_fields_also_not_of_known_people_or_co_authors(small):
     cases, _ = cases_b(WORKS)
-    seen = everything([{"m": c.mention, "p": c.people, "b": c.beside, "t": c.topics} for c in cases]) + everything(questions(cases, eval_cli.judged(cases)))
+    seen = everything([{"m": c.mention, "p": c.people, "b": c.beside, "t": c.topics} for c in cases]) + everything(questions(cases, eval_cli.judged(cases), own_labels=True))
     assert "A1" in seen and "ada example" in seen.casefold()  # the search does look into what the matcher gets
     for hidden in [*ORCIDS, *(o.replace("-", "") for o in ORCIDS), "orcid"]:
         assert hidden not in seen
@@ -113,6 +113,30 @@ def test_a_question_shows_nothing_that_tells_the_case_or_the_truth(small):
     assert set().union(*map(set, q["questions"])) == {"number", "mention", "candidates", "note"} and not {"content_id", "seq"} & set().union(*(x["mention"] for x in q["questions"]))
     assert not any(w in json.dumps(q) for w in ("TRUTH", "misleads", "alone", "group", '"a2"', "exact_name"))
     assert questions(cases, eval_cli.judged(cases)) == q
+
+
+def test_nothing_ties_two_questions_of_set_b_together(small, openalex, capsys):
+    """The people of set B are made up from its entries. A label that comes back in another question, or that has to do with a number, would say which entry made which person."""
+    evaluate(capsys, "prepare", "people")
+    text = (small / "home/evals/people/set_b_questions.json").read_text(encoding="utf-8")
+    q = json.loads(text)
+    cases, _ = cases_b(WORKS)
+    verdicts = eval_cli.judged(cases)
+    asked = {n: v for n, v in zip(eval_cli._numbers(cases), verdicts) if v.status == "review"}
+    assert len(q["questions"]) == len(asked) == 2 and {x["number"] for x in q["questions"]} == set(asked)
+    for x in q["questions"]:
+        labels = [c["who"] for c in x["candidates"]]
+        assert labels == [f"c{i}" for i in range(1, len(labels) + 1)], "a label says only the place in its own question"
+        assert not any(str(n) in label for n in asked for label in labels)
+        for c in asked[x["number"]].candidates:
+            assert c.id not in text, "the name of a person inside the harness is not shown"
+    people = {p.id for c in cases for p in c.people}
+    assert people and not any(c.isdigit() for p in people for c in p), "inside, a person has nothing of a number"
+    # The score finds the person behind a label again.
+    path = small / "answers.json"
+    path.write_text(json.dumps({"of": q["of"], "answers": [{"number": x["number"], "as": "same", "person": "c1", "reason": "r", "quote": x["mention"]["name"]} for x in q["questions"]]}), encoding="utf-8")
+    answers, why = read_review(path, q, eval_cli.people_behind(cases, verdicts))
+    assert why is None and {n: a["person"] for n, a in answers.items()} == {n: v.candidates[0].id for n, v in asked.items()}
 
 
 def test_the_numbers_of_a_set(small):

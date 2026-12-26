@@ -380,7 +380,8 @@ def cases_b(works: dict[str, Any]) -> tuple[list[Case], list[str]]:
     matcher does not spoil the next case. Only this function reads the truth; what goes into a case comes from `without_truth`."""
     from fsh.adapters.research import people_of, topics_of
     entries = _entries_b()
-    labels = [f"p{n}" for n in random.Random(PEOPLE_SEED).sample(range(1000, 10000), len(entries))]
+    draw = random.Random(f"people {PEOPLE_SEED}")  # letters, and another draw than the numbers of the questions: nothing ties a person to an entry
+    labels = ["person-" + "".join(draw.choices("bcdfghjklmnpqrstvwxz", k=12)) for _ in entries]
     known: dict[str, dict[str, Any]] = {}  # by the truth
     cases, missing = [], []
     for (work, place), label in zip(entries, labels):
@@ -430,14 +431,27 @@ def _numbers(cases: list[Case]) -> list[int]:
     return random.Random(PEOPLE_SEED).sample(range(1000, 10000), len(cases))
 
 
-def questions(cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[str, Any]:
-    """What `fsh review list --type person` would show, without anything that tells the case or the truth."""
+def people_behind(cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[int, dict[str, str]]:
+    """The person behind each label of a question that shows its own labels: c1 is the first candidate. This key is never written down."""
+    return {n: {f"c{i}": c.id for i, c in enumerate(v.candidates, 1)} for n, v in zip(_numbers(cases), verdicts) if v.status == "review"}
+
+
+def questions(cases: list[Case], verdicts: list[evidence.Verdict], own_labels: bool = False) -> dict[str, Any]:
+    """What `fsh review list --type person` would show, without anything that tells the case or the truth. With `own_labels` a label holds in one question
+    only: the people of set B are made up from its entries, and one label in two questions would tie an entry to the person it made."""
     asked = []
     for number, c, v in zip(_numbers(cases), cases, verdicts):
         if v.status == "review":
             people = {p.id: p for p in c.people}
             asked.append({"number": number, "mention": {k: x for k, x in c.mention.items() if k not in ("content_id", "seq")}, "candidates": [evidence.shown(x, people[x.id]) for x in v.candidates],
                           **({"note": v.why} if v.why else {})})
+    if own_labels:
+        behind = people_behind(cases, verdicts)
+        for q in asked:
+            for label, who in behind[q["number"]].items():
+                q["candidates"][int(label[1:]) - 1]["who"] = label
+                for c in q["candidates"]:
+                    c["speaks_against"] = [re.sub(rf"\b{re.escape(who)}\b", label, x) for x in c["speaks_against"]]
     asked.sort(key=lambda q: q["number"])
     return {"of": sha256(json.dumps(asked, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16], "questions": asked}
 
@@ -462,7 +476,7 @@ def prepare_people() -> dict[str, Any]:
     how = (config.repo_root() / ".agents/skills/person-matcher/references/review.md").read_text(encoding="utf-8").rstrip()
     out: dict[str, Any] = {"set": "people", "fetched": fetched}
     for name, cases in (("a", cases_a()), ("b", b)):
-        q = questions(cases, judged(cases))
+        q = questions(cases, judged(cases), own_labels=name == "b")
         asked, answers = people_dir() / f"set_{name}_questions.json", people_dir() / f"set_{name}_answers.json"
         _keep(asked, q)
         _keep(people_dir() / f"set_{name}_instructions.md", how + INSTRUCTIONS.format(questions=asked.name, answers=answers.name))
@@ -479,8 +493,8 @@ def _answers_file(name: str) -> Path:
     return recorded[-1] if recorded else evals_dir() / "baseline" / "people_a.json"
 
 
-def read_review(path: Path, q: dict[str, Any]) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
-    """The answers by number, or why this review does not count."""
+def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]] | None = None) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
+    """The answers by number, or why this review does not count. `behind`: whom the labels of each question mean."""
     if not path.exists():
         return None, "there is no review yet"
     given = read(path)
@@ -495,7 +509,8 @@ def read_review(path: Path, q: dict[str, Any]) -> tuple[dict[int, dict[str, Any]
         named = a.get("person") in {c["who"] for c in x["candidates"]} if a.get("as") == "same" else not a.get("person")
         quote = str(a.get("quote") or "").strip()
         wrong += not (a.get("as") in REVIEWED and named and str(a.get("reason") or "").strip() and (a["as"] == "owner" and not quote or quote and quote_in(quote, " ".join(_values(x)))))
-    return (None, f"{wrong} answers have no reason, no quote from the question, or name nobody of the candidates") if wrong else (answers, None)
+    return (None, f"{wrong} answers have no reason, no quote from the question, or name nobody of the candidates") if wrong else (
+        {n: {**a, "person": behind[n][a["person"]]} if behind and a["as"] == "same" else a for n, a in answers.items()}, None)
 
 
 def _values(value: Any) -> Iterator[str]:
@@ -542,7 +557,7 @@ def score_people() -> dict[str, Any]:
     for name in ("a", "b") if works is not None else ("a",):
         cases, missing = (cases_a(), []) if name == "a" else cases_b(works or {})
         verdicts = judged(cases)
-        answers, why = read_review(_answers_file(name), questions(cases, verdicts))
+        answers, why = read_review(_answers_file(name), questions(cases, verdicts, own_labels=name == "b"), people_behind(cases, verdicts) if name == "b" else None)
         got = measure(cases, verdicts, answers)
         if name == "b":
             got |= {"missing": len(missing), "missing_entries": missing, "author_id": author_ids_right(works or {})}
