@@ -50,6 +50,25 @@ in the group `company_or_channel`; there "new" is wrong, too). Set B has no comp
 Files: the questions and the review of set B and the records lie in `evals/` of the home folder, for the user only; the review of set A is `evals/baseline/<date>/people_a.json`. A question has a drawn number and
 holds nothing of `id`, `group`, `person`, `proof`, `alone`, `misleads` or `why`. The records are fetched once, 100 works in a request, from api.openalex.org; what is sent are the ids of the works. No test and no CI run does it.
 
+### Results of 2026-12-26
+
+Matcher and questions of FSH-08. Two agents reviewed, one for each set; neither had built the matcher or seen the truth.
+
+| Number | Target | Set A | Set B |
+|---|---|---|---|
+| `links_by_itself` | 0.98 | 60 of 60 | **0 of 0, missed** |
+| `after_review` | 0.95 | **157 of 166 (94.6 %), missed** | 486 of 497 (97.8 %) |
+| `links_after_review` | 0.95 | **94 of 99 (94.9 %), missed** | **151 of 162 (93.2 %), missed** |
+| `found` | 0.85 | 94 of 110 (85.5 %) | 151 of 153 (98.7 %) |
+| questions, of them left to the owner | | 119, 34 | 288, 3 |
+
+- **Wrong outcomes:** 9 in set A, 11 in set B. All but one come from the review; that one is a company in set A which the matcher itself takes for somebody new. In set A 4 of the 9 are links to a namesake at the same employer.
+- So **until FSH-23 (issue 20) is merged, no agent reviews people on real data** (specs/03 §5.2).
+- The first review of set B was thrown away unscored: the label of a person was the same in every question, and with the numbers of the questions it gave answers away. A label now holds in one question only.
+- The reviewer of set B sees one overall number, that the OpenAlex id is right for about 96 of 100 authors. It was measured on set B itself, and says nothing about a single case.
+- A mention of set B shows neither topics nor co-authors, so its reviewer cannot check the hints "same topics" and "same co-author". Questions can still be compared with each other by what they say.
+- The answers for set A: `evals/baseline/2026-12-26/people_a.json`, as the reviewer gave them. `tests/integration/test_people_set_a.py` scores them. Those for set B stay in the home folder.
+
 ## Sizes and baseline
 
 transform 30 · dedup 40 · search 30 (over `search/fixture_db.sql`, 68 cards) · attribution 15 (spec 06 §3.1 minimums).

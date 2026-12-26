@@ -207,7 +207,9 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] Migration `011`; one matcher for the database and the score; `kb person match`, `fsh review list|decide --type person`; mentions stated as data stored by the readers (03 §5).
 - [x] `PPL-R1` to `PPL-R3` in `logic.json`, with two processes at once and a real pseudo-terminal.
 - [x] `fsh eval prepare|score people`; the OpenAlex author id is right for 480 of 500 (96.0 %) and therefore a hint.
-- [ ] The score after the independent review of both sets.
+- [x] Both sets reviewed by separate agents and scored on 2026-12-26 (`evals/README.md`).
+- [ ] Four numbers miss their target: links by themselves on set B (0 of 0), all cases after the review on set A (157 of 166), links after the review on set A (94 of 99) and on set B (151 of 162).
+- [ ] FSH-23 (issue 20) repairs the review. Until it is merged, no agent reviews people on real data; the owner decides (03 §5.2).
 - [ ] `fsh review --type contradiction` and `--type sample`: a later package. `person merge` and its undo are unchanged (FSH-09).
 
 ### 2.9c People first (specs/16)
