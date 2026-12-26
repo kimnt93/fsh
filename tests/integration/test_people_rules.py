@@ -84,6 +84,7 @@ def scene(empty):
         db = copy_of(empty)
         try:
             db.execute("INSERT INTO contents (id, platform, content_type, url, title, links_json, process_status) VALUES (?, 'web', 'article', 'https://ada.example', 'Ada', '[\"https://x.com/ada\"]', 'new')", (persons.web_content_id("https://ada.example"),))
+            given_by_the_owner: list[tuple[str, Any]] = []  # a person, and the account whose page is theirs as the owner says
             for i, r in enumerate(records):
                 given = person(f"p{i}", r["name"], affiliation=r["firm"], external_ids=r["ids"], aliases=[{"platform": r["handle"][0], "alias": r["handle"][1]}] if r["handle"] else [])
                 done = tried(persons.upsert, db, {k: v for k, v in given.items() if v is not None}, 1)
@@ -91,6 +92,7 @@ def scene(empty):
                     asked = tried(persons.link_add, db, {"person_id": done["id"], "url": r["page"], "kind": "website", "evidence": "they say so"}, 1)
                     if not isinstance(asked, CliError) and "review_id" in asked:
                         persons.decide(db, asked["review_id"], "same", "they say so", person=done["id"], by="owner")
+                        given_by_the_owner.append((done["id"], evidence.account_in(r["page"])))
             for content_id, said in texts:
                 own = dict(zip(("platform", "account_id", "handle"), said["account"])) if said["account"] else {}
                 m = evidence.mention(role="guest", name=said["name"], affiliation=said["affiliation"], registry=said["registry"], links=said["links"], **own)
@@ -105,6 +107,9 @@ def scene(empty):
                 beside, topics = persons._around(db, content_id, m)
                 want = evidence.judge(m, everybody, beside=beside, topics=topics)
                 got = tell(db, content_id, **{k: v for k, v in m.items() if k != "role"})
+                if got.get("proof") == [DECIDED]:  # not by itself: the owner has answered about just this account, also when somebody else is known to have it
+                    assert any(pid == got["person_id"] and evidence.same_account(evidence.account(m), a) for pid, a in given_by_the_owner), f"PPL-R1: linked by an answer about something else: {got}"
+                    continue
                 assert got["status"] == want.status and got.get("person_id") == want.person, f"PPL-R1: the database says {got}, the rule says {want}"
                 assert want.status == "linked" or [c["who"] for c in got.get("candidates", [])] == [c.id for c in want.candidates], f"PPL-R1: not all are shown: {got}, {want}"
             for r in db.execute("SELECT * FROM mentions WHERE person_id IS NOT NULL"):
@@ -120,7 +125,8 @@ def test_ppl_r1_the_database_links_what_the_rule_links(scene):
     ada = {"name": "Ada Example", "firm": "Fabrikam", "ids": {}, "handle": None, "page": "https://ada.example", "site": True}
     said = {"name": "Ada Example", "affiliation": "Fabrikam", "registry": {}, "account": ("x", None, "elsewhere"), "links": ["https://ada.example/"]}
     every(SCENE, ([ada], [(TEXTS[0], said)]), ([{**ada, "ids": {"orcid": ORCID}}], [(TEXTS[0], {**said, "account": None, "registry": {"orcid": ORCID}})]),
-          ([ada], [(TEXTS[0], {**said, "name": "Cleo Invented", "affiliation": None})]), at_once=1)(scene)()  # only the address speaks for her
+          ([ada], [(TEXTS[0], {**said, "name": "Cleo Invented", "affiliation": None})]),  # only the address speaks for her
+          ([{**ada, "handle": ("x", "ada"), "page": None}, {**ada, "name": "Ben Sample", "page": "https://x.com/ada"}], [(TEXTS[0], {**said, "name": None, "account": ("x", None, "ada"), "links": []})]), at_once=1)(scene)()
 
 
 def test_ppl_r1_allowed_the_same_orcid_and_refused_55_points(db):
