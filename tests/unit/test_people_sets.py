@@ -1,4 +1,4 @@
-"""The two test sets of evals/people keep the form that evals/people/README.md describes. Nothing here looks at the code that matches people."""
+"""The three test sets of evals/people keep the form that evals/people/README.md describes. Nothing here looks at the code that matches people."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import importlib.util
 import json
 import random
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 from types import ModuleType
@@ -22,6 +23,9 @@ CASES = A["mentions"]
 GROUPS = {"exact_name", "known_account", "two_people_one_name", "changed_or_short_name", "same_first_or_last_name", "same_full_name", "same_handle_other_platform", "company_or_channel"}
 ROLES = {"account", "author", "host", "guest", "filer", "speaker"}
 REGISTRY = {"orcid", "openalex", "cik"}
+C = json.loads((FOLDER / "set_c.json").read_text(encoding="utf-8"))
+KNOWN = {p["id"]: p for p in C["people"]}
+of_both = pytest.mark.parametrize("given", [A, C], ids=["a", "c"])
 
 
 def strings(o: Any) -> list[str]:
@@ -37,7 +41,7 @@ def all_of(key: str, o: Any) -> list[Any]:
     return [v for k, i in o.items() for v in ([i] if k == key else all_of(key, i))] if isinstance(o, dict) else []
 
 
-# --- set A ------------------------------------------------------------------------------------------------
+# --- set A, and the form of set C ------------------------------------------------------------------------------------------------
 
 def test_200_mentions_25_in_each_group():
     assert Counter(c["group"] for c in CASES) == dict.fromkeys(GROUPS, 25)
@@ -52,9 +56,10 @@ def test_each_person_that_a_case_names_exists():
         assert set(c) <= {"id", "group", "person", "proof", "alone", "misleads", "why", "mention"}, c["id"]
 
 
-def test_mentions_have_the_form_of_contract_c5():
+@of_both
+def test_mentions_have_the_form_of_contract_c5(given):
     words = {"name", "platform", "account_id", "handle", "affiliation"}
-    for c in CASES:
+    for c in given["mentions"]:
         m = c["mention"]
         assert {"content_id", "seq", "role"} <= set(m) <= {"content_id", "seq", "role", "registry", "links"} | words, c["id"]
         assert type(m["seq"]) is int and m["seq"] >= 0 and m["role"] in ROLES and m["content_id"], c["id"]
@@ -63,12 +68,13 @@ def test_mentions_have_the_form_of_contract_c5():
         assert m.get("links") != [] and all(isinstance(u, str) for u in m.get("links", [])), c["id"]
         assert ("platform" in m) == bool({"account_id", "handle"} & set(m)), c["id"]
         assert {"name", "account_id", "handle"} & set(m), c["id"]
-    places = [(c["mention"]["content_id"], c["mention"]["seq"]) for c in CASES]
+    places = [(c["mention"]["content_id"], c["mention"]["seq"]) for c in given["mentions"]]
     assert len(set(places)) == 200
 
 
-def test_people_hold_only_what_the_readme_names():
-    for p in A["people"]:
+@of_both
+def test_people_hold_only_what_the_readme_names(given):
+    for p in given["people"]:
         assert {"id", "names", "topics"} <= set(p) <= {"id", "names", "topics", "accounts", "pages", "registry", "employer"}, p["id"]
         assert p["names"] and set(p.get("registry", {})) <= REGISTRY, p["id"]
 
@@ -80,17 +86,18 @@ def orcid_digit(first: str) -> str:
     return "0123456789X"[(12 - total % 11) % 11]
 
 
-def test_no_real_host_account_or_id():
-    for text in strings(A):
+@of_both
+def test_no_real_host_account_or_id(given):
+    for text in strings(given):
         for url in re.findall(r"\w+://\S+", text):
             assert (urlsplit(url).hostname or "").endswith(".example"), url
         assert not re.search(r"\bwww\.|\b[\w-]+\.(com|org|net|io|edu|gov|social)\b|\S@\S", text), text
-    assert all(h.endswith(".example") for h in all_of("handle", A))  # no platform but Bluesky has a dot in a handle, and there it is a host
-    assert all(re.match(r"did:example:|ex-|https://feeds\.example/", i) for i in all_of("account_id", A))
-    for orcid in all_of("orcid", A):  # a block that ORCID gives to nobody, with a right last digit
+    assert all(h.endswith(".example") for h in all_of("handle", given))  # no platform but Bluesky has a dot in a handle, and there it is a host
+    assert all(re.match(r"did:example:|ex-|https://feeds\.example/", i) for i in all_of("account_id", given))
+    for orcid in all_of("orcid", given):  # a block that ORCID gives to nobody, with a right last digit
         assert re.fullmatch(r"0099-0000-\d{4}-\d{3}[\dX]", orcid) and orcid[-1] == orcid_digit(orcid[:-1]), orcid
-    assert all(re.fullmatch(r"A0000\d{6}", i) for i in all_of("openalex", A))
-    assert all(re.fullmatch(r"99990\d{5}", i) for i in all_of("cik", A))
+    assert all(re.fullmatch(r"A0000\d{6}", i) for i in all_of("openalex", given))
+    assert all(re.fullmatch(r"99990\d{5}", i) for i in all_of("cik", given))
 
 
 def one_account(a: dict[str, str], b: dict[str, str]) -> bool:
@@ -123,6 +130,72 @@ def test_some_cases_must_go_to_a_review():
     misled = [c for c in CASES if not c["proof"] and "misleads" in c]
     assert len(against) >= 10 and len(misled) >= 25
     assert all(c["why"] for c in against + misled)
+
+
+# --- set C ------------------------------------------------------------------------------------------------
+
+SAME, ELSEWHERE = "same_name_same_employer", "same_name_other_employer"
+
+
+def name_words(name: str) -> set[str]:
+    """The words of a name without accents, case and order."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return set(re.findall(r"\w+", plain.casefold()))
+
+
+def namesakes(name: str) -> list[dict[str, Any]]:
+    return [p for p in C["people"] if any(name_words(n) <= name_words(name) for n in p["names"])]
+
+
+def test_set_c_200_mentions_and_the_numbers_of_each_group():
+    assert len({c["id"] for c in C["mentions"]}) == len(C["mentions"]) == 200 and len(KNOWN) == len(C["people"])
+    found = {g: [c for c in C["mentions"] if c["group"] == g] for g in {c["group"] for c in C["mentions"]}}
+    assert {g: (len(cs), sum(c["person"] is not None for c in cs), sum(c["settled"] for c in cs)) for g, cs in found.items()} == {
+        SAME: (80, 40, 50), ELSEWHERE: (40, 20, 28), "short_or_changed_name": (30, 24, 20), "relative_or_colleague": (25, 6, 22), "company_or_channel": (25, 10, 21)}
+    assert Counter(c["person"] is not None for c in found[SAME] if not c["settled"]) == {True: 15, False: 15}
+
+
+def test_set_c_each_true_person_exists():
+    for c in C["mentions"]:
+        needed = {"id", "group", "person", "settled", "why", "mention"}
+        assert needed <= set(c) <= needed | {"misleads"} and type(c["settled"]) is bool and c["why"].strip(), c["id"]
+        assert c["person"] is None or (c["person"] in KNOWN and "misleads" not in c), c["id"]
+        assert "misleads" not in c or c["misleads"] in KNOWN, c["id"]
+
+
+@pytest.mark.parametrize("c", C["mentions"], ids=lambda c: c["id"])
+def test_set_c_has_no_proof_and_no_label_against_its_data(c):
+    m = c["mention"]
+    for i, p in KNOWN.items():
+        proof, against = signs(p, m)
+        assert not proof, i
+        assert not against or c["person"] != i, i
+        if any(one_account(a, m) for page in p.get("pages", []) for a in page.get("accounts", [])):
+            assert c["settled"] and c["person"] == i  # the person's own page names the account
+    if not c["settled"]:
+        assert not {"orcid", "cik"} & set(m.get("registry", {}))
+
+
+def test_set_c_names_and_employers_are_those_of_the_group():
+    for c in C["mentions"]:
+        same, employer = namesakes(c["mention"].get("name", "")), c["mention"].get("affiliation", "")
+        if c["group"] in (SAME, ELSEWHERE):
+            at = [p["id"] for p in same if p["employer"] in employer]
+            assert same and employer and (c["person"] or c["misleads"]) in {p["id"] for p in same}, c["id"]
+            assert (c["person"] or c["misleads"]) in at if c["group"] == SAME else not any(employer.startswith(p["employer"]) for p in same), c["id"]
+
+
+def test_set_c_takes_nobody_from_set_a():
+    names = [{frozenset(name_words(n)) for n in [n for p in given["people"] for n in p["names"]] + [c["mention"].get("name", "") for c in given["mentions"]]} for given in (A, C)]
+    assert names[0] & names[1] == {frozenset()}  # the mentions without a name
+    for key in ("id", "employer", "handle", "account_id", "url", "content_id", *REGISTRY):
+        assert not set(all_of(key, A)) & set(all_of(key, C)), key
+
+
+def test_set_c_a_content_id_does_not_tell_the_place_in_the_file():
+    """A review sees the content id, and the file stands in the order of the groups."""
+    numbers = [int(c["mention"]["content_id"].rpartition("c")[2]) for c in C["mentions"]]
+    assert 80 < sum(a < b for a, b in zip(numbers, numbers[1:])) < 120
 
 
 # --- set B ------------------------------------------------------------------------------------------------

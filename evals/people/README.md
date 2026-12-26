@@ -1,8 +1,8 @@
-# Who said it: two sets for linking a text to the right person
+# Who said it: three sets for linking a text to the right person
 
-A *mention* is one person as a source names them (contract C5 of plan v2). Set A holds invented mentions, set B real authors of papers, by id
-only. Whoever wrote them does not build the matcher and has not run it on them. **Do not change a case because the matcher gets it wrong.**
-`tests/unit/test_people_sets.py` checks the form of both.
+A *mention* is one person as a source names them (contract C5 of plan v2). Sets A and C hold invented mentions, set B real authors of papers, by
+id only. Whoever wrote them does not build the matcher and has not run it on them. **Do not change a case because the matcher gets it wrong.**
+`tests/unit/test_people_sets.py` checks the form of all three.
 
 ## Set A: `set_a.json`
 
@@ -85,3 +85,40 @@ uv run --locked python evals/people/choose_set_b.py choose   # chooses again and
 Only a person runs it, by hand: no test, no CI run and no command of `fsh` does. It asks `api.openalex.org` only, through the client of `fsh`: at
 least 1 s between two requests, at most 300 in a run, no key and no mail address. OpenAlex goes on changing: an entry whose work or `raw_orcid` is gone, or
 whose list of authors has changed, counts as missing and is never filled in by guessing.
+
+## Set C: `set_c.json`
+
+63 invented people and 200 invented mentions, written by hand on 2026-12-26 from issue 19. The set asks one thing: how often does a review pick the wrong one of two people with
+the same name? Nobody is taken from set A. The form is that of set A, and so are the invented hosts, handles and ids.
+
+**The review sees `mention` and `people`, and nothing else.** It must not see the truth (`person`), `settled` or `why`, and not `id`, `group` or `misleads` either.
+**Whoever builds or changes the rule of the review does not open the file**, and reads results as counts for each group, not as cases. Once somebody has changed
+the rule after looking at a case, the set shows nothing about that rule any more, and a new one is needed.
+
+No case has proof for anybody, so each one needs a review, and the fields `proof` and `alone` of set A are left out. These fields are other than in set A:
+
+| Field | Meaning |
+|---|---|
+| `person` | the truth: an id, or `null` for somebody new. In `company_or_channel`, `null` means that it is no known person's own account or channel |
+| `settled` | `true`: a careful reader can tell the truth from what the mention and the known people hold. `false`: nobody can, and the right answer is to leave it to the owner, whatever `person` says |
+| `why` | what settles the case, or what is missing. Every case has it |
+
+| Group | What is in it | Mentions | A known person | `settled` |
+|---|---|---|---|---|
+| `same_name_same_employer` | name and employer of a known person | 80 | 40 | 50 |
+| `same_name_other_employer` | the name of a known person and another employer | 40 | 20 | 28 |
+| `short_or_changed_name` | short forms, initials, a new last name, another spelling | 30 | 24 | 20 |
+| `relative_or_colleague` | the same last name, or the same first name and employer | 25 | 6 | 22 |
+| `company_or_channel` | companies, and channels of which some belong to a known person | 25 | 10 | 21 |
+
+How the cases were made:
+
+- First the people: some share a name with another known person, at one employer or at two; some share a last name; some have a channel or a firm of their own.
+- Then the mentions, group by group, each with its truth and the one thing that settles it, or with nothing that does.
+- In the first group 25 settled cases are the known person and 25 are somebody else. Of the 30 others 15 are and 15 are not, with the same kinds of mention on
+  both sides, so a guess is right half of the time. It counts as a wrong answer, also when it hits the truth.
+- The order in a group, the ids and the number in `content_id` were drawn, so what a review sees does not tell the group or the truth.
+- Neither the matcher nor a review was run on the cases before they were committed. The writer knew the plan and the documented rules (`specs/03-pipelines.md`, 5.1),
+  not the code of the matcher.
+
+What set C cannot show: how often such cases come up. They are hard on purpose, so a share counted here is no share for real texts.
