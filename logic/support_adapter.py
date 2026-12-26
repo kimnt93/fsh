@@ -21,8 +21,7 @@ def answer(case: dict) -> dict:
     day = case["day"]
     own = [r for q in case["own"] for r in said(q, day)]
     gone = Said(1000, day - 3, day - 3, "p1", True, "audited", "definition")
-    if own:
-        own += [gone, gone._replace(on=day - 2, live=False), gone._replace(quote=1001, on=day + 1)]
+    own += [gone, gone._replace(on=day - 2, live=False), gone._replace(quote=1001, on=day + 1)]  # also to a card that has no other: then there is no value
     others = [Contradiction([(day - 5, OPEN), (day + 1, WITHDRAWN)], [r for q in quotes for r in said(q, day)]) for quotes in case["others"]]
     others += [Contradiction([(day - 5, OPEN), (day - 1, EXPLAINED)], [gone._replace(against=False)]), Contradiction([(day + 1, OPEN)], [gone._replace(against=False)])]
     got = support(own, others, day)
