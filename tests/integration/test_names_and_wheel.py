@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = Path(sys.executable).parent
 one_worker = pytest.mark.xdist_group("wheel")  # so that `-n` builds and installs the wheel once
 RECORDED = json.loads((ROOT / "tests/fixtures/old_home/answers.json").read_text(encoding="utf-8"))
-NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"))
+NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"),
+             (r"'person', (?='skill')", "'person', 'review', "))  # the group of FSH-08
 
 
 def run(command: list[str], cwd: Path, **settings: str) -> tuple[int, str]:

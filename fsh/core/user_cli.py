@@ -70,7 +70,7 @@ def persons_main(argv: list[str] | None = None) -> None:
             for flag, action in (("confirm", "confirm"), ("reject", "reject"), ("reassign", "reassign")):
                 if getattr(args, flag) is not None:
                     rid = rid or _user_run(conn, "finsocnet-cli", f"persons review {action}")
-                    return Result(persons.review_appearance(conn, getattr(args, flag), action, args.to))
+                    return Result(persons.review_appearance(conn, getattr(args, flag), action, args.to, rid))
             pending = persons.list_persons(conn, needs_review=True)
             if args.list or not sys.stdin.isatty():
                 return Result({"needs_review": pending, "hint": "resolve with --confirm ID, --reject ID or --reassign ID --to PERSON"})

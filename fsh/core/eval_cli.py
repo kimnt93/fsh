@@ -6,15 +6,19 @@ from __future__ import annotations
 import argparse
 import logging
 import json
+import os
+import random
 import re
 import sqlite3
 import sys
 import tempfile
+from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterator, NamedTuple
 
-from fsh.core import cards as cards_mod, config, content as content_mod, migrations, output
+from fsh.core import cards as cards_mod, config, content as content_mod, evidence, migrations, output
 from fsh.core.db import connect
+from fsh.core.normalize import quote_in
 from fsh.core.output import CliError, Result
 
 SETS = ("transform", "dedup", "search", "attribution")
@@ -281,6 +285,291 @@ def with_targets(report: dict[str, Any]) -> dict[str, Any]:
     return report
 
 
+# --- people: who said it (FSH-08) -----------------------------------------------------------------------
+# How each number is computed stands in evals/README.md. Of set B, names, iDs and records stay in the home folder of the user: what this part prints
+# or raises about it holds counts, and ids that stand in set_b_ids.json.
+
+WORKS = "https://api.openalex.org/works"
+PEOPLE_SEED = 8
+MOST_MISSING = 25  # entries of set B that may be gone; with more it is another set
+REVIEWED = ("same", "new", "no-person", "owner")
+NOBODY, SOMEBODY_NEW = "no-person", "new"  # as a truth and as an outcome; anything else is the id of a person
+HIDDEN = ("raw_orcid", "observed_orcids", "orcid")
+
+
+class Case(NamedTuple):
+    id: str
+    mention: dict[str, Any]
+    people: list[evidence.Person]
+    truth: str
+    beside: frozenset[str] = frozenset()
+    topics: tuple[str, ...] = ()
+
+
+def people_dir() -> Path:
+    return config.data_dir() / "evals" / "people"
+
+
+def _keep(path: Path, data: Any) -> None:
+    """Write a file that only the user can read, whole or not at all."""
+    for d in (path.parent.parent, path.parent):
+        d.mkdir(parents=True, exist_ok=True, mode=0o700)
+        d.chmod(0o700)
+    part = path.with_name(path.name + ".part")
+    part.unlink(missing_ok=True)
+    with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        f.write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False, indent=1) + "\n")
+    part.replace(path)
+
+
+def cases_a() -> list[Case]:
+    given = read(evals_dir() / "people" / "set_a.json")
+    people = [evidence.person(p) for p in given["people"]]
+    return [Case(m["id"], m["mention"], people, m["person"] or (NOBODY if m["group"] == "company_or_channel" else SOMEBODY_NEW)) for m in given["mentions"]]
+
+
+def _entries_b() -> list[tuple[str, int]]:
+    return [(e["work"], e["place"]) for e in read(evals_dir() / "people" / "set_b_ids.json")["entries"]]
+
+
+def _records_file() -> Path:
+    return people_dir().parent / "records" / "openalex_works.json"  # it holds the truth, so not beside the questions
+
+
+def fetch_works() -> dict[str, int]:
+    """Ask OpenAlex for the works of set B that are not here yet, 100 in a request. A work that is gone is kept as gone and is not asked for again."""
+    from fsh.core import http
+    path = _records_file()
+    held = read(path) if path.exists() else {}
+    wanted, asked = [w for w in dict.fromkeys(w for w, _ in _entries_b()) if w not in held], 0
+    for i in range(0, len(wanted), 100):
+        some = wanted[i:i + 100]
+        found = http.get_json("openalex", WORKS, params={"select": "id,authorships,topics", "per-page": 100, "filter": "openalex:" + "|".join(some)}, retries=0)["results"]
+        asked += 1
+        by_id = {w["id"].rpartition("/")[2]: w for w in found}
+        held |= {w: by_id.get(w) for w in some}
+        _keep(path, held)
+    return {"requests": asked, "works": sum(1 for w in held.values() if w), "gone": sum(1 for w in held.values() if not w)}
+
+
+def without_truth(work: dict[str, Any]) -> dict[str, Any]:
+    """The work as the matcher may see it: without `raw_orcid`, `author.orcid` and `author.observed_orcids` of any author."""
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items() if k not in HIDDEN}
+        return [clean(v) for v in value] if isinstance(value, list) else value
+    return clean(work)
+
+
+def _orcid(author: dict[str, Any], *path: str) -> str | None:
+    value: Any = author
+    for p in path:
+        value = (value or {}).get(p)
+    m = re.search(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]", str(value or "").upper())
+    return m[0] if m else None
+
+
+def _author(works: dict[str, Any], work: str, place: int) -> dict[str, Any] | None:
+    """The author at this place, when the work and the iD of the publisher are still there."""
+    authors = (works.get(work) or {}).get("authorships") or []
+    return authors[place] if place < len(authors) and _orcid(authors[place], "raw_orcid") else None
+
+
+def cases_b(works: dict[str, Any]) -> tuple[list[Case], list[str]]:
+    """Entry by entry in the order of the file. Known are the people that the entries before it make up, grouped by the truth, so a mistake of the
+    matcher does not spoil the next case. Only this function reads the truth; what goes into a case comes from `without_truth`."""
+    from fsh.adapters.research import people_of, topics_of
+    entries = _entries_b()
+    labels = [f"p{n}" for n in random.Random(PEOPLE_SEED).sample(range(1000, 10000), len(entries))]
+    known: dict[str, dict[str, Any]] = {}  # by the truth
+    cases, missing = [], []
+    for (work, place), label in zip(entries, labels):
+        author = _author(works, work, place)
+        if author is None:
+            missing.append(f"{work}/{place}")
+            continue
+        seen = without_truth(works[work])
+        everybody, topics = people_of(seen), topics_of(seen)
+        m = everybody[place]
+        me = evidence.beside_key(m.get("name", ""))
+        beside = {evidence.beside_key(o["name"]) for i, o in enumerate(everybody) if i != place and o.get("name")} - {me}
+        truth = _orcid(author, "raw_orcid") or ""
+        p = known.get(truth)
+        cases.append(Case(f"{work}/{place}", m, [evidence.person(k) for k in known.values()], p["id"] if p else SOMEBODY_NEW, frozenset(beside), tuple(topics)))
+        p = known.setdefault(truth, {"id": label, "names": [], "registry": {"openalex": []}, "employer": [], "topics": [], "beside": []})
+        for field, more in (("names", [m.get("name")]), ("employer", [m.get("affiliation")]), ("topics", topics), ("beside", sorted(beside))):
+            p[field] = list(dict.fromkeys([*p[field], *filter(None, more)]))
+        p["registry"]["openalex"] += [i for i in [m.get("registry", {}).get("openalex")] if i]
+    return cases, missing
+
+
+def author_ids_right(works: dict[str, Any]) -> dict[str, Any]:
+    """How often `author.id` is right in set B."""
+    found = [(a, _orcid(a, "raw_orcid"), ((a.get("author") or {}).get("id"))) for w, p in _entries_b() if (a := _author(works, w, p))]
+    people_of_id: dict[str, set[str]] = {}
+    ids_of: dict[str, set[str]] = {}
+    for _, orcid, oid in found:
+        if oid:
+            people_of_id.setdefault(oid, set()).add(orcid or "")
+            ids_of.setdefault(orcid or "", set()).add(oid)
+    right = sum(bool(oid) and len(people_of_id[oid]) == 1 and _orcid(a, "author", "orcid") in (None, orcid) for a, orcid, oid in found)
+    return {"right": right, "of": len(found), "share": _share(right, len(found)), "without_an_id": sum(not oid for _, _, oid in found), "one_id_for_two_people": sum(len(o) > 1 for o in people_of_id.values()),
+            "another_orcid_at_the_author": sum(_orcid(a, "author", "orcid") not in (None, orcid) for a, orcid, _ in found), "authors_with_two_ids_or_more": sum(len(i) > 1 for i in ids_of.values())}
+
+
+def _share(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
+def judged(cases: list[Case]) -> list[evidence.Verdict]:
+    return [evidence.judge(c.mention, c.people, beside=c.beside, topics=c.topics) for c in cases]
+
+
+def _numbers(cases: list[Case]) -> list[int]:
+    """Drawn once for every case, so a question says nothing about its place in the set, and keeps its number when another one falls away."""
+    return random.Random(PEOPLE_SEED).sample(range(1000, 10000), len(cases))
+
+
+def questions(cases: list[Case], verdicts: list[evidence.Verdict]) -> dict[str, Any]:
+    """What `fsh review list --type person` would show, without anything that tells the case or the truth."""
+    asked = []
+    for number, c, v in zip(_numbers(cases), cases, verdicts):
+        if v.status == "review":
+            people = {p.id: p for p in c.people}
+            asked.append({"number": number, "mention": {k: x for k, x in c.mention.items() if k not in ("content_id", "seq")}, "candidates": [evidence.shown(x, people[x.id]) for x in v.candidates],
+                          **({"note": v.why} if v.why else {})})
+    asked.sort(key=lambda q: q["number"])
+    return {"of": sha256(json.dumps(asked, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16], "questions": asked}
+
+
+INSTRUCTIONS = """
+
+## The files
+
+`{questions}` holds the questions. Write your answers to `{answers}`, one for each question:
+
+    {{"of": "<the value of `of` in the questions>", "answers": [{{"number": 1234, "as": "same", "person": "<who>", "reason": "…", "quote": "…"}}]}}
+
+`as` is `same`, `new`, `no-person` or `owner`; `person` stands only with `same`. Decide from the question alone: read no other file about these people,
+no code and no website. Judge each question yourself; no script decides.
+"""
+
+
+def prepare_people() -> dict[str, Any]:
+    fetched = fetch_works()
+    works = read(_records_file())
+    b, missing = cases_b(works)
+    how = (config.repo_root() / ".agents/skills/person-matcher/references/review.md").read_text(encoding="utf-8").rstrip()
+    out: dict[str, Any] = {"set": "people", "fetched": fetched}
+    for name, cases in (("a", cases_a()), ("b", b)):
+        q = questions(cases, judged(cases))
+        asked, answers = people_dir() / f"set_{name}_questions.json", people_dir() / f"set_{name}_answers.json"
+        _keep(asked, q)
+        _keep(people_dir() / f"set_{name}_instructions.md", how + INSTRUCTIONS.format(questions=asked.name, answers=answers.name))
+        out[f"set_{name}"] = {"cases": len(cases), "questions": len(q["questions"]), "of": q["of"], "file": str(asked), "answers": str(answers)}
+    out["set_b"]["missing"] = len(missing)
+    out["then"] = "an agent that has seen neither the matcher nor the truth answers; the answers of set A go to evals/baseline/<date>/people_a.json; fsh eval score people"
+    return out
+
+
+def _answers_file(name: str) -> Path:
+    if name == "b":
+        return people_dir() / "set_b_answers.json"
+    recorded = sorted((evals_dir() / "baseline").glob("*/people_a.json"))
+    return recorded[-1] if recorded else evals_dir() / "baseline" / "people_a.json"
+
+
+def read_review(path: Path, q: dict[str, Any]) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
+    """The answers by number, or why this review does not count."""
+    if not path.exists():
+        return None, "there is no review yet"
+    given = read(path)
+    if given.get("of") != q["of"]:
+        return None, "the review belongs to other questions than the matcher asks now"
+    answers = {a["number"]: a for a in given["answers"]}
+    if len(answers) != len(given["answers"]) or set(answers) != {x["number"] for x in q["questions"]}:
+        return None, "the review does not answer every question once"
+    wrong = 0
+    for x in q["questions"]:
+        a = answers[x["number"]]
+        named = a.get("person") in {c["who"] for c in x["candidates"]} if a.get("as") == "same" else not a.get("person")
+        quote = str(a.get("quote") or "").strip()
+        wrong += not (a.get("as") in REVIEWED and named and str(a.get("reason") or "").strip() and (a["as"] == "owner" and not quote or quote and quote_in(quote, " ".join(_values(x)))))
+    return (None, f"{wrong} answers have no reason, no quote from the question, or name nobody of the candidates") if wrong else (answers, None)
+
+
+def _values(value: Any) -> Iterator[str]:
+    if isinstance(value, (dict, list)):
+        for v in value.values() if isinstance(value, dict) else value:
+            yield from _values(v)
+    elif value is not None:
+        yield str(value)
+
+
+def measure(cases: list[Case], verdicts: list[evidence.Verdict], answers: dict[int, dict[str, Any]] | None) -> dict[str, Any]:
+    """The three numbers of one set. An outcome is the id of a person, `new`, `no-person`, or None while it waits for the owner."""
+    outcome: list[str | None] = []
+    for number, v in zip(_numbers(cases), verdicts):
+        a = (answers or {}).get(number)
+        outcome.append(v.person if v.status == "linked" else SOMEBODY_NEW if v.status == "new" else None if not a or a["as"] == "owner" else a["person"] if a["as"] == "same" else a["as"])
+    alone = [(c, o) for c, v, o in zip(cases, verdicts, outcome) if v.status == "linked"]
+    decided = [(c, o) for c, o in zip(cases, outcome) if o is not None]
+    links = [(c, o) for c, o in decided if o not in (NOBODY, SOMEBODY_NEW)]
+    known = [(c, o) for c, o in zip(cases, outcome) if c.truth not in (NOBODY, SOMEBODY_NEW)]
+
+    def right(of: list[tuple[Case, str | None]]) -> dict[str, Any]:
+        n = sum(c.truth == o for c, o in of)
+        return {"right": n, "of": len(of), "share": _share(n, len(of))}
+
+    out = {"cases": len(cases), "questions": sum(v.status == "review" for v in verdicts), "links_by_itself": right(alone)}
+    if answers is not None:
+        out |= {"after_review": right(decided), "links_after_review": right(links), "found": right(known), "left_to_the_owner": sum(a["as"] == "owner" for a in answers.values())}
+    else:
+        out["found_by_itself"] = right([(c, o if v.status == "linked" else None) for c, v, o in zip(cases, verdicts, outcome) if c.truth not in (NOBODY, SOMEBODY_NEW)])
+    out["wrong"] = [{"case": c.id, "by_itself": v.status != "review"} for c, v, o in zip(cases, verdicts, outcome) if o is not None and o != c.truth]
+    return out
+
+
+PEOPLE_TARGETS = {"links_by_itself": 0.98, "after_review": 0.95, "links_after_review": 0.95, "found": 0.85}
+
+
+def score_people() -> dict[str, Any]:
+    """Both sets, each on its own, and what stands between them and the targets."""
+    report: dict[str, Any] = {"set": "people", "sets": {}, "not_met": []}
+    works = read(_records_file()) if _records_file().exists() else None
+    if works is None:
+        report["not_met"].append("set b: its records are not here; `fsh eval prepare people` fetches them once")
+    for name in ("a", "b") if works is not None else ("a",):
+        cases, missing = (cases_a(), []) if name == "a" else cases_b(works or {})
+        verdicts = judged(cases)
+        answers, why = read_review(_answers_file(name), questions(cases, verdicts))
+        got = measure(cases, verdicts, answers)
+        if name == "b":
+            got |= {"missing": len(missing), "missing_entries": missing, "author_id": author_ids_right(works or {})}
+            if len(missing) > MOST_MISSING:
+                report["not_met"].append(f"set b: {len(missing)} entries are missing, more than {MOST_MISSING}")
+        if why:
+            got["review"] = why
+            report["not_met"].append(f"set {name}: {why}")
+        got["targets"] = {}
+        for number, target in PEOPLE_TARGETS.items():
+            if number in got:
+                met = got[number]["share"] is not None and got[number]["right"] >= target * got[number]["of"]
+                got["targets"][number] = {"target": f">= {target}", "met": met}
+                if not met:
+                    report["not_met"].append(f"set {name}: {number} {got[number]['right']} of {got[number]['of']}, the target is {target}")
+        report["sets"][name] = got
+    return report
+
+
+def _quietly(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """An error of its own may quote a record of set B, so only its kind is told."""
+    try:
+        return work()
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:
+        raise CliError("INTERNAL", f"a file of the set people cannot be read ({type(e).__name__})", "run `fsh eval prepare people` again; remove a damaged file yourself") from None
+
+
 # --- CLI ------------------------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> None:
@@ -289,12 +578,13 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="fsh eval")
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("prepare")
-    a.add_argument("set", choices=SETS)
-    a.add_argument("--out", required=True)
+    a.add_argument("set", choices=(*SETS, "people"))
+    a.add_argument("--out", help="required, but for `people`: that set has its own folder in the home folder")
     b = sub.add_parser("score")
-    b.add_argument("set", choices=SETS)
-    b.add_argument("--outputs", required=True)
+    b.add_argument("set", choices=(*SETS, "people"))
+    b.add_argument("--outputs", help="the folder with the agent's outputs; required, but for `people`")
     b.add_argument("--out")
+    b.add_argument("--check", action="store_true", help="people only: fail when a target is missed, or when the records of set B or a review are not there")
     b.add_argument("--search-mode", default="lexical", choices=["lexical", "semantic", "hybrid"], help="search set only; semantic/hybrid embed the fixture with the configured model")
     c = sub.add_parser("run")
     c.add_argument("--all", action="store_true")
@@ -306,6 +596,19 @@ def main(argv: list[str] | None = None) -> None:
     command = f"eval.{args.cmd}"
 
     def run() -> Result:
+        if args.cmd in ("prepare", "score") and args.set == "people":
+            if args.cmd == "prepare":
+                if args.out:
+                    raise CliError("USAGE", "the set people has its own folder in the home folder: no --out")
+                return Result(_quietly(prepare_people))
+            rep = _quietly(score_people)
+            if args.out:
+                Path(config.resolve_path(args.out)).write_text(json.dumps(rep, indent=1) + "\n", encoding="utf-8")
+            if args.check and rep["not_met"]:
+                raise CliError("VALIDATION_ERROR", f"{len(rep['not_met'])} things are not as they should be", details=[*({"path": "/", "problem": p} for p in rep["not_met"]), rep["sets"]])
+            return Result(rep)
+        if args.cmd != "run" and (getattr(args, "check", False) or not (args.out if args.cmd == "prepare" else args.outputs)):
+            raise CliError("USAGE", f"{args.set} needs {'--out' if args.cmd == 'prepare' else '--outputs and takes no --check'}")
         if args.cmd == "prepare":
             return Result(prepare(args.set, config.resolve_path(args.out)))
         if args.cmd == "score":
@@ -317,6 +620,7 @@ def main(argv: list[str] | None = None) -> None:
         steps = [{"set": s, "cases": len(case_files(s)), "steps": [f"fsh eval prepare {s} --out data/work/<run>/eval_inputs/",
                  "write the outputs with the CURRENT skill instructions into data/work/<run>/eval_outputs/",
                  f"fsh eval score {s} --outputs data/work/<run>/eval_outputs/ --out data/work/<run>/eval_{s}.json"]} for s in SETS if case_files(s)]
+        steps.append({"set": "people", "cases": 700, "steps": ["fsh eval prepare people", "an agent that has seen neither the matcher nor the truth answers the questions", "fsh eval score people --check"]})
         return Result({"sets": steps, "note": "eval never calls an LLM; you (the agent) produce the outputs"})
 
     output.run_command(command, run)

@@ -6,7 +6,8 @@ written by
 
     python -m tests.integration.kb_cases <the fsh command of 1ee432cd>
 
-and are never written again from newer code: a difference is a bug or a wanted change that the test names."""
+and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
+its answers were read one by one when they were recorded."""
 
 from __future__ import annotations
 
@@ -152,6 +153,22 @@ SCENARIOS: dict[str, list[Case]] = {
         c("card get 1 --history"), c("card undo --history-id 1 --run 5"), c("card undo --history-id 99 --run 5"),
         c("citation attribute 1 --person example-swing-trader --role guest --confidence 0.8 --run 5"), c("citation attribute 99 --person example-swing-trader --role guest --confidence 0.8 --run 5"), c("citation attribute 1"),
         c("decision list"), c("decision list --reviewed none --since 2025-01-01 --limit 1"), c("decision review 1 --verdict agreed --note fine --run 5"), c("decision review 99 --verdict agreed --run 5"), c("decision review 1 --verdict agreed")],
+    "review": [
+        START, c("person upsert --run 5 --file p.json", p=[{"id": "ada-example", "canonical_name": "Ada Example", "affiliation": "Fabrikam", "aliases": [{"alias": "@ada", "platform": "x"}]}, {"id": "ada-example", "canonical_name": "Ada Example"}]),
+        c("person upsert --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example"}), c("person upsert --update --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example", "bio": "Economist", "external_ids": {"orcid": "0099-0000-0000-0011"}}),
+        c("person upsert --run 5 --file p.json", p={"id": "somebody", "canonical_name": "A. Example", "aliases": [{"alias": "ADA", "platform": "twitter"}]}),
+        c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "guest", "name": "Example, Ada", "affiliation": "Fabrikam Inc."}, {"content_id": VIDEO, "role": "host", "name": "Ben Sample", "platform": "x", "account_id": "7"},
+                                                    {"content_id": VIDEO, "role": "guest", "platform": "x", "handle": "Ada"}, {"content_id": VIDEO, "role": "author", "name": "Fabrikam Capital"}]),
+        c("person match --create --run 5 --content youtube:abc123def45"), c("person match --run 5"), c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "nosuch"}]), c("person match --content youtube:abc123def45"),
+        c("review list --type person"), c("review list --limit 1 --after 1"), c("review list --status owner"), c("review list --limit 0"), c("review list --type sample"),
+        c("review decide 3 --as same --person ada-example --run 5 --reason name", "--quote", "not in the question"), c("review decide 3 --as same --person ada-example --reason name --quote Fabrikam"),
+        c("review decide 3 --as not-same --person ada-example-2 --run 5 --reason", "no employer is known", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example-2 --run 5 --reason name --quote Fabrikam"),
+        c("review decide 3 --as same --person ada-example --run 5 --reason", "name and employer", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example --run 5 --reason", "name and employer", "--quote", "Fabrikam Inc."),
+        c("review decide 3 --as new --run 5 --reason other --quote Fabrikam"), c("review decide 3 --as reopen --run 5 --reason", "it was wrong"), c("review decide 99 --as no-person --run 5 --reason x --quote x"),
+        c("review decide 4 --as owner --run 5 --reason", "nobody knows"), c("review decide 4 --as no-person --run 5 --reason x --quote Fabrikam"),
+        c("review decide 2 --as same --person ada-example --run 5 --reason", "their page names it", "--quote", "0099-0000-0000-0011"), c("person get ada-example"),
+        c("review decide --run 5 --file d.json", d=[{"id": 4, "as": "no-person", "reason": "a company", "quote": "Fabrikam Capital"}, {"id": 99, "as": "owner", "reason": "nobody knows"}]), c("review decide --run 5 --file d.json", d=[{"id": "4"}]), c("review decide --run 5"),
+        c("review list"), c("review list --status settled")],
     "person": [
         START, c("person candidates --name", "Example Swing Trader"), c("person candidates --handle @example --platform x --context trading --content youtube:abc123def45"), c("person candidates"),
         c("person upsert --run 5 --file p.json", p=PERSON), c("person upsert --run 5 --file p.json", p=[{"id": "example-author", "canonical_name": "Example Author"}]), c("person upsert --run 5 --file p.json", p={"id": "No"}), c("person upsert --file p.json", p=PERSON),
@@ -239,7 +256,7 @@ def prepare(folder: Path, name: str) -> None:
     db.commit()
     db.execute("PRAGMA journal_mode = WAL")
     db.close()
-    if name in ("queue", "content"):  # who works on what is kept since migration 010
+    if name in ("queue", "content", "source", "person", "card", "review"):  # who works on what is kept since migration 010, whom a text means since 011
         from fsh.core import migrations
         from fsh.core.db import connect
         conn = connect(folder / "home/knowledge.db")
@@ -263,8 +280,8 @@ def replay(name: str, start: list[str]) -> list[dict[str, Any]]:
     """Every command of a scenario as `<start> <argv>` in processes of their own, with what it answered."""
     folder = Path(tempfile.mkdtemp(prefix="fsh-kb-"))
     try:
-        prepare(folder, name)
         out, since = [], time.time()
+        prepare(folder, name)
         for case in SCENARIOS[name]:
             for file, body in case.files.items():
                 (folder / file).write_text(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")

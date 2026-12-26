@@ -6,7 +6,7 @@ import base64
 import re
 from typing import Any
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import code_segments, paragraph_segments, refs
@@ -28,6 +28,14 @@ def repo_ref(r: dict[str, Any]) -> dict[str, Any]:
                     {"stars": r.get("stargazers_count"), "forks": r.get("forks_count"), "language": r.get("language")})
 
 
+def owner_of(repo: dict[str, Any]) -> dict[str, Any]:
+    """Whose repository it is. GitHub says which owners are an organisation: those are nobody."""
+    o = repo["owner"]
+    if o.get("type") not in (None, "User"):
+        return {}
+    return evidence.posters("github", [{"seq": 0, "author": {"handle": o["login"], "platform_user_id": str(o.get("id") or "") or None}}])
+
+
 def readme_record(repo: dict[str, Any], readme: dict[str, Any], raw_path: str | None) -> dict[str, Any]:
     text = base64.b64decode(readme["content"]).decode("utf-8", "replace") if readme.get("encoding") == "base64" else readme.get("content", "")
     segs = paragraph_segments(text) or [{"seq": 0, "kind": "paragraph", "locator": {"para": 0}, "text": repo.get("description") or repo["full_name"]}]
@@ -35,7 +43,7 @@ def readme_record(repo: dict[str, Any], readme: dict[str, Any], raw_path: str | 
     return content_record(f"github:{repo['full_name']}", "github", "repo", segs, url=repo["html_url"], title=repo["full_name"], description=repo.get("description"),
                           author={"handle": repo["owner"]["login"], "profile_url": repo["owner"]["html_url"]}, published_at=repo.get("created_at"), language="en",
                           metrics={"stars": repo.get("stargazers_count"), "forks": repo.get("forks_count")}, links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="api",
-                          extra={"topics": repo.get("topics", []), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"), "default_branch": repo.get("default_branch")},
+                          extra={"topics": repo.get("topics", []), "language": repo.get("language"), "license": (repo.get("license") or {}).get("spdx_id"), "default_branch": repo.get("default_branch"), **owner_of(repo)},
                           source={"id": f"github:user:{repo['owner']['login'].lower()}", "kind": "user", "title": repo["owner"]["login"]})
 
 

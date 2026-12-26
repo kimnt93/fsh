@@ -45,7 +45,9 @@ def test_coverage_gaps_and_removals(seeded, run_id):
     assert cov["class"] == "academic" and not cov["complete"]
     assert any("profile field missing: bio" in g for g in cov["gaps"]) and any("no book" in g for g in cov["gaps"]) and "no active card" in cov["gaps"]
     assert persons.link_remove(seeded, "jane", "https://jane.example/")["removed"] == 1
-    persons.alias_add(seeded, "jane", "@jane", "x")
+    waits = persons.alias_add(seeded, "jane", "@jane", "x")  # an account proves texts, so it needs a reason and a quote
+    assert waits["added"] is False and persons.review_list(seeded)["reviews"][0]["id"] == waits["review_id"]
+    assert persons.alias_add(seeded, "jane", "@jane", "x", reason="the account has her name", quote="jane")["added"] is True
     assert persons.alias_remove(seeded, "jane", "@jane", "x")["removed"] == 1
     assert persons.remove(seeded, "jane", "created by mistake")["removed"] is True
     with pytest.raises(CliError):

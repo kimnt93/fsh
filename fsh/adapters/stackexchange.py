@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import html_to_markdown, refs
@@ -72,7 +72,7 @@ def build_record(site: str, question: dict[str, Any], answers: list[dict[str, An
         author={"handle": owner.get("display_name"), "platform_user_id": str(owner.get("user_id") or "") or None, "profile_url": owner.get("link")},
         published_at=iso(question.get("creation_date")), language="en", metrics={"score": question.get("score"), "views": question.get("view_count"), "answers": question.get("answer_count")},
         links=r["links"], mentions=r["mentions"], raw_path=raw_path, fetch_method="api",
-        extra={"tags": question.get("tags", []), "site": site, "accepted_answer_id": question.get("accepted_answer_id")},
+        extra={"tags": question.get("tags", []), "site": site, "accepted_answer_id": question.get("accepted_answer_id"), **evidence.posters(f"stackexchange:{site}", segs, names_only=True)},
         source={"id": f"stackexchange:site:{site}", "kind": "site", "title": f"Stack Exchange: {site}"})
 
 

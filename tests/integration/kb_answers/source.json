@@ -39,7 +39,7 @@
    "s.json"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"status\":\"created\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.source.upsert\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"status\":\"created\",\"owner\":{\"match_status\":\"needs_review\",\"review_id\":2},\"note\":\"the owner counts after `fsh review decide`, or with `person appearance add` (role owner, evidence, quote)\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -116,7 +116,7 @@
    "list"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"social\"},{\"id\":\"rss:feed:0123456789ab\",\"platform\":\"rss\",\"kind\":\"feed\",\"url\":null,\"title\":\"Feed\",\"person_id\":\"example-swing-trader\",\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"article\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"reddit:subreddit:example\",\"platform\":\"reddit\",\"kind\":\"group\",\"url\":\"https://www.reddit.com/r/example\",\"title\":\"r/example\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"social\"},{\"id\":\"rss:feed:0123456789ab\",\"platform\":\"rss\",\"kind\":\"feed\",\"url\":null,\"title\":\"Feed\",\"person_id\":null,\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"article\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -141,7 +141,7 @@
    "feed"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[{\"id\":\"rss:feed:0123456789ab\",\"platform\":\"rss\",\"kind\":\"feed\",\"url\":null,\"title\":\"Feed\",\"person_id\":\"example-swing-trader\",\"requires_session\":0,\"crawl_cursor\":null,\"last_crawled_at\":null,\"status\":\"active\",\"notes\":null,\"created_at\":\"<now>\",\"avatar_url\":null,\"avatar_path\":null,\"avatar_sha256\":null,\"medium\":\"article\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.source.list\",\"data\":{\"sources\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

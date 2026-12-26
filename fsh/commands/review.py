@@ -1,0 +1,87 @@
+"""`fsh review …`: the questions that the data do not answer, and the decisions. The first type is `person`: whom does a text mean?
+
+`decide` never runs in the helper process. A decision is the owner's only when it is typed in a terminal, as `fsh site on` checks it; no option, setting
+or file takes the place of that (PPL-R2). A program can imitate a terminal; ADR-007 says what that means."""
+
+from __future__ import annotations
+
+import sys
+from typing import Any
+
+from fsh.commands._call import Call, Leaves
+from fsh.core import persons
+from fsh.core.output import CliError, Result
+
+FIELDS = ("id", "as", "person", "reason", "quote", "in", "record")
+
+
+def list_(call: Call) -> Result:
+    a = call.args
+    if a.limit < 1 or a.after < 0:
+        raise CliError("USAGE", "--limit starts at 1 and --after at 0")
+    return Result(persons.review_list(call.conn(), a.status, a.limit, a.after))
+
+
+def _by_owner(call: Call, answers: list[dict[str, Any]]) -> bool:
+    """True when a human has typed it. With `--by agent` an agent that works in a terminal says so."""
+    if call.args.by == "agent" or not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
+    from fsh.commands.site import typed
+    said = "\n".join(f"review {x['id']}: {x['as']} {x.get('person') or ''}".rstrip() for x in answers)
+    typed(str(answers[0]["id"]), f"You decide as the owner:\n{said}\nThis holds until you take it back.")
+    return True
+
+
+def _answers(call: Call) -> list[dict[str, Any]]:
+    a = call.args
+    if (a.id is None) == (a.file is None):
+        raise CliError("USAGE", "give the number of a review or --file")
+    if a.id is not None:
+        return [{"id": a.id, "as": a.said, "person": a.person, "reason": a.reason, "quote": a.quote, "in": a.within, "record": call.json(a.record) if a.record else None}]
+    items, _ = call.json_items(a.file)
+    for i, x in enumerate(items):
+        if not isinstance(x, dict) or type(x.get("id")) is not int or not isinstance(x.get("as"), str) or set(x) - set(FIELDS):
+            raise CliError("VALIDATION_ERROR", f"answer {i} is malformed", details=[{"path": f"/{i}", "problem": f"an object with {', '.join(FIELDS)}; `id` is a number, `as` one of {', '.join(persons.ANSWERS)}"}])
+    if not items:
+        raise CliError("VALIDATION_ERROR", "the file holds no answer")
+    return items
+
+
+def decide(call: Call) -> Result:
+    run, answers = call.given_run(), _answers(call)
+    owner = _by_owner(call, answers)
+    if not owner or run is not None:
+        run = call.run_id()
+    done, failed = [], []
+    for x in answers:
+        try:
+            done.append(persons.decide(call.conn(), x["id"], x["as"] or "", x.get("reason") or "", x.get("quote") or "", person=x.get("person"), record=x.get("record"), within=x.get("in"),
+                                       by="owner" if owner else "agent", run_id=run))
+        except CliError as e:
+            if call.args.file is None:
+                raise
+            failed.append({"id": x["id"], "code": e.code, "message": e.message, "hint": e.hint})
+    if call.args.file is None:
+        return Result(done[0])
+    if failed and not done:
+        raise CliError(failed[0]["code"], f"none of {len(failed)} answers was stored: {failed[0]['message']}", failed[0]["hint"], details=failed)
+    return Result({"decided": done, "failed": failed}, [f"{len(failed)} of {len(answers)} answers were not stored"] if failed else [])
+
+
+def add(g: Leaves) -> None:
+    p = g.leaf("list", list_, "the questions, best hints first")
+    p.add_argument("--type", choices=["person"], default="person")
+    p.add_argument("--status", choices=["open", "owner", "settled"], default="open", help="owner: what the agent left to the owner; settled: with the decisions")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--after", type=int, default=0, help="skip this many")
+    p = g.leaf("decide", decide, "settle a question, with a reason and a quote; typed in a terminal it is the owner's decision")
+    p.add_argument("id", type=int, nargs="?")
+    p.add_argument("--type", choices=["person"], default="person")
+    p.add_argument("--as", dest="said", choices=persons.ANSWERS, help="same or not-same (with --person), new: somebody without a record, no-person: a company or a channel, owner: leave it to the owner, reopen: the owner takes a decision back")
+    p.add_argument("--person")
+    p.add_argument("--reason")
+    p.add_argument("--quote", help="word for word from the question or from a stored text")
+    p.add_argument("--in", dest="within", help="the content id of the text with the quote, when the question does not show it")
+    p.add_argument("--record", help="JSON of the new person (as for `person upsert`); without it the record is made from the mention")
+    p.add_argument("--file", help="JSON: one answer or a list of {id, as, person?, reason, quote, in?, record?}")
+    p.add_argument("--by", choices=["agent"], help="for an agent that works in a terminal: the decision is not the owner's")

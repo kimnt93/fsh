@@ -17,14 +17,22 @@ def candidates(call: Call) -> Result:
 def upsert(call: Call) -> Result:
     conn, run = call.conn(), call.run_id()
     items, many = call.json_items(call.args.file)
-    res = [persons.upsert(conn, p, run) for p in items]
+    res = [persons.upsert(conn, p, run, call.args.update) for p in items]
     return Result({"persons": res} if many else res[0])
 
 
+def match(call: Call) -> Result:
+    a, run = call.args, call.run_id()
+    if (a.content is None) == (a.file is None):
+        raise CliError("USAGE", "give --content or --file")
+    given = call.json_items(a.file)[0] if a.file else None
+    found = persons.match(call.conn(), run, a.content, given, a.create)
+    return Result({"mentions": found, "counts": {s: n for s in ("linked", "review", "new", "no_person") if (n := sum(m["status"] == s for m in found))}})
+
+
 def alias_add(call: Call) -> Result:
-    call.run_id()
-    a = call.args
-    return Result(persons.alias_add(call.conn(), a.person, a.alias, a.platform or ""))
+    a, run = call.args, call.run_id()
+    return Result(persons.alias_add(call.conn(), a.person, a.alias, a.platform or "", run, a.reason, a.quote, a.within))
 
 
 def link_add(call: Call) -> Result:
@@ -118,13 +126,21 @@ def add(g: Leaves) -> None:
     p.add_argument("--platform")
     p.add_argument("--context")
     p.add_argument("--content", help="content id: its source owner counts as a signal")
-    p = g.leaf("upsert", upsert)
+    p = g.leaf("match", match, "link the people a text names: with proof at once, the rest into the review list")
+    p.add_argument("--content", help="match again whom this content names")
+    p.add_argument("--file", help="JSON: one mention or a list, whom you read or heard in a text: {content_id, role, name?, platform?, account_id?, handle?, affiliation?, registry?, links?, seq?}")
+    p.add_argument("--create", action="store_true", help="make a record for everybody for whom there is neither proof nor a hint")
+    p = g.leaf("upsert", upsert, "store a person; the same name gets a record of its own, the same proof does not")
     p.add_argument("--file", required=True)
+    p.add_argument("--update", action="store_true", help="complete the record with this id")
     alias = g.group("alias", "alias commands")
     p = alias.leaf("add", alias_add, None)
     p.add_argument("--person", required=True)
     p.add_argument("--alias", required=True)
-    p.add_argument("--platform")
+    p.add_argument("--platform", help="the alias is an account: give a reason and a quote, else it waits in the review list")
+    p.add_argument("--reason", help="why it is theirs")
+    p.add_argument("--quote", help="the words that say so, from a stored text")
+    p.add_argument("--in", dest="within", help="the content id of that text")
     p = alias.leaf("remove", alias_remove, None)
     p.add_argument("--person", required=True)
     p.add_argument("--alias", required=True)
@@ -139,7 +155,7 @@ def add(g: Leaves) -> None:
     p.add_argument("id", type=int)
     link = g.group("link", "websites, social accounts, newsletters, papers of a person (specs/16)")
     p = link.leaf("add", link_add, None)
-    p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence}")
+    p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence, quote?, quote_in?}; without a quote or proof it waits in the review list")
     p.add_argument("--person", help="default person_id for links in the file that have none")
     p = link.leaf("list", link_list, None)
     p.add_argument("--person", required=True)

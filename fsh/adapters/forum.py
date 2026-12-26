@@ -10,7 +10,7 @@ import yaml
 from lxml import html as lhtml
 
 from fsh.adapters import web
-from fsh.core import config, http
+from fsh.core import config, evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, save_raw
 from fsh.core.segments import html_to_markdown, refs
@@ -77,7 +77,7 @@ def parse_discourse_topic(d: dict[str, Any], host: str, extra_posts: list[dict[s
     r = refs("\n".join(s["text"] for s in segs))
     return content_record(content_id(host, str(d["id"])), "forum", "thread", segs, url=f"https://{host}/t/{d.get('slug', 'topic')}/{d['id']}", title=d.get("title"),
                           author={"handle": uniq[0].get("username") if uniq else None}, published_at=d.get("created_at"), language="en", metrics={"views": d.get("views"), "replies": d.get("posts_count", 1) - 1, "likes": d.get("like_count")},
-                          links=r["links"], mentions=r["mentions"], fetch_method="discourse_json", extra={"engine": "discourse", "tags": d.get("tags", []), "category_id": d.get("category_id")},
+                          links=r["links"], mentions=r["mentions"], fetch_method="discourse_json", extra={"engine": "discourse", "tags": d.get("tags", []), "category_id": d.get("category_id"), **evidence.posters(host, segs)},
                           source={"id": f"forum:board:{host}:{d.get('category_id')}", "kind": "forum", "title": host})
 
 
@@ -114,7 +114,7 @@ def xenforo_record(host: str, tid: str, title: str, pages: list[dict[str, Any]],
     r = refs("\n".join(s["text"] for s in segs))
     return content_record(content_id(host, tid), "forum", "thread", segs or [{"seq": 0, "kind": "post", "locator": {}, "text": title}], url=url, title=title, author={"handle": segs[0]["author"]["handle"] if segs else None},
                           published_at=first_time, links=r["links"], mentions=r["mentions"], fetch_method="xenforo_html",
-                          extra={"engine": "xenforo", "pages": len(pages), "warnings": warnings, "quotes": {p["id"]: p["quotes"] for pg in pages for p in pg["posts"] if p["quotes"]}},
+                          extra={"engine": "xenforo", "pages": len(pages), "warnings": warnings, "quotes": {p["id"]: p["quotes"] for pg in pages for p in pg["posts"] if p["quotes"]}, **evidence.posters(host, segs)},
                           source={"id": f"forum:board:{host}:main", "kind": "forum", "title": host})
 
 

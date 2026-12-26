@@ -9,7 +9,7 @@ from typing import Any
 
 import feedparser
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import html_paragraphs, refs, transcript_windows
@@ -74,7 +74,7 @@ def episode_record(feed_url: str, feed: Any, entry: Any, transcript: list[dict[s
         episode_id(feed_url, guid), "podcast", "episode", segs, url=entry.get("link"), title=entry.get("title"), description=desc.strip()[:2000] or None,
         author={"handle": feed.feed.get("author")}, published_at=published, duration_sec=seconds, links=r["links"], mentions=r["mentions"],
         media=[{"kind": "audio", "url": enclosure}] if enclosure else [], raw_path=raw_path, fetch_method="rss_transcript" if transcript else "rss_notes",
-        extra={"show": feed.feed.get("title"), "guests_hint": guests_hint(entry.get("title", ""), desc), "has_transcript": bool(transcript), "needs_audio": not transcript, "enclosure": enclosure, "feed_url": feed_url},
+        extra={"show": feed.feed.get("title"), "guests_hint": guests_hint(entry.get("title", ""), desc), "has_transcript": bool(transcript), "needs_audio": not transcript, "enclosure": enclosure, "feed_url": feed_url, **evidence.authors([feed.feed.get("author")])},
         source={"id": f"podcast:feed:{feed_key(feed_url)}", "kind": "feed", "title": feed.feed.get("title"), "url": feed_url})
 
 

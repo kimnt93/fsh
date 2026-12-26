@@ -38,7 +38,7 @@ Read `docs/agent-guide.md` first. For a **list** of people (Nobel laureates, cen
 
 1. `uv run fsh kb run start --skill people-discoverer --goal "<topic or names>" --harness <h> --model <m>` → `R` (reuse the parent's `R` when called by source-explorer).
 2. **Find candidates** (any language, no topic limit). Pick the recipes that fit the seed from `references/discovery.md`: web search for "leading X", Wikipedia and Wikidata lists, conference speaker pages, book authors, fund and university staff pages, OpenAlex top authors for a topic, Hacker News / Reddit / YouTube authors who recur across communities, guests of podcasts already stored (`kb person list`, `kb content search`).
-3. **Check what we know**: `uv run fsh kb person candidates --name "<name>" --handle "<handle>" --context "<what you found>"`. A confident match: add the new handle or profession to the existing person (step 5), do not create a second one.
+3. **Check what we know**: `uv run fsh kb person candidates --name "<name>" --handle "<handle>" --context "<what you found>"`. Score 1.0 is proof: complete that person (step 5, `--update`), do not create a second one. Less is a hint, and an equal name alone (0.2) is not the same person: `person-matcher` says how to decide.
 4. **Gate**: one sentence of `relevance` + at least one verifiable fact (employer, role, publication, book, channel). If you cannot state both, do not create the person.
 5. **Create or update** the person (`kb person upsert --file person.json --run R`):
    ```json
@@ -54,7 +54,7 @@ Read `docs/agent-guide.md` first. For a **list** of people (Nobel laureates, cen
    - `research.py profile "<name>"` for academics and researchers (keeps the OpenAlex id for `external_ids`);
    - each platform skill's `search "<name>" --type channel|user` and `profile <handle> --ingest --run R`, only when the match is certain (name **and** a second signal such as the homepage link in the bio, the same photo, a verified badge, the employer);
    - the person's own site: `web.py fetch <homepage>` → links to channels, newsletter, podcast, papers; `rss.py discover <site>`.
-   Link each source: `kb source upsert` with `{"id": "<source id>", "person_id": "<person id>"}`; add aliases (`kb person alias add`), appearances (`role: owner`, evidence one sentence).
+   Link each source: `kb person appearance add` (`role: owner`, `evidence` one sentence, `quote` the words of the page that prove it); add accounts (`kb person alias add … --reason --quote`). Without a quote both wait in the review list (`person-matcher`).
 7. **Pictures**: `person-matcher` → Pictures section (`kb person avatar fetch --person <id> --run R`).
 8. **Queue the work**: `kb queue add --target <channel/handle/url> --origin person_crosslink --origin-ref person:<id> --action crawl_source --reason "<person> (<profession>)" --priority <0.5-0.9>`. Prefer `list --catalog` on each source to discover everything the person published, then let `source-explorer` fetch and `market-idea-miner` mine what matters.
 9. `kb run end --run R --outcome success|partial --stats '{"people_created": n, "people_updated": n, "skipped": n, "sources_linked": n}'`.

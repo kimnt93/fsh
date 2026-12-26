@@ -7,7 +7,7 @@ from typing import Any
 
 import feedparser
 
-from fsh.core import http
+from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, save_raw
 from fsh.core.segments import paragraph_segments, refs
@@ -46,7 +46,7 @@ def build_record(p: dict[str, Any], github: str | None, raw_path: str | None) ->
     links = list(dict.fromkeys(r["links"] + ([github] if github else [])))
     return content_record(f"arxiv:{p['id']}", "arxiv", "paper", segs, url=f"https://arxiv.org/abs/{p['id']}", title=p["title"], author={"handle": p["authors"][0] if p["authors"] else None},
                           published_at=(p.get("published") or "")[:10] or None, language="en", links=links, mentions=p["authors"], raw_path=raw_path, fetch_method="arxiv_api",
-                          extra={"authors": p["authors"], "version": p.get("version"), "category": p.get("category"), "pdf_url": p["pdf"], "github_repo": github},
+                          extra={"authors": p["authors"], "version": p.get("version"), "category": p.get("category"), "pdf_url": p["pdf"], "github_repo": github, **evidence.authors(p["authors"])},
                           source={"id": "arxiv:site:arxiv.org", "kind": "site", "title": "arXiv"})
 
 
