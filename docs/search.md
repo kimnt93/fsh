@@ -100,6 +100,7 @@ Queries typed into the web UI or `fsh search` are matched as typed: write them i
 ```bash
 uv run python bench/scale.py --size L --check     # exit 1 when a target is missed; about 1.5 GB of disk, removed at the end
 uv run python bench/scale.py --size S --check     # a few seconds; part of the test suite
+uv run python bench/scale.py --size L --check graph   # only the rows whose name starts so
 ```
 
 | What | Target (median) |
@@ -107,7 +108,7 @@ uv run python bench/scale.py --size S --check     # a few seconds; part of the t
 | ordinary words | 250 ms |
 | very common words | 700 ms |
 | 100 people with their counts | 60 ms |
-| the links of a card, two steps | 100 ms |
+| the [graph](graph.md) around a card, a person or a term, two steps | 100 ms |
 
 These targets hold at full size (`--size L`). A word search as a whole command (`fsh search … --mode lexical`), started new each time, on a database with vectors:
 

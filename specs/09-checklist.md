@@ -223,6 +223,12 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `CNF-R1` to `CNF-R6` in `logic.json`; Lean proofs of `CNF-R1` to `CNF-R3` with shared cases; all nine moves of a contradiction, and two processes at once.
 - [ ] The search over everything (`fsh search`) and the web pages do not show the support yet.
 
+### 2.9i Graph and timeline (issue 24)
+
+- [x] `fsh graph <node>` and `fsh timeline <node>`, both reads and the same with and without the helper process; no table, indexes in migration `013` (03 §4.3).
+- [x] Compared with a second, slow way to work out all edges, over random histories of quotes, merges, links and decisions (`tests/integration/test_graph.py`); the 100 ms at size L in `bench/scale.py`.
+- [ ] The web pages do not show them yet.
+
 ### 2.9c People first (specs/16)
 
 - [x] Migration 006: `persons.profession`, `affiliation`, `domains`, `homepage`, `relevance`, `external_ids`; `person.schema.json`, `kb person upsert|get|list --profession`; web persons page shows and filters by profession; test.

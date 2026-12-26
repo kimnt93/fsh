@@ -41,10 +41,11 @@ SELECT o.*, CASE WHEN k.evidence_level = 'anecdotal' THEN 'anecdotal' ELSE 'clai
        NULL
 FROM old_citations o JOIN knowledge_cards k ON k.id = o.card_id LEFT JOIN contents c ON c.id = o.content_id ORDER BY o.id;
 DROP TABLE old_citations;
-CREATE INDEX idx_citations_card        ON card_citations(card_id);
+-- `fsh graph` reads some thousand quotes from the first and the last of these alone, without the rows with their texts.
+CREATE INDEX idx_citations_card        ON card_citations(card_id, withdrawn_at, stance, said_on, content_id, person_id);
 CREATE INDEX idx_citations_person      ON card_citations(person_id);
 CREATE INDEX idx_citations_content     ON card_citations(content_id);
-CREATE INDEX idx_citations_person_card ON card_citations(person_id, card_id);
+CREATE INDEX idx_citations_person_card ON card_citations(person_id, card_id, withdrawn_at, stance, said_on, content_id);
 
 CREATE TRIGGER citations_fts_ai AFTER INSERT ON card_citations BEGIN
   DELETE FROM knowledge_cards_fts WHERE rowid = NEW.card_id;
@@ -85,7 +86,8 @@ CREATE TABLE quote_states (
     kind           TEXT NOT NULL,    -- of the card: it decides how the weight falls with age
     live           INTEGER NOT NULL CHECK (live IN (0, 1))
 );
-CREATE INDEX idx_quote_states_citation ON quote_states(citation_id, id);
+CREATE INDEX idx_quote_states_citation ON quote_states(citation_id, id, person_id);
+CREATE INDEX idx_quote_states_doubt ON quote_states(citation_id) WHERE person_id IS NULL;  -- few, so a quote is soon found not to be among them
 INSERT INTO quote_states (citation_id, at, said_on, person_id, stance, evidence_level, kind, live)
 SELECT c.id, c.added_at, c.said_on, CASE WHEN EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id)
                         AND NOT EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = c.person_id AND a.content_id = c.content_id AND a.match_status = 'confirmed')
@@ -153,7 +155,7 @@ CREATE TABLE contradictions (
     CHECK (card_a < card_b),
     UNIQUE (card_a, card_b)
 );
-CREATE INDEX idx_contradictions_b ON contradictions(card_b);
+CREATE INDEX idx_contradictions_b ON contradictions(card_b, card_a);
 CREATE TABLE contradiction_moves (   -- the last one is the state now
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     contradiction_id INTEGER NOT NULL REFERENCES contradictions(id),
@@ -174,6 +176,12 @@ INSERT INTO contradiction_moves (contradiction_id, state, by, reason, run_id, at
 SELECT x.id, 'open', 'agent', COALESCE(l.rationale, 'linked before contradictions had a state'), l.run_id, MIN(l.created_at)
 FROM contradictions x JOIN card_links l ON l.relation = 'contradicts' AND MIN(l.from_card, l.to_card) = x.card_a AND MAX(l.from_card, l.to_card) = x.card_b GROUP BY x.id ORDER BY x.id;
 CREATE INDEX idx_cards_merged_into ON knowledge_cards(merged_into) WHERE merged_into IS NOT NULL;
+-- For `fsh graph` (FSH-13): which cards are no longer active, who was merged, and the links from both ends, each without the rows.
+CREATE INDEX idx_cards_gone ON knowledge_cards(id) WHERE status <> 'active';
+CREATE INDEX idx_persons_merged_into ON persons(merged_into) WHERE merged_into IS NOT NULL;
+CREATE INDEX idx_links_from ON card_links(from_card, to_card, relation, created_at);
+DROP INDEX IF EXISTS idx_links_to;
+CREATE INDEX idx_links_to ON card_links(to_card, from_card, relation, created_at);
 
 -- 4. Decisions: `disputes`, and an index to find those of a card
 CREATE TEMP TABLE old_decisions AS SELECT * FROM dedup_decisions;

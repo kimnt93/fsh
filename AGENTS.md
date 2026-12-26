@@ -80,6 +80,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here (`docs/persons.md`). **Until FSH-23 (issue 20) is merged, only the user decides; an agent leaves the questions open** and gives no quote to `person alias\|link\|appearance add`. Only the user takes a "not the same person" back |
 | `fsh card get <id> [--as-of D] [--why]`, `fsh card quote <citation> --withdraw\|--restore\|--evidence L\|--stance S`, `fsh review list\|decide --type contradiction` | remote host: the support of a card, a quote taken back or corrected, two cards that say the opposite. You may decide these; what the user decided in a terminal, only the user changes (`docs/support.md`) |
+| `fsh graph <card\|person\|term\|content>:<id> [--depth 1\|2] [--from D] [--to D]`, `fsh timeline <node>` | remote host: who says what, who agrees and disagrees, and the support month by month (`docs/graph.md`) |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
 | `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |

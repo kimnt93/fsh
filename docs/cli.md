@@ -61,6 +61,7 @@ fsh kb stats --ui
 | `seen` | `check`, `mark`, `list`, `stats` — visited items ([Exploring](exploring.md)) |
 | `embed`, `translate` | `embed status|sync|query`; `translate detect-pending|set-language|pending|put|get` ([Search](search.md)) |
 | `search` | unified search over cards, content, persons, rulebooks |
+| `graph`, `timeline` | `graph <node> [--depth 1\|2] [--limit N] [--from D] [--to D]`, `timeline <node>`: [who says what, and how it changed](graph.md) |
 | `lesson`, `feedback` | the improvement loop ([Operations](operations.md)) |
 
 Use `fsh <group> --help` for flags. Files passed with `--file` may be `-` for stdin; nothing else reads stdin. `--db <file>` names another database than the one `fsh home` shows.

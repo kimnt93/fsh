@@ -219,6 +219,17 @@ Then a short synthesis. Support says how well this store backs a claim, not whet
 
 URL with locator: YouTube `?t=<start_sec>`; Reddit comment permalink; page `#page=N` for PDFs; Discord message link `https://discord.com/channels/<guild>/<channel>/<message_id>`.
 
+### 4.3 Graph and timeline (`fsh/core/graph.py`)
+
+A view of the tables of 01 §2, with no table of its own (FSH-13). `docs/graph.md` has the kinds of edges for the reader.
+
+- **An edge** is worked out from its rows and is the same from both ends. Only active cards, live quotes, and people of whom it is settled that they speak there. Whoever was merged, a person, a card or a term, is the one they lead to, and edges that fall together become one: their `n` add up and `since` is the earliest day. What was forgotten has no rows.
+- **`related` and `contradicts`** have no direction: the lower card stands first. `agrees` and `disagrees` have none either; `disagrees` needs an *open* contradiction.
+- **The order** is part of the answer: the node asked for, its neighbours, then what stands behind them; within each, the strongest edge first, then the lower id. `--limit` cuts at the end of this list, so every node that is left has its way to the first one. `total` is the count before the cut, an edge has both of its nodes, and the same store gives the same answer.
+- **A period** is about the day a quote was said, never about the day it was stored.
+- **A timeline** is about what the store knew: a quote belongs to the month in which it began to count (`CNF-R5`), and `support` is `support()` of the last day of the month, in the current month of today.
+- **Limits:** depth 2, 500 nodes. Two steps in 100 ms at size L (`bench/scale.py --check graph`) for a card, a person and a term. What is cut away is counted without its edges.
+
 ---
 
 ## 5. Person Matching (`person-matcher`)

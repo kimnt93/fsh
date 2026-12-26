@@ -42,7 +42,7 @@ class Reply(NamedTuple):
 
 # The commands that change nothing. A command that is not here is a write; so is one that writes a file, hands out work or repairs.
 READS: frozenset[tuple[str, ...]] = frozenset({
-    ("stats",), ("audit",), ("query",), ("schema",), ("taxonomy",), ("search",),
+    ("stats",), ("audit",), ("query",), ("schema",), ("taxonomy",), ("search",), ("graph",), ("timeline",),
     ("run", "list"), ("lesson", "list"), ("feedback", "list"),
     ("source", "get"), ("source", "list"),
     ("content", "get"), ("content", "view"), ("content", "chunks"), ("content", "list"), ("content", "search"),

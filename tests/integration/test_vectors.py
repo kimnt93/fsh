@@ -438,7 +438,8 @@ def test_a_database_that_is_not_migrated_yet_works_as_before(tmp_path):
     agree(c, v)  # nothing tells what changed, so everything is loaded again
     r = search.search(c, "gap breakout", vectors=v)
     assert r["mode"] == "hybrid" and r["warnings"] == []
-    c.execute("DROP INDEX idx_citations_person_card")  # 013 stands in for a later one here, and has it already
+    c.execute("DROP INDEX idx_citations_person_card")  # 013 stands in for a later one here, and has both already
+    c.execute("DROP INDEX idx_links_to")
     migrations.migrate(c, ROOT / "migrations")
     agree(c, v)
     c.close()
