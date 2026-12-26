@@ -494,6 +494,9 @@ def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any]
     if sp.get("person_id"):
         sp = {**sp, "person_id": persons.resolve_id(conn, sp["person_id"])}
     role = sp["role"]
+    # Before the quote is stored: from then on it counts for the person, or for nobody in particular.
+    if sp.get("person_id") and role != "unknown" and not persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle")):
+        sp = {**sp, "person_id": None}
     verified = 0 if seq is None else int(quote_in(cit["quote"], " ".join(
         r[0] for r in conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq BETWEEN ? AND ? ORDER BY seq", (cit["content_id"], seq, seq + SEG_LOOKAHEAD)))))
     cur = conn.execute(
@@ -503,8 +506,6 @@ def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any]
         (card_id, cit["content_id"], seq, dumps(locator), sp.get("person_id"), sp.get("handle"), role, sp["confidence"],
          cit["quote"], verified, stance, level, said_on(conn, cit["content_id"], now := utc_now()), run_id, now),
     )
-    if sp.get("person_id") and role != "unknown":
-        persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle"))
     return int(cur.lastrowid) if cur.rowcount else None
 
 
@@ -697,6 +698,7 @@ def get_card(conn: sqlite3.Connection, card_id: int, citations: bool = False, li
 
 def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any]]:
     """The chain of each quote, from the words to the decision that stored them, and what it counted on that day."""
+    from fsh.core import persons
     rows, _ = support.histories(conn, [card_id])[card_id]
     live = {q.quote: q for q in support.known(rows, day)}
     decisions: dict[tuple[str, int | None], dict[str, Any]] = {}
@@ -707,15 +709,13 @@ def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any
     for c in conn.execute("SELECT c.*, t.title, t.url, t.published_at, t.fetched_at, t.fetch_method, p.canonical_name, r.skill, r.harness, r.model, r.started_at FROM card_citations c JOIN contents t ON t.id = c.content_id "
                           "LEFT JOIN persons p ON p.id = c.person_id LEFT JOIN agent_runs r ON r.id = c.run_id WHERE c.card_id = ? ORDER BY c.said_on, c.id", (card_id,)):
         q = live.get(c["id"])
-        link = conn.execute("SELECT a.match_status, a.evidence, (SELECT m.proof FROM mentions m WHERE m.content_id = a.content_id AND m.person_id = a.person_id LIMIT 1) AS proof FROM person_appearances a "
-                            "WHERE a.content_id = ? AND a.person_id = ? ORDER BY a.match_status = 'confirmed' DESC, a.id LIMIT 1", (c["content_id"], c["person_id"])).fetchone()
         states = conn.execute("SELECT at, person_id, stance, evidence_level, live FROM quote_states WHERE citation_id = ? ORDER BY id", (c["id"],)).fetchall()
         method = c["fetch_method"] or ""
         out.append({
             "citation_id": c["id"], "quote": c["quote"], "stance": c["stance"], "quote_verified": bool(c["quote_verified"]),
             "content_id": c["content_id"], "title": c["title"], "link": c["url"], "place": {"segment_seq": c["segment_seq"], **loads(c["locator_json"], {})},
             "day_said": c["said_on"], "day_given_by_source": c["published_at"], "day_read": c["fetched_at"], "day_stored": c["added_at"], "read_with": method or None, "logged_in_browser": method.startswith("browser"),
-            "person": {"id": c["person_id"], "name": c["canonical_name"], "handle": c["author_handle"], "role": c["speaker_role"], "link": link["match_status"] if link else None, "proof": (link["proof"] or link["evidence"]) if link else None},
+            "person": {"id": c["person_id"], "name": c["canonical_name"], "handle": c["author_handle"], "role": c["speaker_role"], **persons.speaks(conn, c["person_id"], c["content_id"])},
             "run": {"id": c["run_id"], "skill": c["skill"], "harness": c["harness"], "model": c["model"], "started_at": c["started_at"]} if c["run_id"] is not None else None,
             "decision": decisions.get((c["content_id"], c["segment_seq"])),
             "counts": {"side": "against" if q.against else "for", "person": q.person or "not settled: counts together with all others who are not", "evidence_level": q.level, "days_old": day - q.said,
@@ -1003,10 +1003,10 @@ def attribute_citation(conn: sqlite3.Connection, citation_id: int, person_id: st
             raise CliError("NOT_FOUND", f"person {person_id} not found")
         from fsh.core import persons
         person_id = persons.resolve_id(conn, person_id)
-        conn.execute("UPDATE card_citations SET person_id = ?, speaker_role = ?, attribution_confidence = ? WHERE id = ?",
-                     (person_id, role, confidence, citation_id))
         if role != "unknown":
             persons.cited(conn, person_id, c["content_id"], role, confidence, run_id, c["author_handle"], strict=True)
+        conn.execute("UPDATE card_citations SET person_id = ?, speaker_role = ?, attribution_confidence = ? WHERE id = ?",
+                     (person_id, role, confidence, citation_id))
         renew(conn, run_id)
     return {"citation_id": citation_id, "person_id": person_id, "role": role, "confidence": confidence}
 

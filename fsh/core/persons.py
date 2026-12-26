@@ -1309,24 +1309,47 @@ def _settle(known: _Known, kind: str, row_id: int, s: _Subject, pid: str, reason
     return {"match_status": "needs_review", "review_id": rid}
 
 
-def cited(conn: sqlite3.Connection, person_id: str, content_id: str, role: str, confidence: float, run_id: int | None, handle: str | None = None, strict: bool = False) -> None:
+def cited(conn: sqlite3.Connection, person_id: str, content_id: str, role: str, confidence: float, run_id: int | None, handle: str | None = None, strict: bool = False) -> bool:
     """A citation says who speaks. The card is stored in any case; the link of the text to the person waits for a review when nothing proves it. After a
-    "not the same person" the citation names nobody, or with `strict` the call is refused."""
+    "not the same person" the citation names nobody (the answer is False), or with `strict` the call is refused."""
     known = _Known(conn)
     pid, s = known.real(person_id), _speaker(conn, person_id, content_id, None, role, handle)
     if pid in known.refused(s):
         if strict:
             _refuse(known, s, pid)
         conn.execute("UPDATE card_citations SET person_id = NULL WHERE content_id = ? AND person_id = ?", (content_id, person_id))
-        return
+        return False
     if conn.execute("SELECT 1 FROM person_appearances WHERE person_id = ? AND content_id = ? AND role = ?", (pid, content_id, role)).fetchone():
-        return
+        return True
     settled = conn.execute("SELECT 1 FROM mentions WHERE content_id = ? AND person_id = ?", (content_id, pid)).fetchone() or conn.execute(
         "SELECT 1 FROM person_appearances a WHERE a.person_id = ? AND a.content_id = ? AND a.match_status = 'confirmed' AND NOT EXISTS (SELECT 1 FROM person_reviews r WHERE r.kind = 'appearance' AND r.subject = CAST(a.id AS TEXT) AND r.status <> 'settled')",
         (pid, content_id)).fetchone()
     aid, _ = _appear(conn, pid, content_id, None, role, confidence, "confirmed" if settled else "needs_review", "card citation", run_id)
     if not settled and _settle(known, "appearance", aid, s, pid, "card citation", None, None, run_id)["match_status"] == "confirmed":
         _appear(conn, pid, content_id, None, role, confidence, "confirmed", "card citation", run_id)
+    return True
+
+
+def speaks(conn: sqlite3.Connection, person_id: str | None, content_id: str) -> dict[str, Any]:
+    """Is it settled that this person speaks in the text, and by what: `proof` (PPL-R1), a decision of the `owner` or of an `agent`, or `not recorded`. What
+    somebody has written as evidence is shown as `reason`; it is not called proof."""
+    family = dumps(_family(conn, person_id)) if person_id else "[]"
+    a = conn.execute(f"SELECT * FROM person_appearances WHERE person_id {AMONG} AND content_id = ? ORDER BY match_status = 'confirmed' DESC, id LIMIT 1", (family, content_id)).fetchone() or conn.execute(
+        f"SELECT a.* FROM contents c JOIN person_appearances a ON a.source_id = c.source_id AND a.content_id IS NULL WHERE a.person_id {AMONG} AND c.id = ? ORDER BY a.match_status = 'confirmed' DESC, a.id LIMIT 1", (family, content_id)).fetchone()
+    if a is None or a["match_status"] != "confirmed":
+        return {"link": a["match_status"] if a else None, "settled_by": None, "reason": None}
+    m = conn.execute(f"SELECT proof FROM mentions WHERE person_id {AMONG} AND content_id = ? AND proof IS NOT NULL ORDER BY id LIMIT 1", (family, a["content_id"])).fetchone()
+    d = conn.execute("SELECT d.by, d.reason FROM person_reviews r JOIN person_decisions d ON d.review_id = r.id WHERE r.kind = 'appearance' AND r.subject = ? AND d.answer IN ('same', 'new') AND d.removed_at IS NULL "
+                     "ORDER BY d.id DESC LIMIT 1", (str(a["id"]),)).fetchone()
+    if m:
+        decided = re.match(r"decided by the (agent|owner): ", m["proof"])
+        return {"link": "confirmed", "settled_by": decided[1] if decided else "proof", "reason": m["proof"][decided.end():] if decided else m["proof"]}
+    return {"link": "confirmed", "settled_by": d["by"] if d else "not recorded", "reason": d["reason"] if d else a["evidence"]}
+
+
+def _family(conn: sqlite3.Connection, person_id: str) -> list[str]:
+    """The person and everybody who was merged into them."""
+    return [r[0] for r in conn.execute("WITH RECURSIVE f(id) AS (SELECT ? UNION SELECT p.id FROM f JOIN persons p ON p.merged_into = f.id) SELECT id FROM f", (person_id,))]
 
 
 def own(conn: sqlite3.Connection, person_id: str, source_id: str) -> dict[str, Any]:

@@ -88,6 +88,66 @@ def test_cnf_r3_a_link_that_waits_counts_with_the_unnamed_until_it_is_settled(w)
     w.in_order()
 
 
+def test_cnf_r3_a_claimed_speaker_counts_when_the_text_or_its_source_is_settled_for_them(w):
+    """`card commit` with the role `unknown` names a person and makes no link of the text to them; `person appearance` can lose its row; an old database has such quotes, too."""
+    a, cid = w.card("ada"), w.text()
+    speaker = {"person_id": "ben", "handle": None, "role": "unknown", "confidence": 0.9}
+    new = make_card(subject="gaps close fast, again", claim="IF breakout position AND 99 days since entry THEN EXIT_PARTIAL 1/4 of position", evidence_level="claimed", citation={"content_id": cid, "segment_seq": 0, "quote": SAID, "speaker": speaker})
+    assert cards.commit_decisions(w.conn, [{"new_card": new, "candidate_ids": [a], "decision": "same", "rationale": "read it", "target_card_id": a}], 1)[0]["status"] == "committed"
+    who = lambda: [q.person for q in support.known(support.histories(w.conn, [a])[a][0], support.day_number(w.today()))]  # noqa: E731
+    assert who() == ["ada", None] and w.conn.execute("SELECT person_id FROM card_citations WHERE id = 2").fetchone()[0] == "ben"
+    w.conn.execute("INSERT INTO sources (id, platform, kind) VALUES ('web:site', 'web', 'site')")
+    w.conn.execute("UPDATE contents SET source_id = 'web:site' WHERE id = ?", (cid,))
+    w.conn.execute("INSERT INTO person_appearances (person_id, source_id, role, match_status) VALUES ('ben', 'web:site', 'owner', 'needs_review')")
+    assert who() == ["ada", None]
+    w.conn.execute("UPDATE person_appearances SET match_status = 'confirmed' WHERE source_id = 'web:site'")
+    assert who() == ["ada", "ben"], "their own channel"
+    w.conn.execute("INSERT INTO person_appearances (person_id, content_id, role, match_status) VALUES ('ben', ?, 'guest', 'needs_review')", (cid,))
+    assert who() == ["ada", None], "a question about this very text goes first"
+    w.conn.execute("DELETE FROM person_appearances WHERE content_id = ?", (cid,))
+    assert who() == ["ada", "ben"]
+    w.conn.execute("UPDATE contents SET source_id = NULL WHERE id = ?", (cid,))
+    assert who() == ["ada", None]
+    w.in_order()
+
+
+def test_cnf_r3_who_a_quote_counts_for_after_any_history_of_its_links(monkeypatch):
+    people, texts = st.sampled_from(("ada", "ben", "cleo")), st.integers(1, 3)
+    step = st.one_of(st.tuples(st.just("text"), people, texts, st.sampled_from(("guest", "host")), st.sampled_from(("confirmed", "needs_review", "rejected"))), st.tuples(st.just("source"), people, st.integers(1, 2), st.sampled_from(("confirmed", "needs_review"))),
+                     st.tuples(st.just("move"), texts, st.sampled_from((None, 1, 2))), st.tuples(st.just("away"), st.integers(1, 12)), st.tuples(st.just("quote"), people, texts))
+
+    @every(st.tuples(st.lists(step, min_size=3, max_size=15)), at_once=1)
+    def check(steps):
+        with monkeypatch.context() as m:
+            w = World(m)
+            c = w.conn
+            a = w.card(None)
+            cids = [w.text() for _ in range(3)]
+            c.executemany("INSERT INTO sources (id, platform, kind) VALUES (?, 'web', 'site')", [("web:1",), ("web:2",)])
+            for what, *args in steps:
+                if what == "quote":
+                    c.execute("INSERT INTO card_citations (card_id, content_id, segment_seq, person_id, quote) VALUES (?, ?, (SELECT COALESCE(MAX(segment_seq), 0) + 1 FROM card_citations), ?, 'q')", (a, cids[args[1] - 1], args[0]))
+                elif what == "move":
+                    c.execute("UPDATE contents SET source_id = ? WHERE id = ?", (args[1] and f"web:{args[1]}", cids[args[0] - 1]))
+                elif what == "away":
+                    c.execute("DELETE FROM person_appearances WHERE id = ?", (args[0],))
+                else:
+                    of = (args[0], cids[args[1] - 1], None, args[2]) if what == "text" else (args[0], None, f"web:{args[1]}", "owner")
+                    if not c.execute("UPDATE person_appearances SET match_status = ? WHERE person_id = ? AND content_id IS ? AND source_id IS ? AND role = ?", (args[-1], *of)).rowcount:
+                        c.execute("INSERT INTO person_appearances (person_id, content_id, source_id, role, match_status) VALUES (?, ?, ?, ?, ?)", (*of, args[-1]))
+                links = c.execute("SELECT person_id, content_id, source_id, match_status FROM person_appearances").fetchall()
+                where = dict(c.execute("SELECT id, source_id FROM contents").fetchall())
+                for q in c.execute("SELECT id, person_id, content_id FROM card_citations").fetchall():
+                    here = [x["match_status"] for x in links if x["person_id"] == q["person_id"] and x["content_id"] == q["content_id"]]
+                    there = [x["match_status"] for x in links if x["person_id"] == q["person_id"] and x["content_id"] is None and x["source_id"] == where[q["content_id"]]]
+                    want = q["person_id"] if "confirmed" in (here or there) else None
+                    states = [r[0] for r in c.execute("SELECT person_id FROM quote_states WHERE citation_id = ? ORDER BY id", (q["id"],))]
+                    assert states[-1] == want and all(x != y for x, y in zip(states, states[1:])), (q["id"], states, want)
+            w.close()
+
+    check()
+
+
 def test_cnf_r3_a_merged_person_counts_as_the_one_they_lead_to_and_apart_after_the_undo(w):
     a = w.card("ada")
     w.wait(1)
@@ -408,6 +468,7 @@ def test_migration_013_keeps_every_row_and_knows_the_days(tmp_path):
     conn.execute("INSERT INTO card_citations (card_id, content_id, segment_seq, quote, added_at) VALUES (12, 'web:0', 0, 'q', '2026-01-01T09:00:00Z')")
     conn.execute("INSERT INTO card_citations (card_id, content_id, segment_seq, quote, person_id, added_at) VALUES (13, 'web:1', 1, 'q', 'example-swing-trader', '2026-01-01T09:00:00Z')")
     conn.execute("INSERT INTO person_appearances (person_id, content_id, role, match_status, evidence) VALUES ('example-swing-trader', 'web:1', 'author', 'needs_review', 'perhaps')")
+    conn.executemany("INSERT INTO person_appearances (person_id, content_id, role, match_status, evidence) VALUES ('ada-example', ?, 'guest', 'confirmed', 'the byline')", [(f"web:{i}",) for i in range(1, len(DAYS))])  # nobody has settled that they speak in web:0
     conn.executemany("INSERT INTO card_links (from_card, to_card, relation, rationale, created_at) VALUES (?, ?, 'contradicts', ?, ?)", [(12, 11, "the opposite", "2026-02-02T09:00:00Z"), (11, 12, None, "2026-02-01T09:00:00Z")])
     kept = ("card_citations", "dedup_decisions", "card_links", "knowledge_cards", "person_decisions", "person_reviews", "contents")
     rows = lambda: {t: [tuple(r) for r in conn.execute(f"SELECT {', '.join(cols[t])} FROM {t} ORDER BY rowid")] for t in kept}
@@ -427,8 +488,8 @@ def test_migration_013_keeps_every_row_and_knows_the_days(tmp_path):
     assert dict(conn.execute("SELECT card_id, evidence_level FROM card_citations WHERE card_id > 10 GROUP BY card_id").fetchall()) == {11: "claimed", 12: "anecdotal", 13: "claimed"}  # a card is no proof of what its quotes say
     assert [tuple(r) for r in conn.execute("SELECT x.card_a, x.card_b, m.state, m.at FROM contradictions x JOIN contradiction_moves m ON m.contradiction_id = x.id")] == [(11, 12, "open", "2026-02-01T09:00:00Z")]
     last = lambda c: [tuple(r) for r in conn.execute("SELECT s.person_id, s.at, s.live FROM quote_states s JOIN card_citations c ON c.id = s.citation_id WHERE c.card_id = ?", (c,))]
-    assert last(13) == [(None, "2026-01-01T09:00:00Z", 1)] and last(12) == [(None, "2026-01-01T09:00:00Z", 1)] and set(last(11)) == {("ada-example", "2026-01-01T09:00:00Z", 1)}
-    assert cards.get_card(conn, 11, as_of="2026-01-31")["support"]["value"] == 66 and cards.get_card(conn, 11, as_of="2026-02-01")["support"]["value"] == 57  # 10 and 5: from the first of the two links on
+    assert last(13) == [(None, "2026-01-01T09:00:00Z", 1)] and last(12) == [(None, "2026-01-01T09:00:00Z", 1)] and last(11) == [(None, "2026-01-01T09:00:00Z", 1)] + [("ada-example", "2026-01-01T09:00:00Z", 1)] * (len(DAYS) - 1)
+    assert cards.get_card(conn, 11, as_of="2026-01-31")["support"]["value"] == 75 and cards.get_card(conn, 11, as_of="2026-02-01")["support"]["value"] == 57  # 20 (Ada, and somebody); from the first of the two links on somebody counts against it, with 5
     assert migrations.migrate(conn, folder)["applied"] == [] and rows() == before
 
     # 012 may come after it, too, and then the triggers find its tables.
@@ -670,12 +731,37 @@ def test_why_shows_the_chain_of_every_quote(w):
     w.change(2, live=False)
     one, two, three = cards.get_card(w.conn, a, why=True, today=w.now())["why"]
     assert (one["quote"], one["day_said"], one["day_stored"][:10], one["day_read"][:10], one["link"], one["read_with"], one["logged_in_browser"]) == (SAID, "2025-12-31", "2026-01-10", "2026-01-10", "https://pages.example/1", "http", False)
-    assert one["place"] == {"segment_seq": 0, "para": 1} and one["person"]["id"] == "ada" and one["person"]["proof"] and one["run"]["skill"] == "test" and one["decision"]["decision"] == "new" and one["decision"]["rationale"] == "read it" and one["decision"]["transformer_version"]
+    assert one["place"] == {"segment_seq": 0, "para": 1} and one["person"]["id"] == "ada" and one["run"]["skill"] == "test" and one["decision"]["decision"] == "new" and one["decision"]["rationale"] == "read it" and one["decision"]["transformer_version"]
     assert one["counts"] == {"side": "for", "person": "ada", "evidence_level": "backtested", "days_old": 11, "age_share": 100, "weight": 20}
     assert two["counts"] is None and two["taken_back"][:10] == "2026-01-11" and [c["live"] for c in two["changes"]] == [True, False]
-    assert "not settled" in three["counts"]["person"]
+    assert (one["person"]["link"], one["person"]["settled_by"], one["person"]["reason"]) == ("confirmed", "not recorded", "the byline"), "what somebody wrote as evidence is not called proof"
+    assert "not settled" in three["counts"]["person"] and three["person"]["link"] is three["person"]["settled_by"] is None
     past = cards.get_card(w.conn, a, why=True, as_of="2026-01-10", today=w.now())["why"]
     assert past[1]["counts"]["side"] == "against"
+
+
+def test_why_says_by_whom_it_was_settled_who_speaks(w):
+    a = w.card(None)
+    w.conn.execute("UPDATE persons SET external_ids = '{\"orcid\": \"0099-0000-0000-0011\"}' WHERE id = 'ada'")
+
+    def why(person: str, **said: Any) -> tuple[Any, ...]:
+        cid = w.text()
+        asked = persons.match(w.conn, 1, given=[{"content_id": cid, "role": "guest", **said}])[0]
+        if "review_id" in asked:
+            persons.decide(w.conn, asked["review_id"], "same", "it is them", said["name"], person=person, by="owner" if person == "cleo" else "agent", run_id=1)
+        speaker = {"person_id": person, "handle": None, "role": "guest", "confidence": 1}
+        w.k += 1
+        new = make_card(subject="gaps close fast", claim=f"IF breakout position AND {w.k + 100} days since entry THEN EXIT_PARTIAL 1/4 of position", evidence_level="claimed", citation={"content_id": cid, "segment_seq": 0, "quote": SAID, "speaker": speaker})
+        cards.commit_decisions(w.conn, [{"new_card": new, "candidate_ids": [a], "decision": "same", "rationale": "read it", "target_card_id": a}], 1)
+        p = cards.get_card(w.conn, a, why=True, today=w.now())["why"][-1]["person"]
+        return p["id"], p["link"], p["settled_by"], p["reason"]
+    assert why("ada", name="Some Body", registry={"orcid": "0099-0000-0000-0011"}) == ("ada", "confirmed", "proof", "same ORCID iD")
+    assert why("ben", name="Ben Example") == ("ben", "confirmed", "agent", "it is them")
+    assert why("cleo", name="Cleo Example") == ("cleo", "confirmed", "owner", "it is them")
+    waiting = w.quote(a, "dora")
+    w.conn.execute("UPDATE person_appearances SET match_status = 'needs_review' WHERE person_id = 'dora'")
+    last = cards.get_card(w.conn, a, why=True, today=w.now())["why"][-1]
+    assert last["citation_id"] == waiting and (last["person"]["link"], last["person"]["settled_by"], last["person"]["reason"]) == ("needs_review", None, None) and "not settled" in last["counts"]["person"]
 
 
 def test_every_number_shown_is_that_of_the_function(w):
