@@ -20,9 +20,8 @@ from urllib.parse import urlsplit
 
 POINTS = {"page links to the account": 40, "account links to the page": 20, "equal full name": 20, "same employer": 15, "similar name": 10,
           "same co-author or show": 10, "same topics": 5}
-REVIEW_FROM = 10  # points of a name or a page: these point to one person
-SHARED = frozenset(("same employer", "same co-author or show", "same topics"))  # true of many people at once: they need a word of the name in common,
-SHARED_FROM = 25  # as with a new last name, or have to come together (same employer and same co-author); the same topics alone (5) are never enough
+REVIEW_FROM = 10  # points: every hint opens a question, but the same topics alone (5) do not: true of thousands, they would bury the good ones
+SHARED = frozenset(("same employer", "same co-author or show", "same topics"))  # true of many people at once
 MOST_CANDIDATES = 10  # shown for one mention; everybody with proof is always shown
 OPENALEX_PROVES = True  # stays so while `author.id` is right in 98 % of set B or more (`evals/README.md`)
 
@@ -268,11 +267,6 @@ def compare_names(a: str, b: str) -> str | None:
     return "similar" if len(left) <= 12 and fits(0, right[:12], False) else None
 
 
-def share_a_word(a: str, b: str) -> bool:
-    """A first or a last name in common."""
-    return any(len(x[0]) > 1 and _same_word(x, y) for x in spellings(a) for y in spellings(b))
-
-
 _LEGAL = frozenset("inc incorporated llc ltd limited plc corp corporation co company gmbh ag sa nv lp llp the".split())
 
 
@@ -402,16 +396,16 @@ def _weigh(m: Mapping[str, Any], p: Person, beside: frozenset[str], topics: froz
     return Candidate(p.id, tuple(dict.fromkeys(proof)), tuple(sorted(hints.items(), key=lambda h: (-h[1], h[0]))), tuple(against))
 
 
-def _worth_a_look(c: Candidate, p: Person, name: str, beside: frozenset[str]) -> bool:
-    if any(what not in SHARED for what, _ in c.hints) or any(share_a_word(name, n) for n in p.names):
-        return c.points >= REVIEW_FROM
-    return c.points >= SHARED_FROM and not any(beside_key(n) in beside for n in p.names)  # named beside the one meant: somebody else
+def _worth_a_look(c: Candidate, p: Person, beside: frozenset[str]) -> bool:
+    if c.points < REVIEW_FROM:
+        return False
+    return any(what not in SHARED for what, _ in c.hints) or not any(beside_key(n) in beside for n in p.names)  # named beside the one meant: somebody else
 
 
 def judge(m: Mapping[str, Any], people: Iterable[Person], *, beside: Collection[str] = (), topics: Collection[str] = (), refused: Collection[str] = ()) -> Verdict:
     """`beside`: co-authors and shows of the text; `topics`: its topics; `refused`: people of whom somebody has decided that they are not the one meant."""
     near, about = frozenset(beside), frozenset(_plain(t).strip() for t in topics)
-    found = [c for p in people if (c := _weigh(m, p, near, about)).proof or p.id not in refused and _worth_a_look(c, p, str(m.get("name") or ""), near)]
+    found = [c for p in people if (c := _weigh(m, p, near, about)).proof or p.id not in refused and _worth_a_look(c, p, near)]
     proven = [c for c in found if c.proof]
     if len(proven) == 1 and not proven[0].against and proven[0].id not in refused:
         return Verdict("linked", proven[0].id, (proven[0],))

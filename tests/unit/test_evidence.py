@@ -99,9 +99,9 @@ ADA = {"id": "ada", "names": ["Ada Example"], "employer": "Fabrikam", "topics": 
 @pytest.mark.parametrize("given, around, status", [
     ({"name": "Ada Example"}, {}, "review"), ({"name": "A. Example"}, {}, "review"), ({"name": "Cleo Invented"}, {}, "new"),
     ({"name": "Cleo Invented"}, {"topics": ["credit"]}, "new"),  # 5 points: a topic alone points to nobody
-    ({"name": "Cleo Invented", "affiliation": "Fabrikam"}, {}, "new"),  # a colleague
-    ({"name": "Ada Newname", "affiliation": "Fabrikam"}, {}, "review"),  # a new last name
-    ({"name": "Cleo Invented", "affiliation": "Fabrikam"}, {"beside": ["with ben sample"]}, "review"),  # 25: the same employer and the same co-author
+    ({"name": "Cleo Invented", "affiliation": "Fabrikam"}, {}, "review"),  # 15: a colleague, or she under another name
+    ({"name": "Cleo Invented"}, {"beside": ["with ben sample"]}, "review"),  # 10: the same co-author
+    ({"name": "Ada Newname", "affiliation": "Contoso"}, {"topics": ["credit"]}, "new"),  # one first name in common is no hint
     ({"name": "Cleo Invented", "affiliation": "Fabrikam"}, {"beside": ["with ben sample", "with ada example"]}, "new"),  # she is named beside: another person
     ({"name": "Fabrikam Capital"}, {}, "review"), ({"platform": "x", "handle": "somebody"}, {}, "review"), ({"role": "account", "name": "quietly"}, {}, "review")])
 def test_what_is_new_and_what_somebody_looks_at(given, around, status):
