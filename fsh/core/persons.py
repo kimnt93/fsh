@@ -1225,6 +1225,8 @@ def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: di
     """Everything that a "same person" changes."""
     for m in _mentions_of(conn, s):
         if (before := m["person_id"] and resolve_id(conn, m["person_id"])) == pid:
+            if why.startswith("decided by the owner: ") and (m["proof"] or "").startswith("decided by the agent: "):
+                conn.execute("UPDATE mentions SET proof = ? WHERE id = ?", (why, m["id"]))  # the link rests on the owner's word from now on
             continue
         if before:
             for a in conn.execute("SELECT id FROM person_appearances WHERE content_id = ? AND person_id = ? AND role IN (?, 'commenter')", (m["content_id"], before, APPEARS_AS.get(m["role"], m["role"]))).fetchall():

@@ -404,6 +404,87 @@ def test_mrg_r5_what_the_user_has_taken_back_an_agent_does_not_do_again(db):
     assert person_merge.merge(db, "ada", "ada-two", None, "owner")["merge_id"] == two + 1
 
 
+def asks(db: sqlite3.Connection, **said: Any) -> dict[str, Any]:
+    """A new text names somebody."""
+    cid = f"web:page:{db.execute('SELECT COUNT(*) FROM contents').fetchone()[0]}"
+    db.execute("INSERT INTO contents (id, platform, content_type, title) VALUES (?, 'web', 'article', 'T')", (cid,))
+    return persons.match(db, 1, given=[{"content_id": cid, "role": "guest", **said}])[0]
+
+
+def has_account(db: sqlite3.Connection, pid: str, handle: str) -> None:
+    db.execute("INSERT INTO person_aliases (alias_key, alias, platform, person_id) VALUES (?, ?, 'x', ?)", (handle, handle, pid))
+
+
+@pytest.mark.parametrize("by", ["agent", "owner"])
+def test_mrg_r5_what_an_agent_has_answered_is_no_proof_and_what_the_owner_has_is(db, by):
+    known(db, "ada", ids={"orcid": ORCID})
+    has_account(db, "ada-two", "two_x")
+    q = asks(db, name="Some Body", registry={"orcid": ORCID}, platform="x", handle="two_x")
+    assert q["status"] == "review"  # there is proof for both
+    persons.decide(db, q["review_id"], "same", "it is them", "two_x", person="ada-two", by=by, run_id=1)
+    for a, b in (("ada", "ada-two"), ("ada-two", "ada")):
+        got = tried(person_merge.proof, persons._Known(db), a, b)
+        assert got[0] == ([] if by == "agent" else ["same ORCID iD"]), f"MRG-R5: {got}"
+    got = tried(person_merge.merge, db, "ada", "ada-two", 1)
+    assert isinstance(got, CliError) == (by == "agent"), f"MRG-R5: {got}"
+    assert by == "owner" or person_merge.merge(db, "ada", "ada-two", None, "owner")["status"] == "merged"
+
+
+def test_mrg_r5_the_record_that_an_agent_makes_is_no_proof(db):
+    known(db, "ada", ids={"orcid": ORCID})
+    has_account(db, "ada", "ada_x")
+    q = asks(db, name="Ada Example")
+    record = {"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}, "aliases": [{"alias": "ada_y", "platform": "x"}]}
+    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record=record, run_id=1)
+    assert tried(person_merge.merge, db, "ada", "ada-new", 1).code == "CONFLICT", "MRG-R5: the agent has written the iD itself"
+
+
+def test_mrg_r5_what_was_linked_through_an_agents_answer_is_no_proof_either(db):
+    """The agent gives the account to one of them; the next text of the account is linked by proof, and it states an iD."""
+    q = asks(db, name="A. Example", platform="x", handle="new_x")
+    persons.decide(db, q["review_id"], "same", "it is them", "new_x", person="ada-two", run_id=1)
+    assert asks(db, name="A. Example", platform="x", handle="new_x", registry={"orcid": ORCID})["person_id"] == "ada-two"
+    known(db, "ada", ids={"orcid": ORCID})
+    assert tried(person_merge.merge, db, "ada", "ada-two", 1).code == "CONFLICT", "MRG-R5"
+    persons.decide(db, q["review_id"], "reopen", "let me look", by="owner")
+    persons.decide(db, q["review_id"], "same", "yes", person="ada-two", by="owner")
+    assert {r[0] for r in db.execute("SELECT proof FROM mentions")} == {"decided by the owner: yes"}
+    assert person_merge.merge(db, "ada", "ada-two", 1)["why"] == "same ORCID iD", "MRG-R5: the owner has settled the account, so what its texts state is proof"
+
+
+def test_mrg_r5_nor_is_what_a_text_states_that_only_the_agents_record_has_drawn_in(db):
+    """The agent writes an iD into its record; a text with this iD is linked by proof, and it states an account."""
+    q = asks(db, name="Ada Example")
+    persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record={"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}}, run_id=1)
+    drawn = asks(db, name="Ada Example", registry={"orcid": ORCID}, platform="x", handle="ada_z")
+    assert drawn["person_id"] == "ada-new" and db.execute("SELECT proof FROM mentions ORDER BY id DESC").fetchone()[0] == "same ORCID iD"
+    has_account(db, "ada", "ada_z")
+    assert person_merge.proof(persons._Known(db), "ada", "ada-new")[0] == [], "MRG-R5"
+    assert tried(person_merge.merge, db, "ada", "ada-new", 1).code == "CONFLICT", "MRG-R5"
+
+
+def test_mrg_r5_a_text_that_was_linked_by_other_proof_stays_proof(db):
+    has_account(db, "ada-two", "two_x")
+    assert asks(db, name="A. Example", platform="x", handle="two_x", registry={"orcid": ORCID})["person_id"] == "ada-two"
+    q = asks(db, name="A. Example", affiliation="Fabrikam")
+    persons.decide(db, q["review_id"], "same", "it is them", "Fabrikam", person="ada-two", run_id=1)
+    known(db, "ada", ids={"orcid": ORCID})
+    assert person_merge.merge(db, "ada", "ada-two", 1)["why"] == "same ORCID iD"
+
+
+def test_undo_does_not_care_for_columns_that_a_later_migration_adds(db):
+    db.execute("ALTER TABLE person_decisions ADD COLUMN shown_json TEXT NOT NULL DEFAULT '[]'")
+    q = asks(db, name="Ada Example")
+    persons.decide(db, q["review_id"], "same", "it is them", "Ada Example", person="ada", run_id=1)
+    db.execute("UPDATE person_decisions SET shown_json = '[1]'")
+    rows = lambda: [tuple(r) for r in db.execute("SELECT * FROM person_decisions ORDER BY id")]  # noqa: E731
+    before = rows()
+    done = person_merge.merge(db, "ada", "ben", None, "owner")
+    assert [r[-1] for r in rows()] == ["[1]"] and done["moved"]["person_decisions"] == 1 and db.execute("SELECT person_id FROM person_decisions").fetchone()[0] == "ben"
+    person_merge.undo(db, done["merge_id"], None, "owner")
+    assert rows() == before
+
+
 def test_saved_merges_answers():
     conn = merge_adapter.database()
     for case, expected in saved.answers("merges"):

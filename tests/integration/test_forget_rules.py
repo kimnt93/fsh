@@ -62,7 +62,7 @@ def test_somebody_has_decided_about_every_column(tmp_path, old):
     conn = connect(old_database(tmp_path / "knowledge.db") if old else tmp_path / "knowledge.db")
     migrations.migrate(conn)
     found = {(t, c) for t in forget._tables(conn) for c in forget._columns(conn, t)}
-    known = {(t, c) for t, cs in forget.COLUMNS.items() for c in cs}
+    known = {(t, c) for t, cs in forget.COLUMNS.items() for c in cs if c != "*"}
     assert {k for k in known - found if not k[0].startswith("legacy_")} == set(), "these columns do not exist"
     assert {h for cs in forget.COLUMNS.values() for h in cs.values()} == {"free", "row", "clear", "term", "kept", "fixed"}
     conn.execute("ALTER TABLE lessons ADD COLUMN new_text TEXT")
@@ -366,6 +366,20 @@ def test_words_that_others_use_stay_and_ordinary_ones_too(home):
     conn.execute("UPDATE lessons SET observation = 'The opening of a page about gaps was slow; prices, 2024 and Ben Sample are fine. See web:aaaa1111bbbb2222 at https://pages.example/essay and https://pages.example/essay/more'")
     forget.forget(conn, ITEMS["content"])
     assert conn.execute("SELECT observation FROM lessons").fetchone()[0] == "The … of a page about gaps was slow; …, 2024 and Ben Sample are fine. See … at … and https://pages.example/…/more"
+    conn.close()
+
+
+def test_columns_that_a_later_migration_adds_to_the_decisions_lose_the_words_too(home):
+    conn = connect(home / "knowledge.db")
+    conn.execute("ALTER TABLE person_decisions ADD COLUMN shown_json TEXT NOT NULL DEFAULT '[]'")
+    conn.execute("ALTER TABLE person_decisions ADD COLUMN weight INTEGER")
+    conn.execute("UPDATE content_segments SET text = text || ' quaglef' WHERE content_id = ?", (ITEMS["content"].id,))
+    conn.execute("INSERT INTO persons (id, canonical_name) VALUES ('other-one', 'Other One')")
+    rid = conn.execute("INSERT INTO person_reviews (kind, subject, source, said_json, candidates_json, why, points) VALUES ('mention', 'handle x other_one', NULL, '{\"platform\": \"x\", \"handle\": \"other_one\"}', '[]', NULL, 0)").lastrowid
+    conn.execute("INSERT INTO person_decisions (review_id, answer, person_id, reason, quote, by, shown_json, weight) VALUES (?, 'same', 'other-one', 'r', 'q', 'agent', '[\"quaglef\", \"kept\"]', 7)", (rid,))
+    forget.forget(conn, ITEMS["content"])
+    row = conn.execute("SELECT shown_json, weight FROM person_decisions WHERE review_id = ?", (rid,)).fetchone()
+    assert "quaglef" not in row[0] and "kept" in json.loads(row[0]) and row[1] == 7
     conn.close()
 
 
