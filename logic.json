@@ -117,7 +117,8 @@
     {"id": "PPL-F5", "file": "fsh/core/persons.py", "find": "if answer == \"reopen\" and by != \"owner\":", "replace": "if False:", "noticed_by": ["PPL-R2"]},
     {"id": "PPL-F6", "file": "fsh/commands/review.py", "find": "if call.args.by == \"agent\" or not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()):", "replace": "if not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()):", "noticed_by": ["PPL-R2"]},
     {"id": "PPL-F7", "file": "fsh/core/persons.py", "find": "\"aliases_added\": sum(added), **_namesakes(known, person[\"canonical_name\"], pid)}", "replace": "\"aliases_added\": sum(added)}", "noticed_by": ["PPL-R3"]},
-    {"id": "PPL-F8", "file": "fsh/core/persons.py", "find": "conn.execute(\"SELECT person_id FROM person_calls WHERE call = ?\", (call,)).fetchone() or _made_before(conn, person)", "replace": "_made_before(conn, person)", "noticed_by": ["PPL-R3"]}
+    {"id": "PPL-F8", "file": "fsh/core/persons.py", "find": "conn.execute(\"SELECT person_id FROM person_calls WHERE call = ?\", (call,)).fetchone() or _made_before(conn, person)", "replace": "_made_before(conn, person)", "noticed_by": ["PPL-R3"]},
+    {"id": "PPL-F9", "file": "fsh/core/evidence.py", "find": "    if named:  # the proof", "replace": "    if False:  # the proof", "noticed_by": ["PPL-R1"]}
   ],
   "assumptions": []
 }

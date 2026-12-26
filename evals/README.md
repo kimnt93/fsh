@@ -43,6 +43,7 @@ in the group `company_or_channel`; there "new" is wrong, too). Set B has no comp
 - **An entry of set B is missing** when its work, its place or its `raw_orcid` is gone. It is counted and named by its id, it is in no other number, nobody is made up from it, and it is never filled in.
 - **`author.id` is right** for an entry when it is there, no entry of another person (another `raw_orcid`) has the same one, and `author.orcid` is empty or equal to `raw_orcid`. Of all entries that are not missing.
   An author with two ids or more is counted beside it: that loses a link and makes no wrong one. Under 98 % the OpenAlex id is a hint and no proof.
+  (Counted on 2026-12-26: 480 of 500, 96.0 %. So it is a hint, of 40 points, and set B, where the iDs are hidden, holds no proof: 0 links by themselves of 0, a target that is missed.)
 - **`--check`** fails when a target is missed, when the records of set B are not there, when more than 25 of its 500 entries are missing, and when a review is missing, does not answer every question once with a reason
   and a quote from the question (`owner` needs no quote), or belongs to other questions than the matcher asks now (a hash of the questions stands in both files).
 

@@ -153,7 +153,7 @@ def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any
     waiting: list[int] = []
     if "external_ids" in person:
         old, new = loads(r["external_ids"], {}) or {}, dict(person["external_ids"])
-        for k in [k for k in {**old, **new} if _registry(json.dumps({k: "1"}))]:
+        for k in [k for k in {**old, **new} if set(_registry(json.dumps({k: "1"}))) & set(evidence.PROVES)]:
             if k in new and not any(i in known.person(pid).registry.get(kind, ()) for kind, found in evidence.registry_of(_registry(json.dumps({k: new[k]}))).items() for i in found):  # type: ignore[union-attr]
                 if evidence.registry_of(_registry(json.dumps({k: new[k]}))):
                     waiting.append(_propose(known, _Subject(evidence.mention(registry=_registry(json.dumps({k: new[k]}))), None), pid, run_id))
@@ -837,7 +837,7 @@ def _source_account(r: sqlite3.Row) -> evidence.Account | None:
 
 
 def _registry(external_ids: str | None) -> dict[str, str]:
-    """The ids of a person that prove, whatever spelling of the key: `openalex_id`, `sec_cik`."""
+    """The ids of a person that the matcher reads, whatever spelling of the key: `openalex_id`, `sec_cik`."""
     given = {k.lower().removesuffix("_id").removeprefix("sec_"): v for k, v in (loads(external_ids, {}) or {}).items()}
     return {k: v for k, v in given.items() if k in evidence.REGISTRY}
 

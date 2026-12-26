@@ -2,22 +2,23 @@
 
 from __future__ import annotations
 
-from fsh.core import eval_cli
+from fsh.core import eval_cli, evidence
 
 
 def test_ppl_r1_set_a_without_a_review():
-    """It links exactly the mentions that the set marks as `alone`, each to the true person, and asks about all others for which there is a hint."""
+    """It links only mentions that the set marks as `alone`, each to the true person, and asks about all others for which there is a hint. The set was written when the
+    OpenAlex id was a proof: a mention that it marks because of that id alone is a question now."""
     marks = {m["id"]: m for m in eval_cli.read(eval_cli.evals_dir() / "people" / "set_a.json")["mentions"]}
     cases = eval_cli.cases_a()
     verdicts = eval_cli.judged(cases)
     assert len(cases) == 200
     for case, v in zip(cases, verdicts):
-        linked = v.status == "linked"
-        assert linked is marks[case.id]["alone"], f"PPL-R1: {case.id} is {v.status}"
-        assert not linked or v.person == case.truth, f"PPL-R1: {case.id} is linked to {v.person}"
-        if v.status == "review" and case.truth not in (eval_cli.NOBODY, eval_cli.SOMEBODY_NEW):
+        if v.status == "linked":
+            assert marks[case.id]["alone"] and v.person == case.truth, f"PPL-R1: {case.id} is linked to {v.person}"
+        elif marks[case.id]["alone"]:
+            who = next(c for c in v.candidates if c.id == case.truth)
+            assert evidence.SAME_OPENALEX in dict(who.hints) and not who.proof, f"PPL-R1: {case.id} is {v.status}"
+        if case.truth not in (eval_cli.NOBODY, eval_cli.SOMEBODY_NEW):
             assert case.truth in {c.id for c in v.candidates}, f"{case.id}: the one who is meant is not among the candidates"
     numbers = eval_cli.measure(cases, verdicts, None)
-    assert numbers["links_by_itself"] == {"right": 63, "of": 63, "share": 1.0}
-    lost = [c.id for c, v in zip(cases, verdicts) if v.status == "new" and c.truth not in (eval_cli.NOBODY, eval_cli.SOMEBODY_NEW)]
-    assert not lost, f"nobody is asked about {lost}"
+    assert numbers["links_by_itself"] == {"right": 60, "of": 60, "share": 1.0} and numbers["questions"] == 119
