@@ -734,18 +734,15 @@ class _Known:
         if m.get("name"):
             found |= self.named(m["name"])
         together: set[str] = set()
-        if beside and (m.get("affiliation") or m.get("name")):
+        if beside:
             together = {r[0] for r in self.conn.execute(
                 f"SELECT DISTINCT m.person_id FROM mention_keys k JOIN mentions there ON there.id = k.mention_id JOIN mentions m ON m.content_id = there.content_id AND m.person_id IS NOT NULL WHERE k.key {AMONG} LIMIT 500",
                 (dumps(["called " + b.removeprefix("with ") for b in beside]),))}
             together |= {r[0] for r in self.conn.execute(
                 f"SELECT DISTINCT a.person_id FROM contents c JOIN person_appearances a ON a.content_id = c.id AND a.match_status = 'confirmed' WHERE c.source_id {AMONG} LIMIT 5000", (dumps([b.removeprefix("with ") for b in beside]),))}
-        if m.get("affiliation") or together:
-            called = self._by_word(m.get("name", ""))
-            for r in self.conn.execute(f"SELECT id, affiliation FROM persons WHERE status = 'active' AND (affiliation IS NOT NULL OR id {AMONG})", (dumps(sorted(self.real(i) for i in together)),)):
-                employer = bool(m.get("affiliation") and r["affiliation"]) and evidence.same_employer(m["affiliation"], r["affiliation"])
-                if (employer or r["id"] in together) and r["id"] in called or employer and r["id"] in together:
-                    found.add(r["id"])
+        found |= together
+        if m.get("affiliation"):
+            found |= {r["id"] for r in self.conn.execute("SELECT id, affiliation FROM persons WHERE status = 'active' AND affiliation IS NOT NULL") if evidence.same_employer(m["affiliation"], r["affiliation"])}
         return [p for i in sorted({self.real(i) for i in found}) if (p := self.seen(i, s.content_id))]
 
     def _owners_of(self, urls: Iterable[str]) -> set[str]:
