@@ -601,7 +601,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 
 ### 3.5 Merge of two people and its undo (`fsh/core/person_merge.py`, migration `012`)
 
-One `BEGIN IMMEDIATE` transaction: check (both active, no "not the same person" between them, proof when an agent asks), write the merge with the key of every row that moves, change `person_id` of these rows and nothing else in them, set `status = 'merged'` and `merged_into`. The undo follows each row from the newest merge back to this one, moves it when it is still where the merges have put it, and opens the questions again that were decided meanwhile. Rules: 03 §5.4.
+One `BEGIN IMMEDIATE` transaction: check (both active, no "not the same person" of the owner between them, proof when an agent asks), write the merge with the key of every row that moves, change `person_id` of these rows and nothing else in them, set `status = 'merged'` and `merged_into`. The undo follows each row from the newest merge back to this one, moves it when it is still where the merges have put it, and opens the questions again that were decided meanwhile. Rules: 03 §5.4.
 
 ### 3.6 `forget` (`fsh/core/forget.py`, ADR-012)
 
@@ -767,10 +767,10 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 | `kb person candidates [--name] [--handle] [--platform] [--context TEXT] [--content ID]` | `[{person, score, reasons, against?}]` (03 §5) |
 | `kb person match --file F|--content ID [--create]` W | per mention `{status: linked|review|new|no_person, person_id?, proof?, review_id?, candidates?}` (03 §5.1) |
 | `kb person upsert --file F [--update]` W | person.schema.json; `created` (with the id given out, and `same_name`), `exists` (proof: nothing changed), `unchanged` (the same call again), `updated` |
-| `kb person alias add --person P --alias A [--platform X] [--reason R --quote Q [--in ID]]` W | an account without proof or reason and quote waits |
-| `kb person appearance add --file F` W / `kb person link add --file F` W | `evidence` and `quote` (`quote_in`), else `needs_review` |
-| `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates and up to 3 texts |
-| `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent` (no agent on real data until FSH-23, 03 §5.2); `CONFLICT` against a decision that holds |
+| `kb person alias add --person P --alias A [--platform X] [--reason R --quote Q --ground G [--in ID]]` W | an account without proof waits, with quote and ground as a proposal |
+| `kb person appearance add --file F` W / `kb person link add --file F` W | confirmed with proof, else `needs_review`; `evidence`, `quote` (`quote_in`) and `ground` make it a proposal |
+| `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates, up to 3 texts (`title`, `around`, `topics`, `others`), the cards that wait, and with `owner` what an agent proposed |
+| `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --ground G --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent`: a proposal, or a `new` that takes effect (`PPL-R6`, 03 §5.2); `CONFLICT` against a decision that holds |
 | `kb review list --type contradiction [--status open\|explained\|withdrawn\|any]` | both cards with their support, the oldest first |
 | `kb review decide ID --type contradiction --as explained\|withdrawn\|open --reason R [--when-a C --when-b C]` W | `CONFLICT` for any other move (`CNF-R6`), and for an agent when the owner has decided |
 | `kb person get ID` / `kb person list [--needs-review]` / `kb person cards ID [--category]` | |
@@ -836,3 +836,5 @@ Migration `012` (FSH-09) adds these tables and changes no row. A merge from befo
 | `person_merge_rows(merge_id, tab, key, back)` | the rows that it moved |
 | `forgotten(mark, kind, done, at)`, `forget_salt`, `forget_work(mark, work_json)` | the marks of what was forgotten, and the note of an unfinished `forget` (§3.6) |
 | `card_suspensions(id, card_id, why, suspended_at, ended_at)` | from when to when a card without a quote is suspended |
+
+Migration `017` (FSH-23) adds three columns to `person_decisions` and changes no row. `proposed` (`same`, `new`, `not_same`, `no_person`): what an agent proposed; such a row has `by = 'agent'` and `answer = 'owner'`, and `person_id` is whom it means. `ground`: the word of the page for reviewers that settles it. `seconds`: how long the question stood before the owner in `fsh persons review`, at most 300; only there the agent's answer is hidden, so only a row with it is a case for the audit. The numbers 014 to 016 belong to other packages.

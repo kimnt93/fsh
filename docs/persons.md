@@ -26,20 +26,42 @@ Readers store the people whom a source states as data (authors with their ids, t
 
 ### The review list
 
-**You decide, no agent does yet.** On 2026-12-26 agents reviewed both sets of the [score](../evals/README.md): of the links after the review 94 of 99 and 151 of 162 were right, less than the 95 % that is wanted. Until FSH-23 (issue 20) repairs the review, agents leave every question open. The command does not stop them; their skills do.
+**An agent answers first, and you decide.** On its own an agent settles only one thing: that somebody is **new**. That takes effect at once when nobody we know is tied to them (by proof, by a page that links to or from the account, or by the same OpenAlex author id) and nobody has answered the question before. Such a person gets a record of their own. Every other answer of an agent is a **proposal**: it changes no link, no account and no record, and the question waits for you.
+
+Why: agents reviewed the sets of the [score](../evals/README.md) on 2026-12-26, and too many of their links were wrong. A wrong link puts the words of one person into the mouth of another. A question that waits harms nothing: the card is stored, and its speaker is marked as not confirmed.
 
 ```bash
-fsh review list --type person                     # open questions, best hints first; --status owner|settled
-fsh review decide 12 --as same --person jane-professor --reason "…"   # typed by you
+fsh persons review                            # you, in a terminal: question after question
+fsh review list --type person                 # what still waits for an agent; --status owner: for you; settled
+fsh review decide 12 --as same --person jane-professor --reason "…"   # one question, typed by you
 ```
 
-The answers are `same`, `not-same` (one candidate less, the question stays), `new`, `no-person` (a company, a channel) and `owner` (an agent leaves it to you). Typed by you in a terminal a decision is stored as `by: owner` and needs a reason, no quote. An agent's is `by: agent` and needs a quote, too, copied word for word from the question or a stored text. An agent cannot decide what is settled or waits for you.
+**`fsh persons review`** wants the word `people` typed first, then for each question one key and Enter:
 
-**"Not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. It stays when you or an agent then say who it is (`same`, `new`) or that it is nobody (`no-person`). Only you take it back, in a terminal: `fsh review decide 12 --as reopen --reason "…"` opens the question again without any of its answers, and `--as same` with that very person takes back the one about them.
+| Key | Meaning |
+|---|---|
+| a number | this person |
+| `n` | somebody new |
+| `f` | a firm or a channel, no person |
+| `x` | not this person (only for a question about one appearance or one link) |
+| `m` | another person we know |
+| `s` | leave it open; it comes last the next time |
+| `q` | stop |
 
-`fsh persons review` works as before, on the same list. Links from before migration 011 that have only a name as evidence are not changed; they stand in the list.
+- It asks what an agent has already looked at, those with the most cards first, and says how many questions still wait for an agent.
+- **You do not see what an agent has proposed, or whether it has, before you have answered.** If the two answers differ, it shows the agent's: Enter keeps yours, another key changes it.
+- At the end it says how many you have answered and left, the median of the seconds, and your minutes of the last 7 days.
+- Without a terminal it only lists the questions. `--confirm`, `--reject` and `--reassign` want the terminal and the typed word, too.
 
-An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof, or with a reason and a quote, which is a decision; otherwise they wait in the list, too. Until FSH-23 agents give no quote there.
+**The answers** are `same`, `not-same` (not this person; for an agent only about one appearance or one link), `new`, `no-person` (a firm, a channel) and `owner` (left to you). What you type is stored as `by: owner`, also when an agent said the same, and needs no quote. An agent's answer needs a reason, a quote that stands word for word in the question or a stored text, and a **ground**: the word for what settles it, from the [page for reviewers](../.agents/skills/person-matcher/references/review.md). An agent cannot decide what is settled or waits for you.
+
+**Your "not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. It stays when you then say who it is (`same`, `new`) or that it is nobody (`no-person`). Only you take it back, in a terminal: `fsh review decide 12 --as same` with that very person takes back the one about them, and `--as reopen --reason "…"` opens the question again without any of its answers. Its texts are open again, too, and an account that only this decision gave the person is taken away. What has proof links itself again.
+
+**How often agents are right** stands in `fsh audit` under `people_review`, for each model and each answer: how many of their answers you have judged in `fsh persons review`, and how many were wrong. `shows_more_than_95_percent` says whether that is enough to show more than 95 %. It is read at 59 judged answers (at most 0 wrong) and at 181 (at most 4 wrong) and at no other number, because a count that is looked at after every answer gives luck too many chances.
+
+Links from before migration 011 that have only a name as evidence are not changed; they stand in the list. What agents decided before migration 017 stays as it is.
+
+An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof. Everything else waits in the list. With a reason, a quote and a ground it waits as the agent's proposal, else as an open question.
 
 How well this works is measured: [`evals/README.md`](../evals/README.md).
 
@@ -57,8 +79,8 @@ fsh person merges --person tom-dante              # the merges with their number
 fsh person merge --undo 12                        # exactly the rows that merge 12 has moved go back
 ```
 
-- **An agent merges only with [proof](#matching)** that the two are one person, by the same function that links a text. The same name, or the same name and employer, is none. Neither is what an agent has decided: an account or an id that a person has only through an agent's `same` or `new` does not speak for a merge, though it speaks against one. **Without proof only you merge**, in a terminal, where you type the id of the first record. What you have merged or taken back yourself, no agent changes.
-- **"Not the same person" holds here, too:** as long as such a decision stands between the two, nobody merges them, you neither. Take it back first (`fsh review decide … --as reopen`).
+- **An agent merges only with [proof](#matching)** that the two are one person, by the same function that links a text. The same name, or the same name and employer, is none. Neither is what an agent has decided: an account or an id that a person has only through an agent's answer does not speak for a merge, though it speaks against one. **Without proof only you merge**, in a terminal, where you type the id of the first record. What you have merged or taken back yourself, no agent changes.
+- **Your "not the same person" holds here, too:** as long as it stands between the two, nobody merges them, you neither. Take it back first (`fsh review decide … --as reopen`). One that only an agent has given forbids no merge.
 - **Both have the same** (the same link, the same picture, a rulebook of the same name): the row of the first record stays with it and still counts for the person whom it leads to. The record of the second person is not changed, its main picture included.
 - **Undo:** what came after the merge stays with the second person. A row that somebody has given to another person since stays there, a deleted one stays deleted, and what you or an agent changed in a row stays changed. A later merge of the second person into a third does not matter. A question that was decided while the two were one opens again. Undoing twice does nothing.
 - A merge from before migration 012 was not written down and cannot be undone.

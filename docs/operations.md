@@ -11,7 +11,7 @@ fsh home                           # which folder and database are used, and why
 fsh home move --to <folder>        # copies them; the old files stay (Configuration, "Home folder")
 ```
 
-Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one transaction with a foreign-key check, never edited after release. The current set: `001`–`003` (v1 → v2 schema and legacy mapping), `004` (embeddings, translations, visited items, person images), `005` (source pictures), `006`–`007` (profile fields and links of people), `008` (search at full size), `010` (leases), `011` (whom a text means, the review list and its decisions: new tables only). The v1 data is kept in `legacy_*` tables until you approve dropping them ([`specs/09-checklist.md`](../specs/09-checklist.md) §3).
+Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one transaction with a foreign-key check, never edited after release. The current set: `001`–`003` (v1 → v2 schema and legacy mapping), `004` (embeddings, translations, visited items, person images), `005` (source pictures), `006`–`007` (profile fields and links of people), `008` (search at full size), `010` (leases), `011` (whom a text means, the review list and its decisions: new tables only), `012` (merges with their undo, `forget`), `013` (support), `017` (what an agent proposes about a person: three new columns, no row changed). The v1 data is kept in `legacy_*` tables until you approve dropping them ([`specs/09-checklist.md`](../specs/09-checklist.md) §3).
 
 ## Health of the knowledge
 
@@ -20,6 +20,7 @@ Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one
 - `kb gap list` — questions the base could not answer; `kb queue list` — what exploration will do next; `kb seen stats` — what explorers looked at.
 - `kb decision list --reviewed none` — dedup decisions nobody re-checked.
 - `fsh review list --type contradiction` — cards that say the opposite of each other; `fsh audit` counts them, and the active cards without a live quote (must be 0).
+- `fsh persons review` — whom a text means, for you alone; `fsh audit` says under `people_review` how many questions wait for an agent and for you, your minutes of the last 7 days, and how often each model was right ([People](persons.md#the-review-list)).
 
 ## Evaluation
 

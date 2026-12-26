@@ -13,7 +13,7 @@ Scripts fetch, store and measure. **You read, judge and write.** Everything in t
 | Write a `populate_*.py` (or any script) that holds names, "texts", quotes, URLs or cards you typed from memory | The text is yours, not the source's; quotes "verify" against your own text; reviewers cannot tell | Use the platform skill to fetch, then read what it stored |
 | Open `data/knowledge.db` in a script (python/sqlite3), and above all `INSERT`/`UPDATE`/`DELETE` | Bypasses validation, runs, history, provenance | Read: `kb query --sql "SELECT …"`, `kb schema`, `kb person coverage ID`, the `list`/`get` commands. Write or remove: the typed `kb … --run R` commands only |
 | Create a content with text you wrote (`fetch_method` empty) | `kb card validate` refuses citations to it; the audit lists it | Fetch it: `<skill> fetch <url> --ingest --run R`. If nothing can fetch it, store a `metadata_only` content and say so |
-| Link a text, an account or a source to a person because the name is equal | Namesakes are common; one wrong link puts words into somebody's mouth | `kb person match` links with proof; the rest waits in `fsh review list` for the user. Until FSH-23 (issue 20) is merged you decide none of it |
+| Link a text, an account or a source to a person because the name is equal | Namesakes are common; one wrong link puts words into somebody's mouth | `kb person match` links with proof; the rest waits in `fsh review list`. You answer with the page of `person-matcher`; only your `new` settles, the user decides the rest |
 | Invent or guess a URL, handle, id, avatar or "official homepage" | A wrong link is worse than none | Open the page with a skill (`web.py fetch`, `search`, `profile`); store the evidence of what you saw |
 | Write "verified", "official", "100%", "complete" without a number from `kb audit` | Unchecked claims hide gaps | Paste the audit numbers and list what is missing |
 | Make cards from a title, an abstract, a book's metadata or a Wikipedia summary as if it were the work | A card must come from text of the work | Fetch the full text; abstract-only cards carry a lower `evidence_level` and say so in `notes` |
@@ -82,7 +82,7 @@ $S audit --limit 30                              # completeness + provenance (tr
 $S person candidates --name "…"                  # before creating anyone
 $S person upsert --file p.json --run R           # a new person; look at `same_name` in the answer; --update completes a record
 $S person match --file mentions.json --run R     # who speaks: linked with proof, else a question
-fsh review list --type person                    # the questions; the user decides them, no agent until FSH-23
+fsh review list --type person                    # the questions; answer them with the page of person-matcher, the user decides
 $S person link add --person ID --file l.json --run R
 $S person avatar fetch --person ID --run R
 $S person appearance add --file app.json --run R # the owner of a source: role owner, evidence; without proof it waits

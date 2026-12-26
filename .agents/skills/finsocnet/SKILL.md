@@ -56,8 +56,8 @@ metadata:
 | Command | Where |
 |---|---|
 | `fsh kb …`, `fsh eval …` | remote host |
-| `fsh review list --type person`, `fsh explore add`, `fsh feedback` | remote host |
-| `fsh review decide`, `fsh persons review` | remote host, the user alone until FSH-23 (`person-matcher`) |
+| `fsh review list\|decide --type person`, `fsh explore add`, `fsh feedback` | remote host; an agent's answer about a person is a proposal, only `new` settles (`person-matcher`) |
+| `fsh persons review` | remote host, only by the user, in a terminal |
 | `fsh browser doctor`, `fsh browser login` | remote host; `login` only by the user, in a terminal |
 | `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|all>` | where the harness runs |
 | `fsh tui` | remote host |

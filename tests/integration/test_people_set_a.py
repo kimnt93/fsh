@@ -1,4 +1,5 @@
-"""Set A of `evals/people/` without a review: what the matcher does by itself. No request and no database; set B stays on the computer of the user."""
+"""Set A of `evals/people/`: what the matcher does by itself, and what the recorded review of 2026-12-27 comes to. No request and no database; set B stays on the
+computer of the user."""
 
 from __future__ import annotations
 
@@ -30,3 +31,15 @@ def test_the_review_from_before_the_grounds_no_longer_counts():
     verdicts = eval_cli.judged(cases)
     _, why = eval_cli.read_review(eval_cli.evals_dir() / "baseline" / "2026-12-26" / "people_a.json", eval_cli.questions("a", cases, verdicts), eval_cli.people_behind("a", cases, verdicts))
     assert why == "the review belongs to other questions than the matcher asks now"
+
+
+def test_the_recorded_review_of_set_a_links_nobody():
+    """The numbers of `evals/README.md`. A change of the rule or of the questions makes the review void, and a change of what takes effect shows here."""
+    cases = eval_cli.cases_a()
+    verdicts = eval_cli.judged(cases)
+    behind = eval_cli.people_behind("a", cases, verdicts)
+    answers, why = eval_cli.read_review(eval_cli.evals_dir() / "baseline" / "2026-12-27" / "people_a.json", eval_cli.questions("a", cases, verdicts), behind)
+    assert why is None
+    got = eval_cli.measure("a", cases, verdicts, answers)
+    assert got["links_by_agents"] == 0 and got["settled_by_agents"] == {"right": 20, "of": 20, "share": 1.0} and got["left_to_the_owner"] == 99
+    assert [(got[n]["right"], got[n]["of"]) for n in ("after_review", "links_after_review", "found")] == [(124, 126), (67, 67), (67, 110)]
