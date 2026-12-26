@@ -44,11 +44,14 @@ def terms(w: World, card: int, *names: str) -> int:
     return card
 
 
-def source(w: World, person: str | None, *texts: str) -> str:
+def source(w: World, person: str | None, *texts: str, owner: str | None = "confirmed") -> str:
+    """`owner`: is it settled that it is theirs?"""
     n = w.conn.execute("SELECT COUNT(*) FROM sources").fetchone()[0] + 1
     w.conn.execute("INSERT INTO sources (id, platform, kind, title, person_id) VALUES (?, 'web', 'site', ?, ?)", (f"web:site-{n}", f"Site {n}", person))
     for text in texts:
         w.conn.execute("UPDATE contents SET source_id = ? WHERE id = ?", (f"web:site-{n}", text))
+    if person and owner:
+        w.conn.execute("INSERT INTO person_appearances (person_id, source_id, role, match_status, evidence) VALUES (?, ?, 'owner', ?, 'the imprint')", (person, f"web:site-{n}", owner))
     return f"web:site-{n}"
 
 
@@ -142,8 +145,8 @@ def test_what_waits_is_rejected_or_taken_back_is_no_fact(w):
     w.conn.execute("UPDATE person_appearances SET match_status = 'needs_review' WHERE person_id = 'ben'")
     w.conn.execute("UPDATE person_appearances SET match_status = 'rejected' WHERE person_id = 'cleo'")
     w.change(gone, live=False)
-    site = source(w, "dora")
-    w.conn.execute("INSERT INTO person_appearances (person_id, source_id, role, match_status, evidence) VALUES ('dora', ?, 'owner', 'needs_review', 'a name')", (site,))
+    site = source(w, "dora", owner="needs_review")
+    source(w, "dora", owner=None)
     old = w.card("ada")
     cards.link_cards(w.conn, a, old, "related", "near", 1)
     cards.retire_card(w.conn, old, "old", 1)
@@ -262,7 +265,7 @@ def model(w: World, when: Period) -> dict[tuple[str, str, str], tuple[int, str |
         texts = [x[0] and x[0][:10] for x in c.execute("SELECT published_at FROM contents WHERE source_id = ?", (r["id"],))]
         if when != Period():
             texts = [t for t in texts if t and within(t)]
-        if (not links or "confirmed" in links) and (texts or when == Period()):
+        if "confirmed" in links and (texts or when == Period()):
             items["owns", f"person:{lead(people, r['person_id'])}", f"source:{r['id']}"] = texts
     for said in first.values():
         for p in said:
@@ -340,9 +343,7 @@ def play(w: World, steps: list[Any]) -> None:
             elif what == "status":
                 w.conn.execute("UPDATE person_appearances SET match_status = ? WHERE person_id = ?", (args[1], args[0]))
             elif what == "source":
-                site = source(w, args[0] and persons.resolve_id(w.conn, args[0]), f"web:text-{args[1]}")
-                if args[0] and args[2]:
-                    w.conn.execute("INSERT INTO person_appearances (person_id, source_id, role, match_status) SELECT person_id, id, 'owner', ? FROM sources WHERE id = ?", (args[2], site))
+                source(w, args[0] and persons.resolve_id(w.conn, args[0]), f"web:text-{args[1]}", owner=args[2])
             elif what == "terms" and w.status(made[args[0]]) == "active":
                 terms(w, made[args[0]], *sorted(args[1]))
             elif what == "wait":

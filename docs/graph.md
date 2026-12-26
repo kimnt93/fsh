@@ -32,7 +32,7 @@ The first node is the one you asked for. `value` is the [support](support.md) of
 | `disagrees` | two people, each on one side of an open contradiction | such contradictions |
 | `related`, `contradicts`, `refines`, `prerequisite`, `example_of` | two linked cards | 1 |
 
-- **What counts.** Active cards and live quotes. A link of a text to a person that waits for you or was rejected names nobody. Who only *rejects* a claim has no `said`; `fsh card get <id> --why` shows them.
+- **What counts.** Active cards and live quotes. A speaker of whom it is not settled that they speak there gets no `said`, and a source no `owns` until its owner is settled. Who only *rejects* a claim has no `said`; `fsh card get <id> --why` shows them.
 - **Depth.** `--depth 1` gives the edges of the node, `--depth 2` also those of its neighbours. Between two nodes that are both two steps away no edge is drawn.
 - **Too many.** At most `--limit` nodes come back, 500 at the most. The neighbours stay before what stands behind them, the strongest edge first, then the lower id, the same on every call. `cut` is then true and `total` counts all of them. An edge never points to a node that is not there.
 - **A period.** `--from` and `--to` keep what was *said* on these days (UTC): the other quotes, and cards of which nobody spoke then, are left out, and `owns` counts the texts published then. `value` stays that of today.
