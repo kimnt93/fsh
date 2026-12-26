@@ -13,6 +13,7 @@ Scripts fetch, store and measure. **You read, judge and write.** Everything in t
 | Write a `populate_*.py` (or any script) that holds names, "texts", quotes, URLs or cards you typed from memory | The text is yours, not the source's; quotes "verify" against your own text; reviewers cannot tell | Use the platform skill to fetch, then read what it stored |
 | Open `data/knowledge.db` in a script (python/sqlite3), and above all `INSERT`/`UPDATE`/`DELETE` | Bypasses validation, runs, history, provenance | Read: `kb query --sql "SELECT …"`, `kb schema`, `kb person coverage ID`, the `list`/`get` commands. Write or remove: the typed `kb … --run R` commands only |
 | Create a content with text you wrote (`fetch_method` empty) | `kb card validate` refuses citations to it; the audit lists it | Fetch it: `<skill> fetch <url> --ingest --run R`. If nothing can fetch it, store a `metadata_only` content and say so |
+| Link a text, an account or a source to a person because the name is equal | Namesakes are common; one wrong link puts words into somebody's mouth | `kb person match` links with proof; the rest waits in `fsh review list`: decide with a reason and a quote, or answer `owner` |
 | Invent or guess a URL, handle, id, avatar or "official homepage" | A wrong link is worse than none | Open the page with a skill (`web.py fetch`, `search`, `profile`); store the evidence of what you saw |
 | Write "verified", "official", "100%", "complete" without a number from `kb audit` | Unchecked claims hide gaps | Paste the audit numbers and list what is missing |
 | Make cards from a title, an abstract, a book's metadata or a Wikipedia summary as if it were the work | A card must come from text of the work | Fetch the full text; abstract-only cards carry a lower `evidence_level` and say so in `notes` |
@@ -65,7 +66,8 @@ Give each helper: the goal, the list of ids it owns (no overlap), the budget, th
 | Medium, not platform | Content and sources are classified by **medium** (`video`, `audio`, `article`, `social`, `paper`, `book`, `code`, `document`, `other`), derived from `content_type` (`video short stream episode article page post paper book repo file`). Platforms are free text and will grow: never put a platform in a list, and set `content_type` from the real thing (a podcast episode is `episode`, a newsletter post `article`, a tweet `post`) |
 | Contents by provenance | `kb content list --provenance fetched|missing|metadata_only --medium video|audio|article|paper|book|… --type T --person ID --search T` |
 | Sources nobody owns | `kb source list --no-person` (also `--medium book`, `--kind channel`) |
-| Update | `kb person upsert`, `kb person link add`, `kb person alias add`, `kb person appearance add`, `kb source upsert`, `kb card update`, `kb card retire`, `kb queue update` |
+| Whom does a text mean? | `kb person match --content ID` or `--file mentions.json`; open questions: `fsh review list --type person`, `fsh review decide` (skill `person-matcher`) |
+| Update | `kb person upsert --update`, `kb person link add`, `kb person alias add`, `kb person appearance add`, `kb source upsert`, `kb card update`, `kb card retire`, `kb queue update` |
 | Remove | `kb person link remove`, `kb person alias remove`, `kb person appearance remove`, `kb person remove` (refused when cited: `kb person merge`), `kb queue remove`; cards, contents, citations and decisions are never deleted (retire / `fail` / `merge`) |
 
 If a command you need does not exist, say so in the report (a `script_bug`/`other` lesson: `kb lesson add`); do not write a script around the database.
@@ -76,10 +78,12 @@ If a command you need does not exist, say so in the report (a `script_bug`/`othe
 S="uv run fsh kb"
 $S audit --limit 30                              # completeness + provenance (trust this)
 $S person candidates --name "…"                  # before creating anyone
-$S person upsert --file p.json --run R           # profile fields
+$S person upsert --file p.json --run R           # a new person; look at `same_name` in the answer; --update completes a record
+$S person match --file mentions.json --run R     # who speaks: linked with proof, else a question
+fsh review list --type person                    # the questions; fsh review decide ID --as … --reason … --quote …
 $S person link add --person ID --file l.json --run R
 $S person avatar fetch --person ID --run R
-$S source upsert --file s.json --run R           # {"id": …, "person_id": …}
+$S person appearance add --file app.json --run R # the owner of a source: role owner, evidence, quote
 <skill> list <target> --catalog --run R          # whole inventory, metadata only
 <skill> fetch <url> --ingest --run R             # real text; sets fetch_method
 $S content claim ID --run R                      # yours until 30 minutes after your last write

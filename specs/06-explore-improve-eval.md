@@ -60,7 +60,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
         fetch      → content stored → run market-idea-miner on it (03 §1) now, or leave status=new for a miner run
         list       → enqueue unknown items (agent filters obviously irrelevant ones, but records them as 'skipped'
                      rather than dropping them, so the decision is visible)
-        profile    → kb source upsert; person-matcher; enqueue crawl of the source if relevant
+        profile    → kb source upsert; person-matcher (the owner: `person appearance add` with a quote); enqueue crawl of the source if relevant
         search     → enqueue results the agent judges promising (priority by relevance)
    d. kb queue update <id> --status done|failed|deferred [--retry-after S] --run R   (CONFLICT: another run has the item by now)
 4. Error handling: exit 3 → stop the platform, tell the user (04); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → `fsh browser doctor`
@@ -164,7 +164,8 @@ evals/
   dedup/<case_id>.json                   # {new_card, candidates: [cards], expected_decision, expected_target?}
   search/<case_id>.json                  # {question, expected_card_refs: [...], must_not: [...]} over evals/search/fixture_db.sql
   attribution/<case_id>.json             # {chunk_view, cast, expected: {seq: person_id}}
-  README.md                              # how to add cases
+  people/set_a.json, set_b_ids.json      # who is meant: 200 invented mentions with the truth; ids of 500 authors of real papers
+  README.md                              # how to add cases, and how each number of `people` is computed
 ```
 Minimum sizes before Phase 5 is done: transform 30, dedup 40, search 30, attribution 15. Cases are hand-checked by the user (golden).
 
@@ -182,6 +183,8 @@ fsh eval run --all        # convenience: prints the prepare → produce → scor
 ```
 `eval` scripts never call an LLM (ADR-002); the agent produces outputs, scripts score them.
 
+`fsh eval prepare people` needs no `--out`: it fetches the works of set B once (their ids go to api.openalex.org, nothing else), and writes the questions of both sets to `evals/` in the home folder, readable by the user only. An agent that has seen neither the matcher nor the truth answers. The answers of set A are kept in `evals/baseline/<date>/people_a.json`, those of set B never leave the home folder. `fsh eval score people --check` fails when a target is missed, or when the records or a review are not there.
+
 ### 3.3 Scoring (deterministic)
 
 | Set | Metric | Definition |
@@ -193,6 +196,7 @@ fsh eval run --all        # convenience: prints the prepare → produce → scor
 | dedup | wrong-merge rate | expected `new/related/contradicts` but produced `same/refines` (most important; target < 3%) |
 | search | recall@10, MRR | over expected card refs using `kb card search` with the produced Query Card, plus the agent's final selection |
 | attribution | accuracy | per segment with an expected speaker |
+| people | links by itself right; right after the review; found | each for set A and set B: `evals/README.md` |
 
 Reports: `{set, n, metrics, failures: [{case, reason}]}`. `kb lesson add` is created automatically by the agent for each failure cluster.
 
@@ -207,3 +211,4 @@ Reports: `{set, n, metrics, failures: [{case, reason}]}`. `kb lesson add` is cre
 | dedup wrong-merge rate | ≤ 0.03 |
 | search recall@10 | ≥ 0.80 (ADR-001 revisit threshold) |
 | attribution accuracy | ≥ 0.85 |
+| people: links by itself right / right after the review / true persons found | ≥ 0.98 / ≥ 0.95 / ≥ 0.85, each for set A and set B |

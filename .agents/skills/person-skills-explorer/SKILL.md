@@ -28,7 +28,7 @@ Categories: `overview`, `setup_and_screening`, `entry_and_execution`, `trade_man
 
 ## Procedure: show a strategy
 
-1. Resolve the person (`kb person candidates`). If several match, ask the user which one.
+1. Resolve the person (`kb person candidates`; an equal name is no proof). If several match, ask the user which one.
 2. `kb skill get <id> --render markdown`. If it returns nothing but the person has cards, offer to run `person-skill-synthesizer`.
 3. Show the overview first, then the requested categories. Keep card ids so the user can ask "why?" → `kb card get <id> --citations` and show quotes with links.
 

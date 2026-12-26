@@ -23,7 +23,7 @@ Code: `fsh/core/media.py`, `persons.image_add|image_fetch|image_list`, `kb perso
 
 `kb person avatar add --person P (--url U | --file F) [--kind K] [--platform X] [--primary]` · `kb person avatar fetch --person P` (downloads `persons.avatar_url` and the `avatar_url` of every source linked to the person; reports per-URL errors) · `kb person avatar list --person P`.
 
-Flow (person-matcher): for each handle `profile <handle> --ingest --run R` (stores the source avatar) → `kb source upsert` with `person_id` → `kb person avatar fetch`. `avatar_url` is returned by the profile of: bluesky, github, podcast, rss, reddit (users and subreddits), stackexchange, stocktwits, substack, telegram, x, youtube, and (from `og:image`) medium, tradingview, facebook, threads, instagram, linkedin, seekingalpha.
+Flow (person-matcher): for each handle `profile <handle> --ingest --run R` (stores the source avatar) → `kb person appearance add` (role `owner`, with evidence and quote; it also names the owner of the source) → `kb person avatar fetch`. `avatar_url` is returned by the profile of: bluesky, github, podcast, rss, reddit (users and subreddits), stackexchange, stocktwits, substack, telegram, x, youtube, and (from `og:image`) medium, tradingview, facebook, threads, instagram, linkedin, seekingalpha.
 
 ## 4. UI
 

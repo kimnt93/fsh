@@ -8,7 +8,38 @@ A person is anyone who publishes knowledge about markets or economics: **traders
 
 ## Matching
 
-Skill [`person-matcher`](../.agents/skills/person-matcher/SKILL.md): from the title, description, source owner and first segments of a content the agent finds the cast (owner, host, guest, author, commenter), searches candidates (`kb person candidates --name … --handle … --platform …`), and confirms or creates persons and appearances (`kb person upsert`, `alias add`, `appearance add`). Uncertain matches wait in a review queue (`fsh persons review`). Speakers in interviews are attributed segment by segment.
+A text is linked to a person by itself only when **proof** stands in the data. Everything else waits in one review list, best hints first, and a "not the same person" stays.
+
+| | |
+|---|---|
+| **Proof** | the same account on the same platform (its id, or its handle where there is no id); the same ORCID iD or company number (CIK); a page known to be the person's and the account that link to each other |
+| **Hints** (points) | a page of the person links to the account 40; same OpenAlex author id 40; the account links to the person's page 20; equal full name 20, similar name 10; same employer 15; same co-author or show 10; same topics 5 |
+
+- **Proof for exactly one person, and nothing against it:** linked. Two people with proof, another ORCID iD or CIK, an OpenAlex id that is somebody else's, or an earlier "not the same person" speak against it.
+- **No proof and no hints:** somebody new. The same topics alone (5 points) count as no hint, because they are true of thousands.
+- **The rest** is a question. The same name, the same employer and a link to the person's site (55 points) are still a question.
+- **The same name is not the same person.** A new person with a taken id gets the next free one (`lee-oskarson-2`); the first record is not changed, and the answer names the other one (`same_name`).
+- **The OpenAlex author id is a hint** because it was right for only 480 of 500 authors of real papers (96.0 %); a proof needs 98 %. The 40 points are a choice of this project.
+- "Similar" is a short form (Ted, Theodore: a list in `fsh/core/evidence.py`), an initial, a missing middle name or another spelling. Accents, titles and the order of the words make no difference.
+
+Readers store the people whom a source states as data (authors with their ids, the accounts of a thread). For all others, skill [`person-matcher`](../.agents/skills/person-matcher/SKILL.md) lets the agent read who speaks and hand it to `kb person match`. A card is stored with its speaker also while the question about the text waits.
+
+### The review list
+
+```bash
+fsh review list --type person                     # open questions, best hints first; --status owner|settled
+fsh review decide 12 --as same --person jane-professor --reason "…" --quote "…" --run $R
+```
+
+The answers are `same`, `not-same` (one candidate less, the question stays), `new`, `no-person` (a company, a channel) and `owner` (the agent leaves it to you). Every decision has a reason and a quote, copied word for word from the question or a stored text. Typed by you in a terminal it is stored as `by: owner` and needs no quote; an agent's is `by: agent`. An agent cannot decide what is settled or waits for you.
+
+**"Not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. Only you take it back, in a terminal: `fsh review decide 12 --as reopen --reason "…"`.
+
+`fsh persons review` works as before, on the same list. Links from before migration 011 that have only a name as evidence are not changed; they stand in the list.
+
+An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof, or with a reason and a quote; otherwise they wait in the list, too.
+
+How well this works is measured: [`evals/README.md`](../evals/README.md).
 
 ```bash
 fsh kb person list --ui
@@ -35,9 +66,9 @@ Each person can have pictures stored **as files** (`data/media/persons/<id>/<has
 ```bash
 # 1. a platform profile gives the picture URL; --ingest stores the source and downloads its icon
 uv run .agents/skills/github-explorer/scripts/github.py profile <name> --ingest --run $R
-# 2. link the source to the person (the agent does this when matching)
-echo '{"id": "<source id of the answer>", "person_id": "<person id>"}' > src.json
-fsh kb source upsert --file src.json --run $R
+# 2. link the source to the person (the agent does this when matching); the quote stands on the profile
+echo '{"person_id": "<person id>", "source_id": "<source id of the answer>", "role": "owner", "evidence": "…", "quote": "…"}' > app.json
+fsh kb person appearance add --file app.json --run $R
 # 3. download every known avatar URL of the person (person field + linked sources); errors are listed per URL
 fsh kb person avatar fetch --person kristjan-qullamaggie --run $R
 # manual: a URL or a file the user gave you; --primary replaces the main picture; --kind banner|photo|logo

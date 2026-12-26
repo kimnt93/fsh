@@ -10,7 +10,7 @@ Every query is free text in any language; run several and keep the names that ap
 | executives, founders | shareholder letters (`"annual letter to shareholders"`), interviews, books |
 | authors, journalists | book lists (publisher pages), column archives, podcast guests |
 | traders, investors | prop-firm and fund blogs, interview podcasts (`podcast.py search "<topic>"`), authors who recur in forums |
-| people already in the database | `kb person list`, guests found by `person-matcher` (`role: guest`), authors of stored papers (`kb content search`), names in `explore_queue` with `origin=mention` |
+| people already in the database | `kb person list`, guests found by `person-matcher` (`role: guest`), questions in `fsh review list --type person`, authors of stored papers (`kb content search`), names in `explore_queue` with `origin=mention` |
 
 ## What to record per candidate before creating
 
