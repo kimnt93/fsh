@@ -168,6 +168,30 @@ def test_cnf_r4_forget_takes_the_last_quote_and_what_is_left_can_come_back(monke
     w.close()
 
 
+def test_cnf_r3_what_was_written_while_two_were_one_names_the_first_again_after_the_undo(w):
+    a = w.card("ada")
+    ben = w.quote(a, "ben")
+
+    def who(day=None):
+        quotes, _ = support.histories(w.conn, [a])[a]
+        return sorted(q.person for q in support.known(quotes, support.day_number(day or w.today())))
+    assert who() == ["ada", "ben"]
+    first = person_merge.merge(w.conn, "ada", "cleo", 1, "owner")["merge_id"]
+    w.wait(1)
+    w.change(1, live=False)
+    second = person_merge.merge(w.conn, "cleo", "dora", 1, "owner")["merge_id"]
+    w.wait(1)
+    w.change(1, live=True)
+    w.change(ben, level="anecdotal")
+    w.change(ben, level="claimed")
+    assert who() == ["ben", "dora"]
+    person_merge.undo(w.conn, second, 1, "owner")
+    assert who() == ["ben", "cleo"]
+    person_merge.undo(w.conn, first, 1, "owner")
+    assert who() == ["ada", "ben"] and {r[0] for r in w.conn.execute("SELECT person_id FROM quote_states WHERE citation_id = 1")} == {"ada"}
+    assert who("2026-01-01") == ["ada", "ben"] and who("2026-01-02") == ["ben"]
+
+
 def test_cnf_r4_an_undo_that_finds_no_quote_any_more(w):
     a, b = w.card("ada"), w.card("ben")
     cards.merge_cards(w.conn, a, b, "the same", 1)
@@ -325,13 +349,14 @@ def test_cnf_r5_a_merge_of_cards_may_change_a_past_day_and_its_undo_gives_it_bac
 
 def test_cnf_r5_a_clock_that_was_set_back_changes_no_day_that_is_over(w):
     a = w.card("ada")
-    b = w.card("ben")
+    x = w.contradict(a, w.card("ben"))
     w.wait(20)
     w.change(1, level="audited")
-    x = w.contradict(a, b)
+    w.decide(x, "explained", "in calm markets", "on news")
     before = {d: w.support(a, d) for d in ("2026-01-05", "2026-01-15")}
     w.wait(-15)
     w.change(1, live=False)
+    w.decide(x, "open")
     w.decide(x, "withdrawn")
     w.wait(20)
     assert {d: w.support(a, d) for d in before} == before and w.value(a) is None
