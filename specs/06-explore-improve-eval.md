@@ -110,6 +110,7 @@ The skill must be safe to run repeatedly and concurrently (`queue next` and `con
 | open lessons | `kb lesson list --status open` |
 | user feedback | `kb feedback list --status open` |
 | weak/no-answer gaps | `kb gap list --status open` |
+| contradictions nobody decided | `fsh review list --type contradiction` |
 | dedup disagreements | re-dedup sweep (§2.3) → `kb decision list --reviewed overturned` |
 | validation error patterns | runs' `errors_json` grouped by code |
 | vocabulary health | near-duplicate terms (same label after normalization; alias owned by two terms), unused terms (> 90 days, 0 cards), heavily used aliases missing from vocabulary (alias strings frequent in cards' `aliases_json` but absent from `vocabulary.aliases_json`) |
@@ -119,7 +120,7 @@ The skill must be safe to run repeatedly and concurrently (`queue next` and `con
 
 | Kind | Allowed changes | How |
 |---|---|---|
-| `data_fix` | merge/split/retire/update cards, fix citations' attribution, merge persons | `kb card merge|retire|update`, `kb citation attribute`, `kb person merge`; each with `--reason` referencing the lesson/feedback id; reversible through `card_history` |
+| `data_fix` | merge/split/retire/update cards, take back or correct a quote, decide a contradiction, fix citations' attribution, merge persons | `kb card merge|retire|update`, `kb card quote`, `fsh review decide --type contradiction`, `kb citation attribute`, `kb person merge`; each with `--reason` referencing the lesson/feedback id; reversible through `card_history` |
 | `vocabulary` | add aliases, add terms, set `broader`, merge duplicate terms | `kb vocab add|update|merge` |
 | `few_shot` | add/replace examples in `references/examples.md`, `decision_examples.md`, `query_examples.md` | git branch + eval report (§2.4) |
 | `instruction` | edit SKILL.md procedures | git branch + eval report |

@@ -46,7 +46,7 @@ Run `uv run fsh kb audit --limit 30` before and after your task and include both
 
 1. `kb run start --skill <skill> --goal "<one line>" --harness <h> --model <m>` → `R`; every write passes `--run R`; end with `kb run end --run R --outcome success|partial|failed --stats '{...}'` (real numbers).
 2. Read the SKILL.md of every skill before you use it; the names and flags in this guide are the contract, `--help` is the truth.
-3. Work in small batches (one person, one source, one book). After each batch: `kb card validate` → `kb card candidates` (dedup judgment: same / refines / related / contradicts / new) → `kb card commit` → `kb content done`.
+3. Work in small batches (one person, one source, one book). After each batch: `kb card validate` → `kb card candidates` (dedup judgment: same / refines / related / contradicts / disputes / new) → `kb card commit` → `kb content done`.
 4. Mind the platform limits: exit 3 = the login window is open, or a site wants a login (stop that platform, tell the user), 4 = budget/rate (defer, `retry_after_sec`), 7 = no browser (`fsh browser doctor` says what is missing), 6 = validation (read `error.details`, fix every item). Do not retry the same failing command more than twice.
 5. Temporary files go to the scratchpad/temp directory you were given, never into the repo or `data/`.
 6. Finish with a report: what changed (before/after audit numbers), what is blocked and why, what is queued next, doubts. No celebration, no tables of things you did not verify.
@@ -67,6 +67,8 @@ Give each helper: the goal, the list of ids it owns (no overlap), the budget, th
 | Contents by provenance | `kb content list --provenance fetched|missing|metadata_only --medium video|audio|article|paper|book|… --type T --person ID --search T` |
 | Sources nobody owns | `kb source list --no-person` (also `--medium book`, `--kind channel`) |
 | Whom does a text mean? | `kb person match --content ID` or `--file mentions.json`; open questions: `fsh review list --type person`; the user decides them (skill `person-matcher`) |
+| How well is a card backed, and why | `kb card get ID --why`, a past day with `--as-of` ([Support](support.md)); open contradictions: `fsh review list --type contradiction` |
+| Correct a quote | `kb card quote CITATION --withdraw\|--restore\|--evidence L\|--stance S --reason R` |
 | Update | `kb person upsert --update`, `kb person link add`, `kb person alias add`, `kb person appearance add`, `kb source upsert`, `kb card update`, `kb card retire`, `kb queue update` |
 | Remove | `kb person link remove`, `kb person alias remove`, `kb person appearance remove`, `kb person remove` (refused when cited: `kb person merge`), `kb queue remove`; cards, contents, citations and decisions are never deleted (retire / `fail` / `merge`) |
 

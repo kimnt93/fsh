@@ -267,14 +267,48 @@ CREATE TABLE card_citations (
     attribution_confidence REAL NOT NULL DEFAULT 1.0,
     quote                  TEXT NOT NULL,
     quote_verified         INTEGER NOT NULL DEFAULT 1,
-    stance                 TEXT NOT NULL DEFAULT 'supports' CHECK (stance IN ('supports','refines')),
+    stance                 TEXT NOT NULL DEFAULT 'supports' CHECK (stance IN ('supports','refines','disputes')),  -- disputes: they reject the claim
     run_id                 INTEGER REFERENCES agent_runs(id),
     added_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    evidence_level         TEXT NOT NULL DEFAULT 'claimed' CHECK (evidence_level IN ('anecdotal','claimed','backtested','audited')),  -- of this quote (migration 013)
+    said_on                TEXT NOT NULL DEFAULT (date('now')),  -- the last day (UTC) on which it can have been said, never after the day it was stored
+    withdrawn_at           TEXT,                       -- taken back (`kb card quote --withdraw`)
     UNIQUE (card_id, content_id, segment_seq)
 );
 CREATE INDEX idx_citations_card    ON card_citations(card_id);
 CREATE INDEX idx_citations_person  ON card_citations(person_id);
 CREATE INDEX idx_citations_content ON card_citations(content_id);
+
+CREATE TABLE quote_states (            -- what the store knew about a quote from `at` on; written by triggers only, no row is ever changed (CNF-R5)
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    citation_id    INTEGER NOT NULL REFERENCES card_citations(id),
+    at             TEXT NOT NULL,
+    said_on        TEXT NOT NULL,
+    person_id      TEXT,               -- read through persons.merged_into; NULL: nobody, or the link of the text to the person is not confirmed
+    stance         TEXT NOT NULL,
+    evidence_level TEXT NOT NULL,
+    kind           TEXT NOT NULL,      -- of the card
+    live           INTEGER NOT NULL CHECK (live IN (0, 1))
+);
+
+CREATE TABLE contradictions (          -- two cards that say the opposite; follows both through merges
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    card_a INTEGER NOT NULL REFERENCES knowledge_cards(id),
+    card_b INTEGER NOT NULL REFERENCES knowledge_cards(id),
+    CHECK (card_a < card_b), UNIQUE (card_a, card_b)
+);
+CREATE TABLE contradiction_moves (     -- the last row is the state now (CNF-R6)
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    contradiction_id INTEGER NOT NULL REFERENCES contradictions(id),
+    state            TEXT NOT NULL CHECK (state IN ('open','explained','withdrawn')),
+    by               TEXT NOT NULL CHECK (by IN ('agent','owner')),
+    reason           TEXT NOT NULL,
+    when_a           TEXT, when_b TEXT,                  -- explained: the condition of each card
+    added            INTEGER NOT NULL DEFAULT 0,         -- 1: put on card a by this move, 2: on card b
+    gap_id           INTEGER REFERENCES knowledge_gaps(id),  -- open for 14 days: the question it became
+    run_id           INTEGER REFERENCES agent_runs(id),
+    at               TEXT NOT NULL
+);
 
 CREATE TABLE card_links (
     from_card  INTEGER NOT NULL REFERENCES knowledge_cards(id),
@@ -301,8 +335,8 @@ CREATE TABLE dedup_decisions (
     fingerprint        TEXT NOT NULL UNIQUE,       -- sha1(quote_key(claim) | content_id | segment_seq): makes commits idempotent
     new_card_json      TEXT NOT NULL CHECK (json_valid(new_card_json)),
     candidate_ids_json TEXT NOT NULL CHECK (json_valid(candidate_ids_json)),
-    decision           TEXT NOT NULL CHECK (decision IN ('same','refines','related','contradicts','new')),
-    target_card        INTEGER REFERENCES knowledge_cards(id),   -- existing card for same/refines
+    decision           TEXT NOT NULL CHECK (decision IN ('same','refines','related','contradicts','new','disputes')),
+    target_card        INTEGER REFERENCES knowledge_cards(id),   -- existing card for same/refines/disputes
     result_card        INTEGER NOT NULL REFERENCES knowledge_cards(id),  -- card that now holds the citation
     rationale          TEXT NOT NULL,
     produced_by        TEXT NOT NULL,
@@ -475,19 +509,15 @@ CREATE TABLE feedback (
 ### 2.8 Views
 
 ```sql
-CREATE VIEW card_stats AS
-SELECT k.id AS card_id,
-       COUNT(c.id)                         AS citations,
-       COUNT(DISTINCT c.person_id)         AS persons,
-       COUNT(DISTINCT c.content_id)        AS contents,
-       (SELECT COUNT(*) FROM card_links l
-         WHERE l.relation = 'contradicts' AND (l.from_card = k.id OR l.to_card = k.id)) AS contradictions
-FROM knowledge_cards k LEFT JOIN card_citations c ON c.card_id = k.id
-GROUP BY k.id;
+-- The quotes that say what the card says: neither taken back nor against it.
+CREATE VIEW card_backing AS SELECT * FROM card_citations WHERE withdrawn_at IS NULL AND stance <> 'disputes';
+
+-- card_stats(card_id, citations, persons, contents, contradictions): counts over card_backing, and the open contradictions of the card
+-- and of the cards merged into it (migrations/013_support.sql). The support of a card is in no view: fsh/core/support.py.
 
 CREATE VIEW person_stats AS
 SELECT p.id AS person_id,
-       (SELECT COUNT(DISTINCT card_id) FROM card_citations WHERE person_id = p.id) AS cards,
+       (SELECT COUNT(DISTINCT card_id) FROM card_backing WHERE person_id = p.id) AS cards,
        (SELECT COUNT(*) FROM person_appearances WHERE person_id = p.id AND match_status = 'confirmed') AS appearances,
        (SELECT COUNT(*) FROM sources WHERE person_id = p.id) AS sources
 FROM persons p WHERE p.status = 'active';
@@ -520,6 +550,9 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
    - `refines`: target must be `active`. Snapshot target to `card_history`. Apply `updates` (only fields allowed in 03 §3.4). Insert citation (stance `refines`).
    - `related` / `contradicts`: insert new card + citation; insert every entry of `links` (at least one link required whose relation equals the decision).
    - `new`: insert new card + citation; insert `links` if any.
+   - `disputes`: target must be `active`. Insert citation (stance `disputes`); no card is made.
+   - Every citation brings the `evidence_level` of `new_card` as its own. A place that was taken back, or stands on the other side of the same card, is a `CONFLICT`.
+   - A `contradicts` link is a contradiction (03 §3.6). One that is explained or withdrawn stays so; the answer names it under `settled_before`.
    - For `same` / `refines`, any `links` in the decision are inserted with `from_card = target` (e.g. the new citation's card also contradicts another card).
 4. Insert `dedup_decisions` row with `result_card`.
 5. If the citation's `person_id` is set, ensure a `person_appearances` row (`role = speaker_role`) exists for (person, content): `confirmed` with proof or a decision (03 §5), else `needs_review` with a question in the review list. The card is stored in any case. After a "not the same person" the citation names nobody.
@@ -527,7 +560,9 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 ### 3.3 Merges and retirements (self-improver, `kb card merge|retire`)
 
 - `merge --from A --into B`: snapshot both; move A's citations to B (`UPDATE card_citations SET card_id = B` — skip rows that would violate the UNIQUE key and record them in the result); repoint `card_links` (drop self-links); `A.status = 'merged', A.merged_into = B`; union aliases/entities/terms into B.
+  Refused while a contradiction stands between A and B.
 - `retire --id A`: snapshot; `status = 'retired'`; citations stay (history).
+- `quote ID --withdraw|--restore|--evidence|--stance`: snapshot, change the citation from today on. An active card without a live quote is suspended (`retired` and an open row in `card_suspensions`), and comes back with one (`CNF-R4`).
 - `undo --history-id H`: restore snapshot H (fields only; citations moved by merge are moved back using the snapshot's `citation_ids`).
 
 ### 3.4 Leases: who works on what (`fsh/core/runs.py`, migration `010`)
@@ -566,11 +601,15 @@ One `BEGIN IMMEDIATE` transaction: check (both active, no "not the same person" 
 
 Every way in asks `forget` first: `add_content`, `upsert_source`, the readers before and after they fetch, search and list answers, `queue add`, `seen`, `person upsert|match`, accounts and links. The answer is `GONE` (exit 5), or the part is left out.
 
+### 3.7 Support and contradictions (`fsh/core/support.py`, `fsh/core/contradictions.py`, migration `013`)
+
+`support(citations, contradictions, day)` is pure; `of_cards(conn, cards, day)` reads the rows for it. Triggers write `quote_states` when a citation is stored, moved, corrected, taken back or brought back, when its card changes its kind, and when the link of its text to its person is settled or doubted. A merge of two people writes nothing there. A row is never older than the one before it, so a clock that is set back changes no day that is over. The links `contradicts` in `card_links` are derived: one for each contradiction that is not withdrawn, between the cards both sides are now. `kb run start` turns contradictions that are open for 14 days into gaps. Rules: 03 §3.6.
+
 ---
 
 ## 4. Retention
 
-- Never delete: `contents`, `content_segments`, `card_citations`, `dedup_decisions`, `card_history`, `agent_runs`. The one exception is `fsh forget` (§3.6).
+- Never delete: `contents`, `content_segments`, `card_citations`, `quote_states`, `contradiction_moves`, `dedup_decisions`, `card_history`, `agent_runs`. The one exception is `fsh forget` (§3.6).
 - May prune: `data/audio/` files older than 30 days whose content is `processed`; `budget_usage` rows older than 7 days; `data/work/<run_id>/` older than 90 days (`kb prune --dry-run` first).
 
 ---
@@ -700,10 +739,11 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 | Command | |
 |---|---|
 | `kb card validate --file F` | `{valid: [i…], errors: [{index, details:[…]}]}` |
-| `kb card candidates --file F [--index I] [--limit 10]` | `[{index, candidates: [{card, citations: [≤2], stats, score_debug}]}]` |
+| `kb card candidates --file F [--index I] [--limit 10]` | `[{index, candidates: [{card, citations: [≤2], stats, support, score_debug}]}]` |
 | `kb card commit --file F [--legacy]` W | `[{index, status: committed|already_committed|error, decision, result_card, error?}]`; `--legacy` (Phase 2 only) allows `segment_seq: null` with `quote_verified = 0` when the content has no segments |
-| `kb card search --query-card F [--limit 30]` / `kb card search --text "<q>"` | ranked cards with stats and top citations |
-| `kb card get ID [--citations] [--links] [--history]` | |
+| `kb card search --query-card F [--limit 30]` / `kb card search --text "<q>"` | ranked cards with stats, support and top citations |
+| `kb card get ID [--citations] [--links] [--history] [--why] [--as-of DAY]` | `support: {value, for, against, people_for, people_against}`; `--why`: the chain of each quote; `--as-of`: the support at the end of that day (UTC) |
+| `kb card quote ID --withdraw\|--restore\|--evidence L\|--stance S --reason R` W | `ID`: the citation; from today on (§3.3) |
 | `kb card list [--person] [--category] [--status] [--since] [--limit]` | |
 | `kb card update ID --file PATCH --reason R` W | snapshot + patch (allowed fields: 03 §3.4 + `kind`,`category`,`domain`,`claim`,`subject`) |
 | `kb card merge --from A --into B --reason R` W / `kb card retire ID --reason R` W / `kb card undo --history-id H` W | |
@@ -719,6 +759,8 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 | `kb person appearance add --file F` W / `kb person link add --file F` W | `evidence` and `quote` (`quote_in`), else `needs_review` |
 | `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates and up to 3 texts |
 | `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent` (no agent on real data until FSH-23, 03 §5.2); `CONFLICT` against a decision that holds |
+| `kb review list --type contradiction [--status open\|explained\|withdrawn\|any]` | both cards with their support, the oldest first |
+| `kb review decide ID --type contradiction --as explained\|withdrawn\|open --reason R [--when-a C --when-b C]` W | `CONFLICT` for any other move (`CNF-R6`), and for an agent when the owner has decided |
 | `kb person get ID` / `kb person list [--needs-review]` / `kb person cards ID [--category]` | |
 | `kb person merge --from A --into B` W / `--undo N` W | every row of A belongs to B, and back; `merge_id`, `moved`, `kept`; an agent needs proof, else `CONFLICT`; without `--by agent` in a terminal the owner decides (03 §5.4) |
 | `kb person merges [--person P] [--limit]` | the merges with their numbers |

@@ -210,12 +210,18 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] Both sets reviewed by separate agents and scored on 2026-12-26 (`evals/README.md`).
 - [ ] Four numbers miss their target: links by themselves on set B (0 of 0), all cases after the review on set A (157 of 166), links after the review on set A (94 of 99) and on set B (151 of 162).
 - [ ] FSH-23 (issue 20) repairs the review. Until it is merged, no agent reviews people on real data; the owner decides (03 §5.2).
-- [ ] `fsh review --type contradiction` and `--type sample`: a later package.
+- [ ] `fsh review --type sample`: a later package.
 
 ### 2.9g Merge, undo, forget (issue 22)
 
 - [x] Migration `012`; `fsh person merge|merges`, `--undo`; `fsh forget` (ADR-012, 01 §3.5, §3.6, 03 §5.4).
 - [x] `MRG-R1` to `MRG-R5` and `FGT-R1` in `logic.json`; Lean proofs of `MRG-R2` and `MRG-R4` with shared cases.
+
+### 2.9h Support and contradictions (issue 23)
+
+- [x] Migration `013`; `support` on every card, `card get --as-of|--why`, `card quote`, decision `disputes`, `fsh review --type contradiction` (ADR-013, 01 §3.7, 03 §3.6).
+- [x] `CNF-R1` to `CNF-R6` in `logic.json`; Lean proofs of `CNF-R1` to `CNF-R3` with shared cases; all nine moves of a contradiction, and two processes at once.
+- [ ] The search over everything (`fsh search`) and the web pages do not show the support yet.
 
 ### 2.9c People first (specs/16)
 

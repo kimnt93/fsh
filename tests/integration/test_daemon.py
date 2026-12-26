@@ -459,11 +459,13 @@ def test_a_new_card_is_embedded_and_no_write_ever_fails(home):
 
 
 def test_a_database_that_is_not_up_to_date_is_read_and_not_written():
-    home = Home("words only", current=False)
+    home = Home("database", current=False)
     try:
         home.up()
         before = Path(home.db).read_bytes()
-        assert home.ask(["card", "get", "1"])["code"] == 0
+        assert home.ask(["person", "list"])["code"] == 0
+        told = home.ask(["card", "get", "1"])
+        assert told["code"] == 8 and "fsh kb migrate" in told["out"]
         time.sleep(4)
         assert Path(home.db).read_bytes() == before and home.status()["embedded"] == 0
     finally:

@@ -439,7 +439,7 @@ def coverage(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
             e["listed"] += r["listed"]
             e["fetched"] += r["fetched"] or 0
             e["mined"] += r["mined"] or 0
-    cards = conn.execute("SELECT COUNT(DISTINCT cc.card_id) FROM card_citations cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = ? AND k.status = 'active'", (pid,)).fetchone()[0]
+    cards = conn.execute("SELECT COUNT(DISTINCT cc.card_id) FROM card_backing cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = ? AND k.status = 'active'", (pid,)).fetchone()[0]
     rulebook = conn.execute("SELECT COUNT(*) FROM person_skills WHERE person_id = ?", (pid,)).fetchone()[0]
     sources = [dict(r) for r in conn.execute("SELECT id, platform, kind, title FROM sources WHERE person_id = ?", (pid,))]
     gaps: list[str] = [f"profile field missing: {f}" for f, ok in fields.items() if not ok and f != "moniker"]
@@ -534,7 +534,7 @@ def person_cards(conn: sqlite3.Connection, person_id: str, category: str | None 
     if conn.execute("SELECT 1 FROM persons WHERE id = ?", (person_id,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"person {person_id} not found")
     person_id = resolve_id(conn, person_id)
-    sql = ("SELECT DISTINCT k.id FROM knowledge_cards k JOIN card_citations c ON c.card_id = k.id "
+    sql = ("SELECT DISTINCT k.id FROM knowledge_cards k JOIN card_backing c ON c.card_id = k.id "
            "WHERE c.person_id = ? AND k.status = 'active'")
     args: list[Any] = [person_id]
     if category:

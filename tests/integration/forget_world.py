@@ -39,7 +39,10 @@ ROWS: list[tuple[str, dict[str, Any]]] = [
     ("card_citations", dict(id=1, card_id=1, content_id=TEXT, segment_seq=0, quote="close most opening gaps", person_id=PERSON, run_id=50)), ("card_citations", dict(id=2, card_id=2, content_id=TEXT, segment_seq=0, quote="close most opening gaps")),
     ("card_citations", dict(id=3, card_id=2, content_id=OTHER, segment_seq=0, quote="gaps stay open", person_id=SOMEBODY)), ("card_citations", dict(id=4, card_id=3, content_id=OTHER, segment_seq=0, quote="Many gaps")),
     ("card_citations", dict(id=5, card_id=3, content_id="x:2", segment_seq=1, quote="Only strength")),
+    ("card_citations", dict(id=6, card_id=2, content_id="x:2", segment_seq=0, quote="What do you buy?", person_id=SOMEBODY, stance="disputes", withdrawn_at="2026-02-01T00:00:00Z")),
     ("card_links", dict(from_card=2, to_card=3, relation="related", rationale="alike")), ("card_links", dict(from_card=1, to_card=3, relation="related", rationale="alike")),
+    ("contradictions", dict(id=1, card_a=1, card_b=2)), ("contradiction_moves", dict(contradiction_id=1, state="explained", by="owner", reason="both hold", when_a="in calm markets", when_b="on news", added=3)),
+    ("contradictions", dict(id=2, card_a=2, card_b=3)), ("contradiction_moves", dict(contradiction_id=2, state="open", by="agent", reason="the opposite")),
     ("card_history", dict(card_id=1, snapshot_json='{"claim": "old"}', reason="merge")), ("card_history", dict(card_id=2, snapshot_json='{"claim": "old"}', reason="merge")),
     ("card_suspensions", dict(card_id=3, why="tested", ended_at="2026-01-01T00:00:00Z")),
     *[("dedup_decisions", dict(id=i, fingerprint=f"f{i}", new_card_json=json.dumps({"claim": "IF gap", "citation": {"content_id": c, "segment_seq": 0, "quote": "close most opening gaps", "speaker": {"person_id": None}}}), candidate_ids_json="[2]", decision="new",
@@ -152,9 +155,4 @@ def plant(conn: sqlite3.Connection, kind: str, table: str, column: str, word: st
             value = json.dumps([word], ensure_ascii=False)
         else:
             value = {"url": "https://pages.example/{}/{n}", "target": "https://pages.example/{}/{n}", "word": "{}"}.get(column, "about {}, {n}" if column not in ("alias_key", "alias", "name") else "Ada {} {n}").replace("{n}", str(n) if n else "").replace("{}", word)
-        if (table, column) == ("card_citations", "quote"):  # its trigger cannot change a quote, and no command does
-            old = dict(conn.execute("SELECT * FROM card_citations WHERE id = ?", tuple(row)).fetchone())
-            conn.execute("DELETE FROM card_citations WHERE id = ?", tuple(row))
-            conn.execute(f"INSERT INTO card_citations ({', '.join(old)}) VALUES ({', '.join('?' * len(old))})", list({**old, "quote": value}.values()))
-            continue
         conn.execute(f"UPDATE {table} SET {column} = ? WHERE {' AND '.join(f'{k} = ?' for k in keys)}", (value, *row))

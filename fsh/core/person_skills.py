@@ -33,7 +33,7 @@ def validate_skill(conn: sqlite3.Connection, skill: dict[str, Any]) -> tuple[lis
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} does not exist"})
             elif row["status"] != "active":
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} is {row['status']}"})
-            elif not conn.execute("SELECT 1 FROM card_citations WHERE card_id = ? AND person_id = ?", (cid, pid)).fetchone():
+            elif not conn.execute("SELECT 1 FROM card_backing WHERE card_id = ? AND person_id = ?", (cid, pid)).fetchone():
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} has no citation by {pid}"})
     for field in ("title", "summary", "content_markdown"):
         if TIMESTAMP_RE.search(skill.get(field) or ""):

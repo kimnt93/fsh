@@ -24,6 +24,9 @@ RECORDED = json.loads((ROOT / "tests/fixtures/old_home/answers.json").read_text(
 NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"),
              (r"'person', (?='skill')", "'person', 'review', "))  # the group of FSH-08
 
+NEED_013 = (["kb", "audit"], ["kb", "card", "get", "1", "--citations", "--links", "--history"], ["kb", "card", "list"],
+            ["search", "sell a third", "--mode", "lexical"])  # they show the support, or only live quotes
+
 
 def run(command: list[str], cwd: Path, **settings: str) -> tuple[int, str]:
     p = subprocess.run(command, capture_output=True, text=True, cwd=cwd, env=clean_env(HOME=str(cwd), **settings), timeout=120)
@@ -50,7 +53,7 @@ def in_words_of_this_python(want: str) -> str:
 
 
 def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
-    """`fsh stats` is `fsh kb stats` now; its old text is what `fsh` alone prints."""
+    """`fsh stats` is `fsh kb stats` now; its old text is what `fsh` alone prints. What needs the tables of migration 013 says that it is missing."""
     def ask(case: dict) -> tuple[dict, list[tuple[int, str]]]:
         answers = []
         for name in ("fsh", "finsocnet"):
@@ -63,6 +66,10 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
     with ThreadPoolExecutor(4) as pool:
         for case, (new, old) in pool.map(ask, RECORDED):
             assert new == old, case["argv"]
+            if case["argv"] in NEED_013:
+                error = json.loads(new[1])["error"]
+                assert (new[0], error["code"]) == (8, "CONFLICT") and error["hint"].startswith("Run `fsh kb migrate`"), case["argv"]
+                continue
             want = case["stdout"]
             for a, b in NEW_NAMES:
                 want = re.sub(a, b, want)

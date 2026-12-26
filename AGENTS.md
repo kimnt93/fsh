@@ -7,8 +7,8 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 1. **Discover** the people who publish finance and economics knowledge (traders, PMs, executives, economists, professors, authors: skill `people-discoverer`), then their sources on every platform.
 2. **Capture** everything into one SQLite file, `knowledge.db` in the home folder (`fsh home` shows it; `data/…` in paths and stored rows stands for this folder) (relational tables + FTS5 + English embeddings stored as BLOBs; no separate vector store, ADR-009).
 3. **Transform** content into **Knowledge Cards** (fixed schema, claim grammar, controlled vocabulary).
-4. **Deduplicate** with your judgment (`same / refines / related / contradicts / new`), logged with a rationale.
-5. **Serve** answers with citations, per-person rulebooks, consensus and contradictions.
+4. **Deduplicate** with your judgment (`same / refines / related / contradicts / disputes / new`), logged with a rationale.
+5. **Serve** answers with citations, per-person rulebooks, support (how well this store backs a claim, not whether it is true: `docs/support.md`) and contradictions.
 6. **Improve**: failed searches become gaps, gaps drive exploration, lessons become reviewed changes.
 
 ## Rules you must follow
@@ -47,7 +47,7 @@ $S content claim <content_id> --run R                  # yours until 30 minutes 
 $S person match --file mentions.json --run R           # who speaks (skill: person-matcher): linked with proof; the rest waits for the user
 $S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
 $S card validate --file cards.json                     # fix every error; vocabulary: $S vocab lookup "<phrase>"
-$S card candidates --file cards.json                   # you decide: same / refines / related / contradicts / new
+$S card candidates --file cards.json                   # you decide: same / refines / related / contradicts / disputes / new
 $S card commit --file decisions.json --run R           # atomic per decision, idempotent
 $S content done <content_id> --upto-seq B --cards N --run R
 # 3. answer questions (skill: knowledge-search): Query Card -> $S card search --query-card q.json ; weak answer -> $S gap add
@@ -79,6 +79,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here (`docs/persons.md`). **Until FSH-23 (issue 20) is merged, only the user decides; an agent leaves the questions open** and gives no quote to `person alias\|link\|appearance add`. Only the user takes a "not the same person" back |
+| `fsh card get <id> [--as-of D] [--why]`, `fsh card quote <citation> --withdraw\|--restore\|--evidence L\|--stance S`, `fsh review list\|decide --type contradiction` | remote host: the support of a card, a quote taken back or corrected, two cards that say the opposite. You may decide these; what the user decided in a terminal, only the user changes (`docs/support.md`) |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
 | `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |

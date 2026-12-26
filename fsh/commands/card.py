@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fsh.commands._call import Call, Leaves
 from fsh.core import cards
-from fsh.core.output import Result
+from fsh.core.output import CliError, Result
 
 
 def validate(call: Call) -> Result:
@@ -14,7 +14,7 @@ def validate(call: Call) -> Result:
 
 def candidates(call: Call) -> Result:
     a = call.args
-    res, warns = cards.candidates(call.conn(), call.json_items(a.file)[0], a.index, a.limit, call.given_run(), call.vectors)
+    res, warns = cards.candidates(call.conn(), call.json_items(a.file)[0], a.index, a.limit, call.given_run(), call.vectors, call.ctx.now)
     return Result({"results": res}, warns)
 
 
@@ -29,14 +29,21 @@ def commit(call: Call) -> Result:
 def search(call: Call) -> Result:
     a = call.args
     qc = call.json(a.query_card) if a.query_card else None
-    res = cards.search_cards(call.conn(), qc, a.text, a.limit, a.mode, vectors=call.vectors)
+    res = cards.search_cards(call.conn(), qc, a.text, a.limit, a.mode, vectors=call.vectors, today=call.ctx.now)
     cards.attach_people(call.conn(), [r["card"] for r in res["results"] if isinstance(r.get("card"), dict)])
     return Result({"results": res["results"], "terms_used": res["terms_used"], "mode": res["mode"]}, res["warnings"])
 
 
 def get(call: Call) -> Result:
     a = call.args
-    return Result(cards.get_card(call.conn(), a.id, a.citations, a.links, a.history))
+    return Result(cards.get_card(call.conn(), a.id, a.citations, a.links, a.history, a.why, a.as_of, call.ctx.now))
+
+
+def quote(call: Call) -> Result:
+    a = call.args
+    if a.withdraw and a.restore or not any((a.withdraw, a.restore, a.evidence, a.stance)):
+        raise CliError("USAGE", "say what changes: --withdraw or --restore, --evidence, --stance")
+    return Result(cards.change_quote(call.conn(), a.id, a.reason, call.run_id(), a.restore if a.withdraw or a.restore else None, a.evidence, a.stance))
 
 
 def update(call: Call) -> Result:
@@ -68,7 +75,7 @@ def undo(call: Call) -> Result:
 
 def list_(call: Call) -> Result:
     a = call.args
-    return Result({"cards": cards.list_cards(call.conn(), a.person, a.category, None if a.status == "any" else a.status, a.since, a.limit, a.newest, a.kind, a.domain, a.evidence, a.horizon, a.action)})
+    return Result({"cards": cards.list_cards(call.conn(), a.person, a.category, None if a.status == "any" else a.status, a.since, a.limit, a.newest, a.kind, a.domain, a.evidence, a.horizon, a.action, call.ctx.now)})
 
 
 def add(g: Leaves) -> None:
@@ -93,6 +100,8 @@ def add(g: Leaves) -> None:
     p.add_argument("--citations", action="store_true")
     p.add_argument("--links", action="store_true")
     p.add_argument("--history", action="store_true")
+    p.add_argument("--why", action="store_true", help="the chain of each quote: words, place, link, day said, day read, person and proof, run, model, decision, and what it counts")
+    p.add_argument("--as-of", metavar="DAY", help="the support on that day (2026-03-01, UTC). `support` says how well this store supports the claim, not whether it is true")
     p = g.leaf("list", list_)
     p.add_argument("--person")
     p.add_argument("--category")
@@ -118,6 +127,13 @@ def add(g: Leaves) -> None:
         p.add_argument("--reason", required=True)
     p = g.leaf("retire", retire)
     p.add_argument("id", type=int)
+    p.add_argument("--reason", required=True)
+    p = g.leaf("quote", quote, "take a quote back or correct it, from today on; a card without a live quote is suspended")
+    p.add_argument("id", type=int, help="the citation id (`card get <id> --why`)")
+    p.add_argument("--withdraw", action="store_true", help="it is not in the source, or not about this")
+    p.add_argument("--restore", action="store_true", help="it was right after all")
+    p.add_argument("--evidence", choices=cards.EVIDENCE_ORDER, help="how well this quote is backed")
+    p.add_argument("--stance", choices=cards.STANCES)
     p.add_argument("--reason", required=True)
     p = g.leaf("undo", undo)
     p.add_argument("--history-id", type=int, required=True)
