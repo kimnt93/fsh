@@ -82,7 +82,8 @@ $S person avatar fetch --person ID --run R
 $S source upsert --file s.json --run R           # {"id": …, "person_id": …}
 <skill> list <target> --catalog --run R          # whole inventory, metadata only
 <skill> fetch <url> --ingest --run R             # real text; sets fetch_method
-$S content claim ID --run R; $S content chunks ID; $S content view ID --from-seq A --to-seq B
+$S content claim ID --run R                      # yours until 30 minutes after your last write
+$S content chunks ID; $S content view ID --from-seq A --to-seq B
 $S card validate --file cards.json; $S card candidates --file cards.json; $S card commit --file decisions.json --run R
 $S content done ID --upto-seq B --cards N --run R
 $S queue add --target … --origin person_crosslink --origin-ref person:ID --action fetch --reason "…" --run R

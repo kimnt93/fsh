@@ -52,7 +52,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 
 ```
 1. kb run start --skill source-explorer --goal "explore step"
-2. kb queue next --limit 5
+2. kb queue next --limit 5 --run R             (each item is a lease of 30 minutes, renewed by every write of the run: 01 §3.4)
 3. For each item:
    a. choose the skill with the dispatch rules (or the item's platform)
    b. run it (profile/list/fetch/search as the item's action says), with --ingest for fetch
@@ -62,7 +62,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
                      rather than dropping them, so the decision is visible)
         profile    → kb source upsert; person-matcher; enqueue crawl of the source if relevant
         search     → enqueue results the agent judges promising (priority by relevance)
-   d. kb queue update <id> --status done|failed|deferred [--retry-after S]
+   d. kb queue update <id> --status done|failed|deferred [--retry-after S] --run R   (CONFLICT: another run has the item by now)
 4. Error handling: exit 3 → stop the platform, tell the user (04); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → `fsh browser doctor`
 5. kb run end
 ```
@@ -96,7 +96,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 Harness-specific; examples:
 - Claude Code: `/loop 30m /finsocnet:explore-step` or a scheduled routine.
 - Cron on the remote host invoking the harness CLI in non-interactive mode with the prompt "Run one source-explorer step".
-The skill must be safe to run repeatedly and concurrently (queue `next` marks items `in_progress`; content `claim` prevents double mining).
+The skill must be safe to run repeatedly and concurrently (`queue next` and `content claim` give each item to one run at a time and take it back 30 minutes after that run's last write: 01 §3.4).
 
 ---
 

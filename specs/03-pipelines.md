@@ -15,7 +15,7 @@ Common rules for every pipeline:
 ### 1.1 Procedure
 
 ```
-1. kb content claim <id>                        → fails with CONFLICT if another run holds it
+1. kb content claim <id>                        → a lease of 30 minutes, renewed by every write of the run (01 §3.4); CONFLICT if another run holds it
 2. kb content get <id> --meta-only              → title, platform, source, author, duration, process_status
 3. Person context (§5): identify owner/host/guests BEFORE transforming
      kb person candidates --name … --handle … --platform …  → decide → kb person upsert / appearance add

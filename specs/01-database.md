@@ -530,6 +530,30 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 - `retire --id A`: snapshot; `status = 'retired'`; citations stay (history).
 - `undo --history-id H`: restore snapshot H (fields only; citations moved by merge are moved back using the snapshot's `citation_ids`).
 
+### 3.4 Leases: who works on what (`fsh/core/runs.py`, migration `010`)
+
+`kb queue next` and `kb content claim` hand work out as a **lease**: 30 minutes, with a number that only grows for that item. The table `leases` holds the newest one of each item; `explore_queue.status = 'in_progress'` and `contents.process_status = 'processing'` stay the word for "being worked on". Nothing runs in the background: whether a lease has ended is decided when somebody asks, in the same `BEGIN IMMEDIATE` transaction that writes the new one.
+
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `QUE-R1` | an item is handed out when it waits and is due, or when its lease has ended | lease from 12:00:00, asked at 12:30:00: lease 2 | asked at 12:29:59: not handed out |
+| `QUE-R2` | only the newest lease may renew, finish, fail or defer an item; any other call gets `CONFLICT` and changes nothing | lease 2 finishes | lease 1 finishes after that |
+| `QUE-R3` | an item is handed out at most 5 times, then it is `failed` and listed | hand-out 5 | hand-out 6 |
+| `QUE-R4` | while workers ask, every item ends as done, failed or skipped, also when each worker crashes once | crash 12:00, handed out again 12:30 | held the next day |
+| `QUE-R5` | finishing a lease twice counts once: the second call gets the same answer | same answer, count 1 | count 2 |
+
+- **The same for contents.** "Item" is a queue item or a content.
+- **Renewing.** Every write of segments, translations, cards, citations or decisions with `--run R` gives all that run R holds 30 minutes from now, in the same transaction. A write that is rolled back renews nothing, and neither does the write of another run.
+- **Which lease.** `--lease N`, else the newest one of the caller's run. A lease that `queue next` gave without a run is held by its number.
+- **Late but first.** A holder whose 30 minutes are over may still finish and renew as long as nobody else was given the item.
+- **Same answer.** The same lease with the same result gets the stored answer again and writes nothing; with another result it gets `CONFLICT`. A checkpoint (`content done` below the last segment) can be repeated.
+- **The count of five** goes on when an item is deferred or given back by its holder (`--status pending`). It begins anew with new work: `pending` by hand, new segments on a processed content, `content claim --reprocess`. The item that nobody finished gets `failed` when it is asked for a sixth time; the reason stands in `last_error` or `process_error`. An item of a source whose day is used up is not handed out and not counted.
+- **By hand** `skipped` and `pending` (queue) and `link-duplicate` (content) are open to every run for what nobody holds. A lease that had only run out is over then.
+- **The clock.** A lease that ends more than 30 minutes from now was given by a clock that was ahead: when somebody asks, it is cut to 30 minutes from now, and `not_before` likewise. A clock set back gives nobody a second lease.
+- **Before migration `010`** nothing said who worked on what: an `in_progress` item or `processing` content without a row in `leases` counts as ended, and its old `attempts` do not count.
+
+`logic.json` holds the rules with their tests; `logic/tla/Leases.tla` is the model, and recorded runs of the real code are checked against it.
+
 ---
 
 ## 4. Retention
@@ -645,11 +669,11 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | `kb content get ID [--meta-only]` | content row + segment count |
 | `kb content view ID [--from-seq A] [--to-seq B]` | `{text}` rendered for the agent (03 §1.2) |
 | `kb content chunks ID [--max-chars 12000] [--overlap 2]` | `[{chunk, from_seq, to_seq, chars}]` starting at `processed_upto_seq + 1` |
-| `kb content list [--status] [--platform] [--source] [--person] [--limit]` | |
-| `kb content claim ID` W | sets `processing` (fails with `CONFLICT` if another run holds it < 2 h) |
-| `kb content done ID --upto-seq N --cards N [--transformer kt-X.Y]` W | sets `processed` (or keeps `new` if more segments remain) |
-| `kb content fail ID --error TEXT` W | sets `failed` |
-| `kb content link-duplicate ID --of OTHER` W | |
+| `kb content list [--status] [--platform] [--source] [--person] [--limit]` | `lease_until` while a run works on it |
+| `kb content claim ID [--reprocess]` W | a lease (§3.4): sets `processing`, answers `lease` and `lease_until`; `CONFLICT` while another run holds it |
+| `kb content done ID --upto-seq N --cards N [--transformer kt-X.Y] [--lease N]` W | the holder only; sets `processed`, or keeps `processing` and renews the lease if more segments remain |
+| `kb content fail ID --error TEXT [--lease N]` W | the holder only; sets `failed` |
+| `kb content link-duplicate ID --of OTHER` W | `CONFLICT` while another run holds it |
 | `kb content search "<text>" [--platform] [--person] [--content ID] [--limit 20]` | segment hits with `content_id, seq, locator, snippet` (segments_fts) |
 
 ### 6.4 Vocabulary
@@ -689,8 +713,9 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | Command | |
 |---|---|
 | `kb queue add --target T --target-kind K [--platform] [--action] --origin O [--origin-ref] [--reason] [--priority]` W (or `--file` array) | duplicates are ignored (UNIQUE) and returned as `existing` |
-| `kb queue next [--limit 5] [--platform]` | marks returned items `in_progress`; skips `not_before` in future and platforms with exhausted budget |
-| `kb queue update ID --status S [--error] [--retry-after SEC]` W / `kb queue list [--status]` | |
+| `kb queue next [--limit 5] [--platform] [--run R]` | leases (§3.4): marks returned items `in_progress`, answers `lease` and `lease_until`; skips `not_before` in future and platforms with exhausted budget. Without a run only `--lease` ends the item |
+| `kb queue update ID --status S [--error] [--retry-after SEC] [--lease N]` W | the holder sets any status but `in_progress`; by hand only `skipped` and `pending`, and only what nobody holds |
+| `kb queue list [--status]` / `kb queue remove ID` W | `lease`, and `lease_until` while somebody has it / `CONFLICT` while another run holds it |
 | `kb gap add --query Q [--query-card F] --verdict V` W | increments `asked_count` if the same normalized query is open |
 | `kb gap list [--status open]` / `kb gap update ID --status S [--filled-by 1,2]` W | |
 | `kb history pending [--limit 200]` / `kb history mark URL… --triage T` W | |
@@ -716,5 +741,7 @@ Migration `008` (FSH-03) keeps search fast at full size:
 | `embeddings.seq` | number of the last write of this row, set by triggers whichever code writes; a card that is no longer active keeps its row with an empty vector | 10 |
 | `vector_log(seq, mark, kind, ref, model)` | one row per number with a random `mark`, so that a reader knows whether it has seen this very history; `kind`, `ref`, `model` name a row that went away | 10 |
 | `common_words(word, segments, upto_id, counted_at)` | in how many segments a common word is; the row `''` holds the number of all segments | 03 |
+
+Migration `010` (FSH-07): `leases(kind, ref, number, hand_outs, run_id, ends_at, result, answer_json)` PK `(kind, ref)`, the newest lease of each queue item and content (§3.4). It adds this table and its index and changes no row.
 
 `contents.language` (existing column) is now decided by the agent (skill `translator`), per content or per source. Migration `006` (not written) will drop the `legacy_*` tables once the user approved the legacy conversion (09 §3).

@@ -14,7 +14,10 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 6 `VALIDATION_ERROR` | cards, recipes, translations or records failed validation | `error.details` lists every problem with its JSON path; fix them all, then resend (commits are idempotent) |
 | exit 7 `BROWSER_MISSING` | no Chrome, no sandbox or no screen on this computer | `fsh browser doctor` names what is missing and what to do |
 | "the site does not show this to fsh" | the page needs a login, or the site refused | leave it, and note it as blocked; fsh works around no check |
-| exit 8 `CONFLICT` | target merged/retired, skill folder exists, run already claimed | re-run candidates for that card; `--force` for scaffold; stop if another run has the content |
+| exit 8 `CONFLICT` | target merged/retired, skill folder exists, another run holds the content or the queue item | re-run candidates for that card; `--force` for scaffold; stop if another run has the work: the message says until when |
+| exit 8 "lease 2 of run 9 holds it", "nobody was given it" | your 30 minutes were over and another run got the work, or you never claimed it ([Who works on what](exploring.md#who-works-on-what)) | leave it to the other run; else `kb queue next` or `kb content claim` first |
+| "handed out 5 times and never finished" | five runs were given the item or content, and none ended it | look at why (`last_error`, `process_error`); then `kb queue update <id> --status pending`, or `kb content claim <id> --reprocess` |
+| exit 8 "this database cannot say yet who works on what" | database not migrated | `fsh kb migrate` (backup is taken first) |
 | search finds nothing by meaning | no embeddings yet, or the content has no language | `kb embed status`; `kb embed sync`; `kb translate detect-pending --by-source` |
 | warning "no card embeddings for model …" | model changed or never synced | `kb embed sync` (the old model's vectors stay) |
 | first semantic query is slow | the model is loaded, which takes under a second | expected; the [helper process](cli.md#the-helper-process) then keeps it in memory for the command line and the web UI, until 30 minutes without a question |
