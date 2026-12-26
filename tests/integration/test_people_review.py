@@ -42,7 +42,7 @@ def review(home: Path, *argv: str, types: str = "", stdin: bool = True, stdout: 
     p = subprocess.Popen([sys.executable, "-c", "from fsh.cli import main; main()", "review", *argv], stdin=theirs if stdin else pipe, stdout=theirs if stdout else pipe, stderr=subprocess.STDOUT if stdout else subprocess.DEVNULL,
                          env=clean_env(HOME=str(home), FSH_HOME=str(home), **{"PYTHONPATH": f"{clean_env()['PYTHONPATH']}:{ROOT}", **env}), start_new_session=True, preexec_fn=own_terminal if stdin else None)
     os.close(theirs)
-    said, sent = b"", False
+    said, sent = b"", 0.0
     try:
         if not stdin:
             p.stdin.write(types.encode())
@@ -58,9 +58,10 @@ def review(home: Path, *argv: str, types: str = "", stdin: bool = True, stdout: 
                 if not part:
                     break
                 said += part
-            if stdin and (b"to go on" in said or not stdout) and not sent:
+            # Python's `input` misses a Ctrl-C that comes between its question and its first look at the keys, and hears the next one.
+            if stdin and (b"to go on" in said or not stdout) and (not sent or types == "\x03" and time.monotonic() > sent + 0.5):
                 os.write(ours, types.encode())
-                sent = True
+                sent = time.monotonic()
         p.wait(10)
     finally:
         if p.poll() is None:
