@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import signal
 from calendar import monthrange
 from collections import Counter, defaultdict
 from datetime import date
@@ -414,6 +415,29 @@ def test_the_months_of_the_others(w):
     assert (text[0]["for"], sum(m["for"] + m["against"] for m in text)) == (1, 1)
     w.conn.execute("INSERT INTO persons (id, canonical_name) VALUES ('new', 'Nobody Yet')")
     assert graph.timeline(w.conn, "person:new", w.now())["months"] == []
+
+
+def test_a_circle_of_merges_in_a_damaged_file_hangs_nobody(w):
+    """No command makes one (MRG-R4). Whoever follows the merges stops where they began, as `persons.resolve_id` does."""
+    a, b = terms(w, w.card("ada"), "ma_10"), w.card("ben")
+    number = person_merge.merge(w.conn, "ada", "ben", None, "owner")["merge_id"]
+    w.conn.execute("UPDATE persons SET status = 'merged', merged_into = 'ada' WHERE id = 'ben'")
+    w.conn.executemany("UPDATE vocabulary SET status = 'merged', merged_into = ? WHERE term = ?", [("ma_20", "ma_10"), ("ma_10", "ma_20")])
+    w.conn.executemany("UPDATE knowledge_cards SET merged_into = ? WHERE id = ?", [(b, a), (a, b)])
+
+    def late(*_: Any) -> None:
+        raise TimeoutError("it goes round and round")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.alarm(10)
+    try:
+        assert support.leads(w.conn, "persons", ["ada", "ben", "cleo", None]) == {p: persons.resolve_id(w.conn, p) for p in ("ada", "ben", "cleo")}
+        assert w.value(a) is not None
+        for node in (f"card:{a}", "person:ada", "term:ma_10"):
+            assert node in ids(ask(w, node, 2)) and graph.timeline(w.conn, node, w.now())
+        assert person_merge.undo(w.conn, number, None, "owner")["status"] == "undone"
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, before)
 
 
 def test_every_month_says_what_card_get_says_of_its_last_day(monkeypatch):

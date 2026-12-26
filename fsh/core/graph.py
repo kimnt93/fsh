@@ -318,7 +318,9 @@ def start(conn: sqlite3.Connection, name: str) -> Node:
         row = conn.execute("SELECT 1 FROM persons WHERE id = ?", (node[1],)).fetchone()
     elif type_ == "term":
         row = conn.execute("SELECT term, merged_into FROM vocabulary WHERE term = ?", (id_,)).fetchone()
-        while row and row["merged_into"]:
+        seen = set()
+        while row and row["merged_into"] and row["term"] not in seen:
+            seen.add(row["term"])
             row = conn.execute("SELECT term, merged_into FROM vocabulary WHERE term = ?", (row["merged_into"],)).fetchone()
         node = ("term", row["term"] if row else id_)
     else:

@@ -128,10 +128,17 @@ FAMILY = "WITH RECURSIVE family(top, id) AS (SELECT value, value FROM json_each(
 def leads(conn: sqlite3.Connection, table: str, ids: Iterable[Any]) -> dict[Any, Any]:
     """Whom or what each id leads to after all merges. `table`: `persons` or `knowledge_cards`."""
     out = {i: i for i in ids if i is not None}
-    step: Iterable[Any] = set(out)
-    while step := {r["id"]: r["merged_into"] for r in conn.execute(f"SELECT id, merged_into FROM {table} WHERE merged_into IS NOT NULL AND id {AMONG}", (dumps(list(step)),))}:
-        out = {i: step.get(now, now) for i, now in out.items()}
-        step = set(step.values())
+    into: dict[Any, Any] = {}
+    step = set(out)
+    while step:
+        found = {r["id"]: r["merged_into"] for r in conn.execute(f"SELECT id, merged_into FROM {table} WHERE merged_into IS NOT NULL AND id {AMONG}", (dumps(list(step)),))}
+        into |= found
+        step = set(found.values()) - into.keys()
+    for i in out if into else ():
+        seen = set()  # no command makes a circle, and one that stands in a file must not hang whoever reads it
+        while (now := out[i]) in into and now not in seen:
+            seen.add(now)
+            out[i] = into[now]
     return out
 
 
