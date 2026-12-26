@@ -279,7 +279,7 @@ CREATE INDEX idx_citations_card    ON card_citations(card_id);
 CREATE INDEX idx_citations_person  ON card_citations(person_id);
 CREATE INDEX idx_citations_content ON card_citations(content_id);
 
-CREATE TABLE quote_states (            -- what the store knew about a quote from `at` on; written by triggers only, no row is ever changed (CNF-R5)
+CREATE TABLE quote_states (            -- what the store knew about a quote from `at` on; written by triggers only; no row is changed later (CNF-R5), except whom it names: by the undo of a merge and by `forget`
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     citation_id    INTEGER NOT NULL REFERENCES card_citations(id),
     at             TEXT NOT NULL,

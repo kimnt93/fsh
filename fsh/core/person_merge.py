@@ -27,7 +27,7 @@ SAME: dict[str, tuple[str, ...]] = {
     "person_names": ("name",), "name_words": ("word", "name")}
 # Places that name a person and are read through `merged_into`: a merge leaves them as they are.
 FOLLOWED: dict[tuple[str, str], str] = {
-    ("quote_states", "person_id"): "who it was on that day; `support.leads` names the person they are now", ("persons", "merged_into"): "a chain stays a chain, so each undo takes out its own link", ("person_merges", "src"): "the record itself", ("person_merges", "dst"): "the record itself",
+    ("quote_states", "person_id"): "who it was on that day; `support.leads` names the person they are now, and an undo corrects what was written since (`_who_it_was`)", ("persons", "merged_into"): "a chain stays a chain, so each undo takes out its own link", ("person_merges", "src"): "the record itself", ("person_merges", "dst"): "the record itself",
     ("person_reviews", "candidates_json"): "shown as they were found; `persons._review` names the person they are now", ("persons_fts", "person_id"): "an index: search follows the person",
     ("legacy_id_map", "new_id"): "what migration 003 has done", ("embeddings", "ref"): "a vector of a merged person is not searched",
     ("explore_queue", "target"): "a person to explore is looked up by the id", ("feedback", "target_id"): "what the user has rated"}
@@ -175,6 +175,8 @@ def undo(conn: sqlite3.Connection, merge_id: int, run_id: int | None, by: str = 
             names = " AND ".join(f"{c} = ?" for c in MOVES[table])
             conn.executemany(f"UPDATE {table} SET person_id = ? WHERE person_id = ? AND {names}", [(src, mine[k], *loads(k)) for k in home])
             conn.executemany("UPDATE person_merge_rows SET back = 1 WHERE tab = ? AND key = ? AND merge_id >= ? AND back = 0", [(table, k, merge_id) for k in home])
+            if table == "card_citations":
+                _who_it_was(conn, m, [loads(k)[0] for k in home])
             back |= {table: len(home)} if home else {}
             stays |= {table: n} if (n := len(away) + len(mine) - len(home)) else {}
         conn.execute("UPDATE persons SET status = 'active', merged_into = NULL, updated_at = ? WHERE id = ?", (m["src_updated_at"], src))
@@ -185,6 +187,20 @@ def undo(conn: sqlite3.Connection, merge_id: int, run_id: int | None, by: str = 
             runs.renew(conn, run_id)
     return {"merge_id": merge_id, "merged": src, "into": dst, "status": "undone", "by": by, "moved_back": back, **({"stays": stays} if stays else {}), **({"asked_again": asked} if asked else {}),
             "note": f"what came to {lead} after the merge stays there; rebuild both rulebooks (`person-skill-synthesizer`)"}
+
+
+def _who_it_was(conn: sqlite3.Connection, m: sqlite3.Row, quotes: list[int]) -> None:
+    """What was written about these quotes since the merge named the person they were merged into: it was the first one."""
+    later, step = [], conn.execute("SELECT merged_into FROM persons WHERE id = ?", (m["src"],)).fetchone()[0]
+    while step:
+        later.append(step)
+        step = conn.execute("SELECT merged_into FROM persons WHERE id = ?", (step,)).fetchone()[0]
+    for quote in quotes:
+        for s in conn.execute("SELECT id, person_id, at FROM quote_states WHERE citation_id = ? ORDER BY id DESC", (quote,)).fetchall():
+            if s["at"] < m["created_at"] or s["person_id"] not in (None, *later):
+                break
+            if s["person_id"]:
+                conn.execute("UPDATE quote_states SET person_id = ? WHERE id = ?", (m["src"], s["id"]))
 
 
 def _on_the_way(conn: sqlite3.Connection, table: str, m: sqlite3.Row) -> tuple[dict[str, str], list[str]]:

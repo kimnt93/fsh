@@ -72,7 +72,8 @@ END;
 -- The quotes that say what the card says: neither taken back nor against it.
 CREATE VIEW card_backing AS SELECT * FROM card_citations WHERE withdrawn_at IS NULL AND stance <> 'disputes';
 
--- 2. What the store knew about a quote from which day on. Triggers write it, so no command can forget to; nothing changes a row (CNF-R5).
+-- 2. What the store knew about a quote from which day on. Triggers write it, so no command can forget to. Only the undo of a
+-- merge corrects whom a row names, and `forget` takes the name out; nothing else changes a row (CNF-R5).
 CREATE TABLE quote_states (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     citation_id    INTEGER NOT NULL REFERENCES card_citations(id),
