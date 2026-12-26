@@ -25,7 +25,7 @@ metadata:
 ## Procedure
 
 1. `uv run fsh kb card candidates --file chunk_NNN.cards.json --limit 10`
-   → for each new card `index`: `candidates[]` with the full card, `stats` (citations, persons, contradictions), top citations and `score_debug`.
+   → for each new card `index`: `candidates[]` with the full card, `support` (how well this store backs it, 0 to 100), `stats` (citations, persons, contradictions), top citations and `score_debug`.
 2. For each new card, compare it with each candidate and label the candidate:
 
    | Label | Meaning |
@@ -34,9 +34,11 @@ metadata:
    | `refines` | same claim; the new card adds conditions, numbers, a variant or an exception |
    | `related` | same subject or setup family, different claim (e.g. entry vs stop of the same setup) |
    | `contradicts` | same conditions, opposite or incompatible action/outcome |
+   | `disputes` | the speaker says that this claim is wrong and states no rule of their own |
    | `unrelated` | ignore |
 
 3. Choose the final decision for the new card:
+   - the new card only rejects a candidate's claim → `"decision": "disputes"`, `target_card_id` = that candidate: its quote counts against the card, no card is made. No candidate holds the claim: never commit it as `new` (the speaker would stand there as its supporter); rewrite it as what they do say (`… THEN AVOID …`)
    - any `same` → `"decision": "same"`, `target_card_id` = best same candidate
    - else any `refines` → `"decision": "refines"`, `target_card_id`, plus `updates`
    - else → `new`, or `related` / `contradicts` (the card is inserted) with a `links` entry for **every** related/contradicting candidate
@@ -53,6 +55,19 @@ metadata:
 5. Unsure between `same` and `related` → `related`. A missed merge is cheap; a wrong merge loses information.
 6. No candidates → `new` with `"candidate_ids": []` and rationale `"no candidates"`.
 7. Different numbers for the same rule (10% vs 8%) → `refines` with `notes_append`, never overwrite the number.
+8. A speaker with a rule of their own ("do not hold, sell before") → `contradicts`, not `disputes`. The two cards get an open contradiction, which lowers the support of both.
+9. `evidence_level` of the new card is that of *this quote*: what the speaker shows here, not what others showed for the same claim.
+
+## Contradictions
+
+`fsh review list --type contradiction` shows the open ones. Read both cards with their quotes, then decide with `fsh review decide <id> --type contradiction --reason "…" --run <R>` and
+
+- `--as explained --when-a "…" --when-b "…"`: both are right, each under its own condition. Only when the *texts* name these conditions; they are written on the cards.
+- `--as withdrawn`: it was none (another subject, another horizon, a wrong reading).
+- leave it open when the texts do not settle it. That is a result, too: it lowers both, and after 14 days it becomes a gap that steers what is read next.
+- `--as open`: it was decided too early. What the user decided in a terminal, only the user changes.
+
+A quote that is not in the source, or not about this: `kb card quote <citation> --withdraw --reason "…" --run <R>`.
 
 ## Decision file format
 
@@ -83,5 +98,5 @@ Link relations: `related`, `contradicts`, `prerequisite`, `example_of`, `refines
 
 ## References
 
-- `references/decision_examples.md` — 12 worked decisions. Read before the first dedup of a session.
+- `references/decision_examples.md` — 13 worked decisions. Read before the first dedup of a session.
 - `specs/03-pipelines.md` §2 (candidate algorithm) and §3 (this procedure).

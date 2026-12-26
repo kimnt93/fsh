@@ -91,3 +91,13 @@ Candidate 500 (same rule, other person), candidate 501 (`IF losing_streak THEN S
  "rationale": "Same as 500; 501 is the opposite approach and gets a contradicts link from 500."}
 ```
 When the decision is `same`/`refines`, links are created from the target card.
+
+## D13 — Somebody rejects a claim and offers none → `disputes`
+Text: "People tell you to buy the first pullback to the 21. I tried it for years, it just does not work."
+New: the claim that is rejected, `IF stock broke out AND first pullback reaches ema_21 THEN LONG on the pullback`, with this quote and `"evidence_level": "anecdotal"`.
+Candidate 90: the same claim, held by somebody else.
+```json
+{"decision": "disputes", "target_card_id": 90, "candidate_ids": [90],
+ "rationale": "Rejects the claim of 90 from own trades and says nothing about what to do instead."}
+```
+The quote goes to card 90 as one *against* it; no card is made. With "… I wait for the 50 instead" it would be a card of its own and `contradicts`, or `related` when both can hold.

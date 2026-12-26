@@ -43,6 +43,9 @@ def start_run(conn: sqlite3.Connection, skill: str, goal: str | None = None, har
             "INSERT INTO agent_runs (skill, goal, harness, model, parent_run_id) VALUES (?, ?, ?, ?, ?)",
             (skill, goal, harness, model, parent),
         )
+        from fsh.core import contradictions
+        if contradictions.exist(conn):
+            contradictions.overdue(conn, int(cur.lastrowid or 0))
     return int(cur.lastrowid)
 
 

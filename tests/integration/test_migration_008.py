@@ -24,7 +24,7 @@ def things(c: sqlite3.Connection) -> dict[str, str]:
 def seven(tmp_path):
     """A database of version 7 with rows."""
     d = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "010*", "011*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "01*", "__pycache__"))
     c = connect(tmp_path / "home" / "knowledge.db")
     migrations.migrate(c, d)
     for i in range(3):
@@ -80,7 +80,7 @@ def test_every_way_to_write_a_vector_takes_the_next_number(seven):
 def test_an_empty_database_and_numbers_that_come_later(tmp_path):
     """Another package may bring 009 before 008 is there: the runner applies what is missing."""
     d = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "010*", "011*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", d, ignore=shutil.ignore_patterns("008*", "01*", "__pycache__"))
     (d / "009_other.sql").write_text("CREATE TABLE other (id INTEGER);", encoding="utf-8")
     c = connect(tmp_path / "a.db")
     assert migrations.migrate(c, d)["backups"] == [] and max(migrations.applied_versions(c)) == 9

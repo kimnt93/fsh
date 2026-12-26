@@ -9,7 +9,7 @@ discover ──► capture ──► transform ──► deduplicate ──► s
  any topic    SQLite file  Knowledge     same / refines  rulebooks, gaps drive
                            Cards         / related /     search     exploration,
                                          contradicts                lessons become
-                                         / new                      reviewed changes
+                                         / disputes / new           reviewed changes
 ```
 
 ## Who does what
@@ -25,7 +25,7 @@ Scripts print one JSON envelope and never call a model API (ADR-002). The only m
 | Thing | Table(s) | Notes |
 |---|---|---|
 | **Content** | `contents`, `content_segments`, `sources` | one stored item (video, thread, article, page, file); segments are numbered pieces with a locator (timestamp, comment id, page) so every quote can link back. `language` is the agent's verdict |
-| **Knowledge Card** | `knowledge_cards`, `card_citations`, `card_links`, `card_history`, `dedup_decisions` | one atomic statement in a fixed claim grammar, with vocabulary terms and citations (exact quote, segment, who said it, in which role). English by contract; quotes keep their language |
+| **Knowledge Card** | `knowledge_cards`, `card_citations`, `quote_states`, `card_links`, `contradictions`, `card_history`, `dedup_decisions` | one atomic statement in a fixed claim grammar, with vocabulary terms and citations (exact quote, segment, who said it, in which role). English by contract; quotes keep their language |
 | **Vocabulary** | `vocabulary` | the controlled terms (`ema_10`, `episodic_pivot`, …) that make lexical search work; grows through `kb vocab add` |
 | **Person** | `persons`, `person_aliases`, `person_appearances`, `person_images`, `person_skills` | knowledge belongs to people, not channels; a rulebook is a person's cards rewritten by category |
 | **Run / lesson / gap / queue** | `agent_runs`, `lessons`, `knowledge_gaps`, `explore_queue`, `seen_items` | the audit trail and the improvement loop |
@@ -37,7 +37,8 @@ A **claim** looks like `IF breakout position AND 3-5 days since entry THEN EXIT_
 
 - Every write needs a run id; every card has at least one citation whose quote is found in its segment (or is flagged `quote_verified = 0`).
 - A card commit (card + citations + links + index + decision) is one transaction and idempotent.
-- Contents, segments, citations and decisions are never deleted; cards are merged or retired with a snapshot in `card_history` and can be undone (`kb card undo`). The one exception is `fsh forget`, which only the user can give ([Forgetting](forget.md)).
+- Every card shows its [support](support.md): how well this store backs the claim, worked out when it is read. It does not say whether the claim is true. A card without a live quote is suspended.
+- Contents, segments, citations and decisions are never deleted; a quote is taken back with a day and a reason; cards are merged or retired with a snapshot in `card_history` and can be undone (`kb card undo`). The one exception is `fsh forget`, which only the user can give ([Forgetting](forget.md)).
 - Sessions and cookie values are never printed, logged or stored in the database ([Sessions](sessions.md)).
 
 ## Languages

@@ -43,15 +43,16 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "agent_runs": {"free": "goal stats_json errors_json", "fixed": "skill harness model started_at finished_at outcome"},
     "browser_sessions": {"fixed": "domain platform earliest_expiry bundle_id imported_at verified_at login_state"},
     "budget_usage": {"fixed": "platform window_kind window_start"},
-    "card_citations": {"kept": "content_id locator_json person_id author_handle quote", "fixed": "speaker_role stance added_at"},
+    "card_citations": {"kept": "content_id locator_json person_id author_handle quote", "fixed": "speaker_role stance added_at evidence_level said_on withdrawn_at"},
     "card_history": {"free": "snapshot_json reason", "fixed": "at"},
     "card_links": {"free": "rationale", "fixed": "relation created_at"},
     "card_suspensions": {"free": "why", "fixed": "suspended_at ended_at"},
+    "contradiction_moves": {"free": "reason when_a when_b", "fixed": "state by at"},
     "common_words": {"row": "word", "fixed": "counted_at"},
     "content_segments": {"kept": "content_id locator_json author_handle person_id speaker_hint text", "fixed": "kind"},
     "contents": {"kept": "id source_id url title description author_handle author_platform_user_id person_id metrics_json links_json mentions_json media_json extra_json parent_content_id raw_path duplicate_of",
                  "free": "process_error summary", "fixed": "platform content_type published_at language fetch_method fetched_at content_hash process_status processed_with processed_at created_at updated_at"},
-    "dedup_decisions": {"free": "new_card_json rationale review_note", "fixed": "fingerprint candidate_ids_json decision produced_by reviewed created_at"},
+    "dedup_decisions": {"free": "new_card_json rationale review_note", "fixed": "fingerprint candidate_ids_json decision produced_by reviewed created_at transformer_version"},
     "embeddings": {"row": "ref", "fixed": "kind model text_hash vector created_at"},
     "explore_queue": {"row": "target", "free": "origin_ref reason last_error", "fixed": "target_kind platform action origin status not_before created_at updated_at"},
     "feedback": {"free": "target_id comment", "fixed": "target_type status created_at"},
@@ -88,6 +89,7 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "person_skills": {"kept": "person_id", "free": "skill_name title summary content_markdown rules_json", "fixed": "category source_card_ids_json produced_by updated_at"},
     "persons": {"kept": "id canonical_name moniker avatar_url merged_into avatar_path homepage external_ids", "free": "bio trading_style primary_markets verified_records affiliation domains relevance",
                 "fixed": "visibility status created_at updated_at avatar_sha256 avatar_mime avatar_fetched_at profession"},
+    "quote_states": {"kept": "person_id", "fixed": "at said_on stance evidence_level kind"},
     "schema_migrations": {"fixed": "name applied_at"},
     "seen_items": {"row": "key url", "free": "title source_id note", "fixed": "platform kind status first_seen last_seen"},
     "segment_translations": {"kept": "content_id text_en", "fixed": "source_lang created_at"},
@@ -480,15 +482,18 @@ def _quotes(conn: sqlite3.Connection, at: _Rows, took: Counter[str], now: str) -
     touched = _ids(conn, f"SELECT DISTINCT card_id FROM card_citations WHERE {theirs} ORDER BY card_id", *args)
     decisions = _ids(conn, f"SELECT d.id FROM dedup_decisions d WHERE json_extract(new_card_json, '$.citation.content_id') {AMONG} OR json_extract(new_card_json, '$.citation.speaker.person_id') {AMONG} OR EXISTS (SELECT 1 FROM content_segments s "
                      f"WHERE s.id {AMONG} AND s.content_id = json_extract(d.new_card_json, '$.citation.content_id') AND s.seq = json_extract(d.new_card_json, '$.citation.segment_seq'))", *args)
+    _delete(conn, "quote_states", f"citation_id IN (SELECT id FROM card_citations WHERE {theirs})", *args)
     took["quotes"] = _delete(conn, "card_citations", theirs, *args)
-    empty = _ids(conn, f"SELECT id FROM knowledge_cards k WHERE id {AMONG} AND NOT EXISTS (SELECT 1 FROM card_citations c WHERE c.card_id = k.id)", dumps(touched))
-    took["cards suspended"] = sum(suspend(conn, c, "its last quote was forgotten", now) for c in empty)
+    without = lambda which: _ids(conn, f"SELECT id FROM knowledge_cards k WHERE id {AMONG} AND NOT EXISTS (SELECT 1 FROM card_citations c WHERE c.card_id = k.id{which})", dumps(touched))
+    took["cards suspended"] = sum(suspend(conn, c, "its last quote was forgotten", now) for c in without(" AND c.withdrawn_at IS NULL"))
+    empty = without("")
     took["cards that keep other quotes"] = len(set(touched) - set(empty))
     blank = _ids(conn, "WITH RECURSIVE f(id) AS (SELECT value FROM json_each(?) UNION SELECT k.id FROM knowledge_cards k JOIN f ON k.merged_into = f.id) SELECT id FROM f", dumps(empty))
     cards = dumps(blank)
     conn.execute(f"UPDATE knowledge_cards SET {', '.join(f'{c} = ?' for c in CARD_TEXT)} WHERE id {AMONG}", (*CARD_TEXT.values(), cards))
     _delete(conn, "card_history", f"card_id {AMONG}", cards)
     conn.execute(f"UPDATE card_links SET rationale = ? WHERE from_card {AMONG} OR to_card {AMONG}", (GONE, cards, cards))
+    conn.execute(f"UPDATE contradiction_moves SET reason = ?1, when_a = IIF(when_a IS NULL, NULL, ?1), when_b = IIF(when_b IS NULL, NULL, ?1) WHERE contradiction_id IN (SELECT id FROM contradictions WHERE card_a {AMONG.replace('?', '?2')} OR card_b {AMONG.replace('?', '?2')})", (GONE, cards))
     conn.execute(f"UPDATE dedup_decisions SET new_card_json = '{{}}', rationale = ?, review_note = NULL, fingerprint = 'forgotten:' || id WHERE id {AMONG} OR result_card {AMONG}", (GONE, dumps(decisions), cards))
     return touched, blank
 
@@ -536,6 +541,7 @@ def _texts(conn: sqlite3.Connection, r: Reach, at: _Rows, took: Counter[str], ur
 def _person(conn: sqlite3.Connection, at: _Rows, took: Counter[str]) -> None:
     took["rulebooks"] = _delete(conn, "person_skills", f"person_id {AMONG}", at.people)
     took["pictures"] = _delete(conn, "person_images", f"person_id {AMONG}", at.people)
+    conn.execute(f"UPDATE quote_states SET person_id = NULL WHERE person_id {AMONG}", (at.people,))
     for t in ("person_names", "name_words", "person_calls"):
         _delete(conn, t, f"person_id {AMONG}", at.people)
     _delete(conn, "person_merge_rows", f"merge_id IN (SELECT id FROM person_merges WHERE src {AMONG} OR dst {AMONG})", at.people, at.people)

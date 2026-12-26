@@ -102,7 +102,7 @@ def wants_stdin(argv: list[str]) -> bool:
 def run(argv: list[str], ctx: Ctx, vectors: Vectors | None = None) -> Reply:
     """`argv` is the command with or without a leading `kb`."""
     started = time.monotonic()
-    from fsh.commands._call import Call, HelpAsked
+    from fsh.commands._call import Call, HelpAsked, answered
     from fsh.core.output import EXIT_CODES, CliError, Look, answer, failure
     look = Look("text" if "--format" in argv and argv[argv.index("--format") + 1:][:1] == ["text"] else "json", ctx.ui, ctx.width)
     try:
@@ -113,6 +113,6 @@ def run(argv: list[str], ctx: Ctx, vectors: Vectors | None = None) -> Reply:
         return Reply(EXIT_CODES[e.code], failure("kb", e, look, 0), "")
     call = Call(args, ctx, vectors, reads(argv))
     try:
-        return Reply(*answer("kb." + ".".join(args.words), lambda: args.answer(call), look, started))
+        return Reply(*answer("kb." + ".".join(args.words), lambda: answered(args, call), look, started))
     finally:
         call.close()

@@ -1,4 +1,5 @@
-"""`fsh review …`: the questions that the data do not answer, and the decisions. The first type is `person`: whom does a text mean?
+"""`fsh review …`: the questions that the data do not answer, and the decisions. The type `person`: whom does a text
+mean? The type `contradiction`: two cards say the opposite; is one a mistake, or is each right under its own condition?
 
 `decide` never runs in the helper process. A decision is the owner's only when it is typed in a terminal, as `fsh site on` checks it; no option, setting
 or file takes the place of that (PPL-R2). A program can imitate a terminal; ADR-007 says what that means."""
@@ -9,16 +10,25 @@ import sys
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
-from fsh.core import persons
+from fsh.core import contradictions, persons
 from fsh.core.output import CliError, Result
 
 FIELDS = ("id", "as", "person", "reason", "quote", "in", "record")
+TYPES = ("person", "contradiction")
+QUESTIONS = ("open", "owner", "settled")
+STATES = (*contradictions.STATES, "any")
 
 
 def list_(call: Call) -> Result:
     a = call.args
     if a.limit < 1 or a.after < 0:
         raise CliError("USAGE", "--limit starts at 1 and --after at 0")
+    if a.type == "contradiction":
+        if a.status not in STATES:
+            raise CliError("USAGE", f"a contradiction is {', '.join(contradictions.STATES)}; --status any shows all")
+        return Result(contradictions.listed(call.conn(), None if a.status == "any" else a.status, a.limit, a.after, call.ctx.now))
+    if a.status not in QUESTIONS:
+        raise CliError("USAGE", f"--status is {', '.join(QUESTIONS)} for the type person")
     return Result(persons.review_list(call.conn(), a.status, a.limit, a.after))
 
 
@@ -47,7 +57,22 @@ def _answers(call: Call) -> list[dict[str, Any]]:
     return items
 
 
+def _contradiction(call: Call) -> Result:
+    a = call.args
+    if a.id is None or a.file is not None:
+        raise CliError("USAGE", "give the number of one contradiction")
+    if a.said not in contradictions.STATES or any((a.person, a.quote, a.within, a.record)):
+        raise CliError("USAGE", f"--as is {', '.join(contradictions.STATES)} for a contradiction, with --reason, and for `explained` with --when-a and --when-b")
+    owner = _by_owner(call, [{"id": a.id, "as": a.said}])
+    run = None if owner and call.given_run() is None else call.run_id()
+    return Result(contradictions.decide(call.conn(), a.id, a.said, a.reason or "", run, "owner" if owner else "agent", a.when_a, a.when_b))
+
+
 def decide(call: Call) -> Result:
+    if call.args.type == "contradiction":
+        return _contradiction(call)
+    if call.args.said in contradictions.STATES or call.args.when_a or call.args.when_b:
+        raise CliError("USAGE", f"--as is one of {', '.join(persons.ANSWERS)} for the type person")
     run, answers = call.given_run(), _answers(call)
     owner = _by_owner(call, answers)
     if not owner or run is not None:
@@ -69,19 +94,22 @@ def decide(call: Call) -> Result:
 
 
 def add(g: Leaves) -> None:
-    p = g.leaf("list", list_, "the questions, best hints first")
-    p.add_argument("--type", choices=["person"], default="person")
-    p.add_argument("--status", choices=["open", "owner", "settled"], default="open", help="owner: what the agent left to the owner; settled: with the decisions")
+    p = g.leaf("list", list_, "the questions, best hints first; contradictions: the oldest first")
+    p.add_argument("--type", choices=TYPES, default="person")
+    p.add_argument("--status", choices=list(dict.fromkeys((*QUESTIONS, *STATES))), default="open",
+                   help="person: open, owner (what the agent left to the owner) or settled (with the decisions); contradiction: open, explained, withdrawn or any")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--after", type=int, default=0, help="skip this many")
     p = g.leaf("decide", decide, "for the user, in a terminal: settle a question. Agents leave the questions open until FSH-23 (skill person-matcher)")
     p.add_argument("id", type=int, nargs="?")
-    p.add_argument("--type", choices=["person"], default="person")
-    p.add_argument("--as", dest="said", choices=persons.ANSWERS, help="same or not-same (with --person), new: somebody without a record, no-person: a company or a channel, owner: leave it to the owner, reopen: the owner takes a decision back")
+    p.add_argument("--type", choices=TYPES, default="person")
+    p.add_argument("--as", dest="said", choices=(*persons.ANSWERS, *contradictions.STATES), help="contradiction (an agent decides, too): explained, withdrawn (it was none), or open again. person: same or not-same (with --person), new: somebody without a record, no-person: a company or a channel, owner: leave it to the owner, reopen: the owner takes a decision back")
     p.add_argument("--person")
     p.add_argument("--reason")
     p.add_argument("--quote", help="only without a terminal: word for word from the question or from a stored text")
     p.add_argument("--in", dest="within", help="the content id of the text with the quote, when the question does not show it")
     p.add_argument("--record", help="JSON of the new person (as for `person upsert`); without it the record is made from the mention")
     p.add_argument("--file", help="JSON: one answer or a list of {id, as, person?, reason, quote, in?, record?}")
+    p.add_argument("--when-a", help="contradiction, explained: the condition under which card a is right; it is written on the card")
+    p.add_argument("--when-b", help="the same for card b")
     p.add_argument("--by", choices=["agent"], help="for an agent that works in a terminal: the decision is not the owner's")

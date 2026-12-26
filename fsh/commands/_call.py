@@ -120,6 +120,19 @@ def _open_to_read(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def answered(args: argparse.Namespace, call: Call) -> Any:
+    """What the command answers. When a table or a column is missing because the database is older than this version, it says what to run."""
+    try:
+        return args.answer(call)
+    except sqlite3.OperationalError as e:
+        if not str(e).startswith(("no such table", "no such column")) or call._conn is None:
+            raise
+        from fsh.core import migrations
+        if not (missing := migrations.pending(call._conn)):
+            raise
+        raise CliError("CONFLICT", f"the database is older than this version of fsh: {len(missing)} migration(s) are missing", "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).") from None
+
+
 Handler = Callable[[Call], "Result | Any"]
 
 

@@ -47,6 +47,7 @@ def test_what_the_earlier_version_stored_stays_readable(kb, repo):
     item = "youtube:abc123def45"
     assert item in [c["id"] for c in kb("content", "list", "--platform", "youtube")["contents"]]
     assert "sell a third" in json.dumps(kb("content", "view", item))
+    kb("migrate")  # a card is read with its support, which is worked out from tables of migration 013
     assert item in json.dumps(kb("card", "get", "1", "--citations"))
 
 

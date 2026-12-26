@@ -194,6 +194,7 @@ Input: a chunk view from `kb content view <id> --from-seq A --to-seq B` (format 
 2. One idea per card.
 3. If the source is ambiguous, say so in `notes` and use the broader term.
 4. If the speaker contradicts themselves, make two cards; the dedup step will link them as `contradicts`.
+5. If the speaker only rejects a claim ("buying the dip does not work") and says nothing else, write the card with the claim that they reject and their quote; the dedup step decides `disputes` when the claim is stored. If it is not stored, write what they do say (`… THEN AVOID …`, `… HURTS …`): committed as `new`, the rejected claim would have them as its supporter.
 5. A host's question is not knowledge. A guest's answer is.
 6. Evidence level is about what the source offers: personal experience → `anecdotal`; stated as fact without data → `claimed`; cites a test/statistics with method → `backtested`; independently verified record → `audited`.
 7. Cards are in English. Quotes stay in the original language.

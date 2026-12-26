@@ -198,7 +198,7 @@ def test_every_command_has_recorded_answers():
 WRITES = {tuple(line.split()) for line in """
 init, migrate, backup, doctor, prune, run start, run end, lesson add, lesson update, feedback add, feedback handle, source upsert, source cursor, content add, content claim,
 content done, content fail, content link-duplicate, vocab add, vocab update, vocab merge, vocab export, card commit, card merge, card retire, card update, card undo,
-card link, card unlink, citation attribute, decision review, person upsert, person alias add, person alias remove, person link add, person link remove,
+card link, card unlink, card quote, citation attribute, decision review, person upsert, person alias add, person alias remove, person link add, person link remove,
 person match, review decide, person appearance add, person appearance remove, person avatar add, person avatar fetch, person merge, person remove, rulebook upsert, queue add, queue next, queue update, queue remove, seen mark,
 embed sync, translate put, translate set-language, gap add, gap update, history mark
 """.replace("\n", " ").split(",")}

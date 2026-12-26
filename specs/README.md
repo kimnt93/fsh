@@ -56,7 +56,7 @@
 | P2 | **SQLite only** | One file, `data/knowledge.db`: relational tables + FTS5 + a vectors table. No separate vector database (ADR-001, ADR-009). |
 | P3 | **Canonical knowledge form** | Knowledge is stored as Knowledge Cards with a fixed schema, a claim grammar and a controlled vocabulary. Queries are transformed into the same form before searching. |
 | P4 | **Nothing ignored** | Every fetched item is stored. Items without knowledge are kept as `processed` with zero cards. Every open source of finance knowledge is in scope (§5). |
-| P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / new`, with a stored rationale. |
+| P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / disputes / new`, with a stored rationale. |
 | P6 | **Person-centric** | Knowledge belongs to people, not channels. Every citation records who said it and in which role. |
 | P7 | **No person skill folders on disk** | `.agents/skills/` holds system skills only. Person rulebooks live in `person_skills`. |
 | P8 | **The user logs in, nobody else** | The login happens in a real Chrome window on the computer where fsh runs and stays in one protected folder there. Nothing copies a login; no credentials in `.env`. |
@@ -156,6 +156,14 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **What it cannot do.** Backups and other copies are listed or unknown, not changed. Words of others stay. Freed blocks of the disk are not overwritten. A program under the user's own name can imitate a terminal (as ADR-007 says).
 **Revisit when** a source must be able to ask for deletion by itself.
 
+### ADR-013 — Support is worked out when it is read, and is no measure of truth. *(accepted plan v2, issue #1)*
+
+**Decision.** `value = floor(100 × (10 + F) / (20 + F + A))` over the weights of the people for and against a card (`fsh/core/support.py`, a pure function in whole numbers; `CNF-R1` to `CNF-R5`). No table, view or file holds the value. The store keeps what it is made of, with days: `quote_states` has a row for each change of a quote, written by triggers so that no command can forget it, and `contradiction_moves` one for each decision. A past day is answered from the rows until its end.
+**Choices the plan left open.** (1) A person has the side of the newest statement and the weight of the *strongest* one on that side: with the weight of the newest, a chat could cost somebody the test they had shown, and one more supporter could lower the value (`CNF-R2`). (2) Everybody whose link to the text is not confirmed counts together as one. (3) Of one day, the statement stored later is the newest. (4) A day that is only a month or a year is its last day, never after the day it was stored; days are UTC. (5) Any live quote keeps a card, also one against it. (6) A retired card still counts against its opposite, because people have said it. (7) A person is read through `merged_into`, so a merge also changes past days, and its undo gives them back.
+**Why not a stored number.** It falls with age and changes when somebody else is merged or a contradiction is decided, so a copy would be wrong without a word. Working it out costs a millisecond or two for a page of cards.
+**What it cannot do.** It counts what this store has read. It does not see that two people had it from the same third one, and it is no estimate of whether the claim holds. Texts and screens say so; no text of fsh calls it anything else.
+**Revisit when** cards with a high number are found wrong as often as others in the samples of the self-improvement (`FSH-16`).
+
 ### ADR-008 — Self-changes to instructions go through git review.
 
 **Decision.** The self-improver may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.
@@ -171,7 +179,8 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
 - Add login by username/password, or credentials in `.env`; copy a login from another browser or computer (ADR-010).
 - Create per-person folders under `.agents/skills/`.
-- Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns. Only `fsh forget`, given by the user, deletes (ADR-012).
+- Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns; a quote is taken back with `kb card quote --withdraw`. Only `fsh forget`, given by the user, deletes (ADR-012).
+- Store the support of a card, or call it anything but how well this store backs the claim (ADR-013).
 - Change the schema without a numbered migration (`migrations/NNN_*.sql|py`) and a backup.
 - Write to `knowledge.db` with raw SQL from a skill script. All writes go through `fsh.core` functions or the `kb` CLI.
 - Commit to `main` from the self-improver.
@@ -280,7 +289,7 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 | Read content, write Knowledge Cards | **agent** | `knowledge-transformer` instructions |
 | Validate cards (schema, grammar, vocabulary, quote check) | script | `kb card validate` |
 | Retrieve dedup candidates | script | `kb card candidates` |
-| Decide same/refines/related/contradicts/new | **agent** | `knowledge-dedup` instructions |
+| Decide same/refines/related/contradicts/disputes/new | **agent** | `knowledge-dedup` instructions |
 | Apply decision atomically | script | `kb card commit` |
 | Match people, attribute speakers | **agent** (script proposes candidates) | `person-matcher` |
 | Write person rulebooks | **agent** | `person-skill-synthesizer` |

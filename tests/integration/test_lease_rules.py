@@ -602,6 +602,7 @@ WRITERS = {
     ("cards", "_snapshot"): "the same", ("content", "_insert_segment"): "in `add_content`", ("content", "_update_content"): "in `add_content`",
     ("persons", "remove"): "no run: a person is deleted", ("persons", "_reject_appearance"): "in `decide`", ("persons", "cited"): "in `commit_one` and `attribute_citation`", ("eval_cli", "*"): "a database of its own", ("db", "*"): "the word index is built again",
     ("forget", "suspend"): "no run: only the user forgets", ("forget", "_quotes"): "the same", ("forget", "_texts"): "the same", ("forget", "_take_out"): "the same",
+    ("contradictions", "align_links"): "in `commit_one`, `link_cards`, `merge_cards`, `undo` and `decide`",
 }
 
 
@@ -789,6 +790,7 @@ def test_no_output_shows_the_old_claim(old):
 
 
 def test_a_database_without_migration_010_hands_out_nothing_and_does_the_rest(old):
+    migrations.migrate(old, _without(10, old))
     before = [tuple(r) for r in old.execute("SELECT * FROM explore_queue")]
     for f, args in ((queue.next_items, ()), (queue.update, (2, "pending")), (content.claim_content, ("web:bare", 3)), (content.set_done, ("web:bare", 1, 0, None, 3)), (content.set_failed, ("web:bare", "x", 3))):
         e = refused(f, old, *args)

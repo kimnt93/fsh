@@ -61,7 +61,7 @@ Input: a chunk view from `kb content view <content_id> --from-seq A --to-seq B`.
 
 1. Same meaning, new form: never add a condition, number or conclusion the source did not state; never drop one it did.
 2. Ambiguity stays visible: broader term + `notes` (e.g. "MA type not stated" → `ma_10`, not `ema_10`).
-3. A speaker who contradicts themselves gets two cards; dedup will link them.
+3. A speaker who contradicts themselves gets two cards; dedup will link them. One who only rejects a claim gets a card with *that* claim and their quote; dedup decides `disputes` when that claim is stored, else write what they do say (`… THEN AVOID …`, `… HURTS …`).
 4. Cards are in English; quotes stay in the source language (Vietnamese quotes stay Vietnamese, with Vietnamese phrases in `aliases`).
 5. No timestamps, person names or "he says" inside `claim`, `subject` or `conditions`.
 6. Single-ticker predictions ("NVDA to 200 tomorrow") are not cards.

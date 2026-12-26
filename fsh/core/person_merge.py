@@ -27,7 +27,7 @@ SAME: dict[str, tuple[str, ...]] = {
     "person_names": ("name",), "name_words": ("word", "name")}
 # Places that name a person and are read through `merged_into`: a merge leaves them as they are.
 FOLLOWED: dict[tuple[str, str], str] = {
-    ("persons", "merged_into"): "a chain stays a chain, so each undo takes out its own link", ("person_merges", "src"): "the record itself", ("person_merges", "dst"): "the record itself",
+    ("quote_states", "person_id"): "who it was on that day; `support.leads` names the person they are now", ("persons", "merged_into"): "a chain stays a chain, so each undo takes out its own link", ("person_merges", "src"): "the record itself", ("person_merges", "dst"): "the record itself",
     ("person_reviews", "candidates_json"): "shown as they were found; `persons._review` names the person they are now", ("persons_fts", "person_id"): "an index: search follows the person",
     ("legacy_id_map", "new_id"): "what migration 003 has done", ("embeddings", "ref"): "a vector of a merged person is not searched",
     ("explore_queue", "target"): "a person to explore is looked up by the id", ("feedback", "target_id"): "what the user has rated"}

@@ -19,6 +19,7 @@ Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one
 - `kb translate detect-pending --by-source` — contents whose language nobody decided yet (they are not embedded).
 - `kb gap list` — questions the base could not answer; `kb queue list` — what exploration will do next; `kb seen stats` — what explorers looked at.
 - `kb decision list --reviewed none` — dedup decisions nobody re-checked.
+- `fsh review list --type contradiction` — cards that say the opposite of each other; `fsh audit` counts them, and the active cards without a live quote (must be 0).
 
 ## Evaluation
 
@@ -34,7 +35,7 @@ Targets: transform validity 100 %, recall ≥ 0.80, precision ≥ 0.75; dedup ac
 
 ## Self-improvement
 
-Skill `self-improver` (`/finsocnet:improve`): collects signals (failed runs, lessons, feedback, gaps, vocabulary health), re-judges a sample of dedup decisions, applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`) and turns instruction lessons into **git branches** `self-improve/<date>-<topic>` with before/after evaluation tables. It never commits to `main` and never merges its own branches: you review them.
+Skill `self-improver` (`/finsocnet:improve`): collects signals (failed runs, lessons, feedback, gaps, vocabulary health), re-judges a sample of dedup decisions, applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`; `kb card quote`, undone by the opposite call) and turns instruction lessons into **git branches** `self-improve/<date>-<topic>` with before/after evaluation tables. It never commits to `main` and never merges its own branches: you review them.
 
 ## Installing third-party skills
 
