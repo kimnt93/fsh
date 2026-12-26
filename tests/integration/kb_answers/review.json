@@ -53,7 +53,7 @@
    "p.json"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.upsert\",\"data\":{\"id\":\"ada-example\",\"status\":\"updated\",\"aliases_added\":0,\"waiting\":[2],\"note\":\"an account or an id counts after `fsh review decide`\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.upsert\",\"data\":{\"id\":\"ada-example\",\"status\":\"updated\",\"aliases_added\":0,\"waiting\":[2],\"note\":\"an account or an id counts when the user has decided: `fsh review list --type person`\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

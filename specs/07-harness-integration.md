@@ -11,7 +11,7 @@ fsh is used through AI harnesses. The skills in `.agents/skills/` are the main i
 | `fsh kb …` | remote | database CLI (01 §6) |
 | `fsh eval …` | remote | evaluation (06 §3) |
 | `fsh explore add <target> [--priority]` | remote | user seed → `explore_queue` |
-| `fsh review list|decide --type person` | remote | whom a text means: the questions, best hints first, and the decisions (03 §5) |
+| `fsh review list|decide --type person` | remote | whom a text means: the questions, best hints first, and the decisions: the owner's alone until FSH-23 (03 §5.2) |
 | `fsh persons review` | remote | interactive review of `needs_review` appearances (confirm/reject/reassign), on the same list |
 | `fsh feedback <type> <id> <+1|-1> [comment]` | remote | user feedback |
 | `fsh session init-local|export|push` | **local** | session bridge, local side (04 §3) |

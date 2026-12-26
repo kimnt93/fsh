@@ -44,7 +44,7 @@ $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harne
 uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
 # 2. mine it (skill: market-idea-miner)
 $S content claim <content_id> --run R                  # yours until 30 minutes after your last write; CONFLICT: another run has it
-$S person match --file mentions.json --run R           # who speaks (skill: person-matcher): linked with proof, else `fsh review list --type person`
+$S person match --file mentions.json --run R           # who speaks (skill: person-matcher): linked with proof; the rest waits for the user
 $S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
 $S card validate --file cards.json                     # fix every error; vocabulary: $S vocab lookup "<phrase>"
 $S card candidates --file cards.json                   # you decide: same / refines / related / contradicts / new
@@ -78,7 +78,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh <group> …`, the same as `fsh kb <group> …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, review, rulebook = `kb skill`, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
-| `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here for a decision with a reason and a quote (`docs/persons.md`). Only the user takes a "not the same person" back |
+| `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here (`docs/persons.md`). **Until FSH-23 (issue 20) is merged, only the user decides; an agent leaves the questions open** and gives no quote to `person alias\|link\|appearance add`. Only the user takes a "not the same person" back |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
 | `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |
