@@ -17,7 +17,7 @@ metadata:
 ## One explore step (safe to repeat and to run in parallel)
 
 1. `kb run start --skill source-explorer --goal "explore step" …` → `R`.
-2. `uv run fsh kb queue next --limit 5` → items (now `in_progress`). The script already skips items whose `not_before` is in the future and platforms with no budget left.
+2. `uv run fsh kb queue next --limit 5 --run R` → items (now `in_progress`), each with `lease` and `lease_until`: it is yours for 30 minutes, and every write with `--run R` (contents, cards, checkpoints) begins them anew. The script already skips items whose `not_before` is in the future and platforms with no budget left, and hands out again what a run left behind.
 3. For each item:
    a. Choose the skill with `references/dispatch.md` (URL pattern → skill · subcommand).
    b. Run the action (`fetch` with `--ingest --run R`, `list` with `--enqueue --save-cursor --run R`, `profile --ingest`, or `search`).
@@ -27,7 +27,7 @@ metadata:
       - **profile** → `person-matcher` on the profile; if the source is relevant, enqueue `crawl_source` for it.
       - **search** → enqueue the promising results with a priority and one-line reason.
    c2. **Visited items.** Platform scripts record every item they show you in `seen_items` (when a run id is given): `search`/`list` print `visited` (`null|seen|queued|fetched|skipped|failed`) and `seen_count` per item and `known` is true for stored, fetched or skipped items. Add `--new-only` to hide those. When you judge an item irrelevant, say so once so it never comes back: `kb seen mark --key <item id> --status skipped --note "<why>" --run R`. `kb seen check <key>…`, `kb seen list --status skipped`, `kb seen stats` answer "did we look at this already?".
-   d. `kb queue update <id> --status done|failed|deferred [--retry-after S] [--error "…"] --run R`.
+   d. `kb queue update <id> --status done|failed|deferred [--retry-after S] [--error "…"] --run R`. `CONFLICT`: your 30 minutes were over and another run has the item; leave it. What you no longer want to do goes back with `--status pending`.
 4. Errors: exit 3 → `skipped`, the site does not show it to fsh; exit 4 → `deferred` with `retry_after_sec`; exit 5 → `failed`. A closed site → `skipped`.
 5. Gaps touched in this step: re-run the gap's Query Card (`kb card search`). Good answer → `kb gap update <id> --status filled --filled-by <card ids>`.
 6. `kb run end --run R --outcome success --stats '{"items": N, "fetched": N, "mined": N, "enqueued": N}'`.

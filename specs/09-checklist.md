@@ -83,7 +83,7 @@ Bottom line: **all eight phases are implemented on `main`**, 45 skills, 181 offl
 
 Migration 003 on the copy of the real DB (2026-10-28): 9 persons, 19 sources (2 `needs_review`: `youtube:handle:lewiskelly8`, `x:user:x_trader`), 5636 contents (27 `new`, 5600 `metadata_only`, 9 `needs_review`: 3 books with non-md5 ids, 5 arXiv stubs, 1 X stub), 404 transcript/paragraph segments, 18 appearances, 15 aliases, `legacy_hypotheses` and `legacy_skills` kept. `kb doctor` OK. 57 foreign-key orphans exist in `legacy_hypotheses`/`legacy_skills` before the migration (their `user_id` holds person ids); they are left untouched and go away with the legacy tables in Phase 2.
 
-Deviations to review: (a) the runner ignores FK violations in `legacy_*` tables because of those orphans; (b) a brand-new database gets no pre-migration backups; (c) `kb content claim` stores its claim in `contents.extra_json._claim` (no column exists) and has a `--reprocess` flag; (d) `kb content done` keeps `processing` while more segments remain, instead of resetting to `new`, so the claim survives between chunks.
+Deviations to review: (a) the runner ignores FK violations in `legacy_*` tables because of those orphans; (b) a brand-new database gets no pre-migration backups; (c) `kb content claim` stored its claim in `contents.extra_json._claim` until migration `010` (01 §3.4) and has a `--reprocess` flag; (d) `kb content done` keeps `processing` while more segments remain, instead of resetting to `new`, so the claim survives between chunks.
 
 ### 2.2 Phase 1 — Knowledge core
 - [x] Skill docs and references (see 1.2); statuses set to `ready`.
@@ -195,6 +195,12 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §6). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
 - [ ] Reading a site that is on: a later package.
+
+### 2.9e Leases (issue 14)
+
+- [x] Migration `010`; `queue next` and `content claim` hand out leases of 30 minutes that every write of the run renews; `--lease` on `queue update`, `content done`, `content fail` (01 §3.4).
+- [x] `QUE-R1` to `QUE-R5`: tests with two processes and with workers ended by `kill -9`, TLA+ and recorded runs in `logic.json`.
+- [ ] Not tried with real agents side by side yet.
 
 ### 2.9c People first (specs/16)
 

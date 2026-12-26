@@ -43,7 +43,8 @@ $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harne
 # 1. fetch content (any platform skill; --ingest stores it)
 uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
 # 2. mine it (skill: market-idea-miner)
-$S content claim <content_id> --run R ; $S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
+$S content claim <content_id> --run R                  # yours until 30 minutes after your last write; CONFLICT: another run has it
+$S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
 $S card validate --file cards.json                     # fix every error; vocabulary: $S vocab lookup "<phrase>"
 $S card candidates --file cards.json                   # you decide: same / refines / related / contradicts / new
 $S card commit --file decisions.json --run R           # atomic per decision, idempotent
@@ -53,7 +54,7 @@ $S content done <content_id> --upto-seq B --cards N --run R
 $S run end --run R --outcome success --stats '{...}'
 ```
 
-Exploration: `fsh explore add <url|@handle|person|query> [--person]` (`--person`: the URL is a person's profile → skill `person-explorer`) then the `source-explorer` skill (`kb queue next` → platform skill → miner). Improvement: `self-improver` (data fixes directly and reversibly; instruction changes only on a git branch with `fsh eval` results).
+Exploration: `fsh explore add <url|@handle|person|query> [--person]` (`--person`: the URL is a person's profile → skill `person-explorer`) then the `source-explorer` skill (`kb queue next --run R` → platform skill → miner → `kb queue update`). Improvement: `self-improver` (data fixes directly and reversibly; instruction changes only on a git branch with `fsh eval` results).
 
 ## How to work (read `docs/agent-guide.md`)
 

@@ -56,7 +56,7 @@ fsh kb stats --ui
 | `citation`, `decision` | `citation attribute`; `decision list`, `decision review` |
 | `person` | `candidates`, `upsert`, `alias add`, `appearance add`, `get`, `list`, `cards`, `merge`, `avatar add|fetch|list` |
 | `rulebook` (`kb skill`) | `upsert`, `get [--render markdown]`, `list` (person rulebooks) |
-| `queue`, `gap`, `history` | the exploration loop: `queue add|next|update|list`, `gap add|list|update` |
+| `queue`, `gap`, `history` | the exploration loop: `queue add|next|update|list|remove` ([who works on what](exploring.md#who-works-on-what)), `gap add|list|update` |
 | `seen` | `check`, `mark`, `list`, `stats` — visited items ([Exploring](exploring.md)) |
 | `embed`, `translate` | `embed status|sync|query`; `translate detect-pending|set-language|pending|put|get` ([Search](search.md)) |
 | `search` | unified search over cards, content, persons, rulebooks |

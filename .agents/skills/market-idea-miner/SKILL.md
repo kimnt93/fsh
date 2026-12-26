@@ -19,7 +19,7 @@ Orchestrates other skills for one content item. It has no script of its own; eve
 ## Procedure
 
 1. `kb run start --skill market-idea-miner --goal "mine <content_id>" --harness <h> --model <m>` → `R`.
-2. `kb content claim <content_id> --run R` — on `CONFLICT` another run is mining it: stop.
+2. `kb content claim <content_id> --run R` → `lease`, `lease_until`: the content is yours for 30 minutes, and every write with `--run R` begins them anew. On `CONFLICT` another run is mining it (the message says until when), or it is done or failed: stop. Work left behind is found with `kb content list --status processing`: what has no `lease_until`, or one in the past, can be claimed.
 3. `kb content get <content_id> --meta-only` — title, platform, source, author, duration, status. Status `metadata_only` → the text is not fetched yet: fetch it with the platform skill first, or stop. A content with no `fetch_method` is refused by `card validate` (its text was not fetched by a skill): never create or edit content text yourself; abstract-only or metadata-only text yields no card (`docs/agent-guide.md`).
 3b. **Language** (`translator` §1): if `contents.language` is empty, read the sample and `kb translate set-language`. A non-English content still yields English cards with source-language quotes; translate its segments afterwards (`translator` §2) so they become searchable.
 4. **People first** (`person-matcher`): find owner/host/guests/author from title, description, source owner and the first segments. Confirm or create persons and appearances. You need the cast before attributing quotes.
@@ -28,7 +28,7 @@ Orchestrates other skills for one content item. It has no script of its own; eve
    a. `kb content view <content_id> --from-seq A --to-seq B`
    b. `knowledge-transformer` → `data/work/R/<content-safe>/chunk_NNN.cards.json` → `kb card validate` until valid (or `[]` + skip file).
    c. `knowledge-dedup` → `chunk_NNN.decisions.json` → `kb card commit --run R`.
-   d. `kb content done <content_id> --upto-seq B --cards <running total> --transformer kt-1.0 --run R` (checkpoint).
+   d. `kb content done <content_id> --upto-seq B --cards <running total> --transformer kt-1.0 --run R` (checkpoint; on `CONFLICT` another run has the content by now: stop).
 7. **Mentions**: collect people, books, papers, tools, channels and URLs worth exploring. For each: `kb queue add --target … --target-kind url|handle|person|book|paper|query --origin mention --origin-ref <content_id> --reason "<one line>" --priority <0..1> --run R`.
 7b. `kb embed sync` (cards written in this run become semantically searchable; cheap and incremental).
 8. If any person gained ≥ 5 citations in this run, list them for `person-skill-synthesizer` (run it now if the user asked for rulebooks).
@@ -39,7 +39,7 @@ Orchestrates other skills for one content item. It has no script of its own; eve
 | Situation | Action |
 |---|---|
 | validator keeps rejecting a correct-looking card | commit the rest, `kb lesson add --skill knowledge-transformer --kind instruction --observation …` |
-| content unreadable / wrong language / empty transcript | `kb content fail <id> --error "<reason>" --run R` |
+| content unreadable / wrong language / empty transcript | `kb content fail <id> --error "<reason>" --run R` (claim it first) |
 | interrupted | rerun the same procedure; `claim` + `processed_upto_seq` + idempotent commits make it safe |
 
 ## Chunk sizes

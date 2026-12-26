@@ -39,7 +39,7 @@ All commands: `uv run fsh kb <group> <command> …` (same as `uv run .agents/ski
 | run | `run start --skill S --goal G --harness H --model M [--parent R]` → `{run_id}`; `run end --run R --outcome success\|partial\|failed\|aborted [--stats JSON]`; `run list` |
 | lesson / feedback | `lesson add --skill S --kind K --observation T [--evidence] [--proposal]` W; `lesson list\|update`; `feedback add\|list\|handle` |
 | source | `source upsert --file F` W; `source get\|list [--no-person] [--search T] [--kind K] [--medium M]`; `taxonomy [--entity E]` (static classifications, `other` is the catch-all; classify by medium, not platform); `source cursor ID --set C` W |
-| content | `content add --file F` W; `get ID`; `view ID [--from-seq A --to-seq B]`; `chunks ID [--max-chars 12000] [--overlap 2]`; `list [--status] [--platform] [--medium M] [--type T] [--provenance fetched\|missing\|metadata_only] [--search T]`; `claim ID` W; `done ID --upto-seq N --cards N` W; `fail ID --error T` W; `link-duplicate ID --of OTHER` W; `search "<text>" [--content ID] [--person P]` |
+| content | `content add --file F` W; `get ID`; `view ID [--from-seq A --to-seq B]`; `chunks ID [--max-chars 12000] [--overlap 2]`; `list [--status] [--platform] [--medium M] [--type T] [--provenance fetched\|missing\|metadata_only] [--search T]`; `claim ID [--reprocess]` W (yours for 30 minutes from your last write); `done ID --upto-seq N --cards N [--lease N]` W; `fail ID --error T [--lease N]` W; `link-duplicate ID --of OTHER` W; `search "<text>" [--content ID] [--person P]` |
 | vocab | `vocab lookup "<phrase>"`; `vocab add --file F` W; `vocab update\|merge` W; `vocab list\|export` |
 | person avatar | `person avatar add --person P (--url U \| --file F) [--kind avatar\|banner\|photo\|logo] [--platform X] [--primary]` W; `person avatar fetch --person P` W (downloads known avatar URLs); `person avatar list --person P` |
 | seen | `seen check KEY…`; `seen mark --key K --status seen\|queued\|fetched\|skipped\|failed [--note N]` W; `seen list [--platform --status --source]`; `seen stats` (items the explorers looked at) |
@@ -50,7 +50,7 @@ All commands: `uv run fsh kb <group> <command> …` (same as `uv run .agents/ski
 | person link | `person link add --file F [--person P]` W (links with evidence/confidence; platform+handle also becomes an alias); `person link list --person P [--all]`; `person link remove --person P --url U` W |
 | person | `person candidates\|upsert\|get\|cards\|merge`; `person list [--class C] [--search T] [--no-cards] [--no-sources] [--missing avatar\|bio\|homepage\|links\|…] [--sort cards\|name\|sources\|recent]`; `person classes` (the static classification, `other` is the catch-all); `person coverage ID` (what we hold and the `gaps` to fill); `person alias add\|remove`; `person appearance add\|list\|remove` ; `person remove ID --reason R` (refused when cited: merge) — writes W |
 | skill | `skill upsert\|get\|list` (person fields: profession, affiliation, domains, homepage, relevance, external_ids) |
-| queue / gap / history | `queue add\|next\|update\|list\|remove`; `gap add\|list\|update`; `history pending\|mark` |
+| queue / gap / history | `queue add\|list\|remove`; `queue next [--limit 5] --run R` W (yours for 30 minutes from your last write); `queue update ID --status done\|failed\|deferred\|skipped\|pending [--lease N]` W; `gap add\|list\|update`; `history pending\|mark` |
 
 Full reference with outputs: `specs/01-database.md` §6.
 

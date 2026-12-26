@@ -69,5 +69,5 @@ full profile fields from pages you opened (canonical_name, moniker, bio, profess
 - **Full profile, from evidence.** A person is complete only when `canonical_name`, `moniker`, `bio`, `profession`, `affiliation`, `domains`, `homepage`, `relevance` and a fetched primary avatar (`kb person avatar fetch`) all come from pages you opened (name the page in the run stats or the link evidence). Unknown is `null` plus a line in the run stats, never a placeholder, a guessed URL or a bio written from memory. `kb audit` counts what is missing.
 - The seed is trusted as **the user's pointer**, not as proof that the account is the person it claims: still read it (an impersonator or fan page is possible) and say so in the evidence.
 - Stay within budgets and respect exit codes: 3 → leave that place and say so; 4 → `deferred` with `retry_after_sec`.
-- Do not mine in the same run what another run already holds: `kb content claim` refuses; `kb seen check` first.
+- Do not mine what another run holds: `kb content claim` refuses until 30 minutes after that run's last write; `kb seen check` first.
 - Never write scraping code for a platform; if a skill is missing or closed, tell the user.
