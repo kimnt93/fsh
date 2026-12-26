@@ -123,6 +123,7 @@ def test_mrg_r1_every_row_belongs_to_the_other_and_nothing_else_changes(empty):
             for thing in things:
                 give(db, *thing)
             before, rest = everything(db), the_rest(db)
+            assert set(before) == set(ROWS), "MRG-R1: a table with rows of a person is left out"  # said here on its own: `everything` asks the code which ones there are
             people = {r["id"]: dict(r) for r in db.execute("SELECT * FROM persons")}
             done = person_merge.merge(db, "ada", "ada-two", None, "owner")
             after = everything(db)

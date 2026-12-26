@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 from contextlib import closing
@@ -352,7 +353,7 @@ def test_the_mark_names_nobody_and_is_another_one_in_another_database(home, tmp_
     conn = connect(home / "knowledge.db")
     forget.forget(conn, ITEMS["person"])
     marks = [r[0] for r in conn.execute("SELECT mark FROM forgotten")]
-    assert len(marks) > 8 and all(len(m) == 40 for m in marks) and not any("ada" in json.dumps([*r]).lower() for r in conn.execute("SELECT mark, kind, done, at FROM forgotten"))
+    assert len(marks) > 8 and all(len(m) == 40 for m in marks) and not any(word in json.dumps([*r]).lower() for r in conn.execute("SELECT mark, kind, done, at FROM forgotten") for word in (PERSON, *re.findall("[a-z]*[g-z][a-z]*", PERSON)))  # `ada` alone may stand in a random mark
     conn.close()
     two = sqlite3.connect(":memory:")
     two.row_factory = sqlite3.Row
