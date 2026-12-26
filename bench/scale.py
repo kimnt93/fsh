@@ -38,7 +38,7 @@ class Size(NamedTuple):
 
 SIZES = {"S": Size(400, 2_000, 60, 25, 3), "M": Size(20_000, 100_000, 2_000, 500, 7), "L": Size(200_000, 1_000_000, 20_000, 5_000, 15)}
 SEED = 20261225
-BUILT = 2  # goes up when `build` changes, so that a kept database is made again
+BUILT = 3  # goes up when `build` changes, so that a kept database is made again
 WORDS_PER_SEGMENT = 40
 # Words with a known share of the segments, beside a natural mix: six ordinary query words, together in 22 % of the segments, and five very
 # common ones, together in 75 %: the two cases of the plan (221,611 and 749,428 of 1,000,000). A shorter text holds each less often.
@@ -114,6 +114,7 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
         "INSERT INTO contents (id, platform, content_type, title, person_id, published_at, language, process_status, fetch_method) VALUES (?, ?, 'article', ?, ?, ?, 'en', 'processed', 'bench')",
         [(c, platforms[i % 4], t, ONE_PERSON if i in mine else people[owner[i]], f"20{20 + i % 7}-0{1 + i % 9}-15T00:00:00Z") for i, (c, t) in enumerate(zip(ids, text(size.contents, 6)))])
     conn.executemany("INSERT INTO sources (id, platform, kind, title, person_id) VALUES (?, 'web', 'site', ?, ?)", [(f"web:site-{p}", f"Site of {p}", p) for p in people])
+    conn.executemany("INSERT INTO person_appearances (person_id, source_id, role, match_status) VALUES (?, ?, 'owner', 'confirmed')", [(p, f"web:site-{p}") for p in people])
     conn.execute("UPDATE contents SET source_id = 'web:site-' || person_id")
     conn.execute("COMMIT")
     for start in range(0, size.contents, 500):

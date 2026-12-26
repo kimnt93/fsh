@@ -228,11 +228,10 @@ def _around(store: Store, people: set[str]) -> _Around:
     mine = [q for q in of_theirs if q.person in people and not q.against]
     cards = {q.card for q in mine}
     first, last = store.when.first or "", store.when.last or "9999"
-    owns = [(store.lead.get(owner, owner), source, n, day) for source, owner, n, day in store.rows(  # an owner of whom it is not settled is none
+    owns = [(store.lead.get(owner, owner), source, n, day) for source, owner, n, day in store.rows(  # an owner of whom it is not settled is none, as with a speaker
         "SELECT s.id, s.person_id, COUNT(c.id), MIN(substr(c.published_at, 1, 10)) FROM sources s LEFT JOIN contents c ON c.source_id = s.id "
-        f"AND ('{first}' = '' AND '{last}' = '9999' OR substr(c.published_at, 1, 10) BETWEEN '{first}' AND '{last}') WHERE s.person_id {AMONG} AND NOT ("
-        "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id) AND NOT "
-        "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id AND a.match_status = 'confirmed')) GROUP BY s.id", everyone)
+        f"AND ('{first}' = '' AND '{last}' = '9999' OR substr(c.published_at, 1, 10) BETWEEN '{first}' AND '{last}') WHERE s.person_id {AMONG} AND "
+        "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id AND a.match_status = 'confirmed') GROUP BY s.id", everyone)
         if n or store.when.open]
     said = _backers(q for q in of_theirs if q.card in cards)
     pairs = _plain(store.conn, f"{support.FAMILY}, near(id) AS (SELECT x.id FROM family f CROSS JOIN contradictions x ON x.card_a = f.id UNION SELECT x.id FROM family f CROSS JOIN contradictions x ON x.card_b = f.id) "
