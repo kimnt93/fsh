@@ -279,6 +279,27 @@ def test_ppl_r2_a_later_run_is_refused_and_after_a_human_removed_it_the_two_are_
     assert db.execute("SELECT COUNT(*) FROM person_decisions WHERE answer = 'not_same' AND removed_at IS NOT NULL").fetchone()[0] == 1, "PPL-R2: the old decision is kept"
 
 
+BY_HAND = {
+    "alias": lambda db, more: persons.alias_add(db, "ada-example", "@Ada_X", "twitter", run_id=1, **({"reason": "they say so", **more} if more else {})),
+    "link": lambda db, more: persons.link_add(db, {"person_id": "ada-example", "url": "https://twitter.com/ada_x", "kind": "social", "evidence": "they say so", **more}, 1),
+    "appearance": lambda db, more: persons.add_appearance(db, {"person_id": "ada-example", "content_id": TEXTS[0], "role": "author", "evidence": "they say so", **more}, 1),
+    "source": lambda db, more: persons.add_appearance(db, {"person_id": "ada-example", "source_id": "x:user:ada_x", "role": "owner", "evidence": "they say so", **more}, 1),
+    "owner of a source": lambda db, more: content.upsert_source(db, {"id": "x:user:ada_x", "platform": "x", "kind": "user", "person_id": "ada-example"}),
+    "update": lambda db, more: persons.upsert(db, person("ada-example", "Ada Example", aliases=[{"platform": "x", "alias": "ada_x"}]), 1, update=True)}
+
+
+@pytest.mark.parametrize("quote", ({}, {"quote": "Ada Example"}), ids=("without a quote", "with a quote"))
+@pytest.mark.parametrize("way", BY_HAND)
+def test_ppl_r2_every_way_by_hand_is_refused_and_asks_nothing_again(db, way, quote):
+    """The caller is told at once; a question that is settled does not come back to the list."""
+    refused_once(db, SUBJECTS["handle"])
+    questions = lambda: [tuple(r) for r in db.execute("SELECT id, kind, subject FROM person_reviews ORDER BY id")]
+    before = questions()
+    e = tried(BY_HAND[way], db, quote)
+    assert isinstance(e, CliError) and e.code == "CONFLICT", f"PPL-R2: {way}: {e}"
+    assert questions() == before and links_between(db, SUBJECTS["handle"], "ada-example") == [], f"PPL-R2: {way}"
+
+
 def test_ppl_r2_a_link_that_was_made_is_taken_back(db):
     persons.upsert(db, person("ada-example", "Ada Example", aliases=[{"platform": "x", "alias": "ada_x"}]), 1)
     linked = tell(db, TEXTS[0], **SUBJECTS["handle"])
