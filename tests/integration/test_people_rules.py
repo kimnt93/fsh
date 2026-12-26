@@ -74,7 +74,7 @@ RECORD = st.fixed_dictionaries({"name": NAME, "firm": FIRM, "ids": REGISTRY, "ha
 SAID = st.fixed_dictionaries({"name": st.none() | NAME, "affiliation": FIRM, "registry": REGISTRY, "account": st.none() | st.tuples(PLATFORM, st.sampled_from([None, "1", "2"]), HANDLE),
                               "links": st.sampled_from([[], [], ["https://ada.example/"], ["https://ben.example"]])})
 SCENE = st.tuples(st.lists(RECORD, min_size=1, max_size=3), st.lists(st.tuples(st.sampled_from(TEXTS), SAID), min_size=1, max_size=4))
-OF_ITSELF = ("same account on", "same ORCID iD", "same OpenAlex author id", "same company number", "a page of the person and the account link to each other")
+OF_ITSELF = ("same account on", "same ORCID iD", "same company number", "a page of the person and the account link to each other")
 DECIDED = "decided by the agent: they say so"  # the link to the page, with its reason and quote
 
 

@@ -46,12 +46,17 @@ def same(a: dict, b: dict) -> bool:
 
 def proof(m: dict, p: dict) -> bool:
     known = [a for a in p["accounts"] if a.get("account_id") or not any(b.get("account_id") and b["platform"] == a["platform"] and b.get("handle") == a.get("handle") for b in p["accounts"])]
-    return bool(m.get("platform") and any(same(m, a) for a in known) or any(m.get("registry", {}).get(k) == v for k, v in p["registry"].items())
+    return bool(m.get("platform") and any(same(m, a) for a in known) or any(m.get("registry", {}).get(k) == v for k, v in p["registry"].items() if k != "openalex")
                 or m.get("platform") and any(x["url"] in m.get("links", []) and any(same(m, a) for a in x["accounts"]) for x in p["pages"]))
 
 
 def contradicts(m: dict, p: dict) -> bool:
     return any(k in p["registry"] and k in m.get("registry", {}) and p["registry"][k] != m["registry"][k] for k in ("orcid", "cik"))
+
+
+def openalex_names_others(m: dict, p: dict, people: list[dict], refused: frozenset[int]) -> bool:
+    theirs = [x["registry"].get("openalex") == m.get("registry", {}).get("openalex", "none") for x in people]
+    return not p["registry"].get("openalex") == m.get("registry", {}).get("openalex", "none") and any(t for i, t in enumerate(theirs) if i not in refused)
 
 
 ALLOWED = ({"role": "author", "name": "A. Example", "registry": {"orcid": ORCIDS[0]}}, [{"names": ["Ada Example"], "employer": [], "accounts": [], "registry": {"orcid": ORCIDS[0]}, "pages": []}], frozenset())
@@ -64,11 +69,40 @@ def test_ppl_r1_linked_by_itself_only_with_proof_for_one_person(m, people, refus
     ids = [f"p{i}" for i in range(len(people))]
     v = judge(m, [person({"id": i, **p}) for i, p in zip(ids, people)], refused={f"p{i}" for i in refused})
     proven = [i for i, p in zip(ids, people) if proof(m, p)]
-    clear = len(proven) == 1 and not contradicts(m, people[int(proven[0][1:])]) and int(proven[0][1:]) not in refused
+    clear = len(proven) == 1 and not contradicts(m, people[int(proven[0][1:])]) and not openalex_names_others(m, people[int(proven[0][1:])], people, refused) and int(proven[0][1:]) not in refused
     want = "linked" if clear else "review" if proven else None
     assert v.status == want if want else v.status in ("review", "new"), f"PPL-R1: {v.status} with proof for {proven}, refused {sorted(refused)}: {m}"
     assert v.person == (proven[0] if clear else None), f"PPL-R1: linked to {v.person}, proof stands for {proven}"
     assert v.status == "linked" or {c.id for c in v.candidates} >= set(proven), "PPL-R1: whoever has proof is shown to the reviewer"
+
+
+AUTHORS = st.tuples(st.lists(PERSON, min_size=2, max_size=2))
+NAMED_BY_BOTH = [{"names": ["Ada Example"], "employer": [], "accounts": [], "registry": {"orcid": ORCIDS[0]}, "pages": []}, {"names": ["Ben Sample"], "employer": [], "accounts": [], "registry": {"openalex": "A1"}, "pages": []}]
+
+
+@every(AUTHORS, (NAMED_BY_BOTH,))
+def test_ppl_r1_an_openalex_id_proves_nothing_and_contradicts_a_proof_for_somebody_else(people):
+    """PPL-R1 asks for "no contradiction". An id that is right in 96 % is no proof; but where the proof names one person and the id only another one, one of the two is wrong."""
+    first, second = ({**p, "registry": {k: v for k, v in p["registry"].items() if k == "cik"}} for p in people[:2])
+    first["registry"]["orcid"], second["registry"]["openalex"] = ORCIDS[0], "A1"
+    known = [person({"id": "first", **first}), person({"id": "second", **second})]
+    by_both = judge(mention(role="author", registry={"orcid": ORCIDS[0], "openalex": "A1"}), known)
+    assert by_both.status == "review" and {c.id for c in by_both.candidates} == {"first", "second"}, f"PPL-R1: the ids name two people: {by_both}"
+    assert by_both.candidates[0].against == ("the OpenAlex author id is that of second",), f"PPL-R1: {by_both}"
+    by_id = judge(mention(role="author", registry={"openalex": "A1"}), known)
+    assert (by_id.status, by_id.candidates[0].points, by_id.candidates[0].proof) == ("review", 40, ()), f"PPL-R1: linked by an OpenAlex id: {by_id}"
+    assert judge(mention(role="author", registry={"orcid": ORCIDS[0], "openalex": "A1"}), known, refused=["second"]).person == "first", "PPL-R1: somebody has decided that it is not the other one"
+    first["registry"]["openalex"] = "A1"  # one id for both of them: the proof stands
+    assert judge(mention(role="author", registry={"orcid": ORCIDS[0], "openalex": "A1"}), [person({"id": "first", **first}), known[1]]).person == "first", "PPL-R1: the proof is for one person"
+
+
+def test_a_decision_about_a_paper_does_not_reach_the_next_one_by_an_openalex_id():
+    one, other = (mention(role="author", name="Ada Example", registry={"openalex": i}) for i in ("A1", "A2"))
+    assert evidence.same_subject(one, "paper:1", one, "paper:1") and not evidence.same_subject(one, "paper:1", one, "paper:2")
+    assert not evidence.same_subject(one, "paper:1", other, "paper:1")  # two authors with one name
+    assert evidence.same_subject(one, "paper:1", mention(role="author", name="Ada Example"), "paper:1")
+    nameless = mention(role="author", registry={"openalex": "A1"})
+    assert evidence.same_subject(nameless, "paper:1", nameless, "paper:1") and not evidence.same_subject(nameless, None, nameless, None)
 
 
 def test_ppl_r1_the_same_orcid_links():
@@ -118,7 +152,7 @@ def test_one_who_was_refused_comes_back_only_to_show_a_new_proof():
 def test_two_ids_that_contradict_each_other():
     p = person({**ADA, "registry": {"orcid": ORCIDS[0], "openalex": "A1"}})
     v = judge(mention(role="author", name="Ada Example", registry={"orcid": ORCIDS[1], "openalex": "A1"}), [p])
-    assert v.status == "review" and v.candidates[0].against == ("another ORCID iD",) and v.candidates[0].proof == ("same OpenAlex author id",)
+    assert v.status == "review" and v.candidates[0].against == ("another ORCID iD",) and v.candidates[0].proof == () and dict(v.candidates[0].hints)["same OpenAlex author id"] == 40
     # OpenAlex gives one person several ids: another one says nothing.
     assert judge(mention(role="author", name="Ada Example", registry={"orcid": ORCIDS[0], "openalex": "A7"}), [p]).status == "linked"
 

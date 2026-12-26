@@ -3,11 +3,12 @@
 A question holds a `mention` (one person, or company, or channel, as a source names it) and `candidates` (people we know, best hints first).
 The data did not prove which one is meant, or something speaks against the proof. You decide, from what the question shows.
 
-**Proof**: the same account on the same platform (its id; its handle only where one side has no id: handles change hands); the same ORCID iD, OpenAlex
-author id or company number (CIK); a page of the person and the account that link to each other. **Against it**: proof for a second person, another
-ORCID iD or company number, an earlier "not the same person". See `speaks_for` and `speaks_against`.
+**Proof**: the same account on the same platform (its id; its handle only where one side has no id: handles change hands); the same ORCID iD or
+company number (CIK); a page of the person and the account that link to each other. **Against it**: proof for a second person, another ORCID iD or
+company number, an OpenAlex author id that is somebody else's, an earlier "not the same person". See `speaks_for` and `speaks_against`.
 
-**Hints** (the number is their points) are no proof. A page of the person links to the account (40) or the account to the page (20); equal full name
+**Hints** (the number is their points) are no proof. The same OpenAlex author id (40): it is right for about 96 of 100 authors; where it
+is wrong, two people may stand under one id. So look whether name, employer, field and co-authors agree with it. A page of the person links to the account (40) or the account to the page (20); equal full name
 (20), similar name (10: a short form, an initial, a missing middle name, another spelling); same employer (15); same co-author or show (10);
 same topics (5). Points order the list; they do not decide.
 

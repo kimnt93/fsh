@@ -79,7 +79,7 @@ def test_set_b_entry_by_entry_with_the_people_of_the_entries_before(small):
     assert [(c.id, len(c.people)) for c in cases] == [("W1/0", 0), ("W1/1", 1), ("W2/0", 2), ("W3/0", 2)]
     ada, ben = cases[2].people
     assert [c.truth for c in cases] == ["new", "new", ada.id, ben.id] and ada.names == ("Ada Example",) and cases[2].mention["name"] == "A. Example"
-    assert [v.status for v in eval_cli.judged(cases)] == ["new", "new", "linked", "review"] and cases[1].beside == {"with ada example"} and cases[0].topics == ("Credit Risk",)
+    assert [v.status for v in eval_cli.judged(cases)] == ["new", "new", "review", "review"] and cases[1].beside == {"with ada example"} and cases[0].topics == ("Credit Risk",)
     assert eval_cli.author_ids_right(WORKS) == {"right": 4, "of": 4, "share": 1.0, "without_an_id": 0, "one_id_for_two_people": 0, "another_orcid_at_the_author": 0, "authors_with_two_ids_or_more": 1}
 
 
@@ -139,8 +139,8 @@ def test_the_numbers_of_a_set(small):
 
 
 def test_a_wrong_link_by_itself_is_counted():
-    p = evidence.person({"id": "ada", "names": ["Ada Example"], "registry": {"openalex": ["A1"]}})
-    m = evidence.mention(role="author", name="Ben Sample", registry={"openalex": "A1"})
+    p = evidence.person({"id": "ada", "names": ["Ada Example"], "registry": {"orcid": [ORCIDS[0]]}})
+    m = evidence.mention(role="author", name="Ben Sample", registry={"orcid": ORCIDS[0]})
     got = measure([Case("one", m, [p], "new")], eval_cli.judged([Case("one", m, [p], "new")]), {})
     assert got["links_by_itself"] == {"right": 0, "of": 1, "share": 0.0} and got["wrong"] == [{"case": "one", "by_itself": True}]
 
@@ -185,13 +185,15 @@ def test_check_fails_without_the_records_without_a_review_and_below_a_target(sma
     base.mkdir(parents=True)
     qa, qb = (json.loads((folder / f"set_{n}_questions.json").read_text(encoding="utf-8")) for n in "ab")
     (base / "people_a.json").write_text(json.dumps(answers_for(qa, Ada={"as": "same", "person": "ada"}, Contoso={"as": "new"}, Fabrikam={"as": "no-person"})), encoding="utf-8")
-    who = qb["questions"][0]["candidates"][0]["who"]
-    (folder / "set_b_answers.json").write_text(json.dumps({"of": qb["of"], "answers": [{"number": x["number"], "as": "same", "person": who, "reason": "r", "quote": "Ben Sample"} for x in qb["questions"]]}), encoding="utf-8")
+    of_b = {"of": qb["of"], "answers": [{"number": x["number"], "as": "same", "person": x["candidates"][0]["who"], "reason": "r", "quote": x["mention"]["name"]} for x in qb["questions"]]}
+    (folder / "set_b_answers.json").write_text(json.dumps(of_b), encoding="utf-8")
+    code, got = evaluate(capsys, "score", "people", "--check")  # the iDs are hidden, so set B links nobody by itself: that number alone is missed
+    none = "set b: links_by_itself 0 of 0, the target is 0.98"
+    assert code == 6 and [d["problem"] for d in got["error"]["details"] if "problem" in d] == [none], got
+    of_b["answers"][0] = {"number": of_b["answers"][0]["number"], "as": "owner", "reason": "r"}
+    (folder / "set_b_answers.json").write_text(json.dumps(of_b), encoding="utf-8")
     code, got = evaluate(capsys, "score", "people", "--check")
-    assert code == 0, got
-    (folder / "set_b_answers.json").write_text(json.dumps({"of": qb["of"], "answers": [{"number": x["number"], "as": "owner", "reason": "r"} for x in qb["questions"]]}), encoding="utf-8")
-    code, got = evaluate(capsys, "score", "people", "--check")
-    assert code == 6 and "set b: found 1 of 2, the target is 0.85" in json.dumps(got)
+    assert code == 6 and [d["problem"] for d in got["error"]["details"] if "problem" in d] == [none, "set b: found 1 of 2, the target is 0.85"], got
 
 
 def test_what_is_said_about_set_b_holds_no_name_and_no_id(small, openalex, capsys):

@@ -3,9 +3,12 @@
 `judge` is a pure function: no database, no clock, no file. The database (`fsh/core/persons.py`) and the score (`fsh eval score people`) both ask it,
 so there is one rule. Two kinds of evidence (plan v2, "People: who said it"; PPL-R1 in `logic.json`):
 
-- Proof: the same account on the same platform (its id, or its handle where one side has no id); the same ORCID iD, OpenAlex author id or SEC company
-  number (CIK); or a page known to be the person's and the account that link to each other.
+- Proof: the same account on the same platform (its id, or its handle where one side has no id); the same ORCID iD or SEC company number (CIK); or a
+  page known to be the person's and the account that link to each other.
 - Hints: they only order the review list (`POINTS`).
+
+The same OpenAlex author id is a hint: it was right for 480 of the 500 authors of set B (96.0 %), and a proof needs 98 %. It still speaks against a link to
+somebody else.
 
 Proof for exactly one person, and nothing against it: `linked`. No proof and no hints: `new`. Everything else, also a name that may be no person's:
 `review`."""
@@ -18,12 +21,12 @@ from functools import lru_cache
 from typing import Any, Collection, Iterable, Mapping, NamedTuple
 from urllib.parse import urlsplit
 
-POINTS = {"page links to the account": 40, "account links to the page": 20, "equal full name": 20, "same employer": 15, "similar name": 10,
+POINTS = {"page links to the account": 40, "same OpenAlex author id": 40, "account links to the page": 20, "equal full name": 20, "same employer": 15, "similar name": 10,
           "same co-author or show": 10, "same topics": 5}
 REVIEW_FROM = 10  # points: every hint opens a question, but the same topics alone (5) do not: true of thousands, they would bury the good ones
 SHARED = frozenset(("same employer", "same co-author or show", "same topics"))  # true of many people at once
+SAME_OPENALEX = "same OpenAlex author id"
 MOST_CANDIDATES = 10  # shown for one mention; everybody with proof is always shown
-OPENALEX_PROVES = True  # stays so while `author.id` is right in 98 % of set B or more (`evals/README.md`)
 
 FIELDS = ("content_id", "seq", "role", "name", "platform", "account_id", "handle", "affiliation", "registry", "links")
 ROLES = ("account", "author", "host", "guest", "filer", "speaker")
@@ -80,6 +83,7 @@ def cik(value: Any) -> str | None:
 
 
 REGISTRY = {"orcid": orcid, "openalex": openalex, "cik": cik}
+PROVES = ("orcid", "cik")  # these tell a person; the OpenAlex id only points to one
 SAYS = {"orcid": "ORCID iD", "openalex": "OpenAlex author id", "cik": "company number (CIK)"}
 
 
@@ -372,9 +376,11 @@ def _weigh(m: Mapping[str, Any], p: Person, beside: frozenset[str], topics: froz
         if not known:
             continue
         if ids & known:
-            if kind != "openalex" or OPENALEX_PROVES:
+            if kind in PROVES:
                 proof.append(f"same {SAYS[kind]}")
-        elif kind != "openalex":  # OpenAlex gives one person several ids
+            else:
+                hints[SAME_OPENALEX] = POINTS[SAME_OPENALEX]
+        elif kind in PROVES:  # OpenAlex gives one person several ids
             against.append(f"another {SAYS[kind]}")
     for page in p.pages:
         there, back = any(same_account(own, a) for a in page.accounts), page_key(page.url) in links
@@ -406,6 +412,9 @@ def judge(m: Mapping[str, Any], people: Iterable[Person], *, beside: Collection[
     """`beside`: co-authors and shows of the text; `topics`: its topics; `refused`: people of whom somebody has decided that they are not the one meant."""
     near, about = frozenset(beside), frozenset(_plain(t).strip() for t in topics)
     found = [c for p in people if (c := _weigh(m, p, near, about)).proof or p.id not in refused and _worth_a_look(c, p, near)]
+    named = [c.id for c in found if SAME_OPENALEX in dict(c.hints)]
+    if named:  # the proof names one person and the OpenAlex id only others: they contradict each other
+        found = [c._replace(against=(*c.against, f"the OpenAlex author id is that of {', '.join(sorted(named))}")) if c.proof and c.id not in named else c for c in found]
     proven = [c for c in found if c.proof]
     if len(proven) == 1 and not proven[0].against and proven[0].id not in refused:
         return Verdict("linked", proven[0].id, (proven[0],))
@@ -425,25 +434,32 @@ def judge(m: Mapping[str, Any], people: Iterable[Person], *, beside: Collection[
 
 def keys(m: Mapping[str, Any], source: str | None) -> list[str]:
     """Where a decision about this mention, or the mention itself, is looked up. Two mentions with a common key are compared by `same_subject`."""
-    out = [f"{kind} {i}" for kind, ids in registry_of(m.get("registry")).items() for i in sorted(ids)]
+    ids = registry_of(m.get("registry"))
+    out = [f"{kind} {i}" for kind in PROVES for i in sorted(ids.get(kind, ()))]
     if own := account(m):
         out += [f"id {own.platform} {own.account_id}"] * bool(own.account_id) + [f"handle {own.platform} {own.handle}"] * bool(own.handle)
+    out += [f"openalex {i}" for i in sorted(ids.get("openalex", ()))]
     if m.get("name") and name_key(str(m["name"])):
         out += [f"name {name_key(str(m['name']))} in {source}"] if source else []
     return out
 
 
 def same_subject(a: Mapping[str, Any], source_a: str | None, b: Mapping[str, Any], source_b: str | None) -> bool:
+    """An OpenAlex id alone makes no two mentions one subject: a decision about the one would then link the other by a hint."""
     one, two = account(a), account(b)
     if same_account(one, two):
         return True
     ids_a, ids_b = registry_of(a.get("registry")), registry_of(b.get("registry"))
-    if any(ids & ids_b.get(kind, frozenset()) for kind, ids in ids_a.items()):
+    told_a, told_b = ({(kind, i) for kind in PROVES for i in ids.get(kind, ())} for ids in (ids_a, ids_b))
+    if told_a & told_b:
         return True
-    if (one or ids_a) and (two or ids_b):
-        return False  # both are told by an id or an account, and these differ
-    key = name_key(str(a.get("name") or ""))
-    return bool(key and source_a) and source_a == source_b and key == name_key(str(b.get("name") or ""))
+    if (one or told_a) and (two or told_b) or not source_a or source_a != source_b:
+        return False  # both are told by an id or an account, and these differ; or a name in another source
+    here, there = ids_a.get("openalex", frozenset()), ids_b.get("openalex", frozenset())
+    if here and there and not here & there:
+        return False  # two authors of one paper with one name
+    name, other = (name_key(str(m.get("name") or "")) for m in (a, b))
+    return name == other and bool(name or here & there)
 
 
 # --- what a reviewer sees -----------------------------------------------------------------------------------------------------
