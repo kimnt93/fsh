@@ -150,7 +150,7 @@ def test_migration_012_adds_its_tables_and_changes_nothing_else(tmp_path):
     persons.upsert(conn, {"id": "ada-example", "canonical_name": "Ada Example"}, run)
     conn.execute("INSERT INTO contents (id, platform, content_type, title, process_status) VALUES ('web:a', 'web', 'article', 'One', 'new')")
     asked = persons.match(conn, run, given=[{"content_id": "web:a", "role": "guest", "name": "Ada Example"}])[0]
-    persons.decide(conn, asked["review_id"], "not-same", "another employer", "Ada Example", person="ada-example", run_id=run)
+    persons.decide(conn, asked["review_id"], "not-same", "another employer", person="ada-example", by="owner", run_id=run)
     # Before the migration, reading works as before, and what needs it says what to run.
     assert persons.get(conn, "ada-example")["canonical_name"] == "Ada Example" and persons.review_list(conn)["reviews"] is not None
     for call in (lambda: person_merge.merges(conn), lambda: person_merge.merge(conn, "ada-example", "example-swing-trader", run)):

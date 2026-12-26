@@ -2,7 +2,8 @@
 mean? The type `contradiction`: two cards say the opposite; is one a mistake, or is each right under its own condition?
 
 `decide` never runs in the helper process. A decision is the owner's only when it is typed in a terminal, as `fsh site on` checks it; no option, setting
-or file takes the place of that (PPL-R2). A program can imitate a terminal; ADR-007 says what that means."""
+or file takes the place of that (PPL-R2). A program can imitate a terminal; ADR-007 says what that means. About a person an agent proposes and the owner
+decides; only somebody `new` to whom nobody is tied an agent settles alone (PPL-R4 to PPL-R6)."""
 
 from __future__ import annotations
 
@@ -10,10 +11,10 @@ import sys
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
-from fsh.core import contradictions, persons
+from fsh.core import contradictions, evidence, persons
 from fsh.core.output import CliError, Result
 
-FIELDS = ("id", "as", "person", "reason", "quote", "in", "record")
+FIELDS = ("id", "as", "person", "ground", "reason", "quote", "in", "record")
 TYPES = ("person", "contradiction")
 QUESTIONS = ("open", "owner", "settled")
 STATES = (*contradictions.STATES, "any")
@@ -47,7 +48,7 @@ def _answers(call: Call) -> list[dict[str, Any]]:
     if (a.id is None) == (a.file is None):
         raise CliError("USAGE", "give the number of a review or --file")
     if a.id is not None:
-        return [{"id": a.id, "as": a.said, "person": a.person, "reason": a.reason, "quote": a.quote, "in": a.within, "record": call.json(a.record) if a.record else None}]
+        return [{"id": a.id, "as": a.said, "person": a.person, "ground": a.ground, "reason": a.reason, "quote": a.quote, "in": a.within, "record": call.json(a.record) if a.record else None}]
     items, _ = call.json_items(a.file)
     for i, x in enumerate(items):
         if not isinstance(x, dict) or type(x.get("id")) is not int or not isinstance(x.get("as"), str) or set(x) - set(FIELDS):
@@ -61,7 +62,7 @@ def _contradiction(call: Call) -> Result:
     a = call.args
     if a.id is None or a.file is not None:
         raise CliError("USAGE", "give the number of one contradiction")
-    if a.said not in contradictions.STATES or any((a.person, a.quote, a.within, a.record)):
+    if a.said not in contradictions.STATES or any((a.person, a.ground, a.quote, a.within, a.record)):
         raise CliError("USAGE", f"--as is {', '.join(contradictions.STATES)} for a contradiction, with --reason, and for `explained` with --when-a and --when-b")
     owner = _by_owner(call, [{"id": a.id, "as": a.said}])
     run = None if owner and call.given_run() is None else call.run_id()
@@ -81,7 +82,7 @@ def decide(call: Call) -> Result:
     for x in answers:
         try:
             done.append(persons.decide(call.conn(), x["id"], x["as"] or "", x.get("reason") or "", x.get("quote") or "", person=x.get("person"), record=x.get("record"), within=x.get("in"),
-                                       by="owner" if owner else "agent", run_id=run))
+                                       ground=x.get("ground"), by="owner" if owner else "agent", run_id=run))
         except CliError as e:
             if call.args.file is None:
                 raise
@@ -97,19 +98,20 @@ def add(g: Leaves) -> None:
     p = g.leaf("list", list_, "the questions, best hints first; contradictions: the oldest first")
     p.add_argument("--type", choices=TYPES, default="person")
     p.add_argument("--status", choices=list(dict.fromkeys((*QUESTIONS, *STATES))), default="open",
-                   help="person: open, owner (what the agent left to the owner) or settled (with the decisions); contradiction: open, explained, withdrawn or any")
+                   help="person: open, owner (they wait for the user, with what an agent has proposed) or settled (with the decisions); contradiction: open, explained, withdrawn or any")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--after", type=int, default=0, help="skip this many")
-    p = g.leaf("decide", decide, "for the user, in a terminal: settle a question. Agents leave the questions open until FSH-23 (skill person-matcher)")
+    p = g.leaf("decide", decide, "answer a question. An agent's answer about a person is a proposal, but for somebody `new` whom nothing ties to a known one (skill person-matcher); the user decides, in a terminal")
     p.add_argument("id", type=int, nargs="?")
     p.add_argument("--type", choices=TYPES, default="person")
-    p.add_argument("--as", dest="said", choices=(*persons.ANSWERS, *contradictions.STATES), help="contradiction (an agent decides, too): explained, withdrawn (it was none), or open again. person: same or not-same (with --person), new: somebody without a record, no-person: a company or a channel, owner: leave it to the owner, reopen: the owner takes a decision back")
+    p.add_argument("--as", dest="said", choices=(*persons.ANSWERS, *contradictions.STATES), help="contradiction (an agent decides, too): explained, withdrawn (it was none), or open again. person: same (with --person), not-same (the same, about one appearance or one link), new: somebody without a record, no-person: a company or a channel, owner: leave it to the owner, reopen: the owner takes a decision back")
     p.add_argument("--person")
+    p.add_argument("--ground", choices=list(dict.fromkeys(g for words in evidence.GROUNDS.values() for g in words)), help="for an agent, but not with owner: what settles it, a word of `references/review.md` of the skill person-matcher")
     p.add_argument("--reason")
     p.add_argument("--quote", help="only without a terminal: word for word from the question or from a stored text")
     p.add_argument("--in", dest="within", help="the content id of the text with the quote, when the question does not show it")
     p.add_argument("--record", help="JSON of the new person (as for `person upsert`); without it the record is made from the mention")
-    p.add_argument("--file", help="JSON: one answer or a list of {id, as, person?, reason, quote, in?, record?}")
+    p.add_argument("--file", help="JSON: one answer or a list of {id, as, person?, ground?, reason, quote, in?, record?}")
     p.add_argument("--when-a", help="contradiction, explained: the condition under which card a is right; it is written on the card")
     p.add_argument("--when-b", help="the same for card b")
     p.add_argument("--by", choices=["agent"], help="for an agent that works in a terminal: the decision is not the owner's")

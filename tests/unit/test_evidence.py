@@ -290,3 +290,29 @@ def test_a_decision_is_about_an_account_or_an_id_else_about_a_name_in_its_source
     assert same_(x1, there, x1, "elsewhere") and not same_(x1, there, x2, there) and same_(x1, there, ada, there)
     assert same_({"registry": {"orcid": ORCIDS[0]}}, None, {"registry": {"orcid": f"https://orcid.org/{ORCIDS[0]}"}, "name": "A"}, there)
     assert set(evidence.keys(x1, there)) == {"id x 1", "name ada example in podcast:show:one"}
+
+
+# --- who is tied to a mention, for the answer of an agent ------------------------------------------------------------------
+
+HANDLES, SITES = ("ada", "ada_two"), ("https://ada.example", "https://two.example")
+KNOWN = st.fixed_dictionaries({}, optional={"name": st.sampled_from(["Ada Example", "Ben Sample"]), "handle": st.sampled_from(HANDLES), "openalex": st.sampled_from(["A1", "A2"]), "orcid": st.sampled_from(["0099-0000-0000-0011", "0099-0000-0000-0038"]),
+                                            "page": st.tuples(st.sampled_from(SITES), st.sampled_from([None, *HANDLES])), "employer": st.just("Fabrikam"), "topics": st.just(["credit"])})
+STATED = st.fixed_dictionaries({}, optional={"name": st.sampled_from(["Ada Example", "A. Example"]), "handle": st.sampled_from(HANDLES), "openalex": st.sampled_from(["A1", "A2"]), "orcid": st.sampled_from(["0099-0000-0000-0011", "0099-0000-0000-0038"]),
+                                             "link": st.sampled_from(SITES), "employer": st.just("Fabrikam")})
+
+
+def test_ppl_r6_a_name_an_employer_or_a_field_ties_nobody_and_an_account_an_id_or_a_page_does():
+    def ties(said: dict, known: list[dict], refused: set[int]) -> None:
+        m = mention(name=said.get("name"), platform="x" if "handle" in said else None, handle=said.get("handle"), registry={k: said.get(k) for k in ("openalex", "orcid")}, links=[said["link"]] if "link" in said else [], affiliation=said.get("employer"))
+        people = [person({"id": f"p{i}", "names": [k["name"]] if "name" in k else [], "accounts": [{"platform": "x", "handle": k["handle"]}] if "handle" in k else [], "registry": {r: k.get(r) for r in ("openalex", "orcid")}, "employer": k.get("employer") or [],
+                          "topics": k.get("topics", []), "pages": [{"url": k["page"][0], "accounts": [{"platform": "x", "handle": k["page"][1]}] if k["page"][1] else []}] if "page" in k else []}) for i, k in enumerate(known)]
+        want = [f"p{i}" for i, k in enumerate(known) if i not in refused and (any(f in said and said[f] == k.get(f) for f in ("handle", "openalex", "orcid")) or "page" in k and (said.get("link") == k["page"][0] or "handle" in said and said["handle"] == k["page"][1]))]
+        assert evidence.tied(m, people, {f"p{i}" for i in refused}) == want, f"PPL-R6: {said} and {known}, refused {refused}"
+
+    fixed = [({"name": "Ada Example", "employer": "Fabrikam"}, [{"name": "Ada Example", "employer": "Fabrikam", "topics": ["credit"]}], set()), ({"handle": "ada", "link": SITES[0]}, [{"page": (SITES[0], None)}], set()),
+             ({"openalex": "A1"}, [{"openalex": "A1"}], {0})]
+    every(st.tuples(STATED, st.lists(KNOWN, max_size=4), st.sets(st.integers(0, 3))), *fixed)(ties)()
+
+
+def test_ppl_r6_only_new_takes_effect_without_the_owner():
+    assert evidence.ALONE == ("new",) and set(evidence.GROUNDS) == {"same", "new", "not-same", "no-person"}

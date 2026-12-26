@@ -19,7 +19,7 @@ from fsh.core.db import connect
 from fsh.core.output import CliError
 from logic.every import every
 from tests.conftest import clean_env, make_card, old_database
-from tests.integration import terminal
+from tests.integration import old_answers, terminal
 from tests.integration.support_world import PEOPLE, SAID, World, ready
 
 STATES = contradictions.STATES
@@ -461,7 +461,7 @@ def test_migration_013_keeps_every_row_and_knows_the_days(tmp_path):
     persons.upsert(conn, {"id": "ada-example", "canonical_name": "Ada Example"}, run)
     conn.executemany("INSERT INTO contents (id, platform, content_type, title, published_at) VALUES (?, 'web', 'article', 't', ?)", [(f"web:{i}", p) for i, (p, _) in enumerate(DAYS)])
     asked = persons.match(conn, run, given=[{"content_id": "web:0", "role": "guest", "name": "Ada Example"}])[0]
-    persons.decide(conn, asked["review_id"], "not-same", "another employer", "Ada Example", person="ada-example", run_id=run)
+    persons.decide(conn, asked["review_id"], "not-same", "another employer", person="ada-example", by="owner", run_id=run)
     card = "INSERT INTO knowledge_cards (id, card_version, kind, domain, category, subject, claim, terms_json, evidence_level, transformer_version, produced_by) VALUES (?, 1, 'rule', 'trading_strategy', 'trade_management', 's', 'c', '[\"gap\"]', ?, 't', 'p')"
     conn.executemany(card, [(11, "audited"), (12, "anecdotal"), (13, "claimed")])
     conn.executemany("INSERT INTO card_citations (card_id, content_id, segment_seq, quote, person_id, added_at) VALUES (11, ?, 0, 'q', 'ada-example', '2026-01-01T09:00:00Z')", [(f"web:{i}",) for i in range(len(DAYS))])
@@ -748,7 +748,10 @@ def test_why_says_by_whom_it_was_settled_who_speaks(w):
         cid = w.text()
         asked = persons.match(w.conn, 1, given=[{"content_id": cid, "role": "guest", **said}])[0]
         if "review_id" in asked:
-            persons.decide(w.conn, asked["review_id"], "same", "it is them", said["name"], person=person, by="owner" if person == "cleo" else "agent", run_id=1)
+            if person == "ben":  # from the time when the answer of an agent took effect
+                old_answers.by_an_agent(w.conn, asked["review_id"], "same", person)
+            else:
+                persons.decide(w.conn, asked["review_id"], "same", "it is them", person=person, by="owner", run_id=1)
         speaker = {"person_id": person, "handle": None, "role": "guest", "confidence": 1}
         w.k += 1
         new = make_card(subject="gaps close fast", claim=f"IF breakout position AND {w.k + 100} days since entry THEN EXIT_PARTIAL 1/4 of position", evidence_level="claimed", citation={"content_id": cid, "segment_seq": 0, "quote": SAID, "speaker": speaker})

@@ -139,7 +139,7 @@
    "person"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":4,\"owner\":0},\"reviews\":[{\"id\":3,\"about\":\"mention\",\"status\":\"open\",\"points\":35,\"mention\":{\"role\":\"guest\",\"name\":\"Example, Ada\",\"affiliation\":\"Fabrikam Inc.\"},\"candidates\":[{\"who\":\"ada-example\",\"points\":35,\"speaks_for\":[\"equal full name (20)\",\"same employer (15)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}},{\"who\":\"ada-example-2\",\"points\":20,\"speaks_for\":[\"equal full name (20)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"]}}],\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}]},{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}},{\"id\":2,\"about\":\"mention\",\"status\":\"open\",\"points\":0,\"mention\":{\"registry\":{\"orcid\":\"0099-0000-0000-0011\"}},\"candidates\":[{\"who\":\"ada-example\",\"points\":0,\"speaks_for\":[],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}}],\"why\":\"somebody has proposed it\",\"texts\":0,\"examples\":[]},{\"id\":4,\"about\":\"mention\",\"status\":\"open\",\"points\":0,\"mention\":{\"role\":\"author\",\"name\":\"Fabrikam Capital\"},\"candidates\":[],\"why\":\"`capital` stands in names of companies and channels\",\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":4,\"owner\":0},\"reviews\":[{\"id\":3,\"about\":\"mention\",\"status\":\"open\",\"points\":35,\"mention\":{\"role\":\"guest\",\"name\":\"Example, Ada\",\"affiliation\":\"Fabrikam Inc.\"},\"candidates\":[{\"who\":\"ada-example\",\"points\":35,\"speaks_for\":[\"equal full name (20)\",\"same employer (15)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}},{\"who\":\"ada-example-2\",\"points\":20,\"speaks_for\":[\"equal full name (20)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"]}}],\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Ben Sample\",\"Ada\",\"Fabrikam Capital\"]}}],\"cards\":1},{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"},\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\",\"Fabrikam Capital\"]},\"cards\":1},{\"id\":2,\"about\":\"mention\",\"status\":\"open\",\"points\":0,\"mention\":{\"registry\":{\"orcid\":\"0099-0000-0000-0011\"}},\"candidates\":[{\"who\":\"ada-example\",\"points\":0,\"speaks_for\":[],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}}],\"why\":\"somebody has proposed it\",\"texts\":0,\"examples\":[],\"cards\":0},{\"id\":4,\"about\":\"mention\",\"status\":\"open\",\"points\":0,\"mention\":{\"role\":\"author\",\"name\":\"Fabrikam Capital\"},\"candidates\":[],\"why\":\"`capital` stands in names of companies and channels\",\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\"]}}],\"cards\":1}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -152,7 +152,7 @@
    "1"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":4,\"owner\":0},\"reviews\":[{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":4,\"owner\":0},\"reviews\":[{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"},\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\",\"Fabrikam Capital\"]},\"cards\":1}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -199,6 +199,8 @@
    "ada-example",
    "--run",
    "5",
+   "--ground",
+   "detail",
    "--reason",
    "name",
    "--quote",
@@ -217,6 +219,8 @@
    "same",
    "--person",
    "ada-example",
+   "--ground",
+   "detail",
    "--reason",
    "name",
    "--quote",
@@ -237,13 +241,15 @@
    "ada-example-2",
    "--run",
    "5",
+   "--ground",
+   "name",
    "--reason",
    "no employer is known",
    "--quote",
    "Fabrikam Inc."
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":3,\"decision_id\":1,\"answer\":\"not-same\",\"person_id\":\"ada-example-2\",\"by\":\"agent\",\"status\":\"open\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"USAGE\",\"message\":\"`not-same` is an answer to a question about one appearance or one link\",\"hint\":\"about a mention say whom it means (`same`), that it is somebody `new` or `no-person`, or leave it to the `owner`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -254,7 +260,7 @@
    "--as",
    "same",
    "--person",
-   "ada-example-2",
+   "ada-example",
    "--run",
    "5",
    "--reason",
@@ -262,8 +268,8 @@
    "--quote",
    "Fabrikam"
   ],
-  "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"ada-example-2 is decided to be not the same person\",\"hint\":\"only the user takes that back, in a terminal\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`.agents/skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -277,13 +283,15 @@
    "ada-example",
    "--run",
    "5",
+   "--ground",
+   "company",
    "--reason",
-   "name and employer",
+   "name",
    "--quote",
-   "Fabrikam Inc."
+   "Fabrikam"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":3,\"decision_id\":2,\"answer\":\"same\",\"person_id\":\"ada-example\",\"by\":\"agent\",\"status\":\"settled\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`.agents/skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -297,13 +305,37 @@
    "ada-example",
    "--run",
    "5",
+   "--ground",
+   "detail",
    "--reason",
    "name and employer",
    "--quote",
    "Fabrikam Inc."
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":3,\"decision_id\":2,\"answer\":\"same\",\"person_id\":\"ada-example\",\"by\":\"agent\",\"status\":\"settled\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":3,\"decision_id\":1,\"answer\":\"owner\",\"proposed\":\"same\",\"person_id\":\"ada-example\",\"ground\":\"detail\",\"by\":\"agent\",\"status\":\"owner\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "review",
+   "decide",
+   "3",
+   "--as",
+   "same",
+   "--person",
+   "ada-example",
+   "--run",
+   "5",
+   "--ground",
+   "detail",
+   "--reason",
+   "name and employer",
+   "--quote",
+   "Fabrikam Inc."
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":3,\"decision_id\":1,\"answer\":\"owner\",\"proposed\":\"same\",\"person_id\":\"ada-example\",\"ground\":\"detail\",\"by\":\"agent\",\"status\":\"owner\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -315,13 +347,15 @@
    "new",
    "--run",
    "5",
+   "--ground",
+   "name",
    "--reason",
    "other",
    "--quote",
    "Fabrikam"
   ],
   "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"review 3 is settled\",\"hint\":\"`fsh review list --type person --status settled` shows it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"review 3 waits for the owner\",\"hint\":\"`fsh review list --type person --status owner` shows it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -349,6 +383,8 @@
    "no-person",
    "--run",
    "5",
+   "--ground",
+   "company",
    "--reason",
    "x",
    "--quote",
@@ -356,6 +392,19 @@
   ],
   "code": 5,
   "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"review 99 not found\",\"hint\":\"see `fsh review list --type person`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "review",
+   "decide",
+   "--run",
+   "5",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"decided\":[{\"review_id\":4,\"decision_id\":2,\"answer\":\"owner\",\"proposed\":\"no-person\",\"person_id\":null,\"ground\":\"company\",\"by\":\"agent\",\"status\":\"owner\"}],\"failed\":[{\"id\":99,\"code\":\"NOT_FOUND\",\"message\":\"review 99 not found\",\"hint\":\"see `fsh review list --type person`\"}]},\"warnings\":[\"1 of 2 answers were not stored\"],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -370,26 +419,41 @@
    "--reason",
    "nobody knows"
   ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"review 4 waits for the owner\",\"hint\":\"`fsh review list --type person --status owner` shows it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "match",
+   "--run",
+   "5",
+   "--file",
+   "m.json"
+  ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":4,\"decision_id\":3,\"answer\":\"owner\",\"person_id\":null,\"by\":\"agent\",\"status\":\"owner\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.match\",\"data\":{\"mentions\":[{\"mention_id\":5,\"content_id\":\"youtube:abc123def45\",\"mention\":{\"role\":\"guest\",\"name\":\"Ada B. Example\"},\"review_id\":5,\"status\":\"review\",\"candidates\":[{\"who\":\"ada-example\",\"points\":10,\"speaks_for\":[\"similar name (10)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}},{\"who\":\"ada-example-2\",\"points\":10,\"speaks_for\":[\"similar name (10)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"]}}]}],\"counts\":{\"review\":1}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
   "argv": [
    "review",
    "decide",
-   "4",
+   "5",
    "--as",
-   "no-person",
+   "new",
    "--run",
    "5",
+   "--ground",
+   "name",
    "--reason",
-   "x",
+   "another middle initial",
    "--quote",
-   "Fabrikam"
+   "Ada B. Example"
   ],
-  "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"review 4 waits for the owner\",\"hint\":\"`fsh review list --type person --status owner` shows it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":5,\"decision_id\":3,\"answer\":\"new\",\"person_id\":\"ada-b-example\",\"ground\":\"name\",\"by\":\"agent\",\"status\":\"settled\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -403,13 +467,15 @@
    "ada-example",
    "--run",
    "5",
+   "--ground",
+   "id",
    "--reason",
    "their page names it",
    "--quote",
    "0099-0000-0000-0011"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":2,\"decision_id\":4,\"answer\":\"same\",\"person_id\":\"ada-example\",\"by\":\"agent\",\"status\":\"settled\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.decide\",\"data\":{\"review_id\":2,\"decision_id\":4,\"answer\":\"owner\",\"proposed\":\"same\",\"person_id\":\"ada-example\",\"ground\":\"id\",\"by\":\"agent\",\"status\":\"owner\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -431,21 +497,8 @@
    "--file",
    "d.json"
   ],
-  "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"none of 2 answers was stored: review 4 waits for the owner\",\"hint\":\"`fsh review list --type person --status owner` shows it\",\"retry_after_sec\":null,\"details\":[{\"id\":4,\"code\":\"CONFLICT\",\"message\":\"review 4 waits for the owner\",\"hint\":\"`fsh review list --type person --status owner` shows it\"},{\"id\":99,\"code\":\"NOT_FOUND\",\"message\":\"review 99 not found\",\"hint\":\"see `fsh review list --type person`\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
-  "err": ""
- },
- {
-  "argv": [
-   "review",
-   "decide",
-   "--run",
-   "5",
-   "--file",
-   "d.json"
-  ],
   "code": 6,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"answer 0 is malformed\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/0\",\"problem\":\"an object with id, as, person, reason, quote, in, record; `id` is a number, `as` one of same, new, not-same, no-person, owner, reopen\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"answer 0 is malformed\",\"hint\":null,\"retry_after_sec\":null,\"details\":[{\"path\":\"/0\",\"problem\":\"an object with id, as, person, ground, reason, quote, in, record; `id` is a number, `as` one of same, new, not-same, no-person, owner, reopen\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -462,10 +515,21 @@
  {
   "argv": [
    "review",
+   "list",
+   "--status",
+   "owner"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"owner\",\"waiting\":{\"open\":1,\"owner\":3},\"reviews\":[{\"id\":3,\"about\":\"mention\",\"status\":\"owner\",\"points\":35,\"mention\":{\"role\":\"guest\",\"name\":\"Example, Ada\",\"affiliation\":\"Fabrikam Inc.\"},\"candidates\":[{\"who\":\"ada-example\",\"points\":35,\"speaks_for\":[\"equal full name (20)\",\"same employer (15)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}},{\"who\":\"ada-example-2\",\"points\":20,\"speaks_for\":[\"equal full name (20)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"]}}],\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Ben Sample\",\"Ada\",\"Fabrikam Capital\",\"Ada B. Example\"]}}],\"cards\":1,\"decisions\":[{\"answer\":\"owner\",\"person_id\":\"ada-example\",\"reason\":\"name and employer\",\"quote\":\"Fabrikam Inc.\",\"by\":\"agent\",\"created_at\":\"<now>\",\"proposed\":\"same\",\"ground\":\"detail\"}]},{\"id\":2,\"about\":\"mention\",\"status\":\"owner\",\"points\":0,\"mention\":{\"registry\":{\"orcid\":\"0099-0000-0000-0011\"}},\"candidates\":[{\"who\":\"ada-example\",\"points\":0,\"speaks_for\":[],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}}],\"why\":\"somebody has proposed it\",\"texts\":0,\"examples\":[],\"cards\":0,\"decisions\":[{\"answer\":\"owner\",\"person_id\":\"ada-example\",\"reason\":\"their page names it\",\"quote\":\"0099-0000-0000-0011\",\"by\":\"agent\",\"created_at\":\"<now>\",\"proposed\":\"same\",\"ground\":\"id\"}]},{\"id\":4,\"about\":\"mention\",\"status\":\"owner\",\"points\":0,\"mention\":{\"role\":\"author\",\"name\":\"Fabrikam Capital\"},\"candidates\":[],\"why\":\"`capital` stands in names of companies and channels\",\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\",\"Ada B. Example\"]}}],\"cards\":1,\"decisions\":[{\"answer\":\"owner\",\"person_id\":null,\"reason\":\"a company\",\"quote\":\"Fabrikam Capital\",\"by\":\"agent\",\"created_at\":\"<now>\",\"proposed\":\"no_person\",\"ground\":\"company\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "review",
    "list"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":1,\"owner\":1},\"reviews\":[{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":1,\"owner\":3},\"reviews\":[{\"id\":1,\"about\":\"appearance\",\"status\":\"open\",\"points\":0,\"mention\":{},\"candidates\":[{\"who\":\"example-swing-trader\",\"points\":0,\"speaks_for\":[\"card citation\"],\"speaks_against\":[],\"known\":{\"names\":[\"Example Swing Trader\"]}}],\"why\":\"an old link without proof: card citation\",\"appearance\":{\"id\":1,\"person_id\":\"example-swing-trader\",\"name\":\"Example Swing Trader\",\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"owner\",\"match_status\":\"confirmed\",\"evidence\":\"card citation\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"},\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\",\"Fabrikam Capital\",\"Ada B. Example\"]},\"cards\":1}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -476,7 +540,7 @@
    "settled"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"settled\",\"waiting\":{\"open\":1,\"owner\":1},\"reviews\":[{\"id\":3,\"about\":\"mention\",\"status\":\"settled\",\"points\":35,\"mention\":{\"role\":\"guest\",\"name\":\"Example, Ada\",\"affiliation\":\"Fabrikam Inc.\"},\"candidates\":[{\"who\":\"ada-example\",\"points\":35,\"speaks_for\":[\"equal full name (20)\",\"same employer (15)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}}],\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\"}],\"decisions\":[{\"answer\":\"not_same\",\"person_id\":\"ada-example-2\",\"reason\":\"no employer is known\",\"quote\":\"Fabrikam Inc.\",\"by\":\"agent\",\"created_at\":\"<now>\"},{\"answer\":\"same\",\"person_id\":\"ada-example\",\"reason\":\"name and employer\",\"quote\":\"Fabrikam Inc.\",\"by\":\"agent\",\"created_at\":\"<now>\"}]},{\"id\":2,\"about\":\"mention\",\"status\":\"settled\",\"points\":0,\"mention\":{\"registry\":{\"orcid\":\"0099-0000-0000-0011\"}},\"candidates\":[{\"who\":\"ada-example\",\"points\":0,\"speaks_for\":[],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}}],\"why\":\"somebody has proposed it\",\"texts\":0,\"examples\":[],\"decisions\":[{\"answer\":\"same\",\"person_id\":\"ada-example\",\"reason\":\"their page names it\",\"quote\":\"0099-0000-0000-0011\",\"by\":\"agent\",\"created_at\":\"<now>\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"settled\",\"waiting\":{\"open\":1,\"owner\":3},\"reviews\":[{\"id\":5,\"about\":\"mention\",\"status\":\"settled\",\"points\":10,\"mention\":{\"role\":\"guest\",\"name\":\"Ada B. Example\"},\"candidates\":[{\"who\":\"ada-example\",\"points\":10,\"speaks_for\":[\"similar name (10)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"],\"employer\":\"Fabrikam\",\"accounts\":[{\"platform\":\"x\",\"handle\":\"ada\"}]}},{\"who\":\"ada-example-2\",\"points\":10,\"speaks_for\":[\"similar name (10)\"],\"speaks_against\":[],\"known\":{\"names\":[\"Ada Example\"]}}],\"texts\":1,\"examples\":[{\"content_id\":\"youtube:abc123def45\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"text\":{\"title\":\"Selling into strength\",\"others\":[\"Example, Ada\",\"Ben Sample\",\"Ada\",\"Fabrikam Capital\"]}}],\"cards\":1,\"decisions\":[{\"answer\":\"new\",\"person_id\":\"ada-b-example\",\"reason\":\"another middle initial\",\"quote\":\"Ada B. Example\",\"by\":\"agent\",\"created_at\":\"<now>\",\"ground\":\"name\"}]}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  }
 ]

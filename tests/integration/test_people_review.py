@@ -31,14 +31,14 @@ def review(home: Path, *argv: str, **how) -> dict:
 
 @pytest.fixture
 def home(tmp_path):
-    """A home folder with a question, the answer "not the same" by an agent, and run 5 or later."""
+    """A home folder with a question, the owner's answer "not the same", and run 5 or later."""
     conn = connect(tmp_path / "knowledge.db")
     migrations.migrate(conn)
     run = runs.start_run(conn, "test", "g", "manual", "none")
     conn.execute("INSERT INTO contents (id, platform, content_type, title, process_status) VALUES (?, 'youtube', 'video', 'One', 'new')", (VIDEO,))
     persons.upsert(conn, {"id": "ada-example", "canonical_name": "Ada Example"}, run)
     asked = persons.match(conn, run, given=[{"content_id": VIDEO, "role": "guest", "name": "Ada Example"}])[0]
-    persons.decide(conn, asked["review_id"], "not-same", "another employer", "Ada Example", person="ada-example", run_id=run)
+    persons.decide(conn, asked["review_id"], "not-same", "another employer", person="ada-example", by="owner")
     conn.close()
     return tmp_path, str(asked["review_id"]), str(run)
 
@@ -61,15 +61,15 @@ def test_ppl_r2_only_a_human_in_a_terminal_removes_it(home):
     conn.close()
 
 
-def test_the_owner_decides_in_a_terminal_and_the_agent_anywhere(home):
+def test_the_owner_decides_in_a_terminal_and_an_agent_proposes(home):
     folder, rid, run = home
     same = ("decide", rid, "--as", "same", "--person", "ada-example", "--reason", "she told me")
-    got = review(folder, *same, "--quote", "Ada", "--run", run, stdin=False, stdout=False)
+    got = review(folder, *same, "--quote", "Ada", "--run", run, "--ground", "detail", stdin=False, stdout=False)
     assert got["error"]["code"] == "CONFLICT"
     got = review(folder, *same, types=f"{rid}\n")
     assert got["ok"] and (got["data"]["by"], got["data"]["answer"], got["data"]["status"]) == ("owner", "same", "settled")
     conn = connect(folder / "knowledge.db")
-    assert [tuple(r) for r in conn.execute("SELECT answer, by, removed_at IS NULL FROM person_decisions ORDER BY id")] == [("not_same", "agent", 0), ("same", "owner", 1)]
+    assert [tuple(r) for r in conn.execute("SELECT answer, by, removed_at IS NULL FROM person_decisions ORDER BY id")] == [("not_same", "owner", 0), ("same", "owner", 1)]
     assert conn.execute("SELECT person_id, proof FROM mentions").fetchone()[:] == ("ada-example", "decided by the owner: she told me")
     conn.close()
 
@@ -108,9 +108,10 @@ def test_two_deciding_the_same_question_one_holds(home):
     got = side_by_side(folder / "knowledge.db", int(run), "decide", ("ada-example", "ada-other"), [str(i) for i in asked])
     for rid, pair in zip(asked, got):
         held = [g["person_id"] for g in pair if "refused" not in g]
+        assert [g["proposed"] for g in pair if "refused" not in g] == ["same"], f"PPL-R5: {pair}"
         assert len(held) == 1 and [g.get("refused") for g in pair].count("CONFLICT") == 1, pair
         assert [r[0] for r in conn.execute("SELECT person_id FROM person_decisions WHERE review_id = ?", (rid,))] == held
-    assert conn.execute("SELECT COUNT(*) FROM mentions WHERE status = 'linked'").fetchone()[0] == 20
+    assert conn.execute("SELECT COUNT(*) FROM mentions WHERE status = 'linked'").fetchone()[0] == 0, "PPL-R4"
     conn.close()
 
 
@@ -131,19 +132,19 @@ def test_ppl_r3_two_storing_the_same_new_name_get_two_records(home):
 def test_an_equal_answer_again_is_the_same_answer_and_a_later_one_never_reaches_a_person_who_is_gone(home):
     folder, rid, run = home
     conn = connect(folder / "knowledge.db")
-    again = lambda: persons.decide(conn, int(rid), "not-same", "said again", "Ada", person="ada-example", run_id=int(run))
+    again = lambda: persons.decide(conn, int(rid), "not-same", "said again", person="ada-example", by="owner")
     assert again() == again() and conn.execute("SELECT COUNT(*) FROM person_decisions").fetchone()[0] == 1
     persons.upsert(conn, {"id": "ada-other", "canonical_name": "Ada Example", "affiliation": "Contoso Research"}, int(run))
     asked = persons.match(conn, int(run), content_id=VIDEO)[0]
     assert [c["who"] for c in asked["candidates"]] == ["ada-other"]
     persons.remove(conn, "ada-other", "made by mistake")
     with pytest.raises(CliError) as e:
-        persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-other", run_id=int(run))
+        persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-other", ground="detail", run_id=int(run))
     assert e.value.code == "CONFLICT" and conn.execute("SELECT COUNT(*) FROM mentions WHERE person_id IS NOT NULL").fetchone()[0] == 0
     persons.upsert(conn, {"id": "ada-third", "canonical_name": "Ada Example", "affiliation": "Fabrikam"}, int(run))
     person_merge.merge(conn, "ada-third", "ada-example", int(run), "owner")  # and one who was merged stands for the person they are now
     with pytest.raises(CliError) as e:
-        persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-third", run_id=int(run))
+        persons.decide(conn, asked["review_id"], "same", "the name", "Ada Example", person="ada-third", ground="detail", run_id=int(run))
     assert e.value.code == "CONFLICT" and "ada-example" in e.value.message
     conn.close()
 
@@ -155,12 +156,12 @@ def test_a_decision_is_made_again_when_a_text_speaks_against_it(home):
     persons.upsert(conn, {"id": "ben-other", "canonical_name": "Ben Sample", "affiliation": "Fabrikam"}, int(run))
     tell = lambda **m: persons.match(conn, int(run), given=[{"content_id": VIDEO, "role": "guest", "platform": "x", "handle": "ben_s", **m}])[0]
     first = tell(name="Ben Sample")
-    persons.decide(conn, first["review_id"], "same", "their page", "Ben Sample", person="ben-other", run_id=int(run))
+    persons.decide(conn, first["review_id"], "same", "their page", person="ben-other", by="owner")
     assert tell()["person_id"] == "ben-other"
     conn.execute("INSERT INTO contents (id, platform, content_type, title, process_status) VALUES ('x:post:1', 'x', 'post', 'One', 'new')")
     later = persons.match(conn, int(run), given=[{"content_id": "x:post:1", "role": "account", "platform": "x", "handle": "ben_s", "name": "Ben Sample", "registry": {"orcid": "0099-0000-0000-0011"}}])[0]
     assert later["status"] == "review" and later["review_id"] == first["review_id"] and later["why"] == persons.NEWER
-    done = persons.decide(conn, later["review_id"], "same", "the ORCID iD is theirs", "0099-0000-0000-0011", person="ben-sample", run_id=int(run))
+    done = persons.decide(conn, later["review_id"], "same", "the ORCID iD is theirs", person="ben-sample", by="owner")
     assert done["status"] == "settled" and {r[0] for r in conn.execute("SELECT person_id FROM mentions WHERE person_id IS NOT NULL")} == {"ben-sample"}
     assert conn.execute("SELECT COUNT(*) FROM person_appearances WHERE person_id = 'ben-other' AND match_status = 'confirmed'").fetchone()[0] == 0
     assert tell()["person_id"] == "ben-sample"
@@ -186,12 +187,12 @@ def test_a_decision_needs_a_reason_and_a_quote_that_is_there(home):
     conn.execute("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, 0, 'transcript', '{}', 'My guest today: Ben Sample of Fabrikam.')", (VIDEO,))
     persons.upsert(conn, {"id": "ben-sample", "canonical_name": "Ben Sample"}, int(run))
     rid = persons.match(conn, int(run), given=[{"content_id": VIDEO, "role": "guest", "name": "Ben Sample"}])[0]["review_id"]
-    say = lambda reason, quote: persons.decide(conn, rid, "same", reason, quote, person="ben-sample", run_id=int(run))
-    for reason, quote in (("", "Ben Sample"), ("  ", "Ben Sample"), ("the name", ""), ("the name", "Ben Sample of Contoso")):
+    say = lambda reason, quote, ground="detail": persons.decide(conn, rid, "same", reason, quote, person="ben-sample", ground=ground, run_id=int(run))
+    for given in (("", "Ben Sample"), ("  ", "Ben Sample"), ("the name", ""), ("the name", "Ben Sample of Contoso"), ("the host says so", "Ben Sample", None), ("the host says so", "Ben Sample", "name"), ("the host says so", "Ben Sample", "because")):
         with pytest.raises(CliError) as e:
-            say(reason, quote)
-        assert e.value.code == "VALIDATION_ERROR"
-    assert say("the host says so", "Ben Sample of Fabrikam")["status"] == "settled"
+            say(*given)
+        assert e.value.code == "VALIDATION_ERROR", given
+    assert say("the host says so", "Ben Sample of Fabrikam")["status"] == "owner"
     conn.close()
 
 
@@ -221,8 +222,9 @@ OLD = ("persons", "person_aliases", "person_appearances", "person_links", "sourc
 def test_migration_011_changes_no_old_row_and_puts_name_only_links_on_the_list(tmp_path):
     conn = connect(old_database(tmp_path / "knowledge.db"))
     folder = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", folder, ignore=shutil.ignore_patterns("011*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", folder, ignore=shutil.ignore_patterns("011*", "012*", "013*", "017*", "__pycache__"))
     migrations.migrate(conn, folder)
+    shutil.copy(ROOT / "migrations" / "011_who_is_meant.sql", folder)
     conn.execute("INSERT INTO sources (id, platform, kind) VALUES ('x:user:ada', 'x', 'user')")
     who = ("example-swing-trader",)
     rows = [("guest", "confirmed", "the same name"), ("host", "confirmed", "the bio on https://ada.example links here"), ("author", "needs_review", "perhaps"), ("mentioned", "confirmed", None), ("member", "rejected", "another person"),
@@ -233,12 +235,13 @@ def test_migration_011_changes_no_old_row_and_puts_name_only_links_on_the_list(t
     things = lambda: {r[0]: r[1] for r in conn.execute("SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
     kept = lambda: {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} ORDER BY rowid")] for t in OLD}
     before, rows_before = things(), kept()
-    assert migrations.migrate(conn)["applied"] == ["011_who_is_meant"]
+    assert migrations.migrate(conn, folder)["applied"] == ["011_who_is_meant"]
     after = things()
     new = {k: v for k, v in after.items() if k not in before}
     assert {k: after[k] for k in before} == before and kept() == rows_before
     assert all(k in {"mentions", "mention_keys", "page_accounts", "person_reviews", "person_review_keys", "person_decisions", "person_names", "name_words", "person_calls"} or k.startswith("idx_") for k in new)
-    assert migrations.migrate(conn)["applied"] == [] and kept() == rows_before
+    assert migrations.migrate(conn, folder)["applied"] == [] and kept() == rows_before
+    migrations.migrate(conn)
 
     waiting = [(r["about"], (r.get("appearance") or r["link"])["evidence"]) for r in persons.review_list(conn, limit=100)["reviews"]]
     assert waiting == [("appearance", "the same name"), ("link", "the name matches"), ("appearance", "card citation"), ("appearance", "perhaps"), ("appearance", None)]
@@ -252,7 +255,7 @@ def test_migration_011_changes_no_old_row_and_puts_name_only_links_on_the_list(t
     assert tell("cleo")["status"] != "linked" and tell("ada")["status"] != "linked" and tell("ben")["person_id"] == who[0]
     # The owner of the list settles an old one like any other.
     old = next(r for r in persons.review_list(conn, limit=100)["reviews"] if r["about"] == "link")
-    persons.decide(conn, old["id"], "same", "their page names it", "https://x.com/ada", person=who[0], run_id=3)
+    persons.decide(conn, old["id"], "same", "their page names it", person=who[0], by="owner")
     assert tell("ada")["person_id"] == who[0]
     conn.close()
 

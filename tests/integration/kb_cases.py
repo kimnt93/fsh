@@ -7,7 +7,8 @@ written by
     python -m tests.integration.kb_cases <the fsh command of 1ee432cd>
 
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
-its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09)."""
+its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09), and the answers that changed
+when an agent's answer became a proposal (FSH-23)."""
 
 from __future__ import annotations
 
@@ -179,13 +180,15 @@ SCENARIOS: dict[str, list[Case]] = {
                                                     {"content_id": VIDEO, "role": "guest", "platform": "x", "handle": "Ada"}, {"content_id": VIDEO, "role": "author", "name": "Fabrikam Capital"}]),
         c("person match --create --run 5 --content youtube:abc123def45"), c("person match --run 5"), c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "nosuch"}]), c("person match --content youtube:abc123def45"),
         c("review list --type person"), c("review list --limit 1 --after 1"), c("review list --status owner"), c("review list --limit 0"), c("review list --type sample"),
-        c("review decide 3 --as same --person ada-example --run 5 --reason name", "--quote", "not in the question"), c("review decide 3 --as same --person ada-example --reason name --quote Fabrikam"),
-        c("review decide 3 --as not-same --person ada-example-2 --run 5 --reason", "no employer is known", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example-2 --run 5 --reason name --quote Fabrikam"),
-        c("review decide 3 --as same --person ada-example --run 5 --reason", "name and employer", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example --run 5 --reason", "name and employer", "--quote", "Fabrikam Inc."),
-        c("review decide 3 --as new --run 5 --reason other --quote Fabrikam"), c("review decide 3 --as reopen --run 5 --reason", "it was wrong"), c("review decide 99 --as no-person --run 5 --reason x --quote x"),
-        c("review decide 4 --as owner --run 5 --reason", "nobody knows"), c("review decide 4 --as no-person --run 5 --reason x --quote Fabrikam"),
-        c("review decide 2 --as same --person ada-example --run 5 --reason", "their page names it", "--quote", "0099-0000-0000-0011"), c("person get ada-example"),
-        c("review decide --run 5 --file d.json", d=[{"id": 4, "as": "no-person", "reason": "a company", "quote": "Fabrikam Capital"}, {"id": 99, "as": "owner", "reason": "nobody knows"}]), c("review decide --run 5 --file d.json", d=[{"id": "4"}]), c("review decide --run 5"),
+        c("review decide 3 --as same --person ada-example --run 5 --ground detail --reason name", "--quote", "not in the question"), c("review decide 3 --as same --person ada-example --ground detail --reason name --quote Fabrikam"),
+        c("review decide 3 --as not-same --person ada-example-2 --run 5 --ground name --reason", "no employer is known", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example --run 5 --reason name --quote Fabrikam"),
+        c("review decide 3 --as same --person ada-example --run 5 --ground company --reason name --quote Fabrikam"),
+        c("review decide 3 --as same --person ada-example --run 5 --ground detail --reason", "name and employer", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example --run 5 --ground detail --reason", "name and employer", "--quote", "Fabrikam Inc."),
+        c("review decide 3 --as new --run 5 --ground name --reason other --quote Fabrikam"), c("review decide 3 --as reopen --run 5 --reason", "it was wrong"), c("review decide 99 --as no-person --run 5 --ground company --reason x --quote x"),
+        c("review decide --run 5 --file d.json", d=[{"id": 4, "as": "no-person", "ground": "company", "reason": "a company", "quote": "Fabrikam Capital"}, {"id": 99, "as": "owner", "reason": "nobody knows"}]), c("review decide 4 --as owner --run 5 --reason", "nobody knows"),
+        c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "guest", "name": "Ada B. Example"}]), c("review decide 5 --as new --run 5 --ground name --reason", "another middle initial", "--quote", "Ada B. Example"),
+        c("review decide 2 --as same --person ada-example --run 5 --ground id --reason", "their page names it", "--quote", "0099-0000-0000-0011"), c("person get ada-example"),
+        c("review decide --run 5 --file d.json", d=[{"id": "4"}]), c("review decide --run 5"), c("review list --status owner"),
         c("review list"), c("review list --status settled")],
     "person": [
         START, c("person candidates --name", "Example Swing Trader"), c("person candidates --handle @example --platform x --context trading --content youtube:abc123def45"), c("person candidates"),
