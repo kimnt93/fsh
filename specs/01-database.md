@@ -522,7 +522,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
    - `new`: insert new card + citation; insert `links` if any.
    - For `same` / `refines`, any `links` in the decision are inserted with `from_card = target` (e.g. the new citation's card also contradicts another card).
 4. Insert `dedup_decisions` row with `result_card`.
-5. If the citation's `person_id` is set, ensure a `person_appearances` row (`role = speaker_role`) exists for (person, content).
+5. If the citation's `person_id` is set, ensure a `person_appearances` row (`role = speaker_role`) exists for (person, content): `confirmed` with proof or a decision (03 §5), else `needs_review` with a question in the review list. The card is stored in any case. After a "not the same person" the citation names nobody.
 
 ### 3.3 Merges and retirements (self-improver, `kb card merge|retire`)
 
@@ -663,7 +663,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 ### 6.3 Sources and contents
 | Command | |
 |---|---|
-| `kb source upsert --file F` W / `kb source get ID` / `kb source list [--platform] [--person] [--status]` | |
+| `kb source upsert --file F` W (a `person_id` counts with proof or a decision, else `owner.review_id` in the answer) / `kb source get ID` / `kb source list [--platform] [--person] [--status]` | |
 | `kb source cursor ID --set CURSOR` W | |
 | `kb content add --file F|-` W | `{id, status: created|updated|duplicate, segments_added, duplicate_of}` |
 | `kb content get ID [--meta-only]` | content row + segment count |
@@ -700,10 +700,13 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 ### 6.6 Persons and person skills
 | Command | |
 |---|---|
-| `kb person candidates [--name] [--handle] [--platform] [--context TEXT]` | `[{person, score, reasons}]` (03 §5) |
-| `kb person upsert --file F` W | person.schema.json |
-| `kb person alias add --person P --alias A [--platform X]` W | |
-| `kb person appearance add --file F` W | |
+| `kb person candidates [--name] [--handle] [--platform] [--context TEXT] [--content ID]` | `[{person, score, reasons, against?}]` (03 §5) |
+| `kb person match --file F|--content ID [--create]` W | per mention `{status: linked|review|new|no_person, person_id?, proof?, review_id?, candidates?}` (03 §5.1) |
+| `kb person upsert --file F [--update]` W | person.schema.json; `created` (with the id given out, and `same_name`), `exists` (proof: nothing changed), `unchanged` (the same call again), `updated` |
+| `kb person alias add --person P --alias A [--platform X] [--reason R --quote Q [--in ID]]` W | an account without proof or reason and quote waits |
+| `kb person appearance add --file F` W / `kb person link add --file F` W | `evidence` and `quote` (`quote_in`), else `needs_review` |
+| `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates and up to 3 texts |
+| `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent`; `CONFLICT` against a decision that holds |
 | `kb person get ID` / `kb person list [--needs-review]` / `kb person cards ID [--category]` | |
 | `kb person merge --from A --into B` W | moves aliases, appearances, citations, sources, skills |
 | `kb skill upsert --file F` W | person_skill.schema.json |
@@ -745,3 +748,14 @@ Migration `008` (FSH-03) keeps search fast at full size:
 Migration `010` (FSH-07): `leases(kind, ref, number, hand_outs, run_id, ends_at, result, answer_json)` PK `(kind, ref)`, the newest lease of each queue item and content (§3.4). It adds this table and its index and changes no row.
 
 `contents.language` (existing column) is now decided by the agent (skill `translator`), per content or per source. Migration `006` (not written) will drop the `legacy_*` tables once the user approved the legacy conversion (09 §3).
+
+Migration `011` (FSH-08) holds who is meant (03 §5). It adds these tables and changes no row and no column of an older one; the links from before that have only a name as evidence, or no reason, get a question, and an old `rejected` becomes a "not the same person".
+
+| Table | Purpose |
+|---|---|
+| `mentions(id, content_id, subject, role, said_json, status, person_id, proof, run_id)` unique `(content_id, subject)` | one person as a source names them, and why they are linked |
+| `mention_keys(key, mention_id)`, `page_accounts(key, content_id)`, `name_words(word, person_id, name)` | by which account, id or name a mention, a page or a person is found |
+| `person_reviews(id, kind, subject, source, said_json, candidates_json, why, points, status)`, `person_review_keys` | the review list: one question for each account, id, or name in its source |
+| `person_decisions(id, review_id, answer, person_id, reason, quote, by, run_id, created_at, removed_at)` | every decision; never deleted, taken back only with `removed_at` |
+| `person_names(person_id, name)` | a name that `person_aliases` already holds for somebody else |
+| `person_calls(call, person_id)` | the call that made a person, so that it makes no second one |

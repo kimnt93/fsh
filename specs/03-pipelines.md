@@ -18,7 +18,7 @@ Common rules for every pipeline:
 1. kb content claim <id>                        → a lease of 30 minutes, renewed by every write of the run (01 §3.4); CONFLICT if another run holds it
 2. kb content get <id> --meta-only              → title, platform, source, author, duration, process_status
 3. Person context (§5): identify owner/host/guests BEFORE transforming
-     kb person candidates --name … --handle … --platform …  → decide → kb person upsert / appearance add
+     kb person match --content <id> ; kb person match --file mentions.json  → linked | review (kb review decide) | new (kb person upsert)
 4. kb content chunks <id> --max-chars 12000 --overlap 2
 5. for each chunk:
      a. kb content view <id> --from-seq A --to-seq B
@@ -201,26 +201,35 @@ URL with locator: YouTube `?t=<start_sec>`; Reddit comment permalink; page `#pag
 
 ## 5. Person Matching (`person-matcher`)
 
-### 5.1 `kb person candidates` scoring (script)
+### 5.1 Who is meant (`fsh/core/evidence.py`)
 
-| Signal | Score |
-|---|---|
-| `alias_key` exact match on same platform | 1.0 |
-| `alias_key` exact match on any platform (`platform = ''`) | 0.9 |
-| source owner (`sources.person_id`) for the content's source | 0.9 |
-| `persons_fts` match on name (bm25 rank 1) | 0.6 |
-| `persons_fts` match on name (rank 2–5) | 0.4 |
-| `--context` text mentions the canonical name | +0.1 |
+One pure function decides; the database (`fsh/core/persons.py`) and the score (06 §3.3) both ask it. Its input is a **mention**, one person as a source names them, and the people we know:
 
-Returns the top 5 with `reasons`.
+`{"content_id", "seq", "role", "name", "platform", "account_id", "handle", "affiliation", "registry": {"orcid", "openalex", "cik"}, "links": […]}`
 
-### 5.2 Agent decision
+`role` is `account`, `author`, `host`, `guest`, `filer` or `speaker`. A missing field is left out and never guessed. Readers fill in what the source states as data; the agent adds the speakers.
 
-1. Collect evidence: title ("ft.", "with", "interview", "×"), description, channel owner, self-introduction in the first segments ("I'm …", "my name is …"), host introductions ("today my guest is …"), byline, profile bio links.
-2. Score ≥ 0.9 with consistent evidence → confirm. 0.6–0.9 → confirm only with a second independent signal. Otherwise → new person or `needs_review`.
-3. A new person is created only if they state knowledge (would receive at least one citation) or own a source being crawled.
-4. Write `person.json` (schema below) → `kb person upsert`; add aliases for every handle seen; `kb person appearance add` with `role`, `match_confidence`, `evidence`.
-5. Confidence < 0.7 → `match_status = 'needs_review'`. The user reviews with `fsh persons review`.
+- **Proof:** the same account on the same platform (its id, or its handle where one side has no id); the same ORCID iD or company number (CIK); a page known to be the person's and the account that link to each other.
+- **Hints** only order the review list: a page of the person links to the account 40; same OpenAlex author id 40; the account links to the person's page 20; equal full name 20, similar name 10; same employer 15; same co-author or show 10; same topics 5. The same topics alone open no question.
+- **The OpenAlex author id** would be a proof if it were right for 98 % of set B. Counted: 480 of 500, 96.0 %. Its 40 points are a choice; the plan names none.
+- **A contradiction:** proof for a second person, another ORCID iD or CIK, or an OpenAlex id that only somebody else has.
+
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `PPL-R1` | a mention links by itself only with proof for exactly one person and no contradiction | the same ORCID iD: linked | same name, employer and a link to the person's site (55 points): review |
+| `PPL-R2` | "not the same person" holds until a human removes it; no later run links the two | removed in a terminal, then proposed again | a later run with new proof: review |
+| `PPL-R3` | a new person with an existing name gets an own record; the first is not changed, and the caller sees the other one | `lee-oskarson`, `lee-oskarson-2` | the second overwrites the first |
+
+`logic.json` holds the rules word for word with their tests and planted faults. `kb person candidates` searches with the same function: score 1.0 is proof, any other is the points / 100.
+
+### 5.2 What waits, and who decides
+
+1. The agent collects who speaks: title ("ft.", "with", "interview", "×"), description, channel owner, self-introduction in the first segments ("I'm …", "my name is …"), host introductions ("today my guest is …"), byline, profile links. `kb person match` stores and matches it.
+2. **Linked** with proof. **New:** no proof and no hints; a record is made only for somebody who states knowledge (would receive at least one citation) or owns a source being crawled. **The rest** is a question in the review list.
+3. The agent answers a question with a reason and a quote (`references/review.md` of the skill), or leaves it to the owner (`owner`). The decision is stored with `by: agent`, or `by: owner` when it is typed in a terminal; no option, pipe or setting makes an agent the owner.
+4. A decision is about the account or the id, else about the name in its source, so the next text of the same account does not ask again. When a later text states something that speaks against it, the question opens again.
+5. Every other way to a link goes through the same door: `person alias add` with a platform, `person link add`, `person appearance add`, a `person_id` in `source upsert`, `person upsert --update` with a new account or id, the speaker of a card. Each needs proof, a decision, or a reason with a quote; else it is `needs_review` and waits.
+6. `fsh persons review` answers the questions about appearances one by one, for the owner.
 
 ### 5.3 `person.schema.json`
 
@@ -246,7 +255,7 @@ Whisper and YouTube captions do not label speakers. The agent attributes segment
 3. Interviews: questions and introductions → host; long first-person answers about their own trading → guest; use names in speech ("Thanks, Tim"), turn-taking, and topic continuity. Confidence 0.6–0.9.
 4. Write attribution on the citation (`speaker`). Optionally record segment-level attribution for the whole chunk with `kb citation attribute` (later: `kb segment attribute` when diarization exists).
 5. When `speaker_hint` (diarization) exists, map each `SPEAKER_n` to a person once per content and reuse it.
-6. Confidence < 0.7 → appearance `needs_review`; the card is still committed.
+6. The link of the text to the speaker counts with proof or a decision (§5); until then the appearance is `needs_review`. The card is committed in any case.
 
 Optional later script: `audio-transcriber --diarize` (whisperX/pyannote) fills `speaker_hint`. Not required for v2.
 

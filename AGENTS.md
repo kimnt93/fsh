@@ -13,7 +13,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 
 ## Rules you must follow
 
-**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, copy a login from another browser or computer, or add username/password login (ADR-010) · run `fsh site on|login|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
+**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, copy a login from another browser or computer, or add username/password login (ADR-010) · run `fsh site on|login|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · link a text to a person because the name is equal, or imitate a terminal for `fsh review decide` · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
 
 **Always:** start a workflow with `kb run start` and pass `--run <id>` to every write · validate agent-written JSON with `kb card validate` before committing · read `error.hint` before retrying · keep SKILL.md in step with the CLI.
 
@@ -44,6 +44,7 @@ $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harne
 uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
 # 2. mine it (skill: market-idea-miner)
 $S content claim <content_id> --run R                  # yours until 30 minutes after your last write; CONFLICT: another run has it
+$S person match --file mentions.json --run R           # who speaks (skill: person-matcher): linked with proof, else `fsh review list --type person`
 $S content chunks <content_id> ; $S content view <content_id> --from-seq A --to-seq B
 $S card validate --file cards.json                     # fix every error; vocabulary: $S vocab lookup "<phrase>"
 $S card candidates --file cards.json                   # you decide: same / refines / related / contradicts / new
@@ -74,9 +75,10 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 |---|---|
 | `fsh home [move --to <folder>]` | which home folder and database are used and why; copy them to another folder (the old files stay) |
 | `fsh kb audit` | remote host: completeness and provenance report; the numbers to trust |
-| `fsh <group> …`, the same as `fsh kb <group> …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, rulebook = `kb skill`, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
+| `fsh <group> …`, the same as `fsh kb <group> …` (init, migrate, backup, doctor, stats, run, content, card, vocab, person, review, rulebook = `kb skill`, queue, gap, seen, embed, translate, search, history, decision, lesson, feedback) | remote host |
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
+| `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here for a decision with a reason and a quote (`docs/persons.md`). Only the user takes a "not the same person" back |
 | `fsh explore add`, `fsh persons review`, `fsh feedback` | remote host |
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
 | `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |

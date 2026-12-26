@@ -5,7 +5,7 @@ Read `docs/agent-guide.md` first (rules, definition of done). Each playbook ends
 ## 1. A list of people ("Nobel laureates", "100 central bankers", "channels that teach trading")
 
 1. Get the list from a page you opened: `web.py fetch <list url>` (Wikipedia list, official site). Keep the rows as a plan file in the temp dir, not in the repo.
-2. For each person, **one at a time** (newest to oldest when asked): `person candidates` → gate (`relevance` + one fact from a page you read) → `person upsert` → `person-explorer` steps 2–9. Do not create 100 stubs first and "fill later".
+2. For each person, **one at a time** (newest to oldest when asked): `person candidates` (score 1.0 is proof; an equal name alone is not the same person) → gate (`relevance` + one fact from a page you read) → `person upsert` → `person-explorer` steps 2–9. Do not create 100 stubs first and "fill later".
 3. Content for scholars and officials: their own text. Order of preference: lecture/speech pages (nobelprize.org lectures, central bank speech archives, BIS), their working papers (`research.py search "<name>"`, `research.py fetch`), their lecture notes on their university site (`web.py fetch`, `document.py fetch` for PDFs), books (playbook 3).
 4. Progress is `kb audit` (people with an active card / total), not the plan file.
 
@@ -34,7 +34,7 @@ Primary sources: speeches, testimony, letters, interviews, annual letters (`web.
 
 ## 7. "Find 20–30 new people on X"
 
-Search with your own web search and `podcast.py search`, collect candidates, drop duplicates with `person candidates`, apply the gate, and run the per-person loop on each. Report the names that passed, the ones skipped and why.
+Search with your own web search and `podcast.py search`, collect candidates, drop whom `person candidates` proves to be there (score 1.0), apply the gate, and run the per-person loop on each. Report the names that passed, the ones skipped and why.
 
 ## 8. Reporting
 

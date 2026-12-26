@@ -202,6 +202,14 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `QUE-R1` to `QUE-R5`: tests with two processes and with workers ended by `kill -9`, TLA+ and recorded runs in `logic.json`.
 - [ ] Not tried with real agents side by side yet.
 
+### 2.9f Who is meant (issue 18)
+
+- [x] Migration `011`; one matcher for the database and the score; `kb person match`, `fsh review list|decide --type person`; mentions stated as data stored by the readers (03 §5).
+- [x] `PPL-R1` to `PPL-R3` in `logic.json`, with two processes at once and a real pseudo-terminal.
+- [x] `fsh eval prepare|score people`; the OpenAlex author id is right for 480 of 500 (96.0 %) and therefore a hint.
+- [ ] The score after the independent review of both sets.
+- [ ] `fsh review --type contradiction` and `--type sample`: a later package. `person merge` and its undo are unchanged (FSH-09).
+
 ### 2.9c People first (specs/16)
 
 - [x] Migration 006: `persons.profession`, `affiliation`, `domains`, `homepage`, `relevance`, `external_ids`; `person.schema.json`, `kb person upsert|get|list --profession`; web persons page shows and filters by profession; test.
