@@ -7,7 +7,7 @@ written by
     python -m tests.integration.kb_cases <the fsh command of 1ee432cd>
 
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
-its answers were read one by one when they were recorded."""
+its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09)."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ START = c("run start --skill demo --goal g --harness manual --model none")
 
 SCENARIOS: dict[str, list[Case]] = {
     "database": [
-        c("stats"), c("audit"), c("audit --limit 1"), c("doctor"), c("schema"), c("schema --table persons"), c("schema --table nosuch"),
+        c("stats"), c("audit"), c("audit --limit 1"), c("card get 1"), c("graph card:1"), c("timeline card:1"), c("search breakout"), c("doctor"), c("schema"), c("schema --table persons"), c("schema --table nosuch"),
         c("taxonomy"), c("taxonomy --entity people"), c("taxonomy --entity nosuch"),
         c("query --sql", "SELECT id, canonical_name FROM persons"), c("query --limit 1 --sql", "SELECT term FROM vocabulary ORDER BY term"),
         c("query --sql", "DELETE FROM persons"), c("query --sql", "SELECT 1; SELECT 2"), c("query --sql", "SELECT nosuch FROM persons"), c("query"), c("query --sql", ""),
@@ -153,6 +153,24 @@ SCENARIOS: dict[str, list[Case]] = {
         c("card get 1 --history"), c("card undo --history-id 1 --run 5"), c("card undo --history-id 99 --run 5"),
         c("citation attribute 1 --person example-swing-trader --role guest --confidence 0.8 --run 5"), c("citation attribute 99 --person example-swing-trader --role guest --confidence 0.8 --run 5"), c("citation attribute 1"),
         c("decision list"), c("decision list --reviewed none --since 2025-01-01 --limit 1"), c("decision review 1 --verdict agreed --note fine --run 5"), c("decision review 99 --verdict agreed --run 5"), c("decision review 1 --verdict agreed")],
+    "support": [
+        START, c("card commit --run 5 --file d.json", d=[decision(SECOND), decision(AVOID, candidate_ids=[1, 2])]), c("card get 1 --why"), c("card get 2 --as-of 2020-01-01"), c("card get 2 --as-of 2999-01-01"), c("card get 2 --as-of March"),
+        c("card quote 2 --evidence backtested --reason", "the text shows the test", "--run", "5"), c("card quote 2 --stance disputes --reason", "it warns of this", "--run", "5"), c("card quote 2 --stance supports --reason", "read again", "--run", "5"),
+        c("card quote 2 --withdraw --reason", "it is about another trade", "--run", "5"), c("card get 2"), c("card quote 2 --withdraw --reason", "it is about another trade", "--run", "5"), c("card list"), c("audit"),
+        c("card quote 2 --restore --reason", "it was right", "--run", "5"), c("card get 2 --why --history"), c("card quote 2 --run 5 --reason nothing"), c("card quote 99 --withdraw --reason", "not there", "--run", "5"), c("card quote 2 --withdraw --reason", "no run"),
+        c("card link --from 1 --to 2 --relation contradicts --run 5 --reason", "one holds, one sells"), c("card get 1 --links"), c("review list --type contradiction"), c("review list --type contradiction --status owner"),
+        c("card merge --from 2 --into 1 --run 5 --reason", "the same"),
+        c("review decide 1 --type contradiction --as explained --run 5 --reason", "two moments", "--when-a", "in the first week"), c("review decide 1 --type contradiction --as explained --run 5 --reason", "two moments", "--when-a", "in the first week", "--when-b", "after the first week"),
+        c("card get 1"), c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as open --run 5 --reason", "the first week changes nothing"),
+        c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as same --run 5 --reason", "no contradiction"), c("review decide 9 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"),
+        c("review decide 1 --type contradiction --as open --reason", "no run"), c("review list --type contradiction --status any"), c("review list --type contradiction --limit 1 --after 1"), c("card candidates --file k.json", k=SECOND)],
+    "graph": [
+        START, c("card commit --run 5 --file d.json", d=[decision(SECOND), decision(AVOID, candidate_ids=[1, 2])]), c("card link --from 1 --to 2 --relation contradicts --run 5 --reason", "one holds, one sells"),
+        c("graph card:1"), c("graph card:1 --depth 2"), c("graph card:1 --depth 2 --limit 3"), c("graph person:example-swing-trader --depth 2"), c("graph term:breakout"), c("graph content:youtube:abc123def45"),
+        c("graph card:1 --from 2999-01-01"), c("graph card:1 --from 2020-01-01 --to 2020-12-31"), c("graph card:1 --to March"), c("graph card:1 --from 2021-01-01 --to 2020-01-01"), c("graph card:1 --limit 501"), c("graph card:1 --depth 3"),
+        c("graph card:99"), c("graph person:nobody"), c("graph term:nosuch"), c("graph source:1"), c("graph"),
+        c("timeline card:1"), c("timeline card:2"), c("timeline person:example-swing-trader"), c("timeline term:breakout"), c("timeline content:youtube:abc123def45"), c("timeline card:99"), c("timeline 1"), c("timeline"),
+        c("card merge --from 3 --into 1 --run 5 --reason", "the same"), c("graph card:3"), c("card retire 2 --reason old --run 5"), c("graph card:2"), c("graph card:1")],
     "review": [
         START, c("person upsert --run 5 --file p.json", p=[{"id": "ada-example", "canonical_name": "Ada Example", "affiliation": "Fabrikam", "aliases": [{"alias": "@ada", "platform": "x"}]}, {"id": "ada-example", "canonical_name": "Ada Example"}]),
         c("person upsert --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example"}), c("person upsert --update --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example", "bio": "Economist", "external_ids": {"orcid": "0099-0000-0000-0011"}}),
@@ -183,7 +201,7 @@ SCENARIOS: dict[str, list[Case]] = {
         c("person classes"), c("person coverage example-swing-trader"), c("person coverage nosuch"), c("person cards example-swing-trader"), c("person cards example-swing-trader --category risk_and_sizing"), c("person cards nosuch"),
         c("person avatar add --run 5 --person example-author --file {dir}/a.png --primary --platform x"), c("person avatar add --run 5 --person example-author"), c("person avatar add --run 5 --person example-author --file nosuch.png --kind photo"),
         c("person avatar list --person example-author"), c("person avatar fetch --person nosuch --run 5"), c("person avatar fetch --person example-author"),
-        c("person merge --from example-author --into example-economist --run 5"), c("person merge --from example-author --into example-economist --run 5"), c("person remove example-swing-trader --reason x --run 5"), c("person remove example-economist --reason x --run 5"), c("person remove example-economist --reason x"),
+        c("person merge --from example-author --into example-economist --run 5"), c("person merge --from example-author --into example-author --run 5"), c("person merge --undo 1 --run 5"), c("person merge --undo 1 --from example-author --run 5"), c("person merges"), c("person merges --person nosuch --limit 0"), c("person remove example-swing-trader --reason x --run 5"), c("person remove example-economist --reason x --run 5"), c("person remove example-economist --reason x"),
         c("person upsert --run 5 --file p.json", p={"id": "by-mistake", "canonical_name": "By Mistake"}), c("person remove by-mistake --reason mistake --run 5")],
     "rulebook": [
         START, c("skill list"), c("skill get example-swing-trader"), c("skill get example-swing-trader --render markdown"), c("skill upsert --run 5 --file k.json", k=RULEBOOK), c("skill upsert --run 5 --file k.json", k=[RULEBOOK]), c("skill upsert --run 5 --file k.json", k={}),
@@ -235,6 +253,10 @@ def plain(text: str, folder: Path, since: float) -> str:
 
     for pattern, form in STAMPS:
         text = re.sub(pattern, lambda m, f=form: stamp(m, f), text)
+    today = "|".join({time.strftime("%Y-%m-%d", time.gmtime(t)) for t in (since, time.time())})
+    text = re.sub(rf'("(?:said_on|day_said|since)": ?"|today is )(?:{today})', r"\g<1><today>", text)
+    text = re.sub(rf'("month": ?")(?:{"|".join({d[:7] for d in today.split("|")})})"', r'\g<1><month>"', text)
+    text = re.sub(r'("days(?:_old)?": ?)[01]\b', r"\g<1>0", text)  # over midnight
     text = re.sub(r'("elapsed_ms": ?)\d+', r"\g<1>0", text)
     text = re.sub(r"(?m)^ +\d+ ms$", "<ms>", text)
     return text.replace(str(folder), "<dir>").replace(f'"sqlite_version":"{sqlite3.sqlite_version}"', '"sqlite_version":"<sqlite>"')
@@ -251,12 +273,13 @@ def prepare(folder: Path, name: str) -> None:
     db = sqlite3.connect(folder / "home/knowledge.db")
     db.executescript((ROOT / "tests/fixtures/old_home/knowledge.sql").read_text(encoding="utf-8"))
     db.executemany("INSERT INTO history_entries (url, title, visit_count) VALUES (?, ?, ?)", [("https://example.org/a", "A", 3), ("https://example.org/b", "B", 1)])
+    db.execute("UPDATE card_citations SET added_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')")  # stored now: with the years a quote counts less, and the recorded answers would change
     if name == "words only":
         db.execute("DELETE FROM embeddings")
     db.commit()
     db.execute("PRAGMA journal_mode = WAL")
     db.close()
-    if name in ("queue", "content", "source", "person", "card", "review"):  # who works on what is kept since migration 010, whom a text means since 011
+    if name not in ("database", "old schema", "new", "run", "vocab"):  # who works on what is kept since migration 010, whom a text means since 011, how well a card is supported since 013
         from fsh.core import migrations
         from fsh.core.db import connect
         conn = connect(folder / "home/knowledge.db")

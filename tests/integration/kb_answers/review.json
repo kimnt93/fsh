@@ -185,7 +185,7 @@
    "sample"
   ],
   "code": 2,
-  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --type: invalid choice: 'sample' (choose from 'person')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --type: invalid choice: 'sample' (choose from 'person', 'contradiction')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

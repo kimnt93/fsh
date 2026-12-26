@@ -42,14 +42,14 @@ class Reply(NamedTuple):
 
 # The commands that change nothing. A command that is not here is a write; so is one that writes a file, hands out work or repairs.
 READS: frozenset[tuple[str, ...]] = frozenset({
-    ("stats",), ("audit",), ("query",), ("schema",), ("taxonomy",), ("search",),
+    ("stats",), ("audit",), ("query",), ("schema",), ("taxonomy",), ("search",), ("graph",), ("timeline",),
     ("run", "list"), ("lesson", "list"), ("feedback", "list"),
     ("source", "get"), ("source", "list"),
     ("content", "get"), ("content", "view"), ("content", "chunks"), ("content", "list"), ("content", "search"),
     ("vocab", "lookup"), ("vocab", "list"),
     ("card", "validate"), ("card", "candidates"), ("card", "search"), ("card", "get"), ("card", "list"),
     ("decision", "list"),
-    ("person", "candidates"), ("person", "get"), ("person", "list"), ("person", "classes"), ("person", "coverage"), ("person", "cards"),
+    ("person", "candidates"), ("person", "get"), ("person", "list"), ("person", "classes"), ("person", "coverage"), ("person", "cards"), ("person", "merges"),
     ("review", "list"),
     ("person", "link", "list"), ("person", "appearance", "list"), ("person", "avatar", "list"),
     ("rulebook", "get"), ("rulebook", "list"),
@@ -102,7 +102,7 @@ def wants_stdin(argv: list[str]) -> bool:
 def run(argv: list[str], ctx: Ctx, vectors: Vectors | None = None) -> Reply:
     """`argv` is the command with or without a leading `kb`."""
     started = time.monotonic()
-    from fsh.commands._call import Call, HelpAsked
+    from fsh.commands._call import Call, HelpAsked, answered
     from fsh.core.output import EXIT_CODES, CliError, Look, answer, failure
     look = Look("text" if "--format" in argv and argv[argv.index("--format") + 1:][:1] == ["text"] else "json", ctx.ui, ctx.width)
     try:
@@ -113,6 +113,6 @@ def run(argv: list[str], ctx: Ctx, vectors: Vectors | None = None) -> Reply:
         return Reply(EXIT_CODES[e.code], failure("kb", e, look, 0), "")
     call = Call(args, ctx, vectors, reads(argv))
     try:
-        return Reply(*answer("kb." + ".".join(args.words), lambda: args.answer(call), look, started))
+        return Reply(*answer("kb." + ".".join(args.words), lambda: answered(args, call), look, started))
     finally:
         call.close()

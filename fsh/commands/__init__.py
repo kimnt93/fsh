@@ -32,13 +32,15 @@ TABLE: dict[str, tuple[str, str]] = {
     "skill": ("rulebook", "person rulebooks"),
     "queue": ("queue", "exploration queue"),
     "search": ("search", "search cards, content text, persons and rulebooks together (semantic + lexical), filter, rank"),
+    "graph": ("graph", "who says what, who agrees and disagrees: the neighbours of a card, person, term or content"),
+    "timeline": ("graph", "month by month: new quotes for and against, and the support at its end"),
     "seen": ("seen", "items the explorers have looked at (specs/11-explore-visited-open-topics.md)"),
     "embed": ("embed", "semantic search index (specs/10-semantic-search.md)"),
     "translate": ("translate", "English translations of segments (done by the agent)"),
     "gap": ("gap", "knowledge gaps"),
     "history": ("history", "browsing history triage"),
 }
-SINGLE = ("init", "migrate", "backup", "doctor", "stats", "audit", "query", "taxonomy", "schema", "prune", "search")  # commands without a verb
+SINGLE = ("init", "migrate", "backup", "doctor", "stats", "audit", "query", "taxonomy", "schema", "prune", "search", "graph", "timeline")  # commands without a verb
 
 
 def _fill(name: str, parser: argparse.ArgumentParser, width: int) -> None:

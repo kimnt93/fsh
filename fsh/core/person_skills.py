@@ -10,6 +10,7 @@ from fsh.core.cards import TIMESTAMP_RE
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
+from fsh.core.persons import resolve_id
 from fsh.core.records import schema_errors
 from fsh.core.runs import produced_by
 
@@ -32,7 +33,7 @@ def validate_skill(conn: sqlite3.Connection, skill: dict[str, Any]) -> tuple[lis
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} does not exist"})
             elif row["status"] != "active":
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} is {row['status']}"})
-            elif not conn.execute("SELECT 1 FROM card_citations WHERE card_id = ? AND person_id = ?", (cid, pid)).fetchone():
+            elif not conn.execute("SELECT 1 FROM card_backing WHERE card_id = ? AND person_id = ?", (cid, pid)).fetchone():
                 problems.append({"path": f"/rules/{i}/card_ids", "problem": f"card {cid} has no citation by {pid}"})
     for field in ("title", "summary", "content_markdown"):
         if TIMESTAMP_RE.search(skill.get(field) or ""):
@@ -44,6 +45,8 @@ def validate_skill(conn: sqlite3.Connection, skill: dict[str, Any]) -> tuple[lis
 
 
 def upsert_skill(conn: sqlite3.Connection, skill: dict[str, Any], run_id: int) -> dict[str, Any]:
+    if isinstance(skill, dict) and isinstance(skill.get("person_id"), str):
+        skill = {**skill, "person_id": resolve_id(conn, skill["person_id"])}
     problems, ids = validate_skill(conn, skill)
     if problems:
         raise CliError("VALIDATION_ERROR", f"person skill failed validation ({len(problems)} problem(s))", details=problems)
@@ -62,7 +65,7 @@ def upsert_skill(conn: sqlite3.Connection, skill: dict[str, Any], run_id: int) -
 
 
 def get_skills(conn: sqlite3.Connection, person_id: str, skill_name: str | None = None, category: str | None = None) -> list[dict[str, Any]]:
-    sql, args = "SELECT * FROM person_skills WHERE person_id = ?", [person_id]
+    sql, args = "SELECT * FROM person_skills WHERE person_id = ?", [resolve_id(conn, person_id)]
     if skill_name:
         sql += " AND skill_name = ?"
         args.append(skill_name)

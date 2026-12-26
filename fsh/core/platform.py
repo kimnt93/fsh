@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fsh.core import config, content, output, persons, queue, runs, seen
+from fsh.core import config, content, forget, output, persons, queue, runs, seen
 from fsh.core.db import connect, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError, Result
@@ -225,7 +225,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
             if extra and args.cmd in extra:
                 return Result(extra[args.cmd][1](adapter, args, conn))
             if args.cmd == "search":
-                items = adapter.search(args.query, limit=args.limit, since=args.since, **_opts(args, skip))
+                items = forget.allowed(conn, adapter.search(args.query, limit=args.limit, since=args.since, **_opts(args, skip)))
                 _mark_known(conn, items)
                 seen.annotate(conn, items)
                 _track(conn, args, adapter.platform, items)
@@ -248,7 +248,9 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
                     data["ingest"] = _ingest_source(conn, prof, run_id)
                 return Result(data)
             if args.cmd == "list":
+                forget.refuse_item(conn, args.source, adapter.platform)
                 res = adapter.list(args.source, limit=args.limit, cursor=args.cursor, since=args.since, **_opts(args, skip))
+                res["items"] = forget.allowed(conn, res["items"])
                 _mark_known(conn, res["items"])
                 seen.annotate(conn, res["items"])
                 _track(conn, args, adapter.platform, res["items"], (res.get("source") or {}).get("id"))
@@ -281,7 +283,9 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
                             content.upsert_source(conn, {"id": res["source"]["id"], "title": _new_source_title(conn, res["source"])})
                             content.set_source_cursor(conn, res["source"]["id"], res.get("next_cursor"))
                 return Result(data)
+            forget.refuse_item(conn, args.item, adapter.platform)
             rec = adapter.fetch(args.item, **_opts(args, skip))
+            forget.refuse_record(conn, rec)
             path = write_record(rec)
             _visit(conn, args, rec["id"], "fetched" if args.ingest else "seen", platform=adapter.platform, url=rec.get("url"), title=rec.get("title"))
             out = rec if args.full else summarize(rec, path)

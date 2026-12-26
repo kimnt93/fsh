@@ -26,13 +26,13 @@ metadata:
 1. `kb run start --skill self-improver --goal "maintenance" …` → `R`.
 2. **Collect signals**
    - `kb run list --since 7d` (outcome ≠ success) and their `errors_json` grouped by error code
-   - `kb lesson list --status open`, `kb feedback list --status open`, `kb gap list --status open`
+   - `kb lesson list --status open`, `kb feedback list --status open`, `kb gap list --status open`, `fsh review list --type contradiction`
    - vocabulary health: `kb vocab list` → near-duplicate keys/labels, aliases claimed by two terms, unused terms > 90 days, frequent card aliases missing from the vocabulary
 3. **Re-dedup sweep**: `kb decision list --reviewed none` → sample 30 (mix of decision types). For each, rebuild the input from `new_card_json` and the candidates as they were (`kb card get <id> --history`), decide again without looking at the stored decision, then compare:
    - agree → `kb decision review <id> --verdict agreed --run R`
    - disagree → reason with both rationales; if the new decision is better → `--verdict overturned --note "…"`, apply the data fix (merge, split = retire + re-commit, add link), and `kb lesson add --skill knowledge-dedup --kind few_shot …`
    - report the agreement rate in run stats; < 85% → lesson for `knowledge-dedup` few-shots.
-4. **Apply data fixes** directly (cards, citations, persons, vocabulary). Mark feedback handled: `kb feedback handle <id> --run R`.
+4. **Apply data fixes** directly (cards, citations, persons, vocabulary). A quote that is wrong: `kb card quote <citation> --withdraw|--evidence|--stance --reason …` (`--verdict overturned` marks the decision and changes no quote). A contradiction: `knowledge-dedup`, section Contradictions. Mark feedback handled: `kb feedback handle <id> --run R`.
 5. **Group the remaining lessons** by skill and kind. For each topic worth changing:
    ```
    git switch -c self-improve/<YYYYMMDD>-<topic>

@@ -175,6 +175,8 @@ def test_srh_r3_an_ended_card_keeps_its_row_and_comes_back(two):
     a, b = two
     v = hashing()
     one, other = new_card(a, "gap breakout"), new_card(a, "margin yield")
+    a.execute("INSERT INTO contents (id, platform, content_type, title) VALUES ('web:1', 'web', 'article', 't')")
+    a.execute("INSERT INTO card_citations (card_id, content_id, segment_seq, quote) VALUES (?, 'web:1', 0, 'gap')", (one,))  # without a quote it could not come back
     v.sync(a, ["card"])
     assert [h["ref"] for h in v.search(b, "gap breakout", ("card",), 5)] == [str(one), str(other)]
     cards.retire_card(a, one, "test", 1)
@@ -436,6 +438,8 @@ def test_a_database_that_is_not_migrated_yet_works_as_before(tmp_path):
     agree(c, v)  # nothing tells what changed, so everything is loaded again
     r = search.search(c, "gap breakout", vectors=v)
     assert r["mode"] == "hybrid" and r["warnings"] == []
+    c.execute("DROP INDEX idx_citations_person_card")  # 013 stands in for a later one here, and has both already
+    c.execute("DROP INDEX idx_links_to")
     migrations.migrate(c, ROOT / "migrations")
     agree(c, v)
     c.close()

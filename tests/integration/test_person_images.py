@@ -7,7 +7,7 @@ import io
 import httpx
 import pytest
 
-from fsh.core import content, persons
+from fsh.core import content, person_merge, persons
 from fsh.core.output import CliError
 
 
@@ -91,7 +91,7 @@ def test_fetch_uses_person_and_source_urls_and_reports_errors(conn, run_id, pers
 def test_merge_moves_images_and_the_avatar(conn, run_id, person, web):
     persons.upsert(conn, {"id": "example-dup", "canonical_name": "Example Dup"}, run_id)
     persons.image_add(conn, "example-dup", run_id, url="https://img.example/b.png")
-    persons.merge(conn, "example-dup", person, run_id)
+    person_merge.merge(conn, "example-dup", person, run_id, "owner")
     p = persons.get(conn, person)
     assert len(p["images"]) == 1 and p["avatar_path"]
     assert persons.image_list(conn, "example-dup")[0]["person_id"] == person  # resolve_id follows the merge
@@ -131,5 +131,5 @@ def test_person_links_need_evidence_dedupe_by_url_and_feed_aliases(conn, run_id)
     assert "alias_conflict" not in clash  # needs_review links do not create aliases at all
     low = persons.get(conn, "ann-analyst")["links"]
     assert [l["match_status"] for l in low] == ["confirmed", "needs_review"] or {l["match_status"] for l in low} == {"confirmed", "needs_review"}
-    persons.merge(conn, "ann-analyst", "bob-other", run_id)
+    person_merge.merge(conn, "ann-analyst", "bob-other", run_id, "owner")
     assert len(persons.link_list(conn, "bob-other")) == 2

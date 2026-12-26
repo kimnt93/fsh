@@ -90,7 +90,7 @@ Each sub-query: `SELECT rowid, bm25(knowledge_cards_fts, 3.0, 2.0, 1.0, 4.0, 1.5
 2. Join `knowledge_cards` and keep `status = 'active'`.
 3. Apply filters (search only): `kind`, `domain`, `category`, `horizon`, `instruments` (any overlap), `person_id` (card has a citation by that person), `evidence_level_min` (ordered anecdotal < claimed < backtested < audited), `min_persons` (from `card_stats`).
 4. Dedup only: exclude cards created in the same run from the same content and segment (they were split from the same quote on purpose) — they are still returned under `siblings` for reference.
-5. Return the top `limit` with: full card, `card_stats`, up to 2 citations (highest attribution confidence), and `score_debug` (`{q_terms: rank, q_subject: rank, …}`).
+5. Return the top `limit` with: full card, `support` (§3.6, of today), `card_stats`, up to 2 citations (highest attribution confidence), and `score_debug` (`{q_terms: rank, q_subject: rank, …}`).
 
 The algorithm must be stable: same DB + same input → same output order (ties broken by card id ascending).
 
@@ -107,8 +107,10 @@ The algorithm must be stable: same DB + same input → same output order (ties b
       refines     same claim; the new card adds conditions, numbers, variants or exceptions
       related     same subject or setup family, different claim
       contradicts same conditions, opposite or incompatible action/outcome
+      disputes    the speaker says that this claim is wrong, and states no rule of their own
       unrelated   ignore
 3. Final decision for card i:
+      a card that only rejects a candidate's claim → decision disputes, target = that candidate
       any 'same'        → decision same,   target = the best 'same' candidate
       else any 'refines'→ decision refines, target = the best 'refines' candidate, with 'updates'
       else              → decision new | related | contradicts (insert), with links to every
@@ -125,6 +127,7 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 4. When a candidate is broader and the new card is a special case with a different action → `related` with relation `example_of` or `refines` link, not a merge.
 5. When unsure between `same` and `related` → choose `related`. A missed merge is cheap (the re-dedup sweep can merge later); a wrong merge loses information.
 6. If there are no candidates: decision `new`, `candidate_ids: []`, rationale `"no candidates"`.
+7. "X does not work" without a rule of one's own → `disputes`: the quote goes to the card as one against it, and no card is made. With a rule of one's own ("do Y instead") → `contradicts`: an own card, and an open contradiction between the two (§3.6). The evidence level of `new_card` is that of the quote.
 
 ### 3.3 Decision JSON (`decision.schema.json`)
 
@@ -165,7 +168,26 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 
 ### 3.5 Few-shot decisions (`knowledge-dedup/references/decision_examples.md`, ≥ 10)
 
-Required cases: same claim from two people (→ same); same rule with an added variant (→ refines); same setup, different exit (→ related); same conditions, opposite action (→ contradicts); general vs special case (→ related, `example_of`); same subject, different timeframe (→ related); paraphrase with different numbers (→ refines with `notes_append`, not `numbers_set`); no candidates (→ new); a candidate that is `merged` (→ CONFLICT handling); topic-only overlap (→ new).
+Required cases: same claim from two people (→ same); same rule with an added variant (→ refines); same setup, different exit (→ related); same conditions, opposite action (→ contradicts); general vs special case (→ related, `example_of`); same subject, different timeframe (→ related); paraphrase with different numbers (→ refines with `notes_append`, not `numbers_set`); no candidates (→ new); a candidate that is `merged` (→ CONFLICT handling); topic-only overlap (→ new); somebody rejects a claim and offers none (→ disputes).
+
+### 3.6 Support and contradictions
+
+`value = floor(100 × (10 + F) / (20 + F + A))`: `F` and `A` add up the weights of the people for and against the card.
+
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `CNF-R1` | The value is the formula above, rounded down | F 10, A 0: 66 | 67 |
+| `CNF-R2` | One more supporter never lowers the value, one more opponent never raises it | 66 to 75; 66 to 50 | 75 to 74 after a supporter |
+| `CNF-R3` | A person counts once, on the side of the newest statement | for in 2024, against in 2026: against | on both sides; five times |
+| `CNF-R4` | A card without a live quote has no value and is suspended | last quote withdrawn: none | 50 |
+| `CNF-R5` | Later quotes or verdicts do not change the value of a past day; merges and `forget` may | 1 March 66, today 75, 1 March again 66 | 1 March 75 |
+| `CNF-R6` | Contradictions move only open to explained, open to withdrawn, and back to open | explained to open | explained to withdrawn |
+
+The formula, the choices and their reasons: ADR-013; the tables: 01 §3.7; for people: `docs/support.md`. Every number shown comes from `support()` in `fsh/core/support.py`. `card_stats` counts quotes, people and sources and says nothing about how much they weigh.
+
+- `kb card get <id> [--as-of D] [--why]` shows it, for a past day, and with the chain of every quote.
+- `kb card quote <citation> --withdraw|--restore|--evidence L|--stance S --reason R` corrects one quote from today on.
+- `fsh review list|decide --type contradiction`: an agent may decide; what the owner decided in a terminal, only the owner changes. A contradiction that is open for 14 days becomes a gap at the next `kb run start`.
 
 ---
 
@@ -176,7 +198,7 @@ Required cases: same claim from two people (→ same); same rule with an added v
 ```
 1. Transform the question into a Query Card (02 §7) → data/work/<run>/q.json
 2. kb card search --query-card q.json --limit 30
-3. Read results. Drop irrelevant ones. Group by claim. Note contradictions (card_stats.contradictions > 0 →
+3. Read results. Drop irrelevant ones. Group by claim. Note contradictions (support.against > 0 or card_stats.contradictions > 0 →
    kb card get <id> --links to read the other side).
 4. If fewer than 3 relevant cards: try once more with a rewritten Query Card (broader terms, more aliases).
 5. If the user needs more context, kb content search "<phrase>" --content <content_id> and kb content view around the cited segment.
@@ -189,13 +211,24 @@ Required cases: same claim from two people (→ same); same rule with an added v
 For each claim used:
 ```
 • <claim in plain English>
-  Who: <person names> (consensus: N people, M sources) · Evidence: <evidence_level>
+  Who: <person names> (support: S of 100, N people for, K against) · Evidence: <evidence_level>
   Source: "<quote>" — <content title>, <url with timestamp, e.g. https://youtu.be/<id>?t=760>
   Contradicted by: <card ids / one-line summary> (if any)
 ```
-Then a short synthesis. Never state a claim without a card behind it; if using general knowledge, say so.
+Then a short synthesis. Support says how well this store backs a claim, not whether it is true. Never state a claim without a card behind it; if using general knowledge, say so.
 
 URL with locator: YouTube `?t=<start_sec>`; Reddit comment permalink; page `#page=N` for PDFs; Discord message link `https://discord.com/channels/<guild>/<channel>/<message_id>`.
+
+### 4.3 Graph and timeline (`fsh/core/graph.py`)
+
+A view of the tables of 01 §2, with no table of its own (FSH-13). `docs/graph.md` has the kinds of edges for the reader.
+
+- **An edge** is worked out from its rows and is the same from both ends. Only active cards, live quotes, and people of whom it is settled that they speak there. Whoever was merged, a person, a card or a term, is the one they lead to, and edges that fall together become one: their `n` add up and `since` is the earliest day. What was forgotten has no rows.
+- **`related` and `contradicts`** have no direction: the lower card stands first. `agrees` and `disagrees` have none either; `disagrees` needs an *open* contradiction.
+- **The order** is part of the answer: the node asked for, its neighbours, then what stands behind them; within each, the strongest edge first, then the lower id. `--limit` cuts at the end of this list, so every node that is left has its way to the first one. `total` is the count before the cut, an edge has both of its nodes, and the same store gives the same answer.
+- **A period** is about the day a quote was said, never about the day it was stored.
+- **A timeline** is about what the store knew: a quote belongs to the month in which it began to count (`CNF-R5`), and `support` is `support()` of the last day of the month, in the current month of today.
+- **Limits:** depth 2, 500 nodes. Two steps in 100 ms at size L (`bench/scale.py --check graph`) for a card, a person and a term. What is cut away is counted without its edges.
 
 ---
 
@@ -245,6 +278,18 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 }
 ```
 `visibility = 'private_source'` for people whose only appearances are in closed groups/servers (Discord, private Facebook groups, Telegram private chats).
+
+### 5.4 Two records of one person
+
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `MRG-R1` | after a merge every row of A belongs to B and nothing else changed | 9 and 18 quotes: B has 27 | B has 26; C has one more |
+| `MRG-R2` | undo gives back exactly the rows that moved | 9 back, 2 later ones stay with B | 11 or 8 back |
+| `MRG-R3` | the same merge twice is one merge | same number, 0 rows moved | a second record |
+| `MRG-R4` | a merge makes no circle | A into B, B into C: A leads to C | A into B, B into A |
+| `MRG-R5` | an agent merges only with proof as `PPL-R1` defines it; everything else is for a human | the same ORCID iD | the same name |
+
+Each merge has a number, and `person_merge_rows` holds the key of every row that it moved. `person_merge.MOVES` names the tables, and a test compares it with the schema. Where both people have the same row, the one of A stays with A and counts for B, because reading follows `merged_into`. A decision "not the same person" between the two refuses the merge for everybody until it is taken back. What a person holds only through an agent's `same` or `new`, or through a text that was linked by such facts alone, is no proof for `MRG-R5`: an agent could make its own. What the owner has decided is.
 
 ---
 

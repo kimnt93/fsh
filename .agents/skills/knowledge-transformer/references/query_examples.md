@@ -78,7 +78,7 @@ Find the `person_id` with `kb person candidates --name "Qullamaggie"` first.
  "terms": ["earnings", "overnight_hold", "gap_risk"],
  "aliases": ["hold through earnings", "flat before earnings", "earnings gap"]}
 ```
-The search returns cards; read `card_stats.contradictions` and `kb card get <id> --links` to present both sides.
+The search returns cards; read `support.against`, `card_stats.contradictions` and `kb card get <id> --links --why` to present both sides; `fsh review list --type contradiction` lists the pairs that nobody has settled.
 
 ## Q8 — Vietnamese question
 "Cách đặt cắt lỗ khi giao dịch cổ phiếu?" ("How to set a stop loss when trading stocks?")

@@ -8,6 +8,8 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from fsh.core import contradictions
+
 PROFILE_FIELDS = ("bio", "moniker", "profession", "affiliation", "domains", "homepage", "relevance")
 
 
@@ -19,11 +21,15 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
     out: dict[str, Any] = {}
     unsourced = [r[0] for r in conn.execute(
         "SELECT k.id FROM knowledge_cards k WHERE k.status = 'active' AND NOT EXISTS ("
-        " SELECT 1 FROM card_citations cc JOIN contents c ON c.id = cc.content_id WHERE cc.card_id = k.id AND c.fetch_method IS NOT NULL)")]
+        " SELECT 1 FROM card_citations cc JOIN contents c ON c.id = cc.content_id WHERE cc.card_id = k.id AND cc.withdrawn_at IS NULL AND c.fetch_method IS NOT NULL)")]
+    quoteless = [r[0] for r in conn.execute("SELECT id FROM knowledge_cards k WHERE status = 'active' AND NOT EXISTS (SELECT 1 FROM card_citations WHERE card_id = k.id AND withdrawn_at IS NULL) ORDER BY id")]
     out["cards"] = {"active": _n(conn, "SELECT COUNT(*) FROM knowledge_cards WHERE status = 'active'"),
                     "retired": _n(conn, "SELECT COUNT(*) FROM knowledge_cards WHERE status = 'retired'"),
                     "unsourced_active": len(unsourced), "unsourced_ids": unsourced[:limit],
-                    "without_person": _n(conn, "SELECT COUNT(*) FROM knowledge_cards k WHERE k.status = 'active' AND NOT EXISTS (SELECT 1 FROM card_citations WHERE card_id = k.id AND person_id IS NOT NULL)")}
+                    "active_without_live_quote": len(quoteless), "without_live_quote_ids": quoteless[:limit],
+                    "suspended": _n(conn, "SELECT COUNT(*) FROM card_suspensions s JOIN knowledge_cards k ON k.id = s.card_id WHERE s.ended_at IS NULL AND k.status = 'retired'"),
+                    "without_person": _n(conn, "SELECT COUNT(*) FROM knowledge_cards k WHERE k.status = 'active' AND NOT EXISTS (SELECT 1 FROM card_backing WHERE card_id = k.id AND person_id IS NOT NULL)")}
+    out["contradictions"] = {s: 0 for s in contradictions.STATES} | {r[0]: r[1] for r in conn.execute(f"SELECT m.state, COUNT(*) FROM contradictions x JOIN contradiction_moves m ON m.id = {contradictions.LAST} GROUP BY 1")}
     out["contents"] = {
         "total": _n(conn, "SELECT COUNT(*) FROM contents"),
         "fetched_with_text": _n(conn, "SELECT COUNT(*) FROM contents WHERE fetch_method IS NOT NULL AND process_status != 'metadata_only'"),
@@ -41,7 +47,7 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
         "missing_field": missing,
         "without_confirmed_link": _n(conn, "SELECT COUNT(*) FROM persons p WHERE p.status = 'active' AND NOT EXISTS (SELECT 1 FROM person_links WHERE person_id = p.id AND match_status = 'confirmed')"),
         "without_source": _n(conn, "SELECT COUNT(*) FROM persons p WHERE p.status = 'active' AND NOT EXISTS (SELECT 1 FROM sources WHERE person_id = p.id)"),
-        "without_active_card": _n(conn, "SELECT COUNT(*) FROM persons p WHERE p.status = 'active' AND NOT EXISTS (SELECT 1 FROM card_citations cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = p.id AND k.status = 'active')"),
+        "without_active_card": _n(conn, "SELECT COUNT(*) FROM persons p WHERE p.status = 'active' AND NOT EXISTS (SELECT 1 FROM card_backing cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = p.id AND k.status = 'active')"),
         "without_rulebook": _n(conn, "SELECT COUNT(*) FROM persons p WHERE p.status = 'active' AND NOT EXISTS (SELECT 1 FROM person_skills WHERE person_id = p.id)"),
     }
     out["links"] = {
@@ -59,10 +65,14 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
         " (SELECT COUNT(*) FROM sources s WHERE s.person_id = p.id) AS sources, "
         " (SELECT COUNT(*) FROM contents c JOIN sources s ON s.id = c.source_id WHERE s.person_id = p.id) AS listed, "
         " (SELECT COUNT(*) FROM contents c JOIN sources s ON s.id = c.source_id WHERE s.person_id = p.id AND c.fetch_method IS NOT NULL AND c.process_status != 'metadata_only') AS fetched, "
-        " (SELECT COUNT(DISTINCT cc.card_id) FROM card_citations cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = p.id AND k.status = 'active') AS cards, "
+        " (SELECT COUNT(DISTINCT cc.card_id) FROM card_backing cc JOIN knowledge_cards k ON k.id = cc.card_id WHERE cc.person_id = p.id AND k.status = 'active') AS cards, "
         " (SELECT COUNT(*) FROM person_links l WHERE l.person_id = p.id AND l.match_status = 'confirmed') AS links "
         "FROM persons p WHERE p.status = 'active' ORDER BY cards ASC, fetched ASC, listed DESC LIMIT ?", (limit,))]
     todo = []
+    if quoteless:
+        todo.append(f"{len(quoteless)} active cards have no live quote: bring a quote back (`card quote --restore`) or retire them")
+    if out["contradictions"]["open"]:
+        todo.append(f"{out['contradictions']['open']} contradictions are open: read both sources and decide (fsh review list --type contradiction)")
     if out["cards"]["unsourced_active"]:
         todo.append(f"{out['cards']['unsourced_active']} active cards cite no fetched content: retire them or re-mine from the real source")
     if out["contents"]["without_provenance"]:

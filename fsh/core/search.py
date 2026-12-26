@@ -217,7 +217,7 @@ def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], lim
         vec = [h["ref"] for h in use.search(conn, q, ("person",), max(OTHER_DEPTH, limit), only)]
     out = []
     for pid, (score, ranks) in sorted(_rrf(lex, vec).items(), key=lambda kv: -kv[1][0]):
-        p = conn.execute("SELECT p.id, p.canonical_name, p.bio, p.trading_style, p.primary_markets, p.avatar_path, COALESCE(s.cards, 0) AS cards FROM persons p "
+        p = conn.execute("SELECT p.id, p.canonical_name, p.bio, p.trading_style, p.primary_markets, COALESCE(p.avatar_path, (SELECT path FROM person_images i WHERE i.person_id = p.id AND i.kind = 'avatar' ORDER BY i.id LIMIT 1)) AS avatar_path, COALESCE(s.cards, 0) AS cards FROM persons p "
                          "LEFT JOIN person_stats s ON s.person_id = p.id WHERE p.id = ?", (pid,)).fetchone()
         if p is None:
             continue

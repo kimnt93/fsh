@@ -25,7 +25,8 @@
         "refines",
         "related",
         "contradicts",
-        "new"
+        "new",
+        "disputes"
       ]
     },
     "target_card_id": {
@@ -135,7 +136,8 @@
           "decision": {
             "enum": [
               "same",
-              "refines"
+              "refines",
+              "disputes"
             ]
           }
         },

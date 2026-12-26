@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fsh.core import config, embed, fts, vocab
+from fsh.core import config, contradictions, embed, fts, support, vocab
 from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
@@ -210,9 +210,10 @@ def _card_dict(r: sqlite3.Row) -> dict[str, Any]:
 
 
 def _citations(conn: sqlite3.Connection, card_id: int, limit: int | None = None) -> list[dict[str, Any]]:
+    """Every quote of the card, with those that are taken back or reject it; with a `limit` the best ones that say what the card says."""
     sql = ("SELECT c.*, p.canonical_name AS person_name, p.avatar_path AS person_avatar, p.profession AS person_profession, "
            "ct.title AS content_title, ct.url AS content_url, ct.platform AS content_platform "
-           "FROM card_citations c LEFT JOIN persons p ON p.id = c.person_id LEFT JOIN contents ct ON ct.id = c.content_id "
+           f"FROM {'card_backing' if limit else 'card_citations'} c LEFT JOIN persons p ON p.id = c.person_id LEFT JOIN contents ct ON ct.id = c.content_id "
            "WHERE c.card_id = ? ORDER BY c.attribution_confidence DESC, c.id")
     rows = conn.execute(sql + (f" LIMIT {int(limit)}" if limit else ""), (card_id,)).fetchall()
     out = []
@@ -314,10 +315,10 @@ def allowed_cards(conn: sqlite3.Connection, f: dict[str, Any] | None) -> list[in
         where.append(f"k.evidence_level {AMONG_SQL}")
         args.append(dumps(EVIDENCE_ORDER[EVIDENCE_ORDER.index(f["evidence_level_min"]):]))
     if "min_persons" in f:
-        where.append("(SELECT COUNT(DISTINCT c.person_id) FROM card_citations c WHERE c.card_id = k.id) >= ?")
+        where.append("(SELECT COUNT(DISTINCT c.person_id) FROM card_backing c WHERE c.card_id = k.id) >= ?")
         args.append(f["min_persons"])
     if "person_id" in f:
-        where.append(f"k.id IN (SELECT c.card_id FROM card_citations c WHERE c.person_id {AMONG_SQL})")
+        where.append(f"k.id IN (SELECT c.card_id FROM card_backing c WHERE c.person_id {AMONG_SQL})")
         args.append(dumps(f["person_id"]))
     if not args:
         return None
@@ -367,10 +368,10 @@ def resolve_mode(conn: sqlite3.Connection, mode: str, vector_text: str | None, w
 
 def retrieve(conn: sqlite3.Connection, spec: Spec, limit: int = 10, filters: dict[str, Any] | None = None,
              same_citation: tuple[str, int] | None = None, run_id: int | None = None, vector_text: str | None = None,
-             mode: str = "lexical", vectors: embed.Vectors | None = None) -> dict[str, Any]:
+             mode: str = "lexical", vectors: embed.Vectors | None = None, today: str | None = None) -> dict[str, Any]:
     """Run the sub-queries (BM25 over the canonical form) and the vector query (cosine over card embeddings), both among the active
     cards that pass the filters, fuse with RRF, return `{candidates, siblings, warnings, mode}` (deterministic for a given database
-    and model)."""
+    and model). `today` adds the support of each card on that day."""
     ranks: dict[int, dict[str, int]] = {}
     warnings: list[str] = []
     mode = resolve_mode(conn, mode, vector_text, warnings, vectors)
@@ -401,20 +402,21 @@ def retrieve(conn: sqlite3.Connection, spec: Spec, limit: int = 10, filters: dic
                                        (*same_citation, run_id))} if same_citation and run_id is not None else set()
     chosen = [cid for _, cid in scored if cid not in same][:limit]
     shown = same.union(chosen)
-    items = {cid: {"card": card_row(conn, cid), "citations": _citations(conn, cid, 2), "stats": _stats(conn, cid), "score": round(-neg, 6), "score_debug": ranks[cid]}
+    number = support.of_cards(conn, shown, support.day_number(today)) if today else {}
+    items = {cid: {"card": card_row(conn, cid), "citations": _citations(conn, cid, 2), "stats": _stats(conn, cid), **({"support": number[cid]} if today else {}), "score": round(-neg, 6), "score_debug": ranks[cid]}
              for neg, cid in scored if cid in shown}
     return {"candidates": [items[c] for c in chosen], "siblings": [i for c, i in items.items() if c in same], "warnings": warnings, "mode": mode}
 
 
 def candidates(conn: sqlite3.Connection, cards: list[dict[str, Any]], index: int | None = None, limit: int = 10,
-               run_id: int | None = None, vectors: embed.Vectors | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+               run_id: int | None = None, vectors: embed.Vectors | None = None, today: str | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     res, warns = [], []
     for i, card in enumerate(cards):
         if index is not None and i != index:
             continue
         cit = card.get("citation", {})
         r = retrieve(conn, spec_from_card(conn, card), limit, None, (cit.get("content_id"), cit.get("segment_seq")), run_id,
-                     vector_text=embed.card_text(card), mode="auto", vectors=vectors)
+                     vector_text=embed.card_text(card), mode="auto", vectors=vectors, today=today)
         res.append({"index": i, "candidates": r["candidates"], "siblings": r["siblings"]})
         warns.extend(r["warnings"])
     return res, warns
@@ -422,7 +424,7 @@ def candidates(conn: sqlite3.Connection, cards: list[dict[str, Any]], index: int
 
 def search_cards(conn: sqlite3.Connection, query_card: dict[str, Any] | None = None, text: str | None = None,
                  limit: int = 30, mode: str = "auto", extra_filters: dict[str, Any] | None = None,
-                 vectors: embed.Vectors | None = None) -> dict[str, Any]:
+                 vectors: embed.Vectors | None = None, today: str | None = None) -> dict[str, Any]:
     """`mode`: lexical (BM25 only) | semantic (vectors only) | hybrid (RRF of both) | auto (hybrid when vectors exist).
     The query must already be English: a Query Card is, free `--text` is the agent's responsibility (skill `translator`)."""
     if mode not in ("auto", "lexical", "semantic", "hybrid"):
@@ -438,7 +440,7 @@ def search_cards(conn: sqlite3.Connection, query_card: dict[str, Any] | None = N
         raise CliError("USAGE", "give --query-card or --text")
     if extra_filters:
         filters = {**(filters or {}), **extra_filters}
-    r = retrieve(conn, spec, limit, filters, vector_text=vtext, mode=mode, vectors=vectors)
+    r = retrieve(conn, spec, limit, filters, vector_text=vtext, mode=mode, vectors=vectors, today=today)
     return {"results": r["candidates"], "terms_used": spec.terms, "warnings": r["warnings"], "mode": r["mode"] if mode == "auto" else mode}
 
 
@@ -469,27 +471,48 @@ def _insert_card(conn: sqlite3.Connection, card: dict[str, Any], run_id: int) ->
     return int(cur.lastrowid)
 
 
-def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any], stance: str, run_id: int) -> int | None:
+# The last day on which a text can have been published, in UTC: with only a month or a year the last day of it. None: it does not say. Migration 013 says the same.
+SAID_ON = """CASE WHEN published_at GLOB '[12][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' THEN COALESCE(date(published_at), date(substr(published_at, 1, 10)))
+           WHEN published_at GLOB '[12][0-9][0-9][0-9]-[0-9][0-9]' THEN date(published_at || '-01', '+1 month', '-1 day')
+           WHEN published_at GLOB '[12][0-9][0-9][0-9]' THEN published_at || '-12-31' END"""
+
+
+def _insert_citation(conn: sqlite3.Connection, card_id: int, cit: dict[str, Any], stance: str, level: str, run_id: int) -> int | None:
+    """The quote with the evidence that it brings itself. The same place supports a card once; nobody turns it round or brings it back by saying it again."""
     seq = cit.get("segment_seq")
+    old = conn.execute("SELECT id, stance, withdrawn_at FROM card_citations WHERE card_id = ? AND content_id = ? AND segment_seq = ?", (card_id, cit["content_id"], seq)).fetchone()
+    if old and old["withdrawn_at"]:
+        raise CliError("CONFLICT", f"quote {old['id']} of the same place was taken back on {old['withdrawn_at'][:10]}", f"`fsh card quote {old['id']} --restore --reason …` brings it back, when it is right after all")
+    if old and (old["stance"] == "disputes") != (stance == "disputes"):
+        raise CliError("CONFLICT", f"quote {old['id']} of the same place already stands {'against' if old['stance'] == 'disputes' else 'for'} card {card_id}", f"`fsh card quote {old['id']} --stance {stance} --reason …` corrects it")
     locator = cit.get("locator") or {}
     if seq is not None:
         r = conn.execute("SELECT locator_json FROM content_segments WHERE content_id = ? AND seq = ?", (cit["content_id"], seq)).fetchone()
         locator = loads(r["locator_json"], {}) if r else locator
+    from fsh.core import persons
     sp = cit["speaker"]
+    if sp.get("person_id"):
+        sp = {**sp, "person_id": persons.resolve_id(conn, sp["person_id"])}
     role = sp["role"]
+    # Before the quote is stored: from then on it counts for the person, or for nobody in particular.
+    if sp.get("person_id") and role != "unknown" and not persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle")):
+        sp = {**sp, "person_id": None}
     verified = 0 if seq is None else int(quote_in(cit["quote"], " ".join(
         r[0] for r in conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq BETWEEN ? AND ? ORDER BY seq", (cit["content_id"], seq, seq + SEG_LOOKAHEAD)))))
     cur = conn.execute(
         """INSERT OR IGNORE INTO card_citations (card_id, content_id, segment_seq, locator_json, person_id, author_handle,
-               speaker_role, attribution_confidence, quote, quote_verified, stance, run_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               speaker_role, attribution_confidence, quote, quote_verified, stance, evidence_level, said_on, run_id, added_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (card_id, cit["content_id"], seq, dumps(locator), sp.get("person_id"), sp.get("handle"), role, sp["confidence"],
-         cit["quote"], verified, stance, run_id),
+         cit["quote"], verified, stance, level, said_on(conn, cit["content_id"], now := utc_now()), run_id, now),
     )
-    if sp.get("person_id") and role != "unknown":
-        from fsh.core import persons
-        persons.cited(conn, sp["person_id"], cit["content_id"], role, sp["confidence"], run_id, sp.get("handle"))
     return int(cur.lastrowid) if cur.rowcount else None
+
+
+def said_on(conn: sqlite3.Connection, content_id: str, stored_at: str) -> str:
+    """The day of a quote: the last one on which it can have been said. A text without a day, or with one that is still to come, was there when it was stored."""
+    r = conn.execute(f"SELECT {SAID_ON} FROM contents WHERE id = ?", (content_id,)).fetchone()
+    return min(r[0] or stored_at[:10], stored_at[:10]) if r else stored_at[:10]
 
 
 def _union(old: list[Any], add: list[Any]) -> list[Any]:
@@ -578,7 +601,7 @@ def commit_one(conn: sqlite3.Connection, dec: dict[str, Any], run_id: int, legac
 
     target_id = dec.get("target_card_id")
     target = None
-    if kind in ("same", "refines"):
+    if kind in ("same", "refines", "disputes"):
         target = card_row(conn, target_id)
         if target is None or target["status"] != "active":
             raise CliError("CONFLICT", f"target card {target_id} is not active (merged/retired since candidates were fetched)",
@@ -594,28 +617,37 @@ def commit_one(conn: sqlite3.Connection, dec: dict[str, Any], run_id: int, legac
         if merged["aliases_json"] != dumps(target["aliases"]) or merged["entities_json"] != dumps(target["entities"]):
             _snapshot(conn, target_id, "dedup same: union aliases/entities", run_id)
             _set_cols(conn, target_id, merged)
-        _insert_citation(conn, result, card["citation"], "supports", run_id)
+        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
+    elif kind == "disputes":  # somebody rejects the claim and has none of their own: only the quote is new
+        result = target_id
+        _insert_citation(conn, result, card["citation"], "disputes", card["evidence_level"], run_id)
     elif kind == "refines":
         result = target_id
         changes = apply_updates(conn, target, dec.get("updates") or {})
         _snapshot(conn, target_id, "dedup refines", run_id)
         _set_cols(conn, target_id, changes)
-        _insert_citation(conn, result, card["citation"], "refines", run_id)
+        _insert_citation(conn, result, card["citation"], "refines", card["evidence_level"], run_id)
     else:
         result = _insert_card(conn, card, run_id)
-        _insert_citation(conn, result, card["citation"], "supports", run_id)
+        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
 
-    from_card = target_id if kind in ("same", "refines") else result
+    from_card, settled = result, []
     for l in links:
-        if l["to_card"] != from_card:
+        if l["to_card"] == from_card:
+            continue
+        if l["relation"] == "contradicts":
+            if not contradictions.declare(conn, from_card, l["to_card"], l.get("rationale") or dec["rationale"], run_id):
+                settled += [{"id": r["id"], "state": r["state"]} for r in contradictions.between(conn, from_card, l["to_card"]) if r["state"] != support.OPEN]
+        else:
             conn.execute("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)",
                          (from_card, l["to_card"], l["relation"], l.get("rationale"), run_id))
     conn.execute(
         """INSERT INTO dedup_decisions (fingerprint, new_card_json, candidate_ids_json, decision, target_card, result_card,
-               rationale, produced_by, run_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (fp, dumps(card), dumps(dec["candidate_ids"]), kind, target_id if target else None, result, dec["rationale"], produced_by(conn, run_id), run_id),
+               rationale, produced_by, run_id, transformer_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (fp, dumps(card), dumps(dec["candidate_ids"]), kind, target_id if target else None, result, dec["rationale"], produced_by(conn, run_id), run_id, transformer_version()),
     )
-    return {"status": "committed", "decision": kind, "result_card": result, "target_card": target_id if target else None}
+    return {"status": "committed", "decision": kind, "result_card": result, "target_card": target_id if target else None,
+            **({"settled_before": settled, "note": "these contradictions stay as they were decided; `fsh review decide <id> --type contradiction --as open` opens one again"} if settled else {})}
 
 
 def commit_decisions(conn: sqlite3.Connection, decisions: list[dict[str, Any]], run_id: int, legacy: bool = False) -> list[dict[str, Any]]:
@@ -641,11 +673,19 @@ def commit_decisions(conn: sqlite3.Connection, decisions: list[dict[str, Any]], 
 
 # --- get / list / maintenance ---------------------------------------------------------------------------
 
-def get_card(conn: sqlite3.Connection, card_id: int, citations: bool = False, links: bool = False, history: bool = False) -> dict[str, Any]:
+def get_card(conn: sqlite3.Connection, card_id: int, citations: bool = False, links: bool = False, history: bool = False, why: bool = False, as_of: str | None = None,
+             today: str | None = None) -> dict[str, Any]:
+    """`as_of`: the support is that of this day; everything else about the card is as it is now."""
     card = card_row(conn, card_id)
     if card is None:
         raise CliError("NOT_FOUND", f"card {card_id} not found")
+    day = support.asked_day(as_of, today or utc_now())
     card["stats"] = _stats(conn, card_id)
+    card["support"] = support.of_cards(conn, [card_id], day)[card_id]
+    if as_of:
+        card["as_of"] = as_of
+    if why:
+        card["why"] = _why(conn, card_id, day)
     if citations:
         card["citations"] = _citations(conn, card_id)
     if links:
@@ -656,9 +696,39 @@ def get_card(conn: sqlite3.Connection, card_id: int, citations: bool = False, li
     return card
 
 
+def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any]]:
+    """The chain of each quote, from the words to the decision that stored them, and what it counted on that day."""
+    from fsh.core import persons
+    rows, _ = support.histories(conn, [card_id])[card_id]
+    live = {q.quote: q for q in support.known(rows, day)}
+    decisions: dict[tuple[str, int | None], dict[str, Any]] = {}
+    for d in conn.execute(f"{support.FAMILY} SELECT d.id, d.decision, d.rationale, d.produced_by, d.transformer_version, d.reviewed, d.created_at, json_extract(d.new_card_json, '$.citation.content_id') AS content_id, "
+                          "json_extract(d.new_card_json, '$.citation.segment_seq') AS seq FROM family f JOIN dedup_decisions d ON d.result_card = f.id ORDER BY d.id", (dumps([card_id]),)):
+        decisions.setdefault((d["content_id"], d["seq"]), {k: d[k] for k in ("id", "decision", "rationale", "produced_by", "transformer_version", "reviewed", "created_at")})
+    out = []
+    for c in conn.execute("SELECT c.*, t.title, t.url, t.published_at, t.fetched_at, t.fetch_method, p.canonical_name, r.skill, r.harness, r.model, r.started_at FROM card_citations c JOIN contents t ON t.id = c.content_id "
+                          "LEFT JOIN persons p ON p.id = c.person_id LEFT JOIN agent_runs r ON r.id = c.run_id WHERE c.card_id = ? ORDER BY c.said_on, c.id", (card_id,)):
+        q = live.get(c["id"])
+        states = conn.execute("SELECT at, person_id, stance, evidence_level, live FROM quote_states WHERE citation_id = ? ORDER BY id", (c["id"],)).fetchall()
+        method = c["fetch_method"] or ""
+        out.append({
+            "citation_id": c["id"], "quote": c["quote"], "stance": c["stance"], "quote_verified": bool(c["quote_verified"]),
+            "content_id": c["content_id"], "title": c["title"], "link": c["url"], "place": {"segment_seq": c["segment_seq"], **loads(c["locator_json"], {})},
+            "day_said": c["said_on"], "day_given_by_source": c["published_at"], "day_read": c["fetched_at"], "day_stored": c["added_at"], "read_with": method or None, "logged_in_browser": method.startswith("browser"),
+            "person": {"id": c["person_id"], "name": c["canonical_name"], "handle": c["author_handle"], "role": c["speaker_role"], **persons.speaks(conn, c["person_id"], c["content_id"])},
+            "run": {"id": c["run_id"], "skill": c["skill"], "harness": c["harness"], "model": c["model"], "started_at": c["started_at"]} if c["run_id"] is not None else None,
+            "decision": decisions.get((c["content_id"], c["segment_seq"])),
+            "counts": {"side": "against" if q.against else "for", "person": q.person or "not settled: counts together with all others who are not", "evidence_level": q.level, "days_old": day - q.said,
+                       "age_share": support.age_share(q.kind, day - q.said), "weight": support.weight(q, day)} if q else None,
+            **({"taken_back": c["withdrawn_at"]} if c["withdrawn_at"] else {}),
+            **({"changes": [{**dict(s), "live": bool(s["live"])} for s in states]} if len(states) > 1 else {}),
+        })
+    return out
+
+
 def list_cards(conn: sqlite3.Connection, person: str | None = None, category: str | None = None, status: str | None = "active",
                since: str | None = None, limit: int = 50, newest: bool = False, kind: str | None = None, domain: str | None = None,
-               evidence: str | None = None, horizon: str | None = None, action: str | None = None) -> list[dict[str, Any]]:
+               evidence: str | None = None, horizon: str | None = None, action: str | None = None, today: str | None = None) -> list[dict[str, Any]]:
     sql, args = "SELECT k.id FROM knowledge_cards k WHERE 1=1", []
     if status:
         sql += " AND k.status = ?"
@@ -674,7 +744,7 @@ def list_cards(conn: sqlite3.Connection, person: str | None = None, category: st
         sql += " AND k.created_at >= ?"
         args.append(parse_since(since))
     if person:
-        sql += " AND EXISTS (SELECT 1 FROM card_citations c WHERE c.card_id = k.id AND c.person_id = ?)"
+        sql += " AND EXISTS (SELECT 1 FROM card_backing c WHERE c.card_id = k.id AND c.person_id = ?)"
         args.append(person)
     sql += " ORDER BY k.id DESC LIMIT ?" if newest else " ORDER BY k.id LIMIT ?"
     args.append(limit)
@@ -682,6 +752,9 @@ def list_cards(conn: sqlite3.Connection, person: str | None = None, category: st
     for r in conn.execute(sql, args):
         c = card_row(conn, r["id"])
         out.append({k: c[k] for k in ("id", "kind", "category", "subject", "claim", "terms", "evidence_level", "status")} | {"stats": _stats(conn, r["id"])})
+    number = support.of_cards(conn, [c["id"] for c in out], support.day_number(today or utc_now()))
+    for c in out:
+        c["support"] = number[c["id"]]
     attach_people(conn, out)
     return out
 
@@ -694,12 +767,12 @@ def attach_people(conn: sqlite3.Connection, cards: list[dict[str, Any]]) -> None
     marks = ",".join("?" * len(ids))
     people: dict[int, list[dict[str, Any]]] = {}
     for r in conn.execute(
-            f"SELECT DISTINCT c.card_id, p.id, p.canonical_name AS name, p.avatar_path AS avatar, p.profession FROM card_citations c "
+            f"SELECT DISTINCT c.card_id, p.id, p.canonical_name AS name, p.avatar_path AS avatar, p.profession FROM card_backing c "
             f"JOIN persons p ON p.id = c.person_id WHERE c.card_id IN ({marks}) ORDER BY c.card_id, c.attribution_confidence DESC, p.id", ids):
         people.setdefault(r["card_id"], []).append({"id": r["id"], "name": r["name"], "avatar": r["avatar"], "profession": r["profession"]})
     first: dict[int, dict[str, Any]] = {}
     for r in conn.execute(
-            f"SELECT c.card_id, c.content_id, c.segment_seq, ct.title, ct.url, ct.platform, ct.author_handle FROM card_citations c "
+            f"SELECT c.card_id, c.content_id, c.segment_seq, ct.title, ct.url, ct.platform, ct.author_handle FROM card_backing c "
             f"JOIN contents ct ON ct.id = c.content_id WHERE c.card_id IN ({marks}) ORDER BY c.id DESC", ids):
         first[r["card_id"]] = {"content_id": r["content_id"], "segment_seq": r["segment_seq"], "title": r["title"], "url": r["url"], "platform": r["platform"], "author_handle": r["author_handle"]}
     for c in cards:
@@ -752,7 +825,65 @@ def retire_card(conn: sqlite3.Connection, card_id: int, reason: str, run_id: int
         _snapshot(conn, card_id, f"retire: {reason}", run_id)
         _set_cols(conn, card_id, {"status": "retired"})
         renew(conn, run_id)
-    return {"card_id": card_id, "status": "retired"}
+        still = _stats(conn, card_id)["contradictions"]
+    return {"card_id": card_id, "status": "retired", **({"note": f"{still} open contradiction(s) with it still lower the support of the other card: `fsh review list --type contradiction`"} if still else {})}
+
+
+def _settle_cards(conn: sqlite3.Connection, cards: list[int]) -> dict[int, str]:
+    """CNF-R4: an active card without a live quote is suspended, and one that was suspended comes back with a live quote. A card that somebody has retired
+    stays retired, and one whose text `forget` has taken has nothing to come back with. Answers what changed. Part of the caller's transaction."""
+    from fsh.core.forget import GONE, suspend
+    now, done = utc_now(), {}
+    for card_id in cards:
+        c = conn.execute("SELECT status, claim, EXISTS (SELECT 1 FROM card_citations WHERE card_id = k.id AND withdrawn_at IS NULL) AS live, "
+                         "(SELECT id FROM card_suspensions WHERE card_id = k.id AND ended_at IS NULL) AS waits FROM knowledge_cards k WHERE id = ?", (card_id,)).fetchone()
+        if c is None or c["status"] == "merged":
+            continue
+        if not c["live"] and c["status"] == "active":
+            if c["waits"] is not None:
+                _set_cols(conn, card_id, {"status": "retired"})
+            elif suspend(conn, card_id, "no live quote is left", now):
+                embed.drop_vector(conn, "card", str(card_id))
+            done[card_id] = "suspended"
+        elif c["live"] and c["waits"] is not None and c["claim"] != GONE:
+            conn.execute("UPDATE card_suspensions SET ended_at = ? WHERE id = ?", (now, c["waits"]))
+            if c["status"] != "active":
+                _set_cols(conn, card_id, {"status": "active"})
+            done[card_id] = "active again"
+    return done
+
+
+STANCES = ("supports", "refines", "disputes")
+
+
+def change_quote(conn: sqlite3.Connection, citation_id: int, reason: str, run_id: int, live: bool | None = None, level: str | None = None, stance: str | None = None) -> dict[str, Any]:
+    """Take a quote back, bring it back, or correct its strength or its side, from today on: a past day keeps its number (CNF-R5)."""
+    if len((reason or "").strip()) < 3:
+        raise CliError("VALIDATION_ERROR", "a change needs a reason")
+    with transaction(conn):
+        c = conn.execute("SELECT card_id, stance, evidence_level, added_at, withdrawn_at FROM card_citations WHERE id = ?", (citation_id,)).fetchone()
+        if c is None:
+            raise CliError("NOT_FOUND", f"citation {citation_id} not found", "`fsh card get <id> --why` shows the quotes of a card")
+        changes: dict[str, Any] = {}
+        if live is not None and live is not (c["withdrawn_at"] is None):
+            changes["withdrawn_at"] = None if live else utc_now()
+        if level and level != c["evidence_level"]:
+            old = conn.execute("SELECT 1 FROM schema_migrations WHERE version = 13 AND datetime(applied_at) > datetime(?)", (c["added_at"],)).fetchone()
+            if old and EVIDENCE_ORDER.index(level) > EVIDENCE_ORDER.index("claimed"):
+                raise CliError("VALIDATION_ERROR", f"quote {citation_id} was stored before quotes had an evidence level of their own: it weighs at most 'claimed'", "read the source again and store what it says about the test as a new quote")
+            changes["evidence_level"] = level
+        if stance and stance != c["stance"]:
+            changes["stance"] = stance
+        done: dict[int, str] = {}
+        if changes:
+            what = ", ".join("taken back" if k == "withdrawn_at" and v else "brought back" if k == "withdrawn_at" else f"{k} {v}" for k, v in changes.items())
+            _snapshot(conn, c["card_id"], f"quote {citation_id} {what}: {reason.strip()}", run_id)
+            conn.execute(f"UPDATE card_citations SET {', '.join(f'{k} = ?' for k in changes)} WHERE id = ?", (*changes.values(), citation_id))
+            done = _settle_cards(conn, [c["card_id"]])
+            renew(conn, run_id)
+    day = support.day_number(utc_now())
+    return {"citation_id": citation_id, "card_id": c["card_id"], "status": "changed" if changes else "unchanged", "changes": changes,
+            **({"card": done[c["card_id"]]} if done else {}), "support": support.of_cards(conn, [c["card_id"]], day)[c["card_id"]]}
 
 
 def merge_cards(conn: sqlite3.Connection, src: int, dst: int, reason: str, run_id: int) -> dict[str, Any]:
@@ -761,6 +892,8 @@ def merge_cards(conn: sqlite3.Connection, src: int, dst: int, reason: str, run_i
     skipped: list[int] = []
     with transaction(conn):
         a, b = _require_active(conn, src), _require_active(conn, dst)
+        if stands := [r["id"] for r in contradictions.between(conn, src, dst) if r["state"] != support.WITHDRAWN]:
+            raise CliError("CONFLICT", f"cards {src} and {dst} contradict each other (contradiction {stands[0]}), so they are not one claim", f"when that was a mistake: `fsh review decide {stands[0]} --type contradiction --as withdrawn --reason …`")
         _snapshot(conn, src, f"merge into {dst}: {reason}", run_id)
         _snapshot(conn, dst, f"merge from {src}: {reason}", run_id)
         moved = 0
@@ -771,7 +904,7 @@ def merge_cards(conn: sqlite3.Connection, src: int, dst: int, reason: str, run_i
                 continue
             conn.execute("UPDATE card_citations SET card_id = ? WHERE id = ?", (dst, c["id"]))
             moved += 1
-        for l in conn.execute("SELECT * FROM card_links WHERE from_card = ? OR to_card = ?", (src, src)).fetchall():
+        for l in conn.execute("SELECT * FROM card_links WHERE relation <> 'contradicts' AND (from_card = ? OR to_card = ?)", (src, src)).fetchall():
             conn.execute("DELETE FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (l["from_card"], l["to_card"], l["relation"]))
             f, t = (dst if l["from_card"] == src else l["from_card"]), (dst if l["to_card"] == src else l["to_card"])
             if f != t:
@@ -781,6 +914,7 @@ def merge_cards(conn: sqlite3.Connection, src: int, dst: int, reason: str, run_i
                               "entities_json": dumps(_union(b["entities"], a["entities"])[:20]),
                               "terms_json": dumps(_union(b["terms"], a["terms"])[:MAX_TERMS])})
         _set_cols(conn, src, {"status": "merged", "merged_into": dst})
+        contradictions.align_links(conn, [dst])
         renew(conn, run_id)
     return {"merged": src, "into": dst, "citations_moved": moved, "citations_skipped": skipped}
 
@@ -796,19 +930,32 @@ def link_cards(conn: sqlite3.Connection, src: int, dst: int, relation: str, reas
         _require_active(conn, dst)
         if conn.execute("SELECT 1 FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (src, dst, relation)).fetchone():
             return {"from_card": src, "to_card": dst, "relation": relation, "status": "exists"}
+        if relation == "contradicts" and (known := contradictions.between(conn, src, dst)):
+            if any(r["state"] != support.WITHDRAWN for r in known):  # the same pair, linked the other way round
+                return {"from_card": src, "to_card": dst, "relation": relation, "status": "exists"}
+            raise CliError("CONFLICT", f"contradiction {known[0]['id']} of the two was withdrawn", f"`fsh review decide {known[0]['id']} --type contradiction --as open --reason …` opens it again")
         _snapshot(conn, src, f"link {relation} -> {dst}: {reason}", run_id)
-        conn.execute("INSERT INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)", (src, dst, relation, reason, run_id))
+        if relation == "contradicts":
+            contradictions.declare(conn, src, dst, reason, run_id)
+        else:
+            conn.execute("INSERT INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)", (src, dst, relation, reason, run_id))
         renew(conn, run_id)
     return {"from_card": src, "to_card": dst, "relation": relation, "status": "created"}
 
 
 def unlink_cards(conn: sqlite3.Connection, src: int, dst: int, relation: str, reason: str, run_id: int) -> dict[str, Any]:
-    """Remove one link (the inverse of `link_cards`); the source card is snapshotted first, so the link is recoverable from `card_history`."""
+    """Remove one link (the inverse of `link_cards`); the source card is snapshotted first, so the link is recoverable from `card_history`. A contradiction
+    is withdrawn: its days stay known."""
     with transaction(conn):
         if not conn.execute("SELECT 1 FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (src, dst, relation)).fetchone():
             raise CliError("NOT_FOUND", f"no {relation} link {src} -> {dst}")
         _snapshot(conn, src, f"unlink {relation} -> {dst}: {reason}", run_id)
-        conn.execute("DELETE FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (src, dst, relation))
+        if relation == "contradicts":
+            for r in contradictions.between(conn, src, dst):
+                if r["state"] != support.WITHDRAWN:
+                    contradictions.move(conn, r["id"], support.WITHDRAWN, reason, run_id)
+        else:
+            conn.execute("DELETE FROM card_links WHERE from_card = ? AND to_card = ? AND relation = ?", (src, dst, relation))
         renew(conn, run_id)
     return {"from_card": src, "to_card": dst, "relation": relation, "status": "removed"}
 
@@ -823,6 +970,7 @@ def undo(conn: sqlite3.Connection, history_id: int, run_id: int) -> dict[str, An
     cols = ["kind", "domain", "category", "subject", "claim", "conditions_json", "action", "horizon", "instruments_json", "regime_json",
             "terms_json", "aliases_json", "entities_json", "numbers_json", "evidence_level", "invalidation", "notes", "status", "merged_into"]
     with transaction(conn):
+        touched = {cid, *(r[0] for r in conn.execute("SELECT merged_into FROM knowledge_cards WHERE id = ? AND merged_into IS NOT NULL", (cid,)))}
         _snapshot(conn, cid, f"undo of history {history_id}", run_id)
         _set_cols(conn, cid, {c: snap[c] for c in cols if c in snap})
         back = 0
@@ -832,7 +980,12 @@ def undo(conn: sqlite3.Connection, history_id: int, run_id: int) -> dict[str, An
                     "SELECT 1 FROM card_citations WHERE card_id = ? AND content_id = ? AND segment_seq IS ?", (cid, row["content_id"], row["segment_seq"])).fetchone():
                 conn.execute("UPDATE card_citations SET card_id = ? WHERE id = ?", (cid, cit_id))
                 back += 1
+                touched.add(row["card_id"])
+        contradictions.align_links(conn, sorted(touched))
+        _settle_cards(conn, sorted(touched))
         for l in snap.get("links", []):
+            if l["relation"] == "contradicts":  # made from the contradictions, which keep their own states
+                continue
             conn.execute("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, ?, ?, ?)",
                          (l["from_card"], l["to_card"], l["relation"], l["rationale"], run_id))
         renew(conn, run_id)
@@ -848,11 +1001,12 @@ def attribute_citation(conn: sqlite3.Connection, citation_id: int, person_id: st
             raise CliError("NOT_FOUND", f"citation {citation_id} not found")
         if conn.execute("SELECT 1 FROM persons WHERE id = ?", (person_id,)).fetchone() is None:
             raise CliError("NOT_FOUND", f"person {person_id} not found")
+        from fsh.core import persons
+        person_id = persons.resolve_id(conn, person_id)
+        if role != "unknown":
+            persons.cited(conn, person_id, c["content_id"], role, confidence, run_id, c["author_handle"], strict=True)
         conn.execute("UPDATE card_citations SET person_id = ?, speaker_role = ?, attribution_confidence = ? WHERE id = ?",
                      (person_id, role, confidence, citation_id))
-        if role != "unknown":
-            from fsh.core import persons
-            persons.cited(conn, person_id, c["content_id"], role, confidence, run_id, c["author_handle"], strict=True)
         renew(conn, run_id)
     return {"citation_id": citation_id, "person_id": person_id, "role": role, "confidence": confidence}
 
