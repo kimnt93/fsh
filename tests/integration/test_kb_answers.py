@@ -139,12 +139,12 @@ NEEDS_THE_HOME_OF_THE_PROCESS = ("person", "avatar")
 @pytest.mark.parametrize("name", kb.SCENARIOS)
 def test_calls_in_one_process_answer_the_same_and_reads_change_nothing(name, old_parser, monkeypatch):
     """`run()` with everything the caller has in `Ctx`, while the environment of this process says something else."""
-    folder = Path(tempfile.mkdtemp(prefix="fsh-kb-"))
+    folder, since = Path(tempfile.mkdtemp(prefix="fsh-kb-")), time.time()  # before `prepare`, which stores times of now
     try:
         kb.prepare(folder, name)
         for k, v in {"FSH_HOME": "/nonexistent", "FSH_DB": "/nonexistent/k.db", "FSH_RUN_ID": "77", "FSH_UI": "1", "COLUMNS": "33", "FSH_EMBED_PROVIDER": "hashing"}.items():
             monkeypatch.setenv(k, v)
-        got, since = [], time.time()
+        got = []
         for case in kb.SCENARIOS[name]:
             for file, body in case.files.items():
                 (folder / file).write_text(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
@@ -236,11 +236,12 @@ def test_every_group_answers_without_kb():
 
 def _both(tmp_path: Path, *lines: str) -> list[tuple[int, str, str]]:
     import subprocess
+    since = time.time()
     kb.prepare(tmp_path, "card")
     out = []
     for line in lines:
         p = subprocess.run([FSH, *line.split()], capture_output=True, text=True, cwd=tmp_path, env=kb.environment(tmp_path, {}), timeout=60)
-        out.append((p.returncode, kb.plain(p.stdout, tmp_path, time.time()), p.stderr))
+        out.append((p.returncode, kb.plain(p.stdout, tmp_path, since), p.stderr))
     return out
 
 
@@ -264,8 +265,9 @@ def test_stats_is_json_and_text_only_for_people(tmp_path):
 def test_the_old_door_still_answers(tmp_path):
     """`knowledge-db/scripts/kb.py` calls `fsh.core.kb_cli.main`."""
     import subprocess
+    since = time.time()
     kb.prepare(tmp_path, "card")
     script = kb.ROOT / ".agents/skills/knowledge-db/scripts/kb.py"
     say = lambda *cmd: subprocess.run([*cmd], capture_output=True, text=True, cwd=tmp_path, env={**os.environ, **kb.environment(tmp_path, {})}, timeout=60)
     a, b = say(sys.executable, str(script), "card", "get", "1"), say(FSH, "kb", "card", "get", "1")
-    assert a.returncode == b.returncode == 0 and kb.plain(a.stdout, tmp_path, time.time()) == kb.plain(b.stdout, tmp_path, time.time())
+    assert a.returncode == b.returncode == 0 and kb.plain(a.stdout, tmp_path, since) == kb.plain(b.stdout, tmp_path, since)

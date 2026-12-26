@@ -22,6 +22,8 @@ def test_size_s_meets_every_target(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     for part in ("4 of 4 texts", "median ms", "min ms", "rounds", "peak memory", "400 cards, 2,000 text segments, 60 contents, 25 people", "Left out", "every target met"):
         assert part in r.stdout
+    graphs = [line for line in r.stdout.splitlines() if line.startswith("graph: two steps")]
+    assert len(graphs) == 3 and all(line[79:87].split() == ["-"] and "nodes" in line for line in graphs), "at this size only the answer of the graph is checked"
     assert list(tmp_path.iterdir()) == []
 
 
@@ -39,6 +41,15 @@ def test_the_targets_of_the_command_depend_on_the_size():
     scale = runpy.run_path(BENCH[1])
     targets, sizes = scale["COMMAND_TARGETS"], scale["SIZES"]
     assert targets == {sizes["S"]: (120, 120), sizes["L"]: (250, 700)}, "issue 4, Notes; size M has none"
+
+
+def test_the_graph_has_its_target_at_full_size_and_a_wrong_answer_is_missed_at_every_size(tmp_path):
+    scale = runpy.run_path(BENCH[1])
+    assert scale["GRAPH_TARGETS"] == {scale["SIZES"]["L"]: 100}, "issue 24, Done when"
+    code = f"import runpy, sys\nsys.argv = {[*BENCH[1:], '--check', 'graph']!r}\nfrom fsh.core import graph\nreal = graph.graph\n" \
+           "graph.graph = lambda *a, **k: {**(r := real(*a, **k)), 'total': r['total'] + 1000}\nrunpy.run_path(sys.argv[0], run_name='__main__')"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
+    assert r.returncode == 1 and r.stdout.count("MISSED") >= 3, r.stdout + r.stderr
 
 
 def test_a_missed_target_is_exit_code_1(tmp_path):

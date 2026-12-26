@@ -51,4 +51,6 @@ For a card, `against` also counts the quotes of people who support a card that c
 
 ## Speed
 
-At full size (200,000 cards, 1,000,000 text segments) two steps from a card, a person or a term take at most 100 ms ([Search](search.md#speed)). A term on one card in twenty, or a person who has said one card in a hundred, takes longer: everything around them is counted for `total`.
+The target is 100 ms (median) for two steps from any card, person or term at full size: 200,000 cards, 1,000,000 text segments. **It is not reached reliably yet.** On a computer that other work shares, usual nodes took 35 to 216 ms, and the busiest ones up to about 2 s: a term on one card in twenty, a person who has said one card in a hundred. Everything around a node is counted for `total`, and that takes the time. [Issue 27](https://github.com/kimnt93/fsh/issues/27) is to reach the target.
+
+`bench/scale.py --size L --check graph` measures it ([Search](search.md#speed)) and exits with 1 when a node misses it. The rows for a person and a term ask for those that come next after the busiest one; the busiest one has a row without a target.

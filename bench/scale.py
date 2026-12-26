@@ -200,6 +200,7 @@ class Row(NamedTuple):
 
 # A word search as a whole command, by the size: ordinary words (one, six) and very common words. No target at size M.
 COMMAND_TARGETS = {SIZES["S"]: (120, 120), SIZES["L"]: (250, 700)}
+GRAPH_TARGETS = {SIZES["L"]: 100}  # two steps; at the other sizes only the answer is checked
 
 
 def python_alone() -> None:
@@ -265,9 +266,9 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         Row("person: the same, only one person's texts", None, lambda: ask(COMMON, filters={"person_id": [ONE_PERSON]}), lambda r: f"{len(mine(r) & their)} of {ONE_PERSON_TEXTS} texts",
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
-        Row("graph: two steps from a card with many links", 100, around("card:1"), shown, whole),
-        Row("graph: two steps from the person with most cards *", 100, around(f"person:{with_most(f'{said} OFFSET 1')}"), shown, whole),
-        Row("graph: two steps from the term on most cards *", 100, around(f"term:{with_most(f'{count} OFFSET 1')}"), shown, whole),
+        Row("graph: two steps from a card with many links", GRAPH_TARGETS.get(size), around("card:1"), shown, whole),
+        Row("graph: two steps from the person with most cards *", GRAPH_TARGETS.get(size), around(f"person:{with_most(f'{said} OFFSET 1')}"), shown, whole),
+        Row("graph: two steps from the term on most cards *", GRAPH_TARGETS.get(size), around(f"term:{with_most(f'{count} OFFSET 1')}"), shown, whole),
         Row("graph: info: a term on 5 % of all cards", None, around(f"term:{with_most(count)}"), shown, whole),
         Row("graph: info: a person who says 1 % of all cards", None, around(f"person:{with_most(said)}"), shown, whole, 3),
         Row("graph: info: timeline of the term on most cards *", None, lambda: graph.timeline(conn, f"term:{with_most(f'{count} OFFSET 1')}", today), lambda r: f"{len(r['months'])} months", lambda r: bool(r["months"])),

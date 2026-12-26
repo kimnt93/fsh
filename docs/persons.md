@@ -35,7 +35,7 @@ fsh review decide 12 --as same --person jane-professor --reason "…"   # typed 
 
 The answers are `same`, `not-same` (one candidate less, the question stays), `new`, `no-person` (a company, a channel) and `owner` (an agent leaves it to you). Typed by you in a terminal a decision is stored as `by: owner` and needs a reason, no quote. An agent's is `by: agent` and needs a quote, too, copied word for word from the question or a stored text. An agent cannot decide what is settled or waits for you.
 
-**"Not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. Only you take it back, in a terminal: `fsh review decide 12 --as reopen --reason "…"`.
+**"Not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. It stays when you or an agent then say who it is (`same`, `new`) or that it is nobody (`no-person`). Only you take it back, in a terminal: `fsh review decide 12 --as reopen --reason "…"` opens the question again without any of its answers, and `--as same` with that very person takes back the one about them.
 
 `fsh persons review` works as before, on the same list. Links from before migration 011 that have only a name as evidence are not changed; they stand in the list.
 

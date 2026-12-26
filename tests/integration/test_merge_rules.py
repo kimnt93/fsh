@@ -392,6 +392,69 @@ def test_mrg_r5_not_the_same_person_refuses_it_until_a_human_removes_it(db, by, 
     assert person_merge.merge(db, "ada", "ada-two", 1, by)["status"] == "merged", "MRG-R5: and after that it is made"
 
 
+def answer(db: sqlite3.Connection, rid: int, what: str, pid: str | None, by: str) -> Any:
+    new = {"record": {"id": "ada-new", "canonical_name": "Ada Example"}} if what == "new" else {}
+    return tried(persons.decide, db, rid, what, "a reason", "Ada Example", person=pid if what in ("same", "not-same") else None, by=by, run_id=1, **new)
+
+
+@pytest.mark.parametrize("second", ["agent", "owner"])
+@pytest.mark.parametrize("first", ["agent", "owner"])
+@pytest.mark.parametrize("what", ["same", "new"])
+def test_mrg_r5_not_the_same_person_stands_when_the_question_is_answered_with_somebody_else(db, what, first, second):
+    rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "account", "name": "Ada Example", "platform": "x", "handle": "ada_x"}])[0]["review_id"]
+    answer(db, rid, "not-same", "ada", first)
+    other = answer(db, rid, what, "ada-two", second)["person_id"]
+    assert other == {"same": "ada-two", "new": "ada-new"}[what]
+    for a, b in (("ada", other), (other, "ada")):
+        for by in ("owner", "agent"):
+            e = tried(person_merge.merge, db, a, b, 1, by)
+            assert isinstance(e, CliError) and e.code == "CONFLICT" and "not the same person" in e.message, f"MRG-R5: {a} into {b}: {e}"
+    answer(db, rid, "reopen", None, "owner")
+    assert person_merge.merge(db, "ada", other, None, "owner")["status"] == "merged", "MRG-R5: the question is open again"
+
+
+ANSWER = st.tuples(st.sampled_from(["same", "same", "new", "not-same", "not-same", "no-person", "owner", "reopen"]), st.sampled_from(["ada", "ada-two", "ben"]), st.sampled_from(["agent", "owner"]))
+
+
+def test_mrg_r5_and_ppl_r2_any_history_of_answers_to_one_question(empty):
+    """`apart` and `who` are what the test itself writes down: of whom it was said that it is not them, and who it is. A name in a text is asked about, so
+    that nothing but the answers says who it is."""
+    def play(steps: list[tuple[str, str, str]]) -> None:
+        db, apart, who, open_ = copy_of(empty), set(), None, True
+        try:
+            rid = persons.match(db, 1, given=[{"content_id": "web:page:0", "role": "guest", "name": "Ada Example"}])[0]["review_id"]
+            for n, (what, pid, by) in enumerate(steps):
+                got, said = answer(db, rid, what, pid, by), f"{steps[:n + 1]}"
+                if by == "agent" and (what == "reopen" or what == "same" and pid in apart):
+                    assert isinstance(got, CliError), f"PPL-R2: {said}: {got}"
+                if isinstance(got, CliError):
+                    assert by == "agent" and (not open_ or what == "reopen" or what == "same" and pid in apart), f"PPL-R2: {said}: {got}"
+                elif what == "reopen":
+                    apart, who, open_ = set(), None, True
+                elif what == "not-same" and pid not in apart:
+                    apart, who, open_ = apart | {pid}, None, got["status"] == "open"
+                elif what in ("same", "new"):
+                    who, open_ = got["person_id"], False
+                    apart -= {who}
+                elif what in ("no-person", "owner"):
+                    who, open_ = None if what == "no-person" else who, False
+                held = {r[0] for r in db.execute("SELECT person_id FROM person_decisions WHERE answer = 'not_same' AND removed_at IS NULL")}
+                assert held == apart, f"PPL-R2: {said}: {held}, not {apart}"
+                assert who is None or [r[0] for r in db.execute("SELECT person_id FROM person_decisions WHERE answer IN ('same', 'new') AND removed_at IS NULL")] == [who], f"PPL-R2: {said}"
+            for a, b in ((who, p) for p in sorted(apart) if who):
+                for src, dst in ((a, b), (b, a)):
+                    e = tried(person_merge.merge, db, src, dst, None, "owner")
+                    assert isinstance(e, CliError) and "not the same person" in e.message, f"MRG-R5: {steps}: {src} into {dst}: {e}"
+            answer(db, rid, "reopen", None, "owner")
+            for p in sorted(apart):
+                assert who is None or person_merge.merge(db, p, who, None, "owner")["status"] == "merged", f"MRG-R5: {steps}: after the reopening"
+        finally:
+            db.close()
+
+    by_hand = [([("not-same", "ada", a), (what, "ada-two", b)],) for what in ("same", "new", "no-person") for a in ("agent", "owner") for b in ("agent", "owner")]
+    every(st.tuples(st.lists(ANSWER, max_size=7)), *by_hand, ([("not-same", "ada", "owner"), ("same", "ada-two", "owner"), ("same", "ada", "owner")],), at_once=1)(play)()
+
+
 def test_mrg_r5_what_the_user_has_taken_back_an_agent_does_not_do_again(db):
     for pid in ("ada", "ada-two"):
         known(db, pid, **SAME_ID)

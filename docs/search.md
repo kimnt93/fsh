@@ -108,9 +108,9 @@ uv run python bench/scale.py --size L --check graph   # only the rows whose name
 | ordinary words | 250 ms |
 | very common words | 700 ms |
 | 100 people with their counts | 60 ms |
-| the [graph](graph.md) around a card, a person or a term, two steps | 100 ms |
+| the [graph](graph.md#speed) around a card, a person or a term, two steps | 100 ms, not reached reliably yet (issue 27) |
 
-These targets hold at full size (`--size L`). A word search as a whole command (`fsh search … --mode lexical`), started new each time, on a database with vectors:
+These targets are for full size (`--size L`). A word search as a whole command (`fsh search … --mode lexical`), started new each time, on a database with vectors:
 
 | Words | `--size S` | `--size L` |
 |---|---|---|
