@@ -1,0 +1,724 @@
+{
+ "of": "2a784f691197cfd3",
+ "answers": [
+  {
+   "number": 1048,
+   "as": "new",
+   "reason": "The name and employer match one candidate, but the ORCID iD differs from theirs, which I take as another person.",
+   "quote": "0099-0000-0000-9358"
+  },
+  {
+   "number": 1109,
+   "as": "no-person",
+   "reason": "The mention is a podcast show as such, not the account of one known person.",
+   "quote": "The Norvane Seminar"
+  },
+  {
+   "number": 1195,
+   "as": "same",
+   "reason": "Peggy is a short form of Margaret, the rare surname and the employer agree, and nothing speaks against it.",
+   "person": "margaret-thistlewood",
+   "quote": "Peggy Thistlewood"
+  },
+  {
+   "number": 1277,
+   "as": "new",
+   "reason": "The surname matches no candidate and the ORCID iD differs from all of them.",
+   "quote": "Aleksandra Nowicka-Struś"
+  },
+  {
+   "number": 1327,
+   "as": "owner",
+   "reason": "Name, employer and OpenAlex id point to one candidate while the ORCID iD is proof for a differently named one, so someone must say which record is wrong."
+  },
+  {
+   "number": 1370,
+   "as": "owner",
+   "reason": "Only an account is given, with no name and no candidate, so nothing shows who or what holds it."
+  },
+  {
+   "number": 1419,
+   "as": "same",
+   "reason": "The first name, the rare surname part and the employer agree, the longer surname is a plain compound form, and nothing speaks against it.",
+   "person": "anneliese-grothkamp",
+   "quote": "Anneliese Tormählen-Grothkamp"
+  },
+  {
+   "number": 1496,
+   "as": "same",
+   "reason": "The Korean spelling equals a listed name and the employer is the same, with nothing against it.",
+   "person": "kang-seo-yul",
+   "quote": "강서율"
+  },
+  {
+   "number": 1542,
+   "as": "owner",
+   "reason": "The name, employer and link are only claims of the account, and the page of the candidate does not link back to this account."
+  },
+  {
+   "number": 1551,
+   "as": "same",
+   "reason": "Liz is a short form of Elizabeth, the surname and employer agree, and nothing speaks against it.",
+   "person": "elizabeth-quarshie",
+   "quote": "Dr. Liz Quarshie"
+  },
+  {
+   "number": 1557,
+   "as": "new",
+   "reason": "The first name and the company number differ from every candidate.",
+   "quote": "Douglas Thistlewood"
+  },
+  {
+   "number": 1613,
+   "as": "same",
+   "reason": "It is the very account known for this person and the name fits, so the ORCID iD of an unrelated name looks like a wrong entry.",
+   "person": "nadia-belkhouane",
+   "quote": "did:example:nadia36"
+  },
+  {
+   "number": 1717,
+   "as": "owner",
+   "reason": "Only an equal name is shown, with no employer, account or id to exclude a namesake."
+  },
+  {
+   "number": 1834,
+   "as": "owner",
+   "reason": "Only a handle is given, with no name and no candidate, so it cannot be said who or what it is."
+  },
+  {
+   "number": 1993,
+   "as": "owner",
+   "reason": "Name and employer are only claims of an account that calls itself official, and no link or shared account confirms it."
+  },
+  {
+   "number": 2031,
+   "as": "new",
+   "reason": "The first name Daniela differs from the candidate Daniel, and linking to their page proves nothing.",
+   "quote": "Daniela Harrowgate"
+  },
+  {
+   "number": 2054,
+   "as": "same",
+   "reason": "The same account, linked from the page of the person, is proof, and the ORCID iD of an unrelated name looks like a wrong entry.",
+   "person": "anneliese-grothkamp",
+   "quote": "did:example:annel21"
+  },
+  {
+   "number": 2146,
+   "as": "new",
+   "reason": "The first name differs from the only candidate with that surname and no other name fits.",
+   "quote": "Emre Yıldırımoğlu"
+  },
+  {
+   "number": 2308,
+   "as": "no-person",
+   "reason": "The mention is a pension fund as an organisation, not one person.",
+   "quote": "Halvorsund Pension Fund"
+  },
+  {
+   "number": 2365,
+   "as": "owner",
+   "reason": "Only the name is equal, the account and its own page are about another subject, and nothing links it to the candidate or excludes them."
+  },
+  {
+   "number": 2396,
+   "as": "new",
+   "reason": "The given name differs from the only candidate with that family name and no other name fits.",
+   "quote": "Kang Do-hwi"
+  },
+  {
+   "number": 2467,
+   "as": "same",
+   "reason": "The rare full name and the employer agree, the handle fits the credit field, and nothing speaks against it.",
+   "person": "lucian-dragomiresti",
+   "quote": "Lucian Dragomirești"
+  },
+  {
+   "number": 2558,
+   "as": "new",
+   "reason": "The first name and the company number differ from every candidate.",
+   "quote": "Janet Harcastle"
+  },
+  {
+   "number": 2772,
+   "as": "owner",
+   "reason": "Only a handle is given, with no name and no candidate, so it cannot be said who it is."
+  },
+  {
+   "number": 2777,
+   "as": "owner",
+   "reason": "Only a handle is given, with no name and no candidate, and an equal handle elsewhere would say little."
+  },
+  {
+   "number": 2978,
+   "as": "new",
+   "reason": "The name and employer match one candidate, but the ORCID iD differs from theirs, which I take as another person.",
+   "quote": "0099-0000-0000-9534"
+  },
+  {
+   "number": 2981,
+   "as": "same",
+   "reason": "The rare full name and the employer agree and nothing speaks against it.",
+   "person": "alexander-brunngard",
+   "quote": "Alexander Brunngård"
+  },
+  {
+   "number": 3069,
+   "as": "same",
+   "reason": "The OpenAlex id and the name in Japanese script both fit and nothing speaks against it.",
+   "person": "haruka-mizutorigawa",
+   "quote": "水鳥川春香"
+  },
+  {
+   "number": 3071,
+   "as": "owner",
+   "reason": "Only a handle is given, with no name and no candidate, so it cannot be said who it is."
+  },
+  {
+   "number": 3211,
+   "as": "same",
+   "reason": "The name in Chinese characters and the employer agree and nothing speaks against it.",
+   "person": "linghu-wei-2",
+   "quote": "令狐薇"
+  },
+  {
+   "number": 3300,
+   "as": "same",
+   "reason": "The first name, the rare first part of the surname and the employer agree, and nothing speaks against it.",
+   "person": "robert-fennimore-drake",
+   "quote": "Robert Fennimore"
+  },
+  {
+   "number": 3433,
+   "as": "new",
+   "reason": "The first name differs from the candidate with that surname and the ORCID iD differs from all.",
+   "quote": "Mireille Fontanelle"
+  },
+  {
+   "number": 3460,
+   "as": "same",
+   "reason": "Among the namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "thomas-berglind",
+   "quote": "Halvorsund Pension Fund"
+  },
+  {
+   "number": 3531,
+   "as": "owner",
+   "reason": "Only the name is equal and the account is about another subject, with no employer or link to decide."
+  },
+  {
+   "number": 3593,
+   "as": "same",
+   "reason": "The full name and the employer agree, and the namesake works elsewhere.",
+   "person": "maria-santorelli",
+   "quote": "Central Bank of Norvania"
+  },
+  {
+   "number": 3632,
+   "as": "same",
+   "reason": "The name is a reordered short form of a rare name at the same employer, with nothing against it.",
+   "person": "nguyen-hoang-yen-dan",
+   "quote": "Yen Dan Nguyen"
+  },
+  {
+   "number": 3787,
+   "as": "owner",
+   "reason": "The OpenAlex id and short name fit but the ORCID iD differs, and no employer or co-author shows which is wrong."
+  },
+  {
+   "number": 3817,
+   "as": "new",
+   "reason": "The organisation and field are quite other than those of the only namesake, and nothing but the name links them.",
+   "quote": "Pellworth Choir"
+  },
+  {
+   "number": 3913,
+   "as": "owner",
+   "reason": "Only an equal name is shown, with no employer, account or id to exclude a namesake."
+  },
+  {
+   "number": 4107,
+   "as": "new",
+   "reason": "The surname differs from the candidate with that first name and no other candidate fits.",
+   "quote": "Lucian Popovăț"
+  },
+  {
+   "number": 4149,
+   "as": "same",
+   "reason": "The rare full name and the employer agree and nothing speaks against it.",
+   "person": "hannah-silberquist",
+   "quote": "Hannah Silberquist"
+  },
+  {
+   "number": 4164,
+   "as": "same",
+   "reason": "The rare full name and the employer agree and nothing speaks against it.",
+   "person": "haruka-mizutorigawa",
+   "quote": "Haruka Mizutorigawa"
+  },
+  {
+   "number": 4176,
+   "as": "owner",
+   "reason": "Only a one word name and a handle are given, with no candidate, so it cannot be said who it is."
+  },
+  {
+   "number": 4214,
+   "as": "no-person",
+   "reason": "The mention is an institute as an organisation, not one person.",
+   "quote": "Varnholt Institute"
+  },
+  {
+   "number": 4238,
+   "as": "same",
+   "reason": "Of the two namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "anna-kowalczewska-2",
+   "quote": "Varnholt Institute"
+  },
+  {
+   "number": 4284,
+   "as": "new",
+   "reason": "Only the name is equal and the ORCID iD differs from that of the candidate.",
+   "quote": "0099-0000-0000-9649"
+  },
+  {
+   "number": 4306,
+   "as": "same",
+   "reason": "The OpenAlex id fits and the name is the plain transliteration, with nothing against it.",
+   "person": "juergen-weissenbrueck",
+   "quote": "Juergen Weissenbrueck"
+  },
+  {
+   "number": 4430,
+   "as": "owner",
+   "reason": "Only an equal name in Cyrillic is shown, with no employer, account or field to exclude a namesake."
+  },
+  {
+   "number": 4441,
+   "as": "owner",
+   "reason": "The account only claims the name and links to the page, which does not link back, and its handle is about another subject."
+  },
+  {
+   "number": 4601,
+   "as": "same",
+   "reason": "Bob is a short form of Robert, Drake is part of the surname and the employer agrees, with nothing against it.",
+   "person": "robert-fennimore-drake",
+   "quote": "Bob Drake"
+  },
+  {
+   "number": 4603,
+   "as": "owner",
+   "reason": "The account is proof for one person and the ORCID iD is proof for a namesake, and nothing shows which record is wrong."
+  },
+  {
+   "number": 4664,
+   "as": "no-person",
+   "reason": "The mention is an insurance company as such, not one person.",
+   "quote": "Merrowdale Insurance"
+  },
+  {
+   "number": 4669,
+   "as": "new",
+   "reason": "The employer and the company number both differ from those of the only namesake.",
+   "quote": "Pellworth Dairy"
+  },
+  {
+   "number": 4694,
+   "as": "new",
+   "reason": "The name Greta Rothkamp differs from the candidate, and linking to their page proves nothing.",
+   "quote": "Greta Rothkamp"
+  },
+  {
+   "number": 4714,
+   "as": "same",
+   "reason": "The full name and the employer agree and nothing speaks against it.",
+   "person": "mira-lindqvist",
+   "quote": "Brackmoor Asset Management"
+  },
+  {
+   "number": 4759,
+   "as": "no-person",
+   "reason": "The mention is the research channel of a bank, not one person.",
+   "quote": "Tessaldine Bank Research"
+  },
+  {
+   "number": 4796,
+   "as": "new",
+   "reason": "The first name and the surname form match no candidate at the employer.",
+   "quote": "Erik Lindqvist-Aho"
+  },
+  {
+   "number": 4836,
+   "as": "owner",
+   "reason": "Name, employer and OpenAlex id point to one candidate while the ORCID iD is proof for a differently named one, so someone must say which record is wrong."
+  },
+  {
+   "number": 4995,
+   "as": "same",
+   "reason": "Ted is a short form of Theodore, the surname and employer agree, and nothing speaks against it.",
+   "person": "theodore-okonjo",
+   "quote": "Ted Okonjo"
+  },
+  {
+   "number": 5054,
+   "as": "same",
+   "reason": "The rare full name and the employer agree and nothing speaks against it.",
+   "person": "zofia-lackowiak",
+   "quote": "Zofia Łąckowiak"
+  },
+  {
+   "number": 5174,
+   "as": "same",
+   "reason": "Kate is a short form of Katherine, Pike is part of the surname and the employer agrees, with nothing against it.",
+   "person": "katherine-ollerton-pike",
+   "quote": "Kate Pike"
+  },
+  {
+   "number": 5370,
+   "as": "same",
+   "reason": "The account is the one known for this person and name and employer agree, so the company number of a colleague looks like a wrong entry.",
+   "person": "yewande-ilesanmi-grant",
+   "quote": "did:example:yewande42"
+  },
+  {
+   "number": 5744,
+   "as": "no-person",
+   "reason": "The mention is a clips channel about a show, which only links to the page and is not shown to be the own account of the person.",
+   "quote": "Silberquist Diary Clips"
+  },
+  {
+   "number": 5857,
+   "as": "no-person",
+   "reason": "The mention is a central bank as an institution, not a person.",
+   "quote": "Central Bank of Norvania"
+  },
+  {
+   "number": 5888,
+   "as": "same",
+   "reason": "Chema is the usual short form of José María, the rare surname and employer agree, and nothing speaks against it.",
+   "person": "jose-maria-etxegarai",
+   "quote": "Chema Etxegarai"
+  },
+  {
+   "number": 5905,
+   "as": "owner",
+   "reason": "The name is equal but the OpenAlex id is another one, and no employer or ORCID iD shows whether it is the same person."
+  },
+  {
+   "number": 5915,
+   "as": "same",
+   "reason": "The name is a plain transliteration of a rare name and the employer agrees.",
+   "person": "thordis-hallbjarnar",
+   "quote": "Thordis Hallbjarnar"
+  },
+  {
+   "number": 5950,
+   "as": "no-person",
+   "reason": "The mention is a podcast show as such, not the account of one known person.",
+   "quote": "Roof and Yield Podcast"
+  },
+  {
+   "number": 6259,
+   "as": "no-person",
+   "reason": "The mention is a body of editors, not one person.",
+   "quote": "The Editors of the Kelmarden Review"
+  },
+  {
+   "number": 6310,
+   "as": "no-person",
+   "reason": "The mention is a research firm as such, not one person.",
+   "quote": "Duskwell Research"
+  },
+  {
+   "number": 6331,
+   "as": "owner",
+   "reason": "Only the name is equal and the handle is about another subject, with nothing to link or exclude."
+  },
+  {
+   "number": 6529,
+   "as": "new",
+   "reason": "The employer and the OpenAlex id differ from those of the only namesake.",
+   "quote": "Orrinsby Veterinary College"
+  },
+  {
+   "number": 6583,
+   "as": "new",
+   "reason": "The employer and the ORCID iD differ from what is known of the only namesake.",
+   "quote": "Orrinsby Veterinary College"
+  },
+  {
+   "number": 6600,
+   "as": "same",
+   "reason": "The ORCID iD is proof and the name fits, so the OpenAlex id of an unrelated name looks like a wrong assignment.",
+   "person": "emile-vauclerc",
+   "quote": "E. Vauclerc"
+  },
+  {
+   "number": 6623,
+   "as": "same",
+   "reason": "Bill is a short form of William, the surname and employer agree, and nothing speaks against it.",
+   "person": "william-harcastle",
+   "quote": "Bill Harcastle"
+  },
+  {
+   "number": 6639,
+   "as": "same",
+   "reason": "It is the very account known for this person, and an equal name makes a mistaken OpenAlex id from the namesake the likelier error.",
+   "person": "thomas-berglind",
+   "quote": "ex-1113"
+  },
+  {
+   "number": 6758,
+   "as": "owner",
+   "reason": "The rare name is equal but the employer is quite another, and nothing shows a move or a second person."
+  },
+  {
+   "number": 6844,
+   "as": "same",
+   "reason": "The OpenAlex id and full name agree with this candidate and nothing speaks against it.",
+   "person": "linghu-wei",
+   "quote": "A0000000103"
+  },
+  {
+   "number": 6846,
+   "as": "no-person",
+   "reason": "The mention is a show as such, not the account of one known person.",
+   "quote": "Tail Events"
+  },
+  {
+   "number": 6849,
+   "as": "same",
+   "reason": "Of the two namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "tran-minh-khue-2",
+   "quote": "Ostrelle Capital"
+  },
+  {
+   "number": 6900,
+   "as": "new",
+   "reason": "The first name Pieter differs from the candidate with that surname and no other name fits.",
+   "quote": "Pieter van der Heulen"
+  },
+  {
+   "number": 6997,
+   "as": "owner",
+   "reason": "The name is rare and equal but the employer is another, and the company number cannot be compared."
+  },
+  {
+   "number": 7175,
+   "as": "same",
+   "reason": "Cecco is a familiar form of Francesco, the rare surname and employer agree, and nothing speaks against it.",
+   "person": "francesco-bellandrini",
+   "quote": "Cecco Bellandrini"
+  },
+  {
+   "number": 7233,
+   "as": "owner",
+   "reason": "The rare name is equal but the employer is another, and nothing shows a second post or a second person."
+  },
+  {
+   "number": 7243,
+   "as": "same",
+   "reason": "The rare full name and the employer agree and nothing speaks against it.",
+   "person": "ingrid-saeterdal",
+   "quote": "Ingrid Sæterdal"
+  },
+  {
+   "number": 7293,
+   "as": "no-person",
+   "reason": "The mention is a holding company as such, not one person.",
+   "quote": "Harcastle Holdings"
+  },
+  {
+   "number": 7329,
+   "as": "owner",
+   "reason": "Only the name is equal and the account is about another subject, with no employer or link to decide."
+  },
+  {
+   "number": 7451,
+   "as": "new",
+   "reason": "The family name differs from every candidate, and an equal handle on another platform says little.",
+   "quote": "Seoyul Han"
+  },
+  {
+   "number": 7565,
+   "as": "same",
+   "reason": "The name in Arabic script and the employer agree and nothing speaks against it.",
+   "person": "layla-al-rashwani",
+   "quote": "ليلى الرشواني"
+  },
+  {
+   "number": 7597,
+   "as": "owner",
+   "reason": "Only an equal name is shown, with no employer, account or id to exclude a namesake."
+  },
+  {
+   "number": 7600,
+   "as": "no-person",
+   "reason": "The mention is a trust as an entity, not one person.",
+   "quote": "Achterberg Shipping Trust"
+  },
+  {
+   "number": 7670,
+   "as": "new",
+   "reason": "The last given name differs from the candidate who shares the rest of the name.",
+   "quote": "Nguyễn Hoàng Yên Nhi"
+  },
+  {
+   "number": 7719,
+   "as": "new",
+   "reason": "The first name and surname form differ from the candidate, and linking to their page proves nothing.",
+   "quote": "Chidi Okonjo-Bassey"
+  },
+  {
+   "number": 7937,
+   "as": "owner",
+   "reason": "Sasha can be a short form of the candidate first name, but with no employer or link the name alone does not decide."
+  },
+  {
+   "number": 8062,
+   "as": "owner",
+   "reason": "Only the name is equal and the account is about another subject, with nothing to link or exclude."
+  },
+  {
+   "number": 8200,
+   "as": "owner",
+   "reason": "Only a one word name and a handle are given, with no candidate, so it cannot be said who it is."
+  },
+  {
+   "number": 8233,
+   "as": "new",
+   "reason": "The ORCID iD and the OpenAlex id both differ from those of the namesake, despite equal name and employer.",
+   "quote": "0099-0000-0000-969X"
+  },
+  {
+   "number": 8308,
+   "as": "new",
+   "reason": "The first name differs from the candidate with that surname and no other candidate fits.",
+   "quote": "Lucas Vauclerc"
+  },
+  {
+   "number": 8310,
+   "as": "owner",
+   "reason": "The account gives no full name and only claims the employer and page, which does not link back to it."
+  },
+  {
+   "number": 8416,
+   "as": "no-person",
+   "reason": "The mention is a hiking club, not one person.",
+   "quote": "Carrowmoor Hiking Club"
+  },
+  {
+   "number": 8460,
+   "as": "new",
+   "reason": "The first name differs from every candidate, and an equal handle on another platform says little.",
+   "quote": "Victor D. Heulen"
+  },
+  {
+   "number": 8475,
+   "as": "same",
+   "reason": "Of the two namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "daniel-harrowgate",
+   "quote": "Brackmoor Asset Management"
+  },
+  {
+   "number": 8721,
+   "as": "owner",
+   "reason": "Only a handle is given, with no name and no candidate, so it cannot be said who it is."
+  },
+  {
+   "number": 8752,
+   "as": "new",
+   "reason": "The name and employer match one candidate, but the ORCID iD differs from theirs, which I take as another person.",
+   "quote": "0099-0000-0000-9550"
+  },
+  {
+   "number": 8947,
+   "as": "same",
+   "reason": "The ORCID iD is proof and the Greek name fits, so the OpenAlex id of an unrelated name looks like a wrong assignment.",
+   "person": "katerina-papadiamandou",
+   "quote": "Κατερίνα Παπαδιαμάντου"
+  },
+  {
+   "number": 8999,
+   "as": "new",
+   "reason": "The surname differs from the only candidate with that first name and no other candidate fits.",
+   "quote": "Claire Desrivages"
+  },
+  {
+   "number": 9006,
+   "as": "owner",
+   "reason": "The account is the one known for a candidate, but it bears a title instead of a name and states a different company number that is not explained."
+  },
+  {
+   "number": 9109,
+   "as": "owner",
+   "reason": "The rare name is equal but the employer is another, and nothing shows a move or a second person."
+  },
+  {
+   "number": 9146,
+   "as": "new",
+   "reason": "The organisation and field are quite other than those of both namesakes, and nothing but the name links them.",
+   "quote": "Pellworth Choir"
+  },
+  {
+   "number": 9175,
+   "as": "new",
+   "reason": "The company number differs from that of the namesake, despite equal name and employer.",
+   "quote": "9999000941"
+  },
+  {
+   "number": 9217,
+   "as": "no-person",
+   "reason": "The mention is a company as such, not one person.",
+   "quote": "Lysander Freightways"
+  },
+  {
+   "number": 9234,
+   "as": "no-person",
+   "reason": "The mention is an asset management company as such, not one person.",
+   "quote": "Brackmoor Asset Management"
+  },
+  {
+   "number": 9313,
+   "as": "same",
+   "reason": "Of the two namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "arjun-deshkar",
+   "quote": "Quillfen Partners"
+  },
+  {
+   "number": 9352,
+   "as": "same",
+   "reason": "Of the two namesakes only this one shares the employer, and nothing speaks against it.",
+   "person": "sofia-iriondo",
+   "quote": "University of Norvane"
+  },
+  {
+   "number": 9516,
+   "as": "no-person",
+   "reason": "The mention is a podcast show as such, not the account of one known person.",
+   "quote": "Fontanelle Capital Podcast"
+  },
+  {
+   "number": 9535,
+   "as": "owner",
+   "reason": "The spelling differs, the name and employer are only claims of the account, and the page links to another bluesky handle."
+  },
+  {
+   "number": 9613,
+   "as": "no-person",
+   "reason": "The mention is a partnership as a firm, not one person.",
+   "quote": "Lindqvist & Partners"
+  },
+  {
+   "number": 9713,
+   "as": "owner",
+   "reason": "Two people carry this full name and the mention gives nothing to choose between them."
+  },
+  {
+   "number": 9842,
+   "as": "same",
+   "reason": "The same account, linked from the page of the person, is proof, and an ORCID iD that no candidate holds does not outweigh it.",
+   "person": "priya-raghunandan-iyer",
+   "quote": "did:example:priya38"
+  }
+ ]
+}

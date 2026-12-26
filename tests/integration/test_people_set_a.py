@@ -22,3 +22,15 @@ def test_ppl_r1_set_a_without_a_review():
             assert case.truth in {c.id for c in v.candidates}, f"{case.id}: the one who is meant is not among the candidates"
     numbers = eval_cli.measure(cases, verdicts, None)
     assert numbers["links_by_itself"] == {"right": 60, "of": 60, "share": 1.0} and numbers["questions"] == 119
+
+
+def test_the_recorded_review_of_set_a_gives_the_numbers_of_the_readme():
+    """A regression check. Two of these numbers miss their target; that is recorded in `evals/README.md`, not hidden here."""
+    cases = eval_cli.cases_a()
+    verdicts = eval_cli.judged(cases)
+    answers, why = eval_cli.read_review(eval_cli.evals_dir() / "baseline" / "2026-12-26" / "people_a.json", eval_cli.questions(cases, verdicts))
+    assert why is None
+    got = eval_cli.measure(cases, verdicts, answers)
+    assert {k: (got[k]["right"], got[k]["of"]) for k in eval_cli.PEOPLE_TARGETS} == {
+        "links_by_itself": (60, 60), "after_review": (157, 166), "links_after_review": (94, 99), "found": (94, 110)}
+    assert got["left_to_the_owner"] == 34 and len(got["wrong"]) == 9 and sum(w["by_itself"] for w in got["wrong"]) == 1
