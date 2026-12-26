@@ -253,6 +253,8 @@ CREATE TABLE knowledge_cards (
 );
 CREATE INDEX idx_cards_status   ON knowledge_cards(status);
 CREATE INDEX idx_cards_category ON knowledge_cards(category);
+CREATE INDEX idx_cards_merged_into ON knowledge_cards(merged_into) WHERE merged_into IS NOT NULL;
+CREATE INDEX idx_cards_gone     ON knowledge_cards(id) WHERE status <> 'active';
 
 CREATE TABLE card_citations (
     id                     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -275,9 +277,11 @@ CREATE TABLE card_citations (
     withdrawn_at           TEXT,                       -- taken back (`kb card quote --withdraw`)
     UNIQUE (card_id, content_id, segment_seq)
 );
-CREATE INDEX idx_citations_card    ON card_citations(card_id);
+-- `fsh graph` reads some thousand quotes from the first and the last of these alone, without the rows with their texts
+CREATE INDEX idx_citations_card    ON card_citations(card_id, withdrawn_at, stance, said_on, content_id, person_id);
 CREATE INDEX idx_citations_person  ON card_citations(person_id);
 CREATE INDEX idx_citations_content ON card_citations(content_id);
+CREATE INDEX idx_citations_person_card ON card_citations(person_id, card_id, withdrawn_at, stance, said_on, content_id);
 
 CREATE TABLE quote_states (            -- what the store knew about a quote from `at` on; written by triggers only; no row is changed later (CNF-R5), except whom it names: by the undo of a merge and by `forget`
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -290,6 +294,8 @@ CREATE TABLE quote_states (            -- what the store knew about a quote from
     kind           TEXT NOT NULL,      -- of the card
     live           INTEGER NOT NULL CHECK (live IN (0, 1))
 );
+CREATE INDEX idx_quote_states_citation ON quote_states(citation_id, id, person_id);
+CREATE INDEX idx_quote_states_doubt    ON quote_states(citation_id) WHERE person_id IS NULL;
 
 CREATE TABLE contradictions (          -- two cards that say the opposite; follows both through merges
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -297,6 +303,7 @@ CREATE TABLE contradictions (          -- two cards that say the opposite; follo
     card_b INTEGER NOT NULL REFERENCES knowledge_cards(id),
     CHECK (card_a < card_b), UNIQUE (card_a, card_b)
 );
+CREATE INDEX idx_contradictions_b ON contradictions(card_b, card_a);
 CREATE TABLE contradiction_moves (     -- the last row is the state now (CNF-R6)
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     contradiction_id INTEGER NOT NULL REFERENCES contradictions(id),
@@ -320,6 +327,8 @@ CREATE TABLE card_links (
     PRIMARY KEY (from_card, to_card, relation),
     CHECK (from_card <> to_card)
 );
+CREATE INDEX idx_links_from ON card_links(from_card, to_card, relation, created_at);
+CREATE INDEX idx_links_to   ON card_links(to_card, from_card, relation, created_at);
 
 CREATE TABLE card_history (            -- snapshot BEFORE every update/merge/retire; enables undo
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -748,6 +757,8 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 | `kb card update ID --file PATCH --reason R` W | snapshot + patch (allowed fields: 03 §3.4 + `kind`,`category`,`domain`,`claim`,`subject`) |
 | `kb card merge --from A --into B --reason R` W / `kb card retire ID --reason R` W / `kb card undo --history-id H` W | |
 | `kb citation attribute ID --person P --role R --confidence C` W | fixes speaker attribution |
+| `kb graph <card\|person\|term\|content>:<id> [--depth 1\|2] [--limit 500] [--from D] [--to D]` | `{nodes: [{id, type, label, value}], edges: [{a, b, kind, n, since}], cut, total}` (03 §4.3) |
+| `kb timeline <node>` | `{node, months: [{month, for, against, support}]}`; for a person, term or text `cards` and `changed` instead of `support` (03 §4.3) |
 
 ### 6.6 Persons and person skills
 | Command | |

@@ -82,7 +82,7 @@ START = c("run start --skill demo --goal g --harness manual --model none")
 
 SCENARIOS: dict[str, list[Case]] = {
     "database": [
-        c("stats"), c("audit"), c("audit --limit 1"), c("card get 1"), c("search breakout"), c("doctor"), c("schema"), c("schema --table persons"), c("schema --table nosuch"),
+        c("stats"), c("audit"), c("audit --limit 1"), c("card get 1"), c("graph card:1"), c("timeline card:1"), c("search breakout"), c("doctor"), c("schema"), c("schema --table persons"), c("schema --table nosuch"),
         c("taxonomy"), c("taxonomy --entity people"), c("taxonomy --entity nosuch"),
         c("query --sql", "SELECT id, canonical_name FROM persons"), c("query --limit 1 --sql", "SELECT term FROM vocabulary ORDER BY term"),
         c("query --sql", "DELETE FROM persons"), c("query --sql", "SELECT 1; SELECT 2"), c("query --sql", "SELECT nosuch FROM persons"), c("query"), c("query --sql", ""),
@@ -164,6 +164,13 @@ SCENARIOS: dict[str, list[Case]] = {
         c("card get 1"), c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as open --run 5 --reason", "the first week changes nothing"),
         c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as same --run 5 --reason", "no contradiction"), c("review decide 9 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"),
         c("review decide 1 --type contradiction --as open --reason", "no run"), c("review list --type contradiction --status any"), c("review list --type contradiction --limit 1 --after 1"), c("card candidates --file k.json", k=SECOND)],
+    "graph": [
+        START, c("card commit --run 5 --file d.json", d=[decision(SECOND), decision(AVOID, candidate_ids=[1, 2])]), c("card link --from 1 --to 2 --relation contradicts --run 5 --reason", "one holds, one sells"),
+        c("graph card:1"), c("graph card:1 --depth 2"), c("graph card:1 --depth 2 --limit 3"), c("graph person:example-swing-trader --depth 2"), c("graph term:breakout"), c("graph content:youtube:abc123def45"),
+        c("graph card:1 --from 2999-01-01"), c("graph card:1 --from 2020-01-01 --to 2020-12-31"), c("graph card:1 --to March"), c("graph card:1 --from 2021-01-01 --to 2020-01-01"), c("graph card:1 --limit 501"), c("graph card:1 --depth 3"),
+        c("graph card:99"), c("graph person:nobody"), c("graph term:nosuch"), c("graph source:1"), c("graph"),
+        c("timeline card:1"), c("timeline card:2"), c("timeline person:example-swing-trader"), c("timeline term:breakout"), c("timeline content:youtube:abc123def45"), c("timeline card:99"), c("timeline 1"), c("timeline"),
+        c("card merge --from 3 --into 1 --run 5 --reason", "the same"), c("graph card:3"), c("card retire 2 --reason old --run 5"), c("graph card:2"), c("graph card:1")],
     "review": [
         START, c("person upsert --run 5 --file p.json", p=[{"id": "ada-example", "canonical_name": "Ada Example", "affiliation": "Fabrikam", "aliases": [{"alias": "@ada", "platform": "x"}]}, {"id": "ada-example", "canonical_name": "Ada Example"}]),
         c("person upsert --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example"}), c("person upsert --update --run 5 --file p.json", p={"id": "ada-example", "canonical_name": "Ada Example", "bio": "Economist", "external_ids": {"orcid": "0099-0000-0000-0011"}}),
@@ -247,7 +254,8 @@ def plain(text: str, folder: Path, since: float) -> str:
     for pattern, form in STAMPS:
         text = re.sub(pattern, lambda m, f=form: stamp(m, f), text)
     today = "|".join({time.strftime("%Y-%m-%d", time.gmtime(t)) for t in (since, time.time())})
-    text = re.sub(rf'("(?:said_on|day_said)": ?"|today is )(?:{today})', r"\g<1><today>", text)
+    text = re.sub(rf'("(?:said_on|day_said|since)": ?"|today is )(?:{today})', r"\g<1><today>", text)
+    text = re.sub(rf'("month": ?")(?:{"|".join({d[:7] for d in today.split("|")})})"', r'\g<1><month>"', text)
     text = re.sub(r'("days(?:_old)?": ?)[01]\b', r"\g<1>0", text)  # over midnight
     text = re.sub(r'("elapsed_ms": ?)\d+', r"\g<1>0", text)
     text = re.sub(r"(?m)^ +\d+ ms$", "<ms>", text)

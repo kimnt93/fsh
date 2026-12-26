@@ -38,6 +38,7 @@ class Size(NamedTuple):
 
 SIZES = {"S": Size(400, 2_000, 60, 25, 3), "M": Size(20_000, 100_000, 2_000, 500, 7), "L": Size(200_000, 1_000_000, 20_000, 5_000, 15)}
 SEED = 20261225
+BUILT = 2  # goes up when `build` changes, so that a kept database is made again
 WORDS_PER_SEGMENT = 40
 # Words with a known share of the segments, beside a natural mix: six ordinary query words, together in 22 % of the segments, and five very
 # common ones, together in 75 %: the two cases of the plan (221,611 and 749,428 of 1,000,000). A shorter text holds each less often.
@@ -47,6 +48,7 @@ ONE_PERSON = "person-one"
 ONE_PERSON_TEXTS = 4
 TERMS = 400
 HUB_LINKS = 25
+MANY = 0.05, 0.01  # the share of the cards that carry the first term, and of those that one person has said: somebody and something is always everywhere
 
 
 # --- the invented database ------------------------------------------------------------------------------
@@ -80,7 +82,7 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
     import numpy as np
     from fsh.core import migrations
     from fsh.core.db import connect
-    rng = np.random.default_rng(SEED)
+    rng, more = np.random.default_rng(SEED), np.random.default_rng(SEED + 1)  # `more`: what only the graph needs, so that the rest stays the same
     conn = connect(path)
     conn.execute("PRAGMA synchronous = OFF")
     migrations.migrate(conn)
@@ -111,6 +113,8 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
     conn.executemany(
         "INSERT INTO contents (id, platform, content_type, title, person_id, published_at, language, process_status, fetch_method) VALUES (?, ?, 'article', ?, ?, ?, 'en', 'processed', 'bench')",
         [(c, platforms[i % 4], t, ONE_PERSON if i in mine else people[owner[i]], f"20{20 + i % 7}-0{1 + i % 9}-15T00:00:00Z") for i, (c, t) in enumerate(zip(ids, text(size.contents, 6)))])
+    conn.executemany("INSERT INTO sources (id, platform, kind, title, person_id) VALUES (?, 'web', 'site', ?, ?)", [(f"web:site-{p}", f"Site of {p}", p) for p in people])
+    conn.execute("UPDATE contents SET source_id = 'web:site-' || person_id")
     conn.execute("COMMIT")
     for start in range(0, size.contents, 500):
         block = range(start, min(start + 500, size.contents))
@@ -138,12 +142,17 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
         tags = rng.integers(0, TERMS, size=(n, 3))
         who, where = rng.integers(1, size.persons, size=(n, 2)), rng.integers(0, size.contents, size=(n, 2))
         two = rng.random(n) < 0.5
+        tags[more.random(n) < MANY[0], 0] = 0
+        who[more.random(n) < MANY[1], 0] = 1
+        quotes = [(start + i + 1, int(where[i, k]), people[who[i, k]], quote[i]) for i in range(n) for k in range(2 if two[i] and where[i, 0] != where[i, 1] else 1)]
+        conn.executemany("INSERT OR IGNORE INTO person_appearances (person_id, content_id, source_id, role, match_status) VALUES (?, ?, 'web:site-' || ?, 'author', ?)",
+                         sorted({(p, ids[c], p, "confirmed" if c % 20 else "needs_review") for _, c, p, _ in quotes}))  # of one text in twenty nobody has settled who speaks
         conn.executemany(
             "INSERT INTO knowledge_cards (id, card_version, kind, domain, category, subject, claim, conditions_json, action, horizon, terms_json, aliases_json, evidence_level, "
             "transformer_version, produced_by, run_id) VALUES (?, 1, ?, 'trading_strategy', 'concept', ?, ?, ?, 'NONE', 'n/a', ?, ?, 'claimed', 'bench', 'bench', 1)",
             [(start + i + 1, kinds[i % 7], subject[i], claim[i], json.dumps([condition[i]]), json.dumps([terms[t] for t in tags[i]]), json.dumps([alias[i]])) for i in range(n)])
-        conn.executemany("INSERT INTO card_citations (card_id, content_id, segment_seq, person_id, quote, run_id) VALUES (?, ?, 0, ?, ?, 1)",
-                         [(start + i + 1, ids[where[i, k]], people[who[i, k]], quote[i]) for i in range(n) for k in range(2 if two[i] and where[i, 0] != where[i, 1] else 1)])
+        conn.executemany("INSERT INTO card_citations (card_id, content_id, segment_seq, person_id, quote, said_on, run_id) VALUES (?, ?, 0, ?, ?, ?, 1)",
+                         [(card, ids[c], p, q, f"20{20 + c % 7}-0{1 + c % 9}-15") for card, c, p, q in quotes])
     conn.execute("""INSERT INTO knowledge_cards_fts(rowid, subject, claim, conditions, terms, aliases, entities, quotes)
         SELECT k.id, k.subject, k.claim, (SELECT group_concat(value, ' ; ') FROM json_each(k.conditions_json)), (SELECT group_concat(value, ' ') FROM json_each(k.terms_json)),
                (SELECT group_concat(value, ' ; ') FROM json_each(k.aliases_json)), '', (SELECT group_concat(quote, ' ; ') FROM card_citations WHERE card_id = k.id) FROM knowledge_cards k""")
@@ -155,6 +164,8 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
     hub = rng.integers(2, size.cards + 1, size=(HUB_LINKS, HUB_LINKS + 1))  # card 1: many neighbours, each with many of its own
     conn.executemany("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, run_id) VALUES (?, ?, 'related', 1)",
                      [(int(a), int(b)) for near, *far in hub.tolist() for a, b in [(1, near), *((f, near) for f in far)] if a != b])
+    conn.execute("INSERT INTO contradictions (card_a, card_b) SELECT DISTINCT MIN(from_card, to_card), MAX(from_card, to_card) FROM card_links WHERE relation = 'contradicts' ORDER BY 1, 2")
+    conn.execute("INSERT INTO contradiction_moves (contradiction_id, state, by, reason) SELECT id, IIF(id % 4 = 0, 'explained', 'open'), 'agent', 'bench' FROM contradictions ORDER BY id")
     conn.executemany("INSERT INTO person_skills (person_id, skill_name, category, title, summary, content_markdown, source_card_ids_json, produced_by, run_id) VALUES (?, 'bench', 'overview', ?, ?, ?, '[1]', 'bench', 1)",
                      zip(people, text(size.persons, 6), text(size.persons, 20), text(size.persons, 200)))
     conn.execute("COMMIT")
@@ -170,26 +181,11 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
             conn.executemany("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES (?, ?, ?, ?, 'bench', ?)", [(kind, r, model, dim, v.tobytes()) for r, v in zip(part, m)])
             conn.execute("COMMIT")
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    conn.execute(f"PRAGMA user_version = {SEED}")  # complete
+    conn.execute(f"PRAGMA user_version = {SEED + BUILT}")  # complete
     conn.close()
 
 
 # --- what is measured -----------------------------------------------------------------------------------
-
-GRAPH_SQL = """
-WITH RECURSIVE near(id, step) AS (
-    SELECT ?, 0
-    UNION
-    SELECT CASE WHEN l.from_card = n.id THEN l.to_card ELSE l.from_card END, n.step + 1
-    FROM near n JOIN card_links l ON (l.from_card = n.id OR l.to_card = n.id) WHERE n.step < 2
-), nodes AS (SELECT id, MIN(step) AS step FROM near GROUP BY id ORDER BY step, id LIMIT 500)
-SELECT k.id, n.step, k.subject,
-       (SELECT COUNT(*) FROM card_citations c WHERE c.card_id = k.id) AS citations,
-       (SELECT COUNT(DISTINCT c.person_id) FROM card_citations c WHERE c.card_id = k.id) AS persons,
-       (SELECT COUNT(*) FROM card_links l WHERE l.relation = 'contradicts' AND (l.from_card = k.id OR l.to_card = k.id)) AS contradictions
-FROM nodes n JOIN knowledge_cards k ON k.id = n.id
-"""  # the counts of the view `card_stats`; joined, SQLite works out that view for all cards first (1.3 s)
-
 
 class Row(NamedTuple):
     name: str
@@ -218,7 +214,7 @@ def command(db: Path, provider: str, *words: str) -> dict[str, Any]:
 
 
 def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
-    from fsh.core import embed, fts, persons, search
+    from fsh.core import embed, fts, graph, persons, search
     from fsh.core.db import connect
     conn = connect(db)
     sys.stdout.reconfigure(line_buffering=True)
@@ -250,6 +246,17 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     total = lambda r: f"{r['total']} hits, {r['mode']}"  # noqa: E731
     by_words = lambda r: r["data"]["mode"] == "lexical" and r["data"]["total"] > 0  # noqa: E731
     by_command = lambda *words: lambda: command(db, provider, "search", " ".join(words), "--mode", "lexical")  # noqa: E731
+    today = "2026-12-26T00:00:00Z"
+    with_most = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
+    count = "SELECT value FROM knowledge_cards, json_each(terms_json) GROUP BY value ORDER BY COUNT(*) DESC, value LIMIT 1"
+    said = "SELECT person_id FROM card_citations GROUP BY person_id ORDER BY COUNT(*) DESC, person_id LIMIT 1"
+    around = lambda node: lambda: graph.graph(conn, node, 2, 500, graph.Period(), today)  # noqa: E731
+    shown = lambda r: f"{len(r['nodes'])} of {r['total']:,} nodes, {len(r['edges'])} edges"  # noqa: E731
+
+    def whole(r: dict[str, Any]) -> bool:
+        there = {n["id"] for n in r["nodes"]}
+        return 1 < len(there) <= 500 and r["cut"] is (r["total"] > 500) and len(there) == min(500, r["total"]) and all(e["a"] in there and e["b"] in there for e in r["edges"])
+
     ordinary, common = COMMAND_TARGETS.get(size, (None, None))
     rows = [
         Row("words: ordinary, whole search", 250, lambda: ask(ORDINARY), total, lambda r: r["mode"] == "hybrid" and r["total"] > 0),
@@ -257,7 +264,12 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         Row("person: the same, only one person's texts", None, lambda: ask(COMMON, filters={"person_id": [ONE_PERSON]}), lambda r: f"{len(mine(r) & their)} of {ONE_PERSON_TEXTS} texts",
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
-        Row("graph: two steps, labels and counts", 100, lambda: conn.execute(GRAPH_SQL, (1,)).fetchall(), lambda r: f"{len(r)} cards", lambda r: 0 < len(r) <= 500),
+        Row("graph: two steps from a card with many links", 100, around("card:1"), shown, whole),
+        Row("graph: two steps from the person with most cards *", 100, around(f"person:{with_most(f'{said} OFFSET 1')}"), shown, whole),
+        Row("graph: two steps from the term on most cards *", 100, around(f"term:{with_most(f'{count} OFFSET 1')}"), shown, whole),
+        Row("graph: info: a term on 5 % of all cards", None, around(f"term:{with_most(count)}"), shown, whole),
+        Row("graph: info: a person who says 1 % of all cards", None, around(f"person:{with_most(said)}"), shown, whole, 3),
+        Row("graph: info: timeline of the term on most cards *", None, lambda: graph.timeline(conn, f"term:{with_most(f'{count} OFFSET 1')}", today), lambda r: f"{len(r['months'])} months", lambda r: bool(r["months"])),
         Row("command: word search, new process, one word", ordinary, by_command("vostrim"), lambda r: total(r["data"]), by_words, 25, python_alone),
         Row("command: word search, new process, six words", ordinary, by_command(*ORDINARY), lambda r: total(r["data"]), by_words, 25, python_alone),
         Row("command: word search, new process, common words", common, by_command(*COMMON), lambda r: total(r["data"]), by_words, 25, python_alone),
@@ -279,6 +291,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         began = time.perf_counter()
         ask(ORDINARY)
         print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
+    print("* after the one term and the one person that the rows below `info` ask for: they were made to be everywhere")
     print(f"\n{'row':52}{'median ms':>10}{'min ms':>9}{'rounds':>8}{'target':>8}  result")
     good = True
     for row in rows:
@@ -321,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         folder.mkdir(parents=True, exist_ok=True)
         db = folder / "knowledge.db"
-        if not db.exists() or sqlite3.connect(db).execute("PRAGMA user_version").fetchone()[0] != SEED:
+        if not db.exists() or sqlite3.connect(db).execute("PRAGMA user_version").fetchone()[0] != SEED + BUILT:
             for f in folder.glob("knowledge.db*"):
                 f.unlink()
             began = time.perf_counter()  # in a process of its own: its memory is not that of the search

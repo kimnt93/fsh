@@ -1,0 +1,356 @@
+[
+ {
+  "argv": [
+   "run",
+   "start",
+   "--skill",
+   "demo",
+   "--goal",
+   "g",
+   "--harness",
+   "manual",
+   "--model",
+   "none"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.run.start\",\"data\":{\"run_id\":5},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "commit",
+   "--run",
+   "5",
+   "--file",
+   "d.json"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.commit\",\"data\":{\"results\":[{\"index\":0,\"status\":\"committed\",\"decision\":\"new\",\"result_card\":2,\"target_card\":null},{\"index\":1,\"status\":\"committed\",\"decision\":\"new\",\"result_card\":3,\"target_card\":null}],\"committed\":2,\"errors\":0},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "link",
+   "--from",
+   "1",
+   "--to",
+   "2",
+   "--relation",
+   "contradicts",
+   "--run",
+   "5",
+   "--reason",
+   "one holds, one sells"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.link\",\"data\":{\"from_card\":1,\"to_card\":2,\"relation\":\"contradicts\",\"status\":\"created\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null},{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"term:ma_10\",\"type\":\"term\",\"label\":\"10-period moving average (type unspecified)\",\"value\":null},{\"id\":\"term:partial_profit\",\"type\":\"term\",\"label\":\"partial profit\",\"value\":null},{\"id\":\"term:tf_daily\",\"type\":\"term\",\"label\":\"daily chart\",\"value\":null},{\"id\":\"term:trailing_stop\",\"type\":\"term\",\"label\":\"trailing stop\",\"value\":null}],\"edges\":[{\"a\":\"card:1\",\"b\":\"card:2\",\"kind\":\"contradicts\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:partial_profit\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:1\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":9},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--depth",
+   "2"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null},{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"term:ma_10\",\"type\":\"term\",\"label\":\"10-period moving average (type unspecified)\",\"value\":null},{\"id\":\"term:partial_profit\",\"type\":\"term\",\"label\":\"partial profit\",\"value\":null},{\"id\":\"term:tf_daily\",\"type\":\"term\",\"label\":\"daily chart\",\"value\":null},{\"id\":\"term:trailing_stop\",\"type\":\"term\",\"label\":\"trailing stop\",\"value\":null},{\"id\":\"card:3\",\"type\":\"card\",\"label\":\"never hold a losing breakout position overnight\",\"value\":66}],\"edges\":[{\"a\":\"card:1\",\"b\":\"card:2\",\"kind\":\"contradicts\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:partial_profit\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:3\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:3\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:1\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:2\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":10},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--depth",
+   "2",
+   "--limit",
+   "3"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null}],\"edges\":[{\"a\":\"card:1\",\"b\":\"card:2\",\"kind\":\"contradicts\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"}],\"cut\":true,\"total\":10},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "person:example-swing-trader",
+   "--depth",
+   "2"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null},{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"term:ma_10\",\"type\":\"term\",\"label\":\"10-period moving average (type unspecified)\",\"value\":null},{\"id\":\"term:partial_profit\",\"type\":\"term\",\"label\":\"partial profit\",\"value\":null},{\"id\":\"term:tf_daily\",\"type\":\"term\",\"label\":\"daily chart\",\"value\":null},{\"id\":\"term:trailing_stop\",\"type\":\"term\",\"label\":\"trailing stop\",\"value\":null}],\"edges\":[{\"a\":\"card:1\",\"b\":\"card:2\",\"kind\":\"contradicts\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:partial_profit\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:1\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:2\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":9},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "term:breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"card:3\",\"type\":\"card\",\"label\":\"never hold a losing breakout position overnight\",\"value\":66}],\"edges\":[{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:3\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":4},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "content:youtube:abc123def45"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},{\"id\":\"card:3\",\"type\":\"card\",\"label\":\"never hold a losing breakout position overnight\",\"value\":66}],\"edges\":[{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:2\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"card:3\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":4},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--from",
+   "2999-01-01"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"USAGE\",\"message\":\"2999-01-01 is still to come\",\"hint\":\"today is <today> (UTC)\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--from",
+   "2020-01-01",
+   "--to",
+   "2020-12-31"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33}],\"edges\":[],\"cut\":false,\"total\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--to",
+   "March"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"USAGE\",\"message\":\"'March' is not a day\",\"hint\":\"write it as 2026-03-01 (UTC)\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--from",
+   "2021-01-01",
+   "--to",
+   "2020-01-01"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"USAGE\",\"message\":\"--from 2021-01-01 is after --to 2020-01-01\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--limit",
+   "501"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"USAGE\",\"message\":\"--limit goes from 1 to 500\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1",
+   "--depth",
+   "3"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --depth: invalid choice: '3' (choose from '1', '2')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:99"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "person:nobody"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"person nobody not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "term:nosuch"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"term nosuch not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "source:1"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"USAGE\",\"message\":\"'source:1' names no node\",\"hint\":\"card:<number>, person:<id>, term:<key> or content:<id>\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: node\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "card:1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.timeline\",\"data\":{\"node\":{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":33},\"months\":[{\"month\":\"<month>\",\"for\":1,\"against\":1,\"support\":33}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "card:2"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.timeline\",\"data\":{\"node\":{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":66},\"months\":[{\"month\":\"<month>\",\"for\":1,\"against\":1,\"support\":66}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "person:example-swing-trader"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.timeline\",\"data\":{\"node\":{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null},\"months\":[{\"month\":\"<month>\",\"for\":2,\"against\":0,\"cards\":[{\"id\":\"card:2\",\"support\":66,\"before\":null},{\"id\":\"card:1\",\"support\":33,\"before\":null}],\"changed\":2}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "term:breakout"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.timeline\",\"data\":{\"node\":{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},\"months\":[{\"month\":\"<month>\",\"for\":3,\"against\":0,\"cards\":[{\"id\":\"card:2\",\"support\":66,\"before\":null},{\"id\":\"card:3\",\"support\":66,\"before\":null},{\"id\":\"card:1\",\"support\":33,\"before\":null}],\"changed\":3}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "content:youtube:abc123def45"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.timeline\",\"data\":{\"node\":{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},\"months\":[{\"month\":\"<month>\",\"for\":3,\"against\":0,\"cards\":[{\"id\":\"card:2\",\"support\":66,\"before\":null},{\"id\":\"card:3\",\"support\":66,\"before\":null},{\"id\":\"card:1\",\"support\":33,\"before\":null}],\"changed\":3}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "card:99"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.timeline\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 99 not found\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "1"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.timeline\",\"error\":{\"code\":\"USAGE\",\"message\":\"'1' names no node\",\"hint\":\"card:<number>, person:<id>, term:<key> or content:<id>\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"the following arguments are required: node\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "merge",
+   "--from",
+   "3",
+   "--into",
+   "1",
+   "--run",
+   "5",
+   "--reason",
+   "the same"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.merge\",\"data\":{\"merged\":3,\"into\":1,\"citations_moved\":1,\"citations_skipped\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:3"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":50},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"term:ma_10\",\"type\":\"term\",\"label\":\"10-period moving average (type unspecified)\",\"value\":null},{\"id\":\"term:partial_profit\",\"type\":\"term\",\"label\":\"partial profit\",\"value\":null},{\"id\":\"term:tf_daily\",\"type\":\"term\",\"label\":\"daily chart\",\"value\":null},{\"id\":\"term:trailing_stop\",\"type\":\"term\",\"label\":\"trailing stop\",\"value\":null},{\"id\":\"card:2\",\"type\":\"card\",\"label\":\"trail the rest of a breakout position with the ten day average\",\"value\":50},{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null}],\"edges\":[{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:partial_profit\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"card:2\",\"kind\":\"contradicts\",\"n\":1,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:1\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":9},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "card",
+   "retire",
+   "2",
+   "--reason",
+   "old",
+   "--run",
+   "5"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.card.retire\",\"data\":{\"card_id\":2,\"status\":\"retired\",\"note\":\"1 open contradiction(s) with it still lower the support of the other card: `fsh review list --type contradiction`\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:2"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"card 2 is retired, so it stands in no graph\",\"hint\":\"`fsh card get 2` shows it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "graph",
+   "card:1"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.graph\",\"data\":{\"nodes\":[{\"id\":\"card:1\",\"type\":\"card\",\"label\":\"partial profit then moving-average trailing exit after breakout\",\"value\":50},{\"id\":\"content:youtube:abc123def45\",\"type\":\"content\",\"label\":\"Selling into strength\",\"value\":null},{\"id\":\"term:breakout\",\"type\":\"term\",\"label\":\"breakout\",\"value\":null},{\"id\":\"term:ma_10\",\"type\":\"term\",\"label\":\"10-period moving average (type unspecified)\",\"value\":null},{\"id\":\"term:partial_profit\",\"type\":\"term\",\"label\":\"partial profit\",\"value\":null},{\"id\":\"term:tf_daily\",\"type\":\"term\",\"label\":\"daily chart\",\"value\":null},{\"id\":\"term:trailing_stop\",\"type\":\"term\",\"label\":\"trailing stop\",\"value\":null},{\"id\":\"person:example-swing-trader\",\"type\":\"person\",\"label\":\"Example Swing Trader\",\"value\":null}],\"edges\":[{\"a\":\"card:1\",\"b\":\"content:youtube:abc123def45\",\"kind\":\"from\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:breakout\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:ma_10\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:partial_profit\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:tf_daily\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"card:1\",\"b\":\"term:trailing_stop\",\"kind\":\"about\",\"n\":2,\"since\":\"<today>\"},{\"a\":\"person:example-swing-trader\",\"b\":\"card:1\",\"kind\":\"said\",\"n\":1,\"since\":\"<today>\"}],\"cut\":false,\"total\":8},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ }
+]

@@ -11,6 +11,7 @@ fsh is an agent-operated knowledge network: scripts fetch, store, validate, sear
 | [Exploring](exploring.md) | discover people, communities, channels and threads on **any topic**; visited tracking |
 | [Agent guide](agent-guide.md) | rules, definition of done, playbooks and the audit for any agent that explores or populates |
 | [Support](support.md) | read how well a card is supported, take a quote back, decide a contradiction |
+| [Graph and timeline](graph.md) | see who says what, who agrees and disagrees, and how the support changed month by month |
 | [People and pictures](persons.md) | persons, appearances, rulebooks, avatars and other images |
 | [Skills and platforms](skills.md) | the catalogue of the skills, and which ones are closed |
 | [Sessions and the login window](sessions.md) | log in to a site yourself, on a computer with or without a screen; prepare a computer for the browser |

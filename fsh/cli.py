@@ -31,7 +31,7 @@ PASSTHROUGH = {
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
 GROUPS = ("init migrate backup doctor stats audit query taxonomy schema prune run lesson feedback source content vocab card citation decision "
-          "person review rulebook queue search seen embed translate gap history").split()
+          "person review rulebook queue search graph timeline seen embed translate gap history").split()
 
 
 # --- the commands of the database -----------------------------------------------------------------------

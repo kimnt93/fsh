@@ -22,7 +22,8 @@ BIN = Path(sys.executable).parent
 one_worker = pytest.mark.xdist_group("wheel")  # so that `-n` builds and installs the wheel once
 RECORDED = json.loads((ROOT / "tests/fixtures/old_home/answers.json").read_text(encoding="utf-8"))
 NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KNOWLEDGE BASE)", "FSH"),
-             (r"'person', (?='skill')", "'person', 'review', "))  # the group of FSH-08
+             (r"'person', (?='skill')", "'person', 'review', "),  # the group of FSH-08
+             (r"'search', (?='seen')", "'search', 'graph', 'timeline', "))  # the commands of FSH-13
 
 NEED_013 = (["kb", "audit"], ["kb", "card", "get", "1", "--citations", "--links", "--history"], ["kb", "card", "list"],
             ["search", "sell a third", "--mode", "lexical"])  # they show the support, or only live quotes

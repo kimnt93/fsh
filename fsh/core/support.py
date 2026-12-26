@@ -72,15 +72,20 @@ def sides(quotes: Iterable[Said], day: int) -> dict[str | None, tuple[bool, int]
     return out
 
 
-def positions(citations: Iterable[Said], contradictions: Iterable[Contradiction], day: int) -> dict[str | None, tuple[bool, int]]:
-    """Everybody who counts for or against the card: who speaks about it, and who supports a card that contradicts it openly."""
+def counted(citations: Iterable[Said], contradictions: Iterable[Contradiction], day: int) -> list[Said]:
+    """The quotes for and against the card: its own, and those of the people who support a card that contradicts it openly."""
     quotes = known(citations, day)
     for c in contradictions:
         if next((state for on, state in reversed(c.states) if on <= day), None) == OPEN:
             theirs = known(c.quotes, day)
             side = sides(theirs, day)
             quotes += [q._replace(against=True) for q in theirs if not q.against and not side[q.person][0]]
-    return sides(quotes, day)
+    return quotes
+
+
+def positions(citations: Iterable[Said], contradictions: Iterable[Contradiction], day: int) -> dict[str | None, tuple[bool, int]]:
+    """Everybody who counts for or against the card."""
+    return sides(counted(citations, contradictions, day), day)
 
 
 def value(for_: int, against: int) -> int:
@@ -117,7 +122,7 @@ def asked_day(text: str | None, today: str) -> int:
 
 AMONG = "IN (SELECT value FROM json_each(?))"
 # The card, and every card that was merged into it.
-FAMILY = "WITH RECURSIVE family(top, id) AS (SELECT value, value FROM json_each(?) UNION SELECT f.top, k.id FROM family f JOIN knowledge_cards k ON k.merged_into = f.id)"
+FAMILY = "WITH RECURSIVE family(top, id) AS (SELECT value, value FROM json_each(?) UNION SELECT f.top, k.id FROM family f CROSS JOIN knowledge_cards k ON k.merged_into = f.id)"
 
 
 def leads(conn: sqlite3.Connection, table: str, ids: Iterable[Any]) -> dict[Any, Any]:
@@ -131,7 +136,7 @@ def leads(conn: sqlite3.Connection, table: str, ids: Iterable[Any]) -> dict[Any,
 
 
 def _rows(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, list[Said]]:
-    rows = conn.execute(f"SELECT c.card_id, s.citation_id, s.at, s.said_on, s.person_id, s.stance, s.evidence_level, s.kind, s.live FROM card_citations c JOIN quote_states s ON s.citation_id = c.id "
+    rows = conn.execute(f"SELECT c.card_id, s.citation_id, s.at, s.said_on, s.person_id, s.stance, s.evidence_level, s.kind, s.live FROM card_citations c CROSS JOIN quote_states s ON s.citation_id = c.id "
                         f"WHERE c.card_id {AMONG} ORDER BY s.citation_id, s.id", (dumps(sorted(cards)),)).fetchall()
     who = leads(conn, "persons", {r["person_id"] for r in rows})
     out: dict[int, list[Said]] = defaultdict(list)
@@ -143,7 +148,7 @@ def _rows(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, list[Said
 def histories(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, tuple[list[Said], list[Contradiction]]]:
     """All that `support` needs about each card, for any day."""
     asked = list(cards)
-    pairs = conn.execute(f"{FAMILY} SELECT f.top, x.id, x.card_b AS other FROM family f JOIN contradictions x ON x.card_a = f.id UNION SELECT f.top, x.id, x.card_a FROM family f JOIN contradictions x ON x.card_b = f.id",
+    pairs = conn.execute(f"{FAMILY} SELECT f.top, x.id, x.card_b AS other FROM family f CROSS JOIN contradictions x ON x.card_a = f.id UNION SELECT f.top, x.id, x.card_a FROM family f CROSS JOIN contradictions x ON x.card_b = f.id",
                          (dumps(asked),)).fetchall()
     states: dict[int, list[tuple[int, str]]] = defaultdict(list)
     for r in conn.execute(f"SELECT contradiction_id, at, state FROM contradiction_moves WHERE contradiction_id {AMONG} ORDER BY id", (dumps(sorted({r["id"] for r in pairs})),)) if pairs else ():

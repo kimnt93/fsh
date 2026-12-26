@@ -37,6 +37,24 @@
  },
  {
   "argv": [
+   "graph",
+   "card:1"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.graph\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"the database is older than this version of fsh: 5 migration(s) are missing\",\"hint\":\"Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "timeline",
+   "card:1"
+  ],
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.timeline\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"the database is older than this version of fsh: 5 migration(s) are missing\",\"hint\":\"Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
    "search",
    "breakout"
   ],
