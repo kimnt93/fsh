@@ -554,11 +554,23 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 
 `logic.json` holds the rules with their tests; `logic/tla/Leases.tla` is the model, and recorded runs of the real code are checked against it.
 
+### 3.5 Merge of two people and its undo (`fsh/core/person_merge.py`, migration `012`)
+
+One `BEGIN IMMEDIATE` transaction: check (both active, no "not the same person" between them, proof when an agent asks), write the merge with the key of every row that moves, change `person_id` of these rows and nothing else in them, set `status = 'merged'` and `merged_into`. The undo follows each row from the newest merge back to this one, moves it when it is still where the merges have put it, and opens the questions again that were decided meanwhile. Rules: 03 §5.4.
+
+### 3.6 `forget` (`fsh/core/forget.py`, ADR-012)
+
+1. One transaction: collect what goes (`reach`), delete the rows, suspend the cards without a quote (`status = 'retired'` and an open row in `card_suspensions`), go through every text column (`COLUMNS`: `free`, `row`, `clear`, `term`, `kept`, `fixed`), write the marks and the note `forget_work`.
+2. Delete the files, build the word indexes again, `VACUUM`, empty the log.
+3. Search the bytes of the database, `-wal`, `-shm` and `-journal`. Something is left: `CONFLICT`, and the same command goes on at step 2. Nothing is left: delete the note, `done = 1`.
+
+Every way in asks `forget` first: `add_content`, `upsert_source`, the readers before and after they fetch, search and list answers, `queue add`, `seen`, `person upsert|match`, accounts and links. The answer is `GONE` (exit 5), or the part is left out.
+
 ---
 
 ## 4. Retention
 
-- Never delete: `contents`, `content_segments`, `card_citations`, `dedup_decisions`, `card_history`, `agent_runs`.
+- Never delete: `contents`, `content_segments`, `card_citations`, `dedup_decisions`, `card_history`, `agent_runs`. The one exception is `fsh forget` (§3.6).
 - May prune: `data/audio/` files older than 30 days whose content is `processed`; `budget_usage` rows older than 7 days; `data/work/<run_id>/` older than 90 days (`kb prune --dry-run` first).
 
 ---
@@ -708,7 +720,9 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 | `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates and up to 3 texts |
 | `kb review decide ID --as same|not-same|new|no-person|owner|reopen [--person P] --reason R --quote Q [--in ID] [--record F]` or `--file F` W | `by: owner` when typed in a terminal, else `agent` (no agent on real data until FSH-23, 03 §5.2); `CONFLICT` against a decision that holds |
 | `kb person get ID` / `kb person list [--needs-review]` / `kb person cards ID [--category]` | |
-| `kb person merge --from A --into B` W | moves aliases, appearances, citations, sources, skills |
+| `kb person merge --from A --into B` W / `--undo N` W | every row of A belongs to B, and back; `merge_id`, `moved`, `kept`; an agent needs proof, else `CONFLICT`; without `--by agent` in a terminal the owner decides (03 §5.4) |
+| `kb person merges [--person P] [--limit]` | the merges with their numbers |
+| `fsh forget content:ID|person:ID` | the owner in a terminal; deletes for good (§3.6, ADR-012) |
 | `kb skill upsert --file F` W | person_skill.schema.json |
 | `kb skill get PERSON [--skill-name] [--category] [--render markdown]` / `kb skill list` | |
 
@@ -759,3 +773,12 @@ Migration `011` (FSH-08) holds who is meant (03 §5). It adds these tables and c
 | `person_decisions(id, review_id, answer, person_id, reason, quote, by, run_id, created_at, removed_at)` | every decision; never deleted, taken back only with `removed_at` |
 | `person_names(person_id, name)` | a name that `person_aliases` already holds for somebody else |
 | `person_calls(call, person_id)` | the call that made a person, so that it makes no second one |
+
+Migration `012` (FSH-09) adds these tables and changes no row. A merge from before it has no record and cannot be undone.
+
+| Table | Purpose |
+|---|---|
+| `person_merges(id, src, dst, by, why, src_updated_at, last_decision, run_id, created_at, undone_at, undone_by)` | each merge of two people (§3.5) |
+| `person_merge_rows(merge_id, tab, key, back)` | the rows that it moved |
+| `forgotten(mark, kind, done, at)`, `forget_salt`, `forget_work(mark, work_json)` | the marks of what was forgotten, and the note of an unfinished `forget` (§3.6) |
+| `card_suspensions(id, card_id, why, suspended_at, ended_at)` | from when to when a card without a quote is suspended |

@@ -37,6 +37,8 @@ def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str
     if problems:
         raise CliError("VALIDATION_ERROR", "queue item failed validation", details=problems)
     platform, action = item.get("platform", ""), item.get("action", "fetch")
+    from fsh.core import forget
+    forget.refuse_item(conn, item["target"], platform)
     with transaction(conn):
         row = conn.execute("SELECT id, status FROM explore_queue WHERE target = ? AND platform = ? AND action = ?", (item["target"], platform, action)).fetchone()
         if row:

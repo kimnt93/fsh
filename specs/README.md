@@ -148,6 +148,14 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Why.** Every program on the computer can use an open browser port, and through it every login in the browser. A flag that hides the control, a proxy or a false user agent would deceive the site.
 **Revisit when** Playwright changes its flags: its version is exact, and `SES-R4` compares them.
 
+### ADR-012 — One command forgets, and only the user gives it. *(accepted plan v2, issue #1)*
+
+**Decision.** `fsh forget content:<id>|person:<id>` is the one exception to "nothing is deleted". It wants a terminal and the id typed again; no option, variable, pipe, file or route of the helper process replaces that. It deletes the rows, takes the words that no other text has out of everything that agents wrote, suspends the cards that lose their last quote and blanks their text, writes the file anew (`VACUUM`, empty log), and says "forgotten" only after it has searched the bytes (`FGT-R1`). `forget.COLUMNS` names every text column of the schema and what happens to it; a column that nobody decided about is an error.
+**The mark.** So that nothing reads the item again, `forgotten` keeps scrypt(key, salt of this database) for the id, the address, each account and the name. A plain hash of a name or a handle can be found by trying all of them; this costs about 10 ms for each try and must be done again for every database. Whoever has the file can still test a guess, because the program itself must be able to. It says neither what the text was nor when it was written; `kind` and the day of forgetting stand beside it. A slower function would make each reader wait.
+**Why not only a status.** The Bluesky guidelines and the wish of a person ask for deletion, and a hidden row is still in the file, in the word index, in the vectors and in every backup.
+**What it cannot do.** Backups and other copies are listed or unknown, not changed. Words of others stay. Freed blocks of the disk are not overwritten. A program under the user's own name can imitate a terminal (as ADR-007 says).
+**Revisit when** a source must be able to ask for deletion by itself.
+
 ### ADR-008 — Self-changes to instructions go through git review.
 
 **Decision.** The self-improver may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.
@@ -163,7 +171,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
 - Add login by username/password, or credentials in `.env`; copy a login from another browser or computer (ADR-010).
 - Create per-person folders under `.agents/skills/`.
-- Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns.
+- Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns. Only `fsh forget`, given by the user, deletes (ADR-012).
 - Change the schema without a numbered migration (`migrations/NNN_*.sql|py`) and a backup.
 - Write to `knowledge.db` with raw SQL from a skill script. All writes go through `fsh.core` functions or the `kb` CLI.
 - Commit to `main` from the self-improver.

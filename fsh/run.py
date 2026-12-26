@@ -49,7 +49,7 @@ READS: frozenset[tuple[str, ...]] = frozenset({
     ("vocab", "lookup"), ("vocab", "list"),
     ("card", "validate"), ("card", "candidates"), ("card", "search"), ("card", "get"), ("card", "list"),
     ("decision", "list"),
-    ("person", "candidates"), ("person", "get"), ("person", "list"), ("person", "classes"), ("person", "coverage"), ("person", "cards"),
+    ("person", "candidates"), ("person", "get"), ("person", "list"), ("person", "classes"), ("person", "coverage"), ("person", "cards"), ("person", "merges"),
     ("review", "list"),
     ("person", "link", "list"), ("person", "appearance", "list"), ("person", "avatar", "list"),
     ("rulebook", "get"), ("rulebook", "list"),

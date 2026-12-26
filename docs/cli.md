@@ -54,7 +54,7 @@ fsh kb stats --ui
 | `vocab` | `lookup`, `add`, `update`, `merge`, `list`, `export` |
 | `card` | `validate`, `candidates`, `commit`, `search [--mode]`, `get`, `list`, `update`, `merge`, `link`, `unlink`, `retire`, `undo` |
 | `citation`, `decision` | `citation attribute`; `decision list`, `decision review` |
-| `person` | `candidates`, `match`, `upsert [--update]`, `alias add`, `link add`, `appearance add`, `get`, `list`, `cards`, `merge`, `avatar add|fetch|list` |
+| `person` | `candidates`, `match`, `upsert [--update]`, `alias add`, `link add`, `appearance add`, `get`, `list`, `cards`, `merge [--undo]`, `merges`, `avatar add|fetch|list` |
 | `review` | `list --type person`, `decide`: [whom a text means](persons.md#the-review-list) |
 | `rulebook` (`kb skill`) | `upsert`, `get [--render markdown]`, `list` (person rulebooks) |
 | `queue`, `gap`, `history` | the exploration loop: `queue add|next|update|list|remove` ([who works on what](exploring.md#who-works-on-what)), `gap add|list|update` |
@@ -102,6 +102,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source, thin links, people without cards, per-person backlog, todo list) |
 | `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
 | `fsh persons review`, `fsh feedback` | server | resolve uncertain appearances one by one (the same list as `fsh review`; you do this, no agent until FSH-23); rate an answer or card |
+| `fsh forget content:<id>|person:<id>` | the user, in a terminal | delete a text or a person for good, and never read them again ([Forgetting](forget.md)) |
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
 | `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
 | `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |

@@ -246,6 +246,18 @@ One pure function decides; the database (`fsh/core/persons.py`) and the score (0
 ```
 `visibility = 'private_source'` for people whose only appearances are in closed groups/servers (Discord, private Facebook groups, Telegram private chats).
 
+### 5.4 Two records of one person
+
+| Rule | | Allowed | Refused |
+|---|---|---|---|
+| `MRG-R1` | after a merge every row of A belongs to B and nothing else changed | 9 and 18 quotes: B has 27 | B has 26; C has one more |
+| `MRG-R2` | undo gives back exactly the rows that moved | 9 back, 2 later ones stay with B | 11 or 8 back |
+| `MRG-R3` | the same merge twice is one merge | same number, 0 rows moved | a second record |
+| `MRG-R4` | a merge makes no circle | A into B, B into C: A leads to C | A into B, B into A |
+| `MRG-R5` | an agent merges only with proof as `PPL-R1` defines it; everything else is for a human | the same ORCID iD | the same name |
+
+Each merge has a number, and `person_merge_rows` holds the key of every row that it moved. `person_merge.MOVES` names the tables, and a test compares it with the schema. Where both people have the same row, the one of A stays with A and counts for B, because reading follows `merged_into`. A decision "not the same person" between the two refuses the merge for everybody until it is taken back.
+
 ---
 
 ## 6. Speaker Attribution

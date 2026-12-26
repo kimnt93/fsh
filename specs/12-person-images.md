@@ -15,7 +15,7 @@ Code: `fsh/core/media.py`, `persons.image_add|image_fetch|image_list`, `kb perso
 
 - **Only real images, identified by bytes.** Magic number and Pillow must agree (png, jpeg, gif, webp); 200 B ≤ size ≤ 8 MB (rejects tracking pixels and HTML error pages); the server's content type is only a pre-filter.
 - The first avatar becomes primary; later ones do not replace it unless `--primary`. Non-avatar kinds never set the primary slot.
-- A merge moves images to the target and fills its avatar if empty (`person merge`).
+- A merge moves the images to the target (`person merge`); without a main picture of its own the target shows the one of the merged person, and the undo takes it away again.
 - Only pictures the person publishes themselves (profile pictures, official site images). No search-engine image scraping, no private photos, nothing attached when the handle↔person match is uncertain.
 - Downloads go through `core.http` (budgets, retries, exit-code mapping). A failed download is a warning / listed error, never a failed profile.
 

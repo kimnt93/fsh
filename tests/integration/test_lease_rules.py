@@ -16,7 +16,7 @@ from typing import Any, NamedTuple
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import budgets, cards, content, migrations, persons, queue, runs, translate, vocab
+from fsh.core import budgets, cards, content, migrations, person_merge, queue, runs, translate, vocab
 from fsh.core.db import connect
 from fsh.core.output import CliError
 from logic import leases_record, saved
@@ -538,7 +538,7 @@ def _writes(tmp: dict[str, Any]) -> dict[str, Any]:
         "decision review": lambda c, run: cards.review_decision(c, 1, "agreed", None, run),
         "translate put": lambda c, run: translate.put(c, [{"content_id": VIDEO, "seq": 0, "source_lang": "vi", "text_en": "I sell a third."}], run),
         "vocab merge": lambda c, run: vocab.merge(c, "ma_10", "breakout", run),
-        "person merge": lambda c, run: persons.merge(c, "example-swing-trader", "somebody-else", run),
+        "person merge": lambda c, run: person_merge.merge(c, "example-swing-trader", "somebody-else", run, "owner"),
         "card merge": lambda c, run: cards.merge_cards(c, 2, 1, "why", run),
         "card undo": lambda c, run: cards.undo(c, c.execute("SELECT MAX(id) FROM card_history WHERE card_id = 2").fetchone()[0], run),
         "card retire": lambda c, run: cards.retire_card(c, 2, "why", run),
@@ -567,7 +567,7 @@ def test_every_write_of_the_holder_renews_all_it_holds_and_no_other(seeded, run_
 
 
 def seeded_module(name: str) -> Any:
-    return {"content": content, "translate": translate, "vocab": vocab, "person": persons}.get(name.split()[0], cards)
+    return {"content": content, "translate": translate, "vocab": vocab, "person": person_merge}.get(name.split()[0], cards)
 
 
 class _rolled_back:
@@ -601,6 +601,7 @@ WRITERS = {
     ("cards", "_insert_card"): "in `commit_one`", ("cards", "_insert_citation"): "in `commit_one`", ("cards", "commit_one"): "in `commit_decisions`", ("cards", "_set_cols"): "in the functions that renew",
     ("cards", "_snapshot"): "the same", ("content", "_insert_segment"): "in `add_content`", ("content", "_update_content"): "in `add_content`",
     ("persons", "remove"): "no run: a person is deleted", ("persons", "_reject_appearance"): "in `decide`", ("persons", "cited"): "in `commit_one` and `attribute_citation`", ("eval_cli", "*"): "a database of its own", ("db", "*"): "the word index is built again",
+    ("forget", "suspend"): "no run: only the user forgets", ("forget", "_quotes"): "the same", ("forget", "_texts"): "the same", ("forget", "_take_out"): "the same",
 }
 
 

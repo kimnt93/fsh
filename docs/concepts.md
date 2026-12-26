@@ -37,7 +37,7 @@ A **claim** looks like `IF breakout position AND 3-5 days since entry THEN EXIT_
 
 - Every write needs a run id; every card has at least one citation whose quote is found in its segment (or is flagged `quote_verified = 0`).
 - A card commit (card + citations + links + index + decision) is one transaction and idempotent.
-- Contents, segments, citations and decisions are never deleted; cards are merged or retired with a snapshot in `card_history` and can be undone (`kb card undo`).
+- Contents, segments, citations and decisions are never deleted; cards are merged or retired with a snapshot in `card_history` and can be undone (`kb card undo`). The one exception is `fsh forget`, which only the user can give ([Forgetting](forget.md)).
 - Sessions and cookie values are never printed, logged or stored in the database ([Sessions](sessions.md)).
 
 ## Languages

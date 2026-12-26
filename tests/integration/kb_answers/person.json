@@ -600,8 +600,8 @@
    "--run",
    "5"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.merge\",\"data\":{\"merged\":\"example-author\",\"into\":\"example-economist\",\"moved\":{\"aliases\":2,\"card_citations\":0,\"content_segments\":0,\"contents\":0,\"sources\":0,\"person_skills_skipped\":0,\"links\":0,\"images\":1},\"note\":\"rebuild the rulebook of the target person (`person-skill-synthesizer`)\"},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"nothing proves that example-author and example-economist are one person\",\"hint\":\"proof is the same account, the same ORCID iD or company number, or a page and an account that link to each other; without it only the user merges, in a terminal: `fsh person merge --from … --into …`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -611,12 +611,62 @@
    "--from",
    "example-author",
    "--into",
-   "example-economist",
+   "example-author",
    "--run",
    "5"
   ],
-  "code": 8,
-  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"person example-author is merged\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 6,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"cannot merge a person into itself\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merge",
+   "--undo",
+   "1",
+   "--run",
+   "5"
+  ],
+  "code": 5,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"merge 1 not found\",\"hint\":\"`fsh person merges` lists them; a merge from before migration 012 has no number and cannot be undone\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merge",
+   "--undo",
+   "1",
+   "--from",
+   "example-author",
+   "--run",
+   "5"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merge\",\"error\":{\"code\":\"USAGE\",\"message\":\"give --from and --into, or --undo with the number of a merge\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merges"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.merges\",\"data\":{\"merges\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "person",
+   "merges",
+   "--person",
+   "nosuch",
+   "--limit",
+   "0"
+  ],
+  "code": 2,
+  "out": "{\"ok\":false,\"command\":\"kb.person.merges\",\"error\":{\"code\":\"USAGE\",\"message\":\"--limit starts at 1\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -643,9 +693,9 @@
    "--run",
    "5"
   ],
-  "code": 1,
-  "out": "{\"ok\":false,\"command\":\"kb.person.remove\",\"error\":{\"code\":\"INTERNAL\",\"message\":\"IntegrityError: FOREIGN KEY constraint failed\",\"hint\":\"see traceback on stderr\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
-  "err": "<traceback>\nsqlite3.IntegrityError: FOREIGN KEY constraint failed\n"
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.person.remove\",\"data\":{\"person_id\":\"example-economist\",\"removed\":true,\"reason\":\"x\",\"deleted_rows\":{\"person_aliases\":1,\"person_links\":2,\"person_appearances\":0,\"person_images\":0,\"person_skills\":0}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
  },
  {
   "argv": [
