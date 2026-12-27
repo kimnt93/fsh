@@ -14,12 +14,21 @@
 # --- open sources -------------------------------------------------------------------------------------------------------------------------
 
 # Its terms allow a request every three seconds, its robots.txt asks for 15 (`Crawl-delay`): the slower one counts.
-arxiv: {class: open, hosts: [arxiv.org], robots: true, fast: {hosts: [export.arxiv.org], min_gap_ms: 15000, per_day: 1000},
+arxiv: {class: open, hosts: [arxiv.org], robots: true, fast: {min_gap_ms: 15000, per_day: 1000},
   terms: "https://info.arxiv.org/help/api/tou.html", read_on: 2026-12-25, quote: "no more than one request every three seconds"}
 huggingface: {class: open, hosts: [huggingface.co], robots: true, fast: {min_gap_ms: 1000, per_day: 1000}}
 openalex: {class: open, hosts: [openalex.org], robots: true, fast: {hosts: [api.openalex.org], min_gap_ms: 1000, per_day: 1000},
   terms: "https://docs.openalex.org/how-to-use-the-api/rate-limits-and-authentication", read_on: 2026-12-25}
 semanticscholar: {class: open, hosts: [semanticscholar.org], robots: true, fast: {hosts: [api.semanticscholar.org], min_gap_ms: 3000, per_day: 500}}
+# Without a contact address: at most 5 lookups or 1 search a second, one at a time. It has no robots.txt (404).
+crossref: {class: open, hosts: [api.crossref.org], robots: true, fast: {min_gap_ms: 2000, per_day: 1000},
+  terms: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/", read_on: 2026-12-27, quote: "we operate limits that apply to individual users"}
+# Its robots.txt closes `/search` and `/api`; the record of one edition, work or author is open. It wants no hundreds of single requests.
+openlibrary: {class: open, hosts: [openlibrary.org], robots: true, fast: {min_gap_ms: 2000, per_day: 200},
+  terms: "https://openlibrary.org/developers/api", read_on: 2026-12-27, quote: "1 request per second"}
+# Its robots.txt closes `/w/`, `/api/` and the search; one record by its number is open (`Allow: /wiki/Special:EntityData/*.`).
+wikidata: {class: open, hosts: [www.wikidata.org], robots: true, fast: {min_gap_ms: 6000, per_day: 200},
+  terms: "https://www.wikidata.org/wiki/Wikidata:Data_access", read_on: 2026-12-27, quote: "obtain individual, complete entities that are already known to you"}
 hackernews: {class: open, hosts: [news.ycombinator.com], robots: true, fast: {hosts: [hn.algolia.com], min_gap_ms: 1000, per_day: 1000},
   terms: "https://raw.githubusercontent.com/HackerNews/API/master/README.md", read_on: 2026-12-25}
 bluesky: {class: open, hosts: [bsky.app], robots: true, fast: {hosts: [public.api.bsky.app, cdn.bsky.app], min_gap_ms: 1000, per_day: 1000},

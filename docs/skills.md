@@ -66,7 +66,7 @@ Every capability is a skill in [`.agents/skills/`](../.agents/skills/) (the open
 
 | Skill | What it does |
 |---|---|
-| [`paper-code-explorer`](../.agents/skills/paper-code-explorer/SKILL.md) | Search arXiv (q-fin, stat.ML, cs.LG) and Hugging Face / Papers With Code for papers on any topic with open-source code (quantitative finance and trading included), read abstracts and AI summ |
+| [`paper-code-explorer`](../.agents/skills/paper-code-explorer/SKILL.md) | Search Hugging Face Papers and read arXiv papers (q-fin, stat.ML, cs.LG) by their number for papers on any topic with open-source code (quantitative finance and trading included), read abstracts and AI summ |
 | [`research-explorer`](../.agents/skills/research-explorer/SKILL.md) | Search academic and practitioner research on any topic beyond arXiv |
 | [`github-explorer`](../.agents/skills/github-explorer/SKILL.md) | Explore GitHub repositories on any topic (trading strategies, backtests and quant research included) |
 

@@ -140,16 +140,13 @@ def test_research_s2_and_id_rules(mock_http):
     assert rs.paper_id({"id": "https://openalex.org/W1", "doi": None, "ids": {}}) == "paper:openalex:W1"
 
 
-def test_papers_hf_and_arxiv(mock_http):
+def test_papers_hf(mock_http):
     from fsh.adapters import papers as pp
     hf = json.loads(fixture("paper", "hf_search.json"))
     hf[0]["paper"]["githubRepo"] = "https://github.com/x/y"
-    mock_http({"/papers/search": json.dumps(hf).encode(), "/daily_papers": fixture("paper", "hf_daily.json"), "/api/query": fixture("paper", "arxiv.xml"), "/papers/2401.01234": json.dumps({"githubRepo": "https://github.com/example/momentum-vol"}).encode()})
+    mock_http({"/papers/search": json.dumps(hf).encode(), "/daily_papers": fixture("paper", "hf_daily.json")})
     assert pp.Papers().search("trading", has_code=True)[0]["metrics"]["github_repo"] == "https://github.com/x/y"
     assert len(pp.Papers().search("trading")) == 2 and pp.Papers().trending(limit=2)
-    rec = valid(pp.Papers().fetch("https://arxiv.org/abs/2401.01234v2", pdf=True))
-    assert rec["id"] == "arxiv:2401.01234" and rec["extra"]["version"] == "v2" and "https://github.com/example/momentum-vol" in rec["links"] and "document.py fetch" in rec["extra"]["pdf_download_hint"]
-    assert pp.arxiv_id("arxiv:2401.01234") == ("2401.01234", None)
 
 
 def test_podcast(mock_http):

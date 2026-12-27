@@ -4,8 +4,11 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Endpoints and methods
 
-- `https://api.openalex.org/works?search=&mailto=`
+- `https://api.openalex.org/works?search=`
 - `https://api.semanticscholar.org/graph/v1/paper/search?query=&fields=title,abstract,authors,year,openAccessPdf,externalIds`
+
+- Books (`fsh/adapters/books.py`): `https://api.crossref.org/works?query.bibliographic=…&filter=type:book,type:monograph,type:edited-book,type:reference-book` (the same filter twice means OR) and `/works/<DOI>`; `https://openlibrary.org/isbn/<ISBN>.json` (leads to `/books/OL…M.json`), `/authors/OL…A.json`, `/works/OL…W.json`
+- Closed by the robots.txt of openlibrary.org (2026-12-27): `/search`, `/api`. So a title is searched at Crossref alone.
 
 ## Verify in the Phase spike
 

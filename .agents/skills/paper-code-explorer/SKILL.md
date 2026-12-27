@@ -1,6 +1,6 @@
 ---
 name: paper-code-explorer
-description: Search arXiv (q-fin, stat.ML, cs.LG) and Hugging Face / Papers With Code for papers on any topic with open-source code (quantitative finance and trading included), read abstracts and AI summaries, list trending papers, and download PDFs for document-reader. Use for arxiv.org links, "papers about market microstructure / momentum / RL trading", "is there code for this paper".
+description: Search Hugging Face Papers and read arXiv papers (q-fin, stat.ML, cs.LG) by their number for papers on any topic with open-source code (quantitative finance and trading included), read abstracts and AI summaries, list trending papers, and download PDFs for document-reader. Use for arxiv.org links, "papers about market microstructure / momentum / RL trading", "is there code for this paper".
 license: MIT
 compatibility: fsh repository with uv.
 metadata:
@@ -28,15 +28,15 @@ Paper metadata and abstracts are stored as `metadata_only`; full text comes from
 
 ```bash
 S=.agents/skills/paper-code-explorer/scripts/papers.py
-uv run $S search "<query>" [--has-code] [--category q-fin.TR] [--limit 20]
+uv run $S search "<query>" [--has-code] [--limit 20]
 uv run $S fetch <arxiv id|url> [--pdf] [--ingest]
 uv run $S trending [--limit 10] [--has-code]
 ```
 
 | Command | Returns |
 |---|---|
-| `search "<query>"` | ItemRef[] `arxiv:<id>` |
-| `fetch <arxiv id|url>` | metadata + abstract; `--pdf` downloads and ingests full text |
+| `search "<query>"` | ItemRef[] `arxiv:<id>`, from Hugging Face; more papers: `research.py search` (OpenAlex) |
+| `fetch <arxiv id|url>` | title, authors, day, category and abstract from the page of the paper; also old numbers (`math/0211159`). `--pdf` adds the command that reads the full text |
 | `trending` | HF daily papers |
 
 Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
@@ -60,7 +60,7 @@ Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record
 
 | Exit · code | Do |
 |---|---|
-| 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R` |
+| 2 `USAGE` / `RUN_REQUIRED` / `UNSUPPORTED` | fix the call; writes need `--run R`. "does not have the marks": arXiv changed its pages, `kb lesson add --kind platform_change` |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
 | 1 `INTERNAL` | `kb lesson add --skill paper-code-explorer --kind script_bug …` with the error, then report |

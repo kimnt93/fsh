@@ -10,6 +10,7 @@ from fsh.core import output, sources
 
 READERS = {  # source -> its reader; the names of `config/sources.yaml`, and the kinds of pages that belong to `page`
     "arxiv": ("papers", "Papers"), "huggingface": ("papers", "Papers"), "openalex": ("research", "Research"), "semanticscholar": ("research", "Research"),
+    "crossref": ("books", "Books"), "openlibrary": ("books", "Books"), "wikidata": ("wikidata", "Wikidata"),
     "hackernews": ("hackernews", "HackerNews"), "bluesky": ("bluesky", "Bluesky"), "stackexchange": ("stackexchange", "StackExchange"), "github": ("github", "GitHub"),
     "podcast": ("podcast", "Podcast"), "page": ("web", "Web"), "feed": ("rss", "RSS"), "forum": ("forum", "Forum"), "document": ("document", "Document"),
 }

@@ -230,8 +230,8 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/papers.py` |
 | IDs | `arxiv:<id>` (no version suffix; version in `extra.version`) |
-| search | arXiv API `http://export.arxiv.org/api/query?search_query=…` + HF Papers; `--has-code` filters to papers with repos |
-| fetch | metadata + abstract (`metadata_only`) or `--pdf` → download → `document-reader` |
+| search | HF Papers; `--has-code` filters to papers with repos. The interface of arXiv is closed by its robots.txt |
+| fetch | the page `https://arxiv.org/abs/<number>`: title, authors, first day, category, version and abstract from its marks; a page without them is an error. New and old numbers (`2401.01234`, `math/0211159`). `--pdf` → `document-reader` |
 | trending | `trending [--limit] [--has-code]` (existing) |
 | links | GitHub repo URLs → `links` (picked up by `github-explorer` via the queue) |
 
@@ -379,6 +379,26 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | IDs | content `bluesky:<did>:<rkey>`; source `bluesky:user:<handle>` |
 | API | public AppView `https://public.api.bsky.app/xrpc/` — `app.bsky.actor.getProfile`, `app.bsky.feed.getAuthorFeed`, `app.bsky.feed.getPostThread`, `app.bsky.feed.searchPosts` (verify whether search needs auth; fallback: browser on `bsky.app/search`) |
 | fetch | thread: author's self-replies as `post` segments, others as `reply` (cap 100) |
+
+### 3.12 Books: `fsh read crossref|openlibrary`
+
+| | |
+|---|---|
+| Module | `fsh/adapters/books.py`; no skill of its own, `research-explorer` names it |
+| IDs | `book:isbn:<13 digits>`, `book:doi:<doi>`, `book:ol:<OL…M>` |
+| search | by title or author: Crossref `/works?query.bibliographic=…&filter=type:book,…` (books only), `--author`. By ISBN: Open Library. The search of Open Library is closed by its robots.txt (`Disallow: /search`) |
+| fetch | ISBN or Open Library number: `/isbn/<ISBN>.json` → `/books/OL…M.json`, then up to 5 `/authors/OL…A.json`; DOI: Crossref `/works/<doi>` |
+| Stored | only the record, `metadata_only`: title, authors as mentions, publisher, year, ISBN. No text of the book, also not its first sentence |
+
+### 3.13 Who is who: `fsh read wikidata`
+
+| | |
+|---|---|
+| Module | `fsh/adapters/wikidata.py`; `person-explorer` names it |
+| fetch | `Q80` or its address → `/wiki/Special:EntityData/Q80.json`, one request. Only a person (`P31` is `Q5`) |
+| search | none: the robots.txt closes `/w/`. A name gets one sentence that says how to find the number |
+| Mention | one, role `mentioned` (the record is about them, they say nothing there): name, ORCID iD, OpenAlex id, and accounts and pages only as `links`. Values that the record calls wrong or ended are left out |
+| Not proof | anybody can edit Wikidata. No account of the record stands in the mention as an account or among the links of the content, and an ORCID iD counts only when the record states exactly one. So what is proof stays `PPL-R1`: an account in a wrong record proves nothing for a later text. `web-reader` does not read these pages |
 
 ---
 

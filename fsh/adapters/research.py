@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from fsh.adapters.papers import find_id
 from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
@@ -28,9 +29,8 @@ def abstract_of(work: dict[str, Any]) -> str:
 def paper_id(work: dict[str, Any]) -> str:
     ids = work.get("ids") or {}
     if ids.get("arxiv") or "arxiv.org" in (work.get("doi") or ""):
-        m = re.search(r"(\d{4}\.\d{4,5})", ids.get("arxiv") or work.get("doi") or "")
-        if m:
-            return f"arxiv:{m.group(1)}"
+        if found := find_id(ids.get("arxiv") or work.get("doi") or ""):
+            return f"arxiv:{found[0]}"
     doi = (work.get("doi") or "").replace("https://doi.org/", "")
     return f"paper:doi:{doi.lower()}" if doi else f"paper:openalex:{work['id'].rsplit('/', 1)[-1]}"
 
@@ -79,7 +79,12 @@ class Research(PlatformAdapter):
 
     def search(self, query, *, limit=20, since=None, provider="openalex", filter=None, **_):
         if provider == "s2":
-            d = http.get_json("semanticscholar", f"{S2}/paper/search", params={"query": query, "limit": min(limit, 100), "fields": "title,abstract,authors,year,openAccessPdf,externalIds"})
+            try:
+                d = http.get_json("semanticscholar", f"{S2}/paper/search", params={"query": query, "limit": min(limit, 100), "fields": "title,abstract,authors,year,openAccessPdf,externalIds"})
+            except CliError as e:
+                if e.code != "RATE_LIMITED":
+                    raise
+                raise CliError(e.code, "Semantic Scholar takes no more requests now: without a key it often says so", "search at OpenAlex instead: `fsh read openalex search \"<words>\"`", retry_after_sec=e.retry_after_sec) from None
             out = []
             for p in d.get("data", []):
                 ext = p.get("externalIds") or {}
