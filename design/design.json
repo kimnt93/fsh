@@ -1,0 +1,157 @@
+{
+  "now": "2026-12-01T09:00:00Z",
+  "widths": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024
+    },
+    "mobile": {
+      "width": 360,
+      "height": 800
+    },
+    "desktop-dark": {
+      "width": 1440,
+      "height": 900
+    },
+    "tablet-dark": {
+      "width": 768,
+      "height": 1024
+    },
+    "mobile-dark": {
+      "width": 360,
+      "height": 800
+    }
+  },
+  "screens": {
+    "overview": {
+      "title": "Overview",
+      "states": {
+        "ready": "A full store: the search, what waits for the owner, how the claims stand, the last runs.",
+        "loading": "The first seconds: the shape of the lists.",
+        "empty": "The first start: three steps, each with the command to type.",
+        "error": "A command failed: its message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "198,412 cards, 3,000 waiting questions, very long goals and questions.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "search": {
+      "title": "Search",
+      "states": {
+        "ready": "Answers of all kinds with the match marked, their support, and the filters.",
+        "loading": "The first words are typed and no answer is there yet.",
+        "empty": "Nothing is typed: examples to start with.",
+        "error": "The search failed: the message, what helps, Try again.",
+        "slow": "After 3 seconds without an answer: a line says so.",
+        "large": "Very long titles, claims and names, and more answers than fit.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "typing": "More is typed: the old answers stay until the new ones are there.",
+        "narrowed": "Only cards, with two filters on.",
+        "no-hits": "Nothing answers: the command that stores the question as a gap.",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "card": {
+      "title": "Card",
+      "states": {
+        "ready": "A claim with its support and its parts, the quotes, the months, a contradiction, linked cards.",
+        "loading": "The card is on its way.",
+        "empty": "none: a card always has at least one quote; see suspended",
+        "error": "The card did not load: the message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "30 quotes with markup as plain text, right-to-left and Japanese quotes, a very long claim.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "explained": "A contradiction that is explained: when each of the two is right.",
+        "suspended": "All quotes were taken back: no support, the quotes struck through.",
+        "missing": "No card has this number.",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "people": {
+      "title": "People",
+      "states": {
+        "ready": "One person: cards by topic, accounts with proof, rulebook, who agrees, an open question.",
+        "loading": "The list and the person are on their way.",
+        "empty": "Nobody is in the store: the command that adds the first person.",
+        "error": "The person did not load; the list beside it did.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "2,006 people, a name of 76 letters, 14 accounts, a rulebook of long rules.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "list": "Everybody, with a field to find one; whoever waits for a judgement stands first.",
+        "missing": "Nobody has this address.",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "graph": {
+      "title": "Graph",
+      "states": {
+        "ready": "How it opens: one step around a card as a picture, with the selected node beside it.",
+        "loading": "The picture is on its way.",
+        "empty": "There is nothing to draw yet.",
+        "error": "The graph did not load: the message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "Two steps chosen: 500 nodes of more than 5,000, with one of them selected.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "start": "No node is chosen: people to start with.",
+        "two-steps": "Two steps, one choice away: also what touches the neighbors of the card.",
+        "list": "The same nodes as a list, for a screen reader and for reading.",
+        "alone": "With this choice of kinds nothing else is linked.",
+        "missing": "Nothing has this address.",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "sources": {
+      "title": "Sources",
+      "states": {
+        "ready": "Sites that are on, off, stopped or no longer readable with the reason, steps, the end of the login and the command that imports a new one, sessions, the queue.",
+        "loading": "The lists are on their way.",
+        "empty": "The first start: all sites are off, nothing is in line, no session has run.",
+        "error": "The lists did not load: the message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "15 sites with long names and reasons, 20 sessions, 18,240 in line.",
+        "realtime": "none: nothing sends changes; Refresh asks again",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "review": {
+      "title": "Review",
+      "states": {
+        "ready": "Is this the same person: the text and the known person beside each other, with what speaks for it.",
+        "loading": "The questions are on their way.",
+        "empty": "Nothing waits for the owner.",
+        "error": "The questions did not load: the message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "Very long names, a long passage as plain text, five people it could be.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "proposal": "The owner has asked to see the proposal of the agent first.",
+        "compare": "The agent proposes something else: both side by side, before anything is saved.",
+        "saving": "The answer is being saved; no button can be pressed twice.",
+        "saved": "Saved, with Take it back; the next question is there.",
+        "failed": "The answer was not saved, with the reason.",
+        "contradiction": "Two cards that say the opposite: when is each one right, and why.",
+        "sample": "A card drawn at random: does it say what the quote says?",
+        "wrong": "A drawn card is wrong: what is wrong with it.",
+        "settled": "What the owner has decided, each with its proof and Take it back.",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    },
+    "improvement": {
+      "title": "Improvement",
+      "states": {
+        "ready": "The share of right cards by month against the line, versions, the owner's minutes, what is broken.",
+        "loading": "The numbers are on their way.",
+        "empty": "No card was checked yet.",
+        "error": "The numbers did not load: the message, what helps, Try again.",
+        "slow": "After 3 seconds: a line says that it is still working.",
+        "large": "24 months, long reasons, 12 paused sources.",
+        "realtime": "none: nothing sends changes; the screen asks again when it is opened",
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+      }
+    }
+  }
+}

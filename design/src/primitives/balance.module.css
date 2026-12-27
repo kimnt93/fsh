@@ -1,0 +1,135 @@
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.balance {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  position: relative;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  min-width: 1.2em;
+  text-align: end;
+}
+
+.beam {
+  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) 0 50% / 100% var(--border-width-thin) no-repeat;
+  display: inline-block;
+  height: var(--space-4);
+  position: relative;
+  width: 5.5rem;
+}
+
+.beam::after {
+  background: var(--color-text-default);
+  content: "";
+  height: 100%;
+  inset-block-start: 0;
+  inset-inline-start: calc(50% - var(--border-width-thin));
+  position: absolute;
+  width: var(--border-width-thick);
+}
+
+.bar {
+  height: 50%;
+  inset-block-start: 25%;
+  position: absolute;
+}
+
+.bar[data-side="for"] {
+  background: var(--color-evidence-for);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.bar[data-side="against"] {
+  background: var(--color-evidence-against);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.figure {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.figureNumber {
+  font-size: var(--font-size-figure);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.figureOf {
+  color: var(--color-text-muted);
+}
+
+.arms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.arm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.armTrack {
+  align-items: center;
+  background: linear-gradient(var(--color-border-strong), var(--color-border-strong)) 0 50% / 100% var(--border-width-thin) no-repeat;
+  display: flex;
+  height: var(--space-6);
+}
+
+.arm[data-side="against"] .armTrack {
+  border-inline-end: var(--border-width-thin) solid var(--color-text-default);
+  flex-direction: row-reverse;
+}
+
+.arm[data-side="for"] .armTrack {
+  border-inline-start: var(--border-width-thin) solid var(--color-text-default);
+}
+
+.piece {
+  height: var(--space-4);
+  min-width: var(--space-1);
+}
+
+.piece[data-side="for"] {
+  background: var(--color-evidence-for);
+  border-inline-end: var(--border-width-thick) solid var(--color-bg-canvas);
+}
+
+.piece[data-side="against"] {
+  background: var(--color-evidence-against);
+  border-inline-start: var(--border-width-thick) solid var(--color-bg-canvas);
+}
+
+.armLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  padding-inline: var(--space-2);
+}
+
+.arm[data-side="against"] .armLabel {
+  text-align: end;
+}

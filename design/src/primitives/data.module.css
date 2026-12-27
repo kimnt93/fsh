@@ -1,0 +1,332 @@
+.facts {
+  display: grid;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  gap: 0 var(--space-3);
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+}
+
+@media (max-width: 599px) {
+  .fact {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+  }
+}
+
+.factLabel {
+  color: var(--color-text-muted);
+}
+
+.factValue {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.row {
+  align-items: flex-start;
+  border-block-end: var(--border-width-thin) solid var(--color-border-default);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  justify-content: space-between;
+  padding-block: var(--space-3);
+  position: relative;
+}
+
+.row:first-child {
+  padding-block-start: 0;
+}
+
+.row:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.row[data-link]:hover .rowLink {
+  text-decoration-thickness: var(--border-width-thick);
+  text-decoration-color: currentColor;
+}
+
+.row[data-current] {
+  background: var(--color-bg-sunken);
+  box-shadow: inset var(--space-1) 0 0 var(--color-border-ink);
+}
+
+.row[data-current],
+.row[data-current]:first-child,
+.row[data-current]:last-child {
+  padding: var(--space-3);
+}
+
+.rowMain {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.rowTitle,
+.rowLink {
+  align-self: flex-start;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.rowLink {
+  text-decoration-color: var(--color-border-strong);
+  text-decoration-thickness: var(--border-width-thin);
+  text-underline-offset: 0.18em;
+}
+
+/* The whole row takes the click; links and buttons inside it stay above. */
+.rowLink::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.rowMain > :not(.rowLink) :is(a, button, summary),
+.rowTrailing :is(a, button, summary) {
+  position: relative;
+}
+
+.rowTrailing {
+  align-items: center;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  max-width: 100%;
+}
+
+.tableBox {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.table {
+  border-collapse: collapse;
+  display: block;
+  width: 100%;
+}
+
+.table tbody,
+.tableRow,
+.tableRow td {
+  display: block;
+}
+
+.head {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.tableRow {
+  border-block-end: var(--border-width-thin) solid var(--color-border-default);
+  padding-block: var(--space-3);
+}
+
+.tableRow td {
+  display: grid;
+  gap: 0 var(--space-3);
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  padding: var(--space-1) 0;
+}
+
+.tableRow td::before {
+  color: var(--color-text-muted);
+  content: attr(data-label);
+  font-size: var(--font-size-sm);
+}
+
+.tableRow td:first-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tableRow td:first-child::before {
+  content: none;
+}
+
+.tableRow td[data-none] {
+  display: none;
+}
+
+.cell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 620px) {
+  .tableBox:not([data-wide]) .table {
+    display: table;
+  }
+
+  .tableBox:not([data-wide]) .head {
+    clip-path: none;
+    display: table-header-group;
+    height: auto;
+    position: static;
+    width: auto;
+  }
+
+  .tableBox:not([data-wide]) .head th {
+    border-block-end: var(--border-width-thin) solid var(--color-border-strong);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    padding: 0 var(--space-4) var(--space-1) 0;
+    text-align: start;
+    vertical-align: bottom;
+  }
+
+  .tableBox:not([data-wide]) .table tbody {
+    display: table-row-group;
+  }
+
+  .tableBox:not([data-wide]) .tableRow {
+    display: table-row;
+  }
+
+  .tableBox:not([data-wide]) .tableRow td,
+  .tableBox:not([data-wide]) .tableRow td[data-none],
+  .tableBox:not([data-wide]) .tableRow td:first-child {
+    border-block-end: var(--border-width-thin) solid var(--color-border-default);
+    display: table-cell;
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    vertical-align: top;
+  }
+
+  .tableBox:not([data-wide]) .tableRow td::before {
+    content: none;
+  }
+
+  .tableBox:not([data-wide]) .tableRow td[data-number],
+  .tableBox:not([data-wide]) .tableRow td[data-tight] {
+    white-space: nowrap;
+  }
+
+  .tableBox:not([data-wide]) .tableRow td:first-child {
+    min-width: 9rem;
+  }
+
+  .tableBox:not([data-wide]) .head th[data-number],
+  .tableBox:not([data-wide]) .tableRow td[data-number] {
+    font-variant-numeric: tabular-nums;
+    padding-inline-end: var(--space-5);
+    text-align: end;
+  }
+
+  .tableBox:not([data-wide]) .head th:last-child,
+  .tableBox:not([data-wide]) .tableRow td:last-child {
+    padding-inline-end: 0;
+  }
+
+  .tableBox:not([data-wide]) .tableRow:last-child td {
+    border-block-end: 0;
+  }
+}
+
+/* Until a wide table has its room, a row is a block of two columns. */
+@container (min-width: 620px) and (max-width: 1039px) {
+  .tableBox[data-wide] .tableRow {
+    column-gap: var(--space-5);
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .tableBox[data-wide] .tableRow td {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .tableBox[data-wide] .tableRow td:first-child {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* More than three columns of text need more room: the same rules, later. */
+@container (min-width: 1040px) {
+  .tableBox[data-wide] .table {
+    display: table;
+  }
+
+  .tableBox[data-wide] .head {
+    clip-path: none;
+    display: table-header-group;
+    height: auto;
+    position: static;
+    width: auto;
+  }
+
+  .tableBox[data-wide] .head th {
+    border-block-end: var(--border-width-thin) solid var(--color-border-strong);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    padding: 0 var(--space-4) var(--space-1) 0;
+    text-align: start;
+    vertical-align: bottom;
+  }
+
+  .tableBox[data-wide] .table tbody {
+    display: table-row-group;
+  }
+
+  .tableBox[data-wide] .tableRow {
+    display: table-row;
+  }
+
+  .tableBox[data-wide] .tableRow td,
+  .tableBox[data-wide] .tableRow td[data-none],
+  .tableBox[data-wide] .tableRow td:first-child {
+    border-block-end: var(--border-width-thin) solid var(--color-border-default);
+    display: table-cell;
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    vertical-align: top;
+  }
+
+  .tableBox[data-wide] .tableRow td::before {
+    content: none;
+  }
+
+  .tableBox[data-wide] .tableRow td[data-number],
+  .tableBox[data-wide] .tableRow td[data-tight] {
+    white-space: nowrap;
+  }
+
+  .tableBox[data-wide] .tableRow td:first-child {
+    min-width: 9rem;
+  }
+
+  .tableBox[data-wide] .head th[data-number],
+  .tableBox[data-wide] .tableRow td[data-number] {
+    font-variant-numeric: tabular-nums;
+    padding-inline-end: var(--space-5);
+    text-align: end;
+  }
+
+  .tableBox[data-wide] .head th:last-child,
+  .tableBox[data-wide] .tableRow td:last-child {
+    padding-inline-end: 0;
+  }
+
+  .tableBox[data-wide] .tableRow:last-child td {
+    border-block-end: 0;
+  }
+}

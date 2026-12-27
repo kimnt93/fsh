@@ -1,0 +1,122 @@
+.text {
+  font-size: var(--font-size-md);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.text[data-variant="lead"] {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-normal);
+}
+
+.text[data-variant="small"] {
+  font-size: var(--font-size-sm);
+}
+
+.text[data-variant="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.text[data-weight="medium"] {
+  font-weight: var(--font-weight-medium);
+}
+
+.text[data-weight="bold"] {
+  font-weight: var(--font-weight-bold);
+}
+
+.text[data-tone="muted"] {
+  color: var(--color-text-muted);
+}
+
+.text[data-tone="for"] {
+  color: var(--color-evidence-for-text);
+}
+
+.text[data-tone="against"] {
+  color: var(--color-evidence-against-text);
+}
+
+.text[data-tone="danger"] {
+  color: var(--color-status-danger);
+}
+
+.text[data-lines] {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  overflow: hidden;
+}
+
+.text[data-serif] {
+  font-family: var(--font-family-serif);
+}
+
+.heading {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h2.heading {
+  font-size: var(--font-size-lg);
+}
+
+.quote {
+  font-family: var(--font-family-serif);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-reading);
+  margin: 0;
+  max-width: var(--layout-reading);
+}
+
+.quote .text {
+  font-size: inherit;
+}
+
+.quote[data-struck] {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  text-decoration: line-through;
+}
+
+.claim {
+  container-type: inline-size;
+  margin: 0;
+}
+
+.claimLine {
+  display: grid;
+  gap: 0 var(--space-3);
+  grid-template-columns: 5.4em minmax(0, 1fr);
+}
+
+.claimLine[data-first] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.claimWord {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: calc(var(--font-size-md) * var(--line-height-normal));
+}
+
+.claimText {
+  overflow-wrap: anywhere;
+}
+
+.claim[data-size="large"] {
+  font-size: var(--font-size-lg);
+}
+
+.claim[data-size="large"] .claimWord {
+  font-size: var(--font-size-sm);
+  line-height: calc(var(--font-size-lg) * var(--line-height-normal));
+}
+
+.mark {
+  background: var(--color-mark-bg);
+  color: var(--color-mark-text);
+  padding: 0 0.1em;
+}

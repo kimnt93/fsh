@@ -1,0 +1,325 @@
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.button {
+  align-items: center;
+  border: var(--border-width-thin) solid var(--color-border-ink);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  justify-content: center;
+  line-height: var(--line-height-tight);
+  min-height: var(--target-control);
+  padding: var(--space-1) var(--space-4);
+  text-align: center;
+  transition: background-color var(--duration-fast);
+  width: fit-content;
+}
+
+.button[data-size="large"] {
+  min-height: calc(var(--target-touch) + var(--space-2));
+}
+
+.button[data-variant="primary"] {
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
+}
+
+.button[data-variant="primary"]:hover {
+  background: var(--color-action-primary-active);
+}
+
+.button[data-variant="secondary"] {
+  background: var(--color-bg-surface);
+  color: var(--color-text-default);
+}
+
+.button[data-variant="ghost"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-default);
+  /* It has no box, so its text stands on the line that everything else starts on. */
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.button[data-variant="ghost"]:hover {
+  text-decoration-thickness: var(--border-width-thick);
+}
+
+.button[data-variant="secondary"]:hover {
+  background: var(--color-bg-hover);
+}
+
+.button:disabled {
+  background: var(--color-bg-sunken);
+  border-color: var(--color-border-default);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.link {
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-decoration-thickness: var(--border-width-thin);
+  text-underline-offset: 0.18em;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: var(--border-width-thick);
+}
+
+.link[data-weight="bold"] {
+  font-weight: var(--font-weight-bold);
+}
+
+.link[data-quiet] {
+  text-decoration-color: transparent;
+}
+
+.link[data-quiet]:hover {
+  text-decoration-color: currentColor;
+}
+
+.choice {
+  border: var(--border-width-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  width: fit-content;
+}
+
+/* The items fill a second line, so that a wrapped group has no hole. */
+.choiceItem {
+  flex: 1 1 auto;
+  justify-content: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  align-items: center;
+  background: var(--color-bg-surface);
+  border: 0;
+  color: var(--color-text-default);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  gap: var(--space-2);
+  min-height: calc(var(--target-control) - var(--space-1));
+  padding: var(--space-1) var(--space-3);
+}
+
+.choiceItem:hover {
+  background: var(--color-bg-hover);
+}
+
+.choiceItem[aria-pressed="true"] {
+  background: var(--color-action-primary);
+  color: var(--color-text-on-action);
+  font-weight: var(--font-weight-medium);
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.toggle {
+  align-items: center;
+  background: transparent;
+  border: var(--border-width-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  gap: var(--space-2);
+  min-height: calc(var(--target-control) - var(--space-1));
+  padding: var(--space-1) var(--space-3);
+}
+
+.toggle:hover {
+  background: var(--color-bg-hover);
+}
+
+.toggle[aria-pressed="true"] {
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-ink);
+  box-shadow: inset 0 calc(-1 * var(--border-width-thick)) 0 var(--color-border-ink);
+  color: var(--color-text-default);
+  font-weight: var(--font-weight-medium);
+}
+
+.input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+.count {
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-regular);
+}
+
+.count[data-waits] {
+  background: var(--color-mark-bg);
+  border-radius: var(--radius-sm);
+  color: var(--color-mark-text);
+  font-weight: var(--font-weight-medium);
+  padding: 0 var(--space-1);
+}
+
+.input {
+  background: var(--color-bg-surface);
+  border: var(--border-width-thin) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-default);
+  font: inherit;
+  max-width: 100%;
+  min-height: var(--target-control);
+  padding: var(--space-1) var(--space-3);
+  width: 100%;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+textarea.input {
+  padding-block: var(--space-2);
+  resize: vertical;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.searchLabel {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+}
+
+.search[data-size="large"] .input {
+  border-color: var(--color-border-ink);
+  border-width: var(--border-width-thick);
+  font-size: var(--font-size-lg);
+  min-height: calc(var(--target-touch) + var(--space-2));
+  padding-inline: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: min(9rem, 100%);
+}
+
+.fieldLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.command {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.commandNote {
+  /* Also in a cell that keeps its command on one line. */
+  white-space: normal;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.commandLine {
+  align-items: stretch;
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-md);
+  color: var(--color-text-default);
+  display: inline-flex;
+  max-width: 100%;
+  width: fit-content;
+}
+
+.code {
+  align-self: center;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--space-1) var(--space-3);
+}
+
+.copy {
+  background: transparent;
+  border: 0;
+  border-inline-start: var(--border-width-thin) solid var(--color-border-strong);
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  min-height: calc(var(--target-min) + var(--space-1));
+  padding: 0 var(--space-2);
+}
+
+.copy:hover {
+  text-decoration: underline;
+}
+
+.details {
+  min-width: 0;
+}
+
+.summary {
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  min-height: var(--target-min);
+  padding-block: var(--space-1);
+  width: fit-content;
+}
+
+.detailsBody {
+  padding-block: var(--space-3) var(--space-2);
+}
+
+@media (pointer: coarse), (max-width: 599px) {
+  .button,
+  .choiceItem,
+  .toggle,
+  .copy,
+  .input {
+    min-height: var(--target-touch);
+  }
+
+  .summary {
+    padding-block: var(--space-3);
+  }
+}
