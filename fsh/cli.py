@@ -24,6 +24,7 @@ PASSTHROUGH = {
     "persons": ("fsh.core.user_cli", "persons_main"),
     "feedback": ("fsh.core.user_cli", "feedback_main"),
     "daemon": ("fsh.commands.daemon", "main"),
+    "dashboard": ("fsh.commands.dashboard", "main"),  # a server for the owner's browser; it runs until Ctrl-C
     "home": ("fsh.core.home", "main"),
     "site": ("fsh.commands.site", "main"),  # it asks the user in a terminal, and shows switches that change without a word to the helper process
     "forget": ("fsh.commands.forget", "main"),  # it asks the user in a terminal, and ends the helper process
@@ -193,6 +194,7 @@ def main() -> None:
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
+    sub.add_parser("dashboard", help="Your knowledge in the browser, on this computer alone: it only shows, and opens with the link that this prints")
     sub.add_parser("tui", help="Terminal UI over the v2 data")
     sub.add_parser("stats", help="Counts and distributions (alias of kb stats); add --ui for tables")
     sk = sub.add_parser("skills", help="Core vs installed skills")

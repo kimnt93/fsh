@@ -133,13 +133,42 @@ def same_user(sock: Any, user: int) -> bool:
     return peer is not None and peer[1] == user
 
 
-def exchange(sock: Any, line: bytes, clock: Callable[[], float] = time.monotonic) -> bytes | None:
-    """Sends the request and reads the one line of the answer, in 10 s altogether (DMN-R2): a peer that sends byte after byte gets no more time."""
+class Gone(Exception):
+    """Whoever wanted the answer has left. The helper ends its work when this side closes the connection."""
+
+
+def _left(gone: int) -> Any:
+    """Watches for the end of that connection alone: more bytes on it are no reason to stop."""
+    import select
+    watch = select.poll()
+    watch.register(gone, getattr(select, "POLLRDHUP", 0))  # an error and a full end are told always
+    return watch
+
+
+def is_gone(gone: int) -> bool:
+    import select
+    return hasattr(select, "poll") and bool(_left(gone).poll(0))
+
+
+def _wait(sock: Any, gone: int, seconds: float) -> None:
+    """Until the helper has said something or the time is over; raises Gone when the other connection ends first."""
+    import select
+    watch = _left(gone)
+    watch.register(sock.fileno(), select.POLLIN)
+    if any(fd == gone for fd, _ in watch.poll(seconds * 1000)):
+        raise Gone
+
+
+def exchange(sock: Any, line: bytes, clock: Callable[[], float] = time.monotonic, gone: int | None = None) -> bytes | None:
+    """Sends the request and reads the one line of the answer, in 10 s altogether (DMN-R2): a peer that sends byte after byte gets no more time.
+    `gone` is the connection of somebody who waits for it; when that one ends, nobody does."""
     end = clock() + ANSWER_SEC
     sock.settimeout(ANSWER_SEC)
     sock.sendall(line, getattr(_socket, "MSG_NOSIGNAL", 0))  # `fsh` leaves SIGPIPE to the system, which would end the command here
     parts, size = [], 0
     while (left := end - clock()) > 0:
+        if gone is not None:
+            _wait(sock, gone, left)
         sock.settimeout(left)
         part = sock.recv(1 << 18)
         if not part or clock() > end:
@@ -173,14 +202,14 @@ def _connect(home: str, user: int) -> Any:
     return sock
 
 
-def request(home: str, argv: list[str], ctx: dict[str, Any], code: str) -> dict[str, Any] | None:
+def request(home: str, argv: list[str], ctx: dict[str, Any], code: str, gone: int | None = None) -> dict[str, Any] | None:
     """One question to the daemon; None: no usable answer. Raises FileNotFoundError or ConnectionRefusedError when there is no daemon."""
     line = json.dumps({"v": VERSION, "code_id": code, "argv": argv, "ctx": ctx}).encode() + b"\n"
     if len(line) > MAX_REQUEST:
         return None
     sock = _connect(home, _user())
     try:
-        said = exchange(sock, line)
+        said = exchange(sock, line, gone=gone)
         got = json.loads(said) if said else None
     except (OSError, ValueError, RecursionError):
         return None
@@ -260,13 +289,14 @@ def is_off() -> bool:
     return config.setting("NO_DAEMON", "0") != "0"
 
 
-def ask(argv: list[str], ctx: Ctx) -> Reply | None:
-    """The answer of the daemon; None: run the command in this process. Starts a daemon when there is none."""
+def ask(argv: list[str], ctx: Ctx, gone: int | None = None) -> Reply | None:
+    """The answer of the daemon; None: run the command in this process. Starts a daemon when there is none. Raises Gone when `gone`, the connection of
+    whoever waits for the answer, ends first."""
     if is_off() or alone(argv, ctx):
         return None
     code = code_id()
     try:
-        return _reply(request(ctx.home, argv, ctx._asdict(), code))
+        return _reply(request(ctx.home, argv, ctx._asdict(), code, gone))
     except (FileNotFoundError, ConnectionRefusedError):
         try:
             _start(ctx, code)
