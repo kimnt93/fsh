@@ -41,7 +41,10 @@ def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str
     from fsh.core import forget
     forget.refuse_item(conn, item["target"], platform)
     with transaction(conn):
-        row = conn.execute("SELECT id, status FROM explore_queue WHERE target = ? AND platform = ? AND action = ?", (item["target"], platform, action)).fetchone()
+        # `main`: for an agent the address of an item that a session has named is empty in the view, and the table would refuse the second one
+        row = conn.execute("SELECT id, status, origin_ref FROM main.explore_queue WHERE target = ? AND platform = ? AND action = ?", (item["target"], platform, action)).fetchone()
+        if row and outside.is_locked(conn) and (row["origin_ref"] or "").startswith(SESSION):
+            return {"id": row["id"], "status": "existing"}
         if row:
             return {"id": row["id"], "status": "existing", "queue_status": row["status"]}
         cur = conn.execute(
