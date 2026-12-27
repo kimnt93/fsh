@@ -1,0 +1,661 @@
+// The data contract of the dashboard: what the `fsh` commands answer, field by field, and the calls
+// the screens make. The server part of the app runs a fixed list of commands and passes on the JSON;
+// here src/mocks implements the same calls on invented data.
+//
+// A type ending in `Gap` holds fields that a screen needs and no command returns yet. They are
+// listed in the pull request for the packages that build the real screens.
+
+// --- the envelope ------------------------------------------------------------------------------------------
+
+/** The JSON that every command prints when it worked. */
+export interface Answer<T> {
+  data: T;
+  warnings: string[];
+  meta: { elapsed_ms: number };
+}
+
+/** The `error` of the envelope: a stable code, a sentence, and what to do about it. */
+export class CommandError extends Error {
+  readonly code: string;
+  readonly hint: string | null;
+  readonly retry_after_sec: number | null;
+
+  constructor(code: string, message: string, hint: string | null = null, retryAfterSec: number | null = null) {
+    super(message);
+    this.name = "CommandError";
+    this.code = code;
+    this.hint = hint;
+    this.retry_after_sec = retryAfterSec;
+  }
+}
+
+// --- shared pieces ----------------------------------------------------------------------------------------
+
+export type Stance = "supports" | "disputes";
+export type EvidenceLevel = "anecdotal" | "claimed" | "backtested" | "audited";
+export type CardKind = "rule" | "setup" | "observation" | "mechanism" | "definition" | "metric" | "practice";
+export type Category =
+  | "setup_and_screening"
+  | "entry_and_execution"
+  | "trade_management"
+  | "risk_and_sizing"
+  | "psychology_and_review"
+  | "market_dynamics"
+  | "concept"
+  | "research_method";
+/** The side that the evidence is on; "none" is the middle of the scale. */
+export type ClaimSide = "for" | "against" | "none";
+export type MatchStatus = "confirmed" | "needs_review" | "rejected";
+
+/** How well this store backs a claim: 100 x (10 + for) / (20 + for + against), rounded down. */
+export interface Support {
+  value: number | null;
+  for: number;
+  against: number;
+  people_for: number;
+  people_against: number;
+}
+
+// --- fsh daemon status ------------------------------------------------------------------------------------
+
+/** Only the fields that the dashboard shows. `why` says why none runs. */
+export type HelperStatus =
+  | { running: true; up_sec: number; answered: number; memory_mb: number }
+  | { running: false; why: string };
+
+// --- fsh stats, fsh run list, fsh audit, fsh gap list -----------------------------------------------------
+
+export interface Stats {
+  tables: Record<string, number>;
+  contents_by_status: Record<string, number>;
+  cards_by_status: Record<string, number>;
+  cards_by_category: Partial<Record<Category, number>>;
+  open_gaps: number;
+  queue_by_status: Record<string, number>;
+}
+
+export interface StatsGap {
+  /** Active cards by the tens of their support today: `from` 0, 10, ... 90. */
+  cards_by_support: { from: number; cards: number }[];
+}
+
+export interface Run {
+  id: number;
+  skill: string;
+  goal: string;
+  harness: string;
+  model: string | null;
+  started_at: string;
+  finished_at: string | null;
+  outcome: "success" | "partial" | "failed" | "aborted" | null;
+  stats: Record<string, number>;
+  errors: string[];
+}
+
+export interface Gap {
+  id: number;
+  query: string;
+  verdict: "no_answer" | "weak_answer";
+  status: "open" | "queued" | "filled";
+  asked_count: number;
+  created_at: string;
+}
+
+/** The part of `fsh audit` that the dashboard shows. */
+export interface Audit {
+  contradictions: { open: number; explained: number; withdrawn: number };
+  people_review: {
+    wait_for_an_agent: number;
+    wait_for_the_owner: number;
+    owner_minutes_last_7_days: number;
+  };
+}
+
+// --- fsh search -------------------------------------------------------------------------------------------
+
+export type HitType = "cards" | "persons" | "contents" | "skills";
+
+export interface SearchQuery {
+  text: string;
+  types: HitType[];
+  kind?: CardKind | undefined;
+  category?: Category | undefined;
+  evidence_min?: EvidenceLevel | undefined;
+  min_persons?: number | undefined;
+  limit: number;
+}
+
+export interface HitMeta {
+  kind?: CardKind;
+  category?: Category | string;
+  evidence_level?: EvidenceLevel;
+  persons?: number;
+  citations?: number;
+  who?: string[];
+  cards?: number;
+  platform?: string;
+  content_type?: string;
+  published_at?: string | null;
+  segment?: number;
+  person_id?: string;
+  person?: string;
+}
+
+export interface HitGap {
+  /** The support of a card today, so that a hit says how sure the store is. */
+  support?: Support;
+  /** What a person does, to tell two people of one name apart. */
+  profession?: string;
+  affiliation?: string | null;
+}
+
+export interface Hit {
+  type: HitType;
+  id: string;
+  title: string;
+  /** Plain text; a match stands between « and ». */
+  snippet: string;
+  score: number;
+  /** The place of the hit in each index: `vec` by meaning, the others by words. */
+  ranks: Record<string, number>;
+  relevance: number;
+  url?: string;
+  meta: HitMeta & HitGap;
+}
+
+export interface SearchResult {
+  query: string;
+  mode: "hybrid" | "lexical" | "semantic";
+  total: number;
+  facets: Record<HitType, number>;
+  results: Hit[];
+}
+
+// --- fsh card get --why --links ---------------------------------------------------------------------------
+
+export interface Why {
+  citation_id: number;
+  quote: string;
+  stance: Stance;
+  /** True: the quote stands word for word in the stored text. */
+  quote_verified: boolean;
+  content_id: string;
+  title: string;
+  link: string;
+  place: { segment_seq: number; start_sec?: number; end_sec?: number; page?: number };
+  day_said: string;
+  day_given_by_source: string | null;
+  day_stored: string;
+  logged_in_browser: boolean;
+  /** `id` is null when it is not settled who speaks. */
+  person: {
+    id: string | null;
+    name: string | null;
+    handle: string | null;
+    role: string;
+    link: MatchStatus | null;
+    settled_by: "proof" | "owner" | "agent" | "not recorded" | null;
+  };
+  /** What this quote counts today. `side` is null when it counts nothing: an older one, or taken back. */
+  counts: {
+    side: "for" | "against" | null;
+    person: string | null;
+    evidence_level: EvidenceLevel;
+    days_old: number;
+    age_share: number;
+    weight: number;
+  };
+}
+
+export interface WhyGap {
+  /** The day on which the quote was taken back, and why. */
+  taken_back: { at: string; reason: string } | null;
+}
+
+export type Relation = "related" | "contradicts" | "refines" | "prerequisite" | "example_of";
+
+export interface CardLink {
+  from_card: number;
+  to_card: number;
+  relation: Relation;
+  rationale: string;
+}
+
+export interface CardLinkGap {
+  /** The card at the other end, so that a link reads as a sentence and not as a number. */
+  other: { id: number; subject: string; support: Support };
+}
+
+export interface Card {
+  id: number;
+  kind: CardKind;
+  domain: string;
+  category: Category;
+  subject: string;
+  claim: string;
+  action: string;
+  horizon: string;
+  evidence_level: EvidenceLevel;
+  invalidation: string | null;
+  notes: string | null;
+  status: "active" | "suspended" | "retired" | "merged";
+  merged_into: number | null;
+  created_at: string;
+  conditions: string[];
+  instruments: string[];
+  terms: string[];
+  stats: { citations: number; persons: number; contents: number; contradictions: number };
+  support: Support;
+}
+
+export interface CardGap {
+  /** One entry for each person who counts, also those who count through a card that contradicts this one. */
+  parts: SupportPart[];
+}
+
+export interface SupportPart {
+  side: "for" | "against";
+  /** null: all voices of whom it is not settled who they are; together they count once. */
+  person: { id: string; name: string } | null;
+  evidence_level: EvidenceLevel;
+  weight: number;
+  /** The other card by which this person counts, when it is not by a quote of this one. */
+  through_card: number | null;
+}
+
+export interface CardWhy extends Card {
+  why: (Why & WhyGap)[];
+  links: (CardLink & CardLinkGap)[];
+}
+
+// --- fsh timeline -----------------------------------------------------------------------------------------
+
+export interface Timeline {
+  node: GraphNode;
+  months: Month[];
+}
+
+export interface Month {
+  month: string;
+  for: number;
+  against: number;
+  /** Of a card: its support at the end of the month. */
+  support?: number | null;
+  /** Of anything else: how many of its cards have another number than a month before. */
+  changed?: number;
+}
+
+// --- fsh person list | get | cards | merges, fsh rulebook -------------------------------------------------
+
+export interface PersonRow {
+  id: string;
+  canonical_name: string;
+  profession: string;
+  affiliation: string | null;
+  cards: number;
+  appearances: number;
+  sources: number;
+}
+
+export interface PersonRowGap {
+  /** Questions about this person that wait for the owner. */
+  questions: number;
+}
+
+export interface PersonLink {
+  id: number;
+  url: string;
+  kind: string;
+  platform: string;
+  handle: string | null;
+  confidence: number;
+  match_status: MatchStatus;
+  evidence: string;
+}
+
+export interface Person {
+  id: string;
+  canonical_name: string;
+  profession: string;
+  affiliation: string | null;
+  bio: string | null;
+  relevance: string | null;
+  homepage: string | null;
+  created_at: string;
+  aliases: { alias: string; platform: string }[];
+  stats: { cards: number; appearances: number; sources: number };
+  links: PersonLink[];
+  sources: { id: string; title: string; platform: string; contents: number; fetched: number; mined: number }[];
+}
+
+export interface PersonGap {
+  /** What the owner has settled about this person, with the number of the question, to take it back. */
+  settled: { review_id: number; answer: "same" | "not-same"; what: string; proof: string; at: string }[];
+}
+
+export interface PersonCard {
+  id: number;
+  subject: string;
+  claim: string;
+  kind: CardKind;
+  category: Category;
+  evidence_level: EvidenceLevel;
+  stats: { citations: number; persons: number; contents: number; contradictions: number };
+}
+
+export interface PersonCardGap {
+  support: Support;
+  /** On which side this person stands. */
+  stance: Stance;
+}
+
+export interface PersonCards {
+  person_id: string;
+  total: number;
+  categories: Partial<Record<Category, (PersonCard & PersonCardGap)[]>>;
+}
+
+export interface Rulebook {
+  title: string;
+  category: string;
+  summary: string | null;
+  updated_at: string;
+  rules: { rule: string; card_ids: number[] }[];
+}
+
+// --- fsh graph --------------------------------------------------------------------------------------------
+
+export type NodeType = "card" | "person" | "term" | "content";
+
+export interface GraphNode {
+  id: string;
+  type: NodeType;
+  label: string;
+  /** The support of a card today; nothing else has one. */
+  value: number | null;
+}
+
+export type EdgeKind = "said" | "from" | "about" | "owns" | "agrees" | "disagrees" | Relation;
+
+export interface GraphEdge {
+  a: string;
+  b: string;
+  kind: EdgeKind;
+  n: number;
+  since: string;
+}
+
+export interface GraphQuery {
+  node: string;
+  depth: 1 | 2;
+  from?: string | undefined;
+  to?: string | undefined;
+  limit: number;
+}
+
+export interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  cut: boolean;
+  /** Exact up to 5,000. */
+  total: number;
+  /** Present and true when there are more than 5,000. */
+  more?: true;
+}
+
+// --- fsh site list, fsh queue list, fsh agent sessions ----------------------------------------------------
+
+export interface Site {
+  site: string;
+  state: "on" | "off" | "stopped";
+  why?: string;
+  hosts: string[];
+  login: "needed" | "if asked" | "for paid texts" | "none";
+  steps_used: number;
+  steps_limit: number;
+}
+
+export interface SiteGap {
+  /** The day on which the imported login ends; null without a login. Never a cookie name or value. */
+  login_ends: string | null;
+}
+
+export interface OpenSource {
+  source: string;
+  hosts: string[];
+  seconds_between: number;
+  per_day: number;
+}
+
+export interface Sites {
+  sites: (Site & SiteGap)[];
+  open: OpenSource[];
+}
+
+export interface QueueItem {
+  id: number;
+  target: string;
+  target_kind: string;
+  platform: string;
+  action: string;
+  reason: string;
+  priority: number;
+  status: "pending" | "in_progress" | "done" | "failed" | "skipped";
+  attempts: number;
+  not_before: string | null;
+  last_error: string | null;
+}
+
+/** `fsh agent sessions` (planned): one locked session of the reading agent. */
+export interface AgentSession {
+  session: number;
+  kind: "read" | "cards";
+  site: string | null;
+  program: string;
+  model: string;
+  started_at: string;
+  finished_at: string | null;
+  items: number;
+  result: "found" | "nothing_new" | "not_readable" | null;
+  calls: number;
+  calls_limit: number;
+  /** Requests that the guard has stopped. */
+  blocked: number;
+  /** Why the session was stopped before its end, else null. */
+  stopped: string | null;
+}
+
+// --- fsh review list | decide -----------------------------------------------------------------------------
+
+export type ReviewType = "person" | "contradiction" | "sample";
+export type PersonAnswer = "same" | "not-same" | "new" | "no-person" | "owner";
+
+export interface Mention {
+  role?: string;
+  name?: string;
+  platform?: string;
+  handle?: string;
+  affiliation?: string;
+}
+
+export interface Candidate {
+  who: string;
+  points: number;
+  speaks_for: string[];
+  speaks_against: string[];
+  known: {
+    names: string[];
+    employer?: string;
+    accounts?: { platform: string; handle: string }[];
+    pages?: string[];
+  };
+}
+
+export interface ReviewDecision {
+  answer: PersonAnswer;
+  person_id: string | null;
+  reason: string;
+  quote: string | null;
+  by: "agent" | "owner";
+  created_at: string;
+  proposed?: PersonAnswer;
+  ground?: string;
+}
+
+export interface PersonReview {
+  id: number;
+  about: "mention" | "appearance" | "link";
+  status: "open" | "owner" | "settled";
+  points: number;
+  mention: Mention;
+  candidates: Candidate[];
+  why?: string;
+  texts: number;
+  examples: { content_id: string; title: string; url: string; text: { title: string; others: string[] } }[];
+  cards: number;
+  decisions: ReviewDecision[];
+}
+
+export interface PersonReviewGap {
+  /** The words around the name in the first text, plain text. */
+  passage: string | null;
+}
+
+export interface ContradictionSide {
+  id: number;
+  kind: CardKind;
+  claim: string;
+  conditions: string[];
+  support: Support;
+}
+
+export interface Contradiction {
+  id: number;
+  state: "open" | "explained" | "withdrawn";
+  since: string;
+  days: number;
+  by: "agent" | "owner";
+  reason: string;
+  a: ContradictionSide;
+  b: ContradictionSide;
+}
+
+export interface ContradictionGap {
+  /** The conditions of an explained one. */
+  when_a: string | null;
+  when_b: string | null;
+}
+
+/** One card drawn to be judged (planned: `fsh review list --type sample`). */
+export interface Sample {
+  id: number;
+  version: string;
+  drawn_at: string;
+  card: { id: number; subject: string; claim: string };
+  quote: string;
+  person: string | null;
+  title: string;
+  link: string;
+  day_said: string;
+}
+
+export interface ReviewQueue {
+  waiting: Record<ReviewType, number>;
+  /** Questions that an agent has not looked at yet. */
+  for_an_agent: number;
+  persons: (PersonReview & PersonReviewGap)[];
+  contradictions: (Contradiction & ContradictionGap)[];
+  samples: Sample[];
+}
+
+export type Decision =
+  | { type: "person"; id: number; as: PersonAnswer | "reopen"; person: string | null; saw_proposal: boolean }
+  | {
+      type: "contradiction";
+      id: number;
+      as: "explained" | "withdrawn" | "open";
+      reason: string;
+      when_a?: string;
+      when_b?: string;
+    }
+  | { type: "sample"; id: number; as: "right" | "wrong" | "unclear" | "reopen"; cause: string | null };
+
+// --- fsh improve status (planned) -------------------------------------------------------------------------
+
+/** Judged cards of one period of one version, with its 95 % Wilson interval, all in percent. */
+export interface PrecisionPeriod {
+  skill: string;
+  version: string;
+  from: string;
+  to: string;
+  judged: number;
+  right: number;
+  low: number;
+  high: number;
+}
+
+export interface SkillVersion {
+  skill: string;
+  version: string;
+  state: "draft" | "active" | "frozen" | "retired";
+  since: string;
+  cards: number;
+  why: string | null;
+}
+
+export interface GateResult {
+  skill: string;
+  version: string;
+  at: string;
+  wins: number;
+  losses: number;
+  cases: number;
+  p: number;
+  passed: boolean;
+}
+
+export interface BrokenSteps {
+  site: string;
+  since: string;
+  what: string;
+}
+
+export interface ImproveStatus {
+  line: number;
+  periods: PrecisionPeriod[];
+  versions: SkillVersion[];
+  gates: GateResult[];
+  owner_minutes: { week: string; minutes: number }[];
+  /** At most so many owner minutes for 100 new cards. */
+  minutes_limit: number;
+  minutes_per_100_cards: number;
+  broken: BrokenSteps[];
+  paused_sources: { title: string; platform: string; contents: number; since: string }[];
+}
+
+// --- the calls --------------------------------------------------------------------------------------------
+
+/** Every call takes a signal: a screen that closes, or a newer question, cancels what it started. */
+export interface FshApi {
+  helper(signal?: AbortSignal): Promise<Answer<HelperStatus>>;
+  stats(signal?: AbortSignal): Promise<Answer<Stats & StatsGap>>;
+  runs(signal?: AbortSignal): Promise<Answer<{ runs: Run[] }>>;
+  audit(signal?: AbortSignal): Promise<Answer<Audit>>;
+  gaps(signal?: AbortSignal): Promise<Answer<{ gaps: Gap[] }>>;
+  improve(signal?: AbortSignal): Promise<Answer<ImproveStatus>>;
+  search(query: SearchQuery, signal?: AbortSignal): Promise<Answer<SearchResult>>;
+  card(id: number, signal?: AbortSignal): Promise<Answer<CardWhy & CardGap>>;
+  timeline(node: string, signal?: AbortSignal): Promise<Answer<Timeline>>;
+  contradictions(card: number, signal?: AbortSignal): Promise<Answer<(Contradiction & ContradictionGap)[]>>;
+  people(signal?: AbortSignal): Promise<Answer<{ persons: (PersonRow & PersonRowGap)[] }>>;
+  person(id: string, signal?: AbortSignal): Promise<Answer<Person & PersonGap>>;
+  personCards(id: string, signal?: AbortSignal): Promise<Answer<PersonCards>>;
+  rulebook(id: string, signal?: AbortSignal): Promise<Answer<{ skills: Rulebook[] }>>;
+  graph(query: GraphQuery, signal?: AbortSignal): Promise<Answer<Graph>>;
+  sites(signal?: AbortSignal): Promise<Answer<Sites>>;
+  queue(signal?: AbortSignal): Promise<Answer<{ items: QueueItem[]; total: number }>>;
+  sessions(signal?: AbortSignal): Promise<Answer<{ sessions: AgentSession[] }>>;
+  reviews(signal?: AbortSignal): Promise<Answer<ReviewQueue>>;
+  /** The only call that writes. It never goes to the helper process. */
+  decide(decision: Decision): Promise<Answer<{ id: number }>>;
+}

@@ -1,0 +1,129 @@
+.picture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.box {
+  background: var(--color-bg-surface);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  height: clamp(20rem, 100vw, 38rem);
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.svg {
+  cursor: grab;
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.svg[data-zoomed] {
+  touch-action: none;
+}
+
+.svg:active {
+  cursor: grabbing;
+}
+
+.edge {
+  stroke: var(--color-border-strong);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.edge[data-near] {
+  stroke: var(--color-text-default);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.edge[data-side="for"] {
+  stroke: var(--color-evidence-for);
+  stroke-opacity: 0.8;
+  stroke-width: 1.5;
+}
+
+.edge[data-side="against"] {
+  stroke: var(--color-evidence-against);
+  stroke-dasharray: 5 4;
+  stroke-opacity: 0.9;
+  stroke-width: 2;
+}
+
+.node {
+  cursor: pointer;
+  outline: none;
+}
+
+.reach {
+  fill: transparent;
+}
+
+.shape {
+  fill: var(--color-text-default);
+  stroke: var(--color-bg-surface);
+  stroke-width: 1.5;
+}
+
+.shape[data-shape="circle"] {
+  fill: var(--color-evidence-neutral);
+}
+
+.shape[data-side="for"] {
+  fill: var(--color-evidence-for);
+}
+
+.shape[data-side="against"] {
+  fill: var(--color-evidence-against);
+}
+
+.shape[data-shape="diamond"],
+.shape[data-shape="page"] {
+  fill: var(--color-bg-surface);
+  stroke: var(--color-text-default);
+}
+
+.shape[data-shape="page"] {
+  stroke: var(--color-border-strong);
+}
+
+.node[data-selected] .reach {
+  fill: var(--color-mark-bg);
+  stroke: var(--color-text-default);
+  stroke-width: 1.5;
+}
+
+.node:focus-visible .reach {
+  stroke: var(--color-border-focus);
+  stroke-width: 3;
+}
+
+.name {
+  fill: var(--color-text-muted);
+  paint-order: stroke;
+  pointer-events: none;
+  stroke: var(--color-bg-surface);
+  stroke-linejoin: round;
+}
+
+.name[data-strong] {
+  fill: var(--color-text-default);
+  font-weight: var(--font-weight-bold);
+}
+
+.sign {
+  flex: none;
+  height: var(--space-4);
+  vertical-align: -0.15em;
+  width: var(--space-4);
+}
