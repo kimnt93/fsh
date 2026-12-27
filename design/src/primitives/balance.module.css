@@ -18,7 +18,7 @@
 .number {
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-bold);
-  min-width: 1.6em;
+  min-width: 1.2em;
   text-align: end;
 }
 

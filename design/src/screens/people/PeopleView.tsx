@@ -111,7 +111,7 @@ function PeopleTable({ rows, filter, onFilter, shown, onMore }: PeopleProps & { 
               work(row),
               count(row.cards),
               count(row.appearances),
-              row.questions > 0 ? <Badge key="questions" label={some(row.questions, "question")} tone="mark" /> : "–",
+              row.questions > 0 ? <Badge key="questions" label={some(row.questions, "question")} tone="mark" /> : null,
             ],
           }))}
         />

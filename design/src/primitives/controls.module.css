@@ -46,13 +46,17 @@
   background: transparent;
   border-color: transparent;
   color: var(--color-text-default);
-  padding-inline: var(--space-2);
+  /* It has no box, so its text stands on the line that everything else starts on. */
+  padding-inline: 0;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-.button[data-variant="secondary"]:hover,
 .button[data-variant="ghost"]:hover {
+  text-decoration-thickness: var(--border-width-thick);
+}
+
+.button[data-variant="secondary"]:hover {
   background: var(--color-bg-hover);
 }
 

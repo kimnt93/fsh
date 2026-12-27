@@ -43,7 +43,7 @@ export function OverviewView({ load, onRetry, text, onText, onSearch }: Overview
     <Screen title="Overview" quietTitle>
       <Stack gap={2}>
         <Stack direction="row" gap={2} align="end">
-          <SearchField label="What do you want to know?" size="large" placeholder="When do traders sell a breakout?" value={text} onChange={onText} onSubmit={onSearch} slash />
+          <SearchField label="What do you want to know?" size="large" placeholder="Selling a breakout" value={text} onChange={onText} onSubmit={onSearch} slash />
           <Button label="Search" size="large" onPress={onSearch} />
         </Stack>
       </Stack>

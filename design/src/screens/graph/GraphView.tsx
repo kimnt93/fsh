@@ -254,8 +254,8 @@ function NodeTable({ nodes, edges, rows, onMore }: { nodes: GraphNode[]; edges: 
                 <NodeMark shape={shapeOf(node.type)} side={sideOf(node.value)} />
                 <Text>{capital(detailOf(node).split(",")[0] ?? "")}</Text>
               </Stack>,
-              node.value === null ? "–" : <Balance key="support" value={node.value} />,
-              first ? `${first.verb} ${first.other.label}${all.length > 1 ? `, and ${some(all.length - 1, "more", "more")}` : ""}` : "–",
+              node.value === null ? null : <Balance key="support" value={node.value} />,
+              first ? `${first.verb} ${first.other.label}${all.length > 1 ? `, and ${some(all.length - 1, "more", "more")}` : ""}` : null,
             ],
           };
         })}

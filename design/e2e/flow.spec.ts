@@ -35,7 +35,7 @@ test("from the overview to a search, a card, a person and back", async ({ page }
   await expect(page.getByRole("table", { name: "Accounts and pages" })).toBeVisible();
 
   await page.goBack();
-  await page.getByRole("link", { name: "Search", exact: true }).first().click();
+  await page.getByRole("main").getByRole("link", { name: "Search", exact: true }).click();
   await expect(search(page)).toHaveValue("sell a breakout");
 });
 
