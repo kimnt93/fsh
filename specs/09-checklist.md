@@ -12,7 +12,7 @@
 | 0 Foundation and cleanup | [x] | [x] knowledge-db | [x] | [~] 30 tests green; migration 003 run on a copy, real DB awaiting your approval |
 | 1 Knowledge core | [x] | [x] transformer, dedup, search, miner | [x] | [~] 69 tests green; agent acceptance runs happen with the legacy conversion (Phase 2) |
 | 2 Persons and legacy conversion | [x] | [x] matcher, synthesizer, explorer | [x] | [~] conversion done; deleting the legacy folders waits for your approval of `specs/improvements/legacy-conversion.md` |
-| 3 Agent browser and session bridge | [x] | replaced | replaced | replaced by the login window (`04-sessions-browser.md`, FSH-05) |
+| 3 Agent browser and session bridge | [x] | replaced | replaced | replaced by the login window (FSH-05), and that by the import and the Firefox of fsh (`04-sessions-browser.md`, FSH-19) |
 | 4 P1 platform skills (15) | [x] | [x] all 15 | [x] | [~] fixture tests for every adapter; live checks with your accounts pending (see platform notes) |
 | 5 Explore, self-improve, eval, skill installer | [x] | [x] source-explorer, self-improver, skill-installer | [x] | [x] eval sets at the spec minimums (author-run, so a regression baseline only); 10 explore steps, the gap loop and a self-improver branch proposal demonstrated (2.6) |
 | 6 P2 platform skills (11) | [x] | [x] all 11 | [x] | [~] 5 verified against live APIs/pages, 6 hand-written fixtures only |
@@ -107,7 +107,7 @@ Deviation to review: the spec asks for a card for every legacy rule, "with a leg
 
 ### 2.4 Phase 3 — Agent browser and session bridge
 
-> Replaced by the login window (`04-sessions-browser.md`, ADR-010 and ADR-011). The list is the record of what was built.
+> Replaced by the login window (FSH-05) and then by the import and the Firefox of fsh (`04-sessions-browser.md`, ADR-010 and ADR-011, FSH-19). The list is the record of what was built.
 
 - [x] `config/platforms.yaml`, `config/budgets.yaml` (both removed since; now `config/sources.yaml`).
 - [x] `fsh/core/browser.py`, `browser_proc.py`, `budgets.py`, `sessions/{formats, bundle, import_remote, export_local, probes}.py`.
@@ -191,13 +191,21 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 ### 2.9d One list of sources (issue 12, ADR-007)
 
 - [x] `config/sources.yaml` with 10 open sources, 17 sites with a warning and one invented site for the tests; `config/budgets.yaml` and yt-dlp removed.
-- [x] One client for plain requests with shared limits, robots.txt and public addresses only; `SRC-R1` to `SRC-R6` (04 §5).
-- [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §6). Tests, Lean and TLA+ in `logic.json`.
+- [x] One client for plain requests with shared limits, robots.txt and public addresses only; `SRC-R1` to `SRC-R6` (04 §7).
+- [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §8). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
-- [ ] Reading a site that is on: a later package.
+- [~] Reading a site that is on: the import, the Firefox, the guard and the tools are there and tested on an invented site (FSH-19, 04); the locked session that gives them to an agent is FSH-27.
 - [x] Books at Crossref and Open Library and a person's record at Wikidata by its number; arXiv papers from `arxiv.org`; PDF, EPUB, DOCX and HTML files in a process of their own with limits, by pypdf, lxml and python-docx (05 §3.12, §3.13, issue 30).
 - [x] Only the owner takes away what ties a person, and `kb backup --to` replaces no file: `PPL-R10` (03 §5.2, issue 29).
-- [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §5, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).
+- [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §7, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).
+
+### 2.9g The import and the browser that reads (issue 35)
+
+- [x] `fsh site import` from a file or a paste, only by the user (`IMP-R1` to `IMP-R4`); migration `016`.
+- [x] `fsh browser install|doctor`: the Firefox of Playwright 1.66.1; the installed Chrome, the login window and their setup script removed (`SES-R3`, `SES-R4`).
+- [x] The guard, the clicks and the eight tools, on an invented site with 60 clicks and 14 places for an order (`SES-R5`, `BRW-R1` to `BRW-R6`, `DMN-R5`). TLA+ model of the folder of a site with recorded runs of the real code.
+- [ ] No real site with a warning was opened and no real login was imported.
+- [ ] macOS and Windows: the browser says that it runs on Linux only.
 
 ### 2.9e Leases (issue 14)
 
@@ -253,6 +261,6 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 | 2 | SPEC §9 Q1 cookie import | closed: no cookie is imported any more (ADR-010) |
 | 3 | SPEC §9 Q2 ToS risk for Discord, Facebook, LinkedIn, Instagram | closed: off until you turn one on under its warning (ADR-007) |
 | 4 | Q3 private-group members as `private_source`, Q4 no UA spoofing (implemented), Q5 English cards with source-language quotes (implemented), Q6 model pinning (not pinned), Q7 bulk ingest of books (supported, not exercised) | defaults were used |
-| 5 | The browser on your computer: `fsh browser doctor`; then `scripts/setup_browser.sh`, first without `--do-it` | only the owner installs a browser |
+| 5 | The browser on your computer: `fsh browser install`, then `fsh browser doctor`; a library that it names is installed by you | only the owner says yes to a browser, and only they have admin rights |
 | 6 | Review the golden evaluation sets (now at the minimums) and the self-improver branch `self-improve/20261028-commit-status-and-related-links` (merge or reject); the numbers in this file were produced by the same agent that wrote the cases | independent review |
 | 7 | Try `fsh install <your harness>` | no harness available here |

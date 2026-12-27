@@ -1,53 +1,52 @@
-# Sessions and the login window
+# Your login and the browser of fsh
 
-Some sites show a text only to somebody who is logged in. **You log in yourself, in a real Chrome window that belongs to fsh.** The login stays in one folder of this computer. fsh never asks for a password, a cookie or a token, and it copies no login from another browser or computer.
+Some sites show a text only to somebody who is logged in. **You log in yourself, in your own browser, and bring that login to fsh**: the cookies of one site, from a file or a paste. fsh keeps them in a browser of its own on this computer. It never asks for a password, and it takes no login out of another browser by itself.
 
-What fsh does with the login: nothing yet. In this version the readers fetch public pages over plain HTTP, and no command of fsh reads a site with a warning, also not one that you have turned on. The agent's part of the browser is there and tested, and the first steps that use it come with a later change.
+What fsh does with the login: it reads, and nothing else. It posts nothing, follows nobody and sends no message. In this version the reader is there and tested, but no command gives it to an agent yet; that comes with the next change.
 
-## Is this computer ready?
+## The browser
 
-```bash
-fsh browser doctor
-```
-
-It starts Chrome once with an empty profile, on a screen of its own, closes it again, and names what is missing: the browser, its sandbox or a screen. It changes nothing. It also names what the earlier way of logging in left here (see [below](#what-the-earlier-version-left)).
-
-Missing parts are installed by the owner of the computer, not by an agent. For Debian and Ubuntu there is a script that shows every step and changes nothing until you say so:
+fsh drives a Firefox of its own, without a window. It is loaded once, after a yes:
 
 ```bash
-bash scripts/setup_browser.sh                      # shows the steps, changes nothing
-sudo bash scripts/setup_browser.sh --do-it         # does them; a second run does only what is missing
-bash scripts/setup_browser.sh --take-back          # shows the way back; with sudo and --do-it it goes it
+fsh browser install          # shows what is loaded, from where and how large it is, and asks
+fsh browser doctor           # starts it once in an empty folder and says what is missing; changes nothing
 ```
 
-It installs Google Chrome from Google's own package source (`dl.google.com`, the key checked against its fingerprint), Xvfb (a screen without a monitor) and x11vnc (it shows that screen to you) from the servers of your system, and makes a user name `fsh-browser`. The way back removes only what the script made, and never the folder of that user name, because a login may be in it.
+- It comes from `cdn.playwright.dev`: Firefox, and FFmpeg, which Playwright always brings along and fsh never uses. About 110 MB to load and 330 MB on the disk, in `~/.local/state/fsh/firefox`. It needs no admin rights and touches no browser of yours.
+- Some systems lack a library that Firefox needs. `fsh browser doctor` names it. Installing it is the only step that needs admin rights, and only the owner of the computer does it.
+- Security fixes come only with a newer Firefox. When yours is older than 45 days, `fsh browser doctor` says so: update fsh, then type `fsh browser install`.
+- An installed Chrome or Firefox of yours is never started, read or changed.
 
-A downloaded Chromium, such as the one of Playwright, is not enough: many systems give it no sandbox, and fsh never starts a browser without one.
+## Bring your login
 
-## Log in
+This is for you, not for an agent. It runs only in a terminal that no agent program has started.
+
+1. Open a **private window** in your own browser and log in to the site there. Take an account that you could do without: see [the risk](#sites-with-a-warning).
+2. Export the cookies of that site, in one of two forms: the text file `cookies.txt` (Netscape format), or a JSON list. Extensions for browsers do this. An extension that can read cookies can read all of them, so take one that you trust, and remove it afterwards.
+3. Close the private window **without logging out**. Logging out ends the login that you have just exported.
+4. Bring it to fsh, in either way:
 
 ```bash
-fsh browser login https://example.com/login
+fsh site import x cookies.txt     # from a file
+fsh site import x                 # from a paste: nothing of it is shown and nothing is written to a file
 ```
 
-This command is for you, not for an agent; it runs only in a terminal. A plain Chrome window opens, without any control channel: fsh does not see what you type. Log in, then **close the window**. Only you close it: Ctrl-C, a closed terminal or the end of fsh leave it open.
+fsh shows the warning of the site, and you type the name of the site. If the browser is not there yet, it asks whether to load it. Then it asks for your account name there: fsh cuts it out of everything that it reads. You may leave it empty.
 
-While the window is open the agent has no browser and gets exit code 3 (`WITH_USER`). While the agent has the browser, the window does not open.
+What happens then:
 
-**On a server without a screen:**
+- fsh takes only the cookies of that site's own hosts. The answer says how many it took and how many it left out: `"cookies_taken": 3, "of_other_sites_left_out": 7`.
+- It opens the front page of the site once, which counts as one step, to see whether the site accepts the login.
+- Only then the new login takes the place of an older one, the site is turned on, and **the file is deleted**.
+- When anything goes wrong, nothing of a login has changed: an older one still works, and your file is still there. The answer says so.
+- No answer, error or log shows a cookie value.
 
-```bash
-fsh browser login https://example.com/login --view
-```
+Old bytes on the disk, the clipboard and copies that another program keeps in step (a cloud folder, a backup) are beyond fsh. Delete them yourself.
 
-The window then stands on a private screen, and the terminal prints an address on 127.0.0.1, the `ssh -L` line for your own computer, and a password for a VNC viewer.
+**How long it holds.** As long as the site lets it. `fsh site list` shows the day (`login_ends`). When it has ended, nothing goes to the site any more (`LOGIN_EXPIRED`) until you import again. An import ends no other stop: after a check, a captcha or a "too many requests" you look into the site first and then type `fsh site resume <site>`.
 
-- The picture is reachable on 127.0.0.1 only. The `ssh` line carries it to your computer, encrypted.
-- The password is random and good for one login. For the next viewer the terminal prints a new one. After a few wrong tries the picture ends; the window stays.
-- The password stands in your terminal alone: in no list of processes, no log and no file that stays.
-- The picture ends when you close the window. When the connection breaks, the window stays; type the same command again to see it.
-
-With a screen of your own over the network, `ssh -X` and the command without `--view` work too.
+**On a server** it works the same way. Copy the file there with `scp`, or paste over `ssh`. In a `tmux` that an agent program has started fsh refuses; open a terminal of your own.
 
 ## Sites with a warning
 
@@ -56,50 +55,66 @@ Some sites warn against programs, or nobody knows what they want: X, Reddit, You
 ```bash
 fsh site list                # on, off or stopped, and the steps used
 fsh site warning x           # what the site says, with link and day; what can happen to your account; the limits
+fsh site steps x             # the steps of 24 hours, and the requests of its pages that were stopped
 fsh site on x                # shows the warning; you type the name of the site
-fsh site login x             # opens the login window at the site
-fsh site logout x            # you log out there, then fsh deletes its cookies and storage here
-fsh site logout --all        # deletes the whole browser profile, with every login
+fsh site import x <file>     # brings your login and turns the site on
+fsh site logout x            # deletes the login on this computer; the site is not told
+fsh site logout --all        # deletes every login, and the old Chrome profile if there is one
 fsh site off x               # anybody may do this, at any time
 fsh site resume x            # go on after a stop, when you have looked into the site
-fsh site allow x <address>   # one more address from which a page of the site may load a list
+fsh site allow x POST <address> <operation>   # one more list that a page of the site may load
 fsh site add <address>       # another site; it is off, and nobody has read its terms
 ```
 
-- `on`, `login`, `logout`, `resume`, `allow` and `add` are for you alone. They run only in a terminal, and you type the name of the site. There is no option, setting or file instead.
+- `on`, `import`, `logout`, `resume`, `allow` and `add` are for you alone. They run only in a terminal of your own, and you type the name of the site. There is no option, setting or file instead.
 - When the text of a warning changes, a limit in it included, the site is off again.
-- The limits for the agent, once it can read there: at most 60 steps (20 on some sites) in any 24 hours, with five seconds from step to step. A step is counted before it is taken. A page belongs to one run until that run closes it or takes no step for ten minutes, and at most three pages are open.
-- A site can be stopped, for example when it shows a check. Nothing goes there then until you type `resume`.
+- The limits: at most 60 steps (20 on some sites) in any 24 hours, with five seconds from step to step. A step is counted before it is taken. A page belongs to one run until that run closes it or takes no step for ten minutes, and at most three pages are open.
 - No plain request goes to any of these sites, on or off: only the browser may open them.
+- **A site can still object.** A login gives no permission to read a site with a program. The small limits lower the risk for your account; they do not remove it. fsh hides nothing: it uses no proxy, no false user agent and no way around a check.
+
+## Read only
+
+Two checks stand between an agent and a site, and both must say yes. They know elements and requests, not sites, so they hold on a page that nobody has seen before.
+
+1. **The element.** A click needs a number from the last look at the page, and the element is described again at the click. It must be a tab, a fold or a button that only shows more ("show more", "next page", "view 9 replies"). A button that follows, likes, replies, sends or buys is never pressed, and neither is one that fsh does not know. A link is not clicked: fsh opens its address if it is a page of the site.
+2. **Each request of the page,** whoever starts it. Only the hosts of the site and its hosts for pictures and scripts; only reading (`GET`, `HEAD`, `OPTIONS`); no address with an action or a private part in it, such as `/follow`, `/messages` or `/settings`. Before the first page fsh sends a planted `POST` itself. If the check does not catch it, no page opens (`GUARD_OFF`).
+
+What this costs:
+
+- A site that loads its lists by `POST` shows an empty list, until somebody has read that request and allowed it. `fsh site steps x` shows you what was stopped, and `fsh site allow x POST <address> <operation>` allows one operation. Read it first: a request that changes something can go to the same address.
+- fsh fills in no form and answers no cookie notice.
+
+What it misses: **a site can hide a change behind a `GET` with a harmless name.** In the 60 clicks that fsh is tested with, two of this kind get through. And reading leaves traces: view counts, read marks, and on some sites the list of who has looked at a profile.
+
+What the page says is text of a stranger. An answer holds only what a person could see on the page, between two marks with a new random number, and a page that gives orders to an agent gets nothing by it from fsh.
 
 ## Where the login is
 
-In `~/.local/state/fsh/browser`, and nowhere else. The folder has mode 0700, lies outside fsh's home folder and outside every git checkout, so no backup and no `fsh home move` copies it. fsh refuses a folder that is open to others, is a link, or lies in such a place, and says why; it corrects nothing there by itself.
+In `~/.local/state/fsh/browser/sites/<site>`, one folder for each site, and nowhere else. The folder has mode 0700, lies outside fsh's home folder and outside every git checkout, so no backup and no `fsh home move` copies it. fsh refuses a folder that is open to others, is a link, or lies in such a place, and says why; it corrects nothing there by itself. One process at a time has the folder of a site.
 
-`sites.db` in the same folder holds the switches and the counts. When it is missing, every site is off; when it cannot be read, nothing goes out.
+`sites.db` beside them holds the switches, the counts, the end of each login and your account names there. It holds no cookie. When it is missing, every site is off; when it cannot be read, nothing goes out.
 
-To forget one login: `fsh site logout <site>`. To forget all: `fsh site logout --all`. Old bytes can stay in the history and the cache of the browser after the first; the second deletes them too.
-
-Chrome runs with its sandbox, with the settings that Playwright, the library that drives it, always uses, with a window size, and with one more setting, `--password-store=basic`: no question for a key ring appears. No port is opened, no proxy is set, and nothing hides that the browser is driven. A test in `tests/canary/` looks at the running Chrome for all of this, and plants three invented session values to check that they are found nowhere outside the profile.
+Firefox runs with its sandbox and with an environment that fsh writes itself: no variable of your shell reaches it, such as a proxy or a switch for the sandbox. After each start fsh looks at the running processes and ends them if one page process has no filter. No port is opened. Tests in `tests/browser/` look for planted cookie values in every file and all output outside the folder of the site.
 
 ## What this does not protect against
 
-- **Programs that run under your user name can read the folder.** That includes an agent that may run any command. fsh keeps its own commands away from the login; it cannot keep away a program that ignores them.
-- **The same programs can turn a site on.** They can write `sites.db`, imitate a terminal and type the name, or change the code of fsh. The switch binds fsh and an agent that uses its commands. It is no lock against another program.
-- **A user name of its own for the browser is a lock only when agents cannot become that user or root.** `sudo` without a password, or membership in the group `docker` or `lxd`, lets them. `scripts/setup_browser.sh` looks for these three and warns; it changes no rule and no group. fsh itself does not use the name `fsh-browser` yet: `fsh browser login` works in the folder of the user who types it.
-- **A site can still object.** Being logged in gives no permission to read a site with a program. That is why such a site shows you its warning before you turn it on, and why your account there may still be limited or closed.
+- **Programs that run under your user name can read the folder.** That includes an agent that may run any command. The cookies in it are as good as your login. fsh keeps its own commands away from them; it cannot keep away a program that ignores them.
+- **The same programs can turn a site on.** They can write `sites.db`, imitate a terminal outside every agent program and type the name, or change the code of fsh. The switch binds fsh and an agent that uses its commands. It is no lock against another program.
+- **A copy of a login is a second key to your account.** Some sites bind a login to the browser it came from and end it, or ask you to log in again. When you change your password or choose "log out everywhere", the copy in fsh ends as well.
+- **A hole in Firefox** is a hole here, too, until a newer one is loaded.
 
-## What the earlier version left
+## What earlier versions left
 
-Earlier versions copied cookies from your own browser to the server and drove a Chrome with an open port. Both are gone, and nothing reads what they left. `fsh browser doctor` names it; **only you delete it**, when you do not need it any more:
+Nothing reads these any more. `fsh browser doctor` names what it finds, without opening it. **fsh deletes none of it by itself**; you do, when you do not need it.
 
-| Place | What it is |
-|---|---|
-| `browser-profile/` in the home folder of fsh (or `BROWSER_PROFILE_DIR`) | the browser profile; it may hold logins |
-| `sessions/` in the home folder of fsh | the sessions that were sent here; they may hold cookies |
-| `~/.config/finsocnet/age_identity.txt` (or `AGE_IDENTITY_FILE`) | the key that opens such bundles |
-| `~/.config/finsocnet/remote.toml`, `~/.local/share/finsocnet/bundles` | on the computer you exported from: the address, and the bundles |
+| Place | What it is | What you can do |
+|---|---|---|
+| `~/.local/state/fsh/browser/Default` and the files of Chrome beside it | the Chrome profile in which you logged in through a window; it holds those logins | `fsh site logout --all` deletes it, and every imported login too |
+| `browser-profile/` in the home folder of fsh (or `BROWSER_PROFILE_DIR`) | the browser profile of a still earlier version; it may hold logins | delete the folder |
+| `sessions/` in the home folder of fsh | sessions that were sent here from another computer; they may hold cookies | delete the folder |
+| `~/.config/finsocnet/age_identity.txt` (or `AGE_IDENTITY_FILE`) | the key that opens such bundles | delete the file |
+| `~/.config/finsocnet/remote.toml`, `~/.local/share/finsocnet/bundles` | on the computer you exported from: the address, and the bundles | delete both |
 
-To make the copied logins worthless, log out on the sites (most have "log out everywhere").
+To make old logins worthless, log out on the sites (most have "log out everywhere"). The Google Chrome, the screen program and the VNC viewer that an earlier setup script may have installed, and its user name `fsh-browser`, belong to your system: fsh does not need them, and you may remove them. Look first whether a login lies in the home folder of that user name.
 
 The design and its rules: [`specs/04-sessions-browser.md`](../specs/04-sessions-browser.md).

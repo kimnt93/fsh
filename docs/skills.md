@@ -75,6 +75,6 @@ Every capability is a skill in [`.agents/skills/`](../.agents/skills/) (the open
 These ways are closed. The sites warn against automated reading or need a login, or the skill belonged to the earlier way of logging in. Each of the skills only says so, until 2027-06-30, so that an old link or queue item gets a clear answer. What was stored of these platforms stays: it is listed, searched, cited and mined as before. `fsh site list` shows the sites; you can turn one on yourself, but no command of fsh reads one yet ([Sessions](sessions.md#sites-with-a-warning)).
 
 - **Sites:** `annas-archive-explorer`, `discord-explorer`, `facebook-explorer`, `google-searcher`, `instagram-explorer`, `linkedin-explorer`, `medium-explorer`, `reddit-explorer`, `sec-edgar-explorer`, `seekingalpha-explorer`, `stocktwits-explorer`, `substack-explorer`, `telegram-explorer`, `threads-explorer`, `tiktok-explorer`, `tradingview-explorer`, `web-searcher`, `x-explorer`, `youtube-extractor`
-- **Tools:** `agent-browser`, `session-bridge` (now `fsh browser login`, see [Sessions](sessions.md)), `platform-skill-builder`, `reverse-anything`
+- **Tools:** `agent-browser`, `session-bridge` (now `fsh site import`, which only the user types, see [Sessions](sessions.md)), `platform-skill-builder`, `reverse-anything`
 
 Skills from other people go through `skill-installer` (quarantine, scan, review of every file, your confirmation, lock file `config/skills.lock.json`); see [Operations](operations.md#installing-third-party-skills).

@@ -26,7 +26,7 @@ metadata:
 | who is this person | `person-matcher` |
 | add / explore a creator, URL, book or topic | `fsh explore add <target>` then `source-explorer` |
 | mine a stored item | `market-idea-miner` |
-| to log in to a site | the user types `fsh browser login <address>` in a terminal; you cannot (`docs/sessions.md`) |
+| to log in to a site | the user types `fsh site import <site>` in a terminal of their own; you cannot, and you never ask for a cookie (`docs/sessions.md`) |
 | browser problems | `uv run fsh browser doctor` |
 | improve the system, clean duplicates | `self-improver` |
 | install / update / remove a skill from a link | `skill-installer` |
@@ -58,7 +58,7 @@ metadata:
 | `fsh kb …`, `fsh eval …` | remote host |
 | `fsh review list\|decide --type person`, `fsh explore add`, `fsh feedback` | remote host; an agent's answer about a person is a proposal, only `new` settles (`person-matcher`) |
 | `fsh persons review` | remote host, only by the user, in a terminal |
-| `fsh browser doctor`, `fsh browser login` | remote host; `login` only by the user, in a terminal |
+| `fsh browser install`, `fsh browser doctor` | remote host; the Firefox of fsh: load it when the user has said yes, and what is missing |
 | `fsh install <claude\|omp\|pi\|hermes\|codex\|openclaw\|all>` | where the harness runs |
 | `fsh tui` | remote host |
 

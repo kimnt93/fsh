@@ -5,14 +5,18 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | You see | Cause | Do |
 |---|---|---|
 | exit 2 `RUN_REQUIRED` | a write without a run | `kb run start …`, pass `--run <id>` (or `FSH_RUN_ID`) |
-| exit 3 `WITH_USER` | the login window is open, so the agent has no browser | finish and close the window; nothing is lost |
+| exit 3 `LOGIN_REQUIRED`, `LOGIN_EXPIRED` | the site shows nothing without a login, or the login has ended | tell the user; only they type `fsh site import <site>` ([Sessions](sessions.md#bring-your-login)) |
+| "only the user does this, in a terminal" | the command is for the user, and an agent program stands above this terminal, or it is none | the user types it in a terminal that they have opened themselves |
+| "does not accept this login" after `fsh site import` | the login had ended, the window was left with a log-out, or the site binds a login to one browser | log in again in a private window, export, and close the window without logging out; an older login is still there |
 | exit 2 `URL_REFUSED` | the site has a warning, its robots.txt closes the page, or the address is not a public one; the message says which | leave it, and note it as not readable |
 | exit 3 `SITE_OFF`, `SITE_STOPPED` | the user has not turned the site on, or a check stopped it | tell the user; only they type `fsh site on` or `fsh site resume` |
 | exit 4 `RATE_LIMITED`, `BUDGET_EXHAUSTED` | the source said slow down, or its requests of the hour or day are used ([Exploring](exploring.md#respectful-by-default)) | wait `retry_after_sec`; the explore queue defers the item |
 | exit 8 "the counts and switches in … cannot be used" | the file is damaged, a link, or open to others | fsh sends nothing without it; the owner of the computer looks at the file |
 | exit 5 "cannot reach … ERR_NAME_NOT_RESOLVED" | the host does not resolve | check the URL |
 | exit 6 `VALIDATION_ERROR` | cards, recipes, translations or records failed validation | `error.details` lists every problem with its JSON path; fix them all, then resend (commits are idempotent) |
-| exit 7 `BROWSER_MISSING` | no Chrome, no sandbox or no screen on this computer | `fsh browser doctor` names what is missing and what to do |
+| exit 7 `BROWSER_MISSING`, `BROWSER_UNAVAILABLE` | the Firefox of fsh is not loaded, or it did not start as the rules say | `fsh browser install` loads it; `fsh browser doctor` names what is missing |
+| exit 7 `GUARD_OFF` | the check of the requests did not stop a planted one, so no page was opened | leave the browser alone and report it: a bug, or another Firefox than the one fsh was tested with |
+| a list of a site stays empty | the page loads it with a request that fsh stops | the user reads it in `fsh site steps <site>` and may allow it ([Sessions](sessions.md#read-only)) |
 | "the site does not show this to fsh" | the page needs a login, or the site refused | leave it, and note it as blocked; fsh works around no check |
 | exit 8 `CONFLICT` | target merged/retired, skill folder exists, another run holds the content or the queue item | re-run candidates for that card; `--force` for scaffold; stop if another run has the work: the message says until when |
 | exit 8 "lease 2 of run 9 holds it", "nobody was given it" | your 30 minutes were over and another run got the work, or you never claimed it ([Who works on what](exploring.md#who-works-on-what)) | leave it to the other run; else `kb queue next` or `kb content claim` first |
@@ -28,4 +32,4 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | avatars missing for someone | no own profile was ingested | `profile <handle> --ingest`, link the source to the person, `kb person avatar fetch` |
 | web UI shows "Failed to execute CLI command" | no `fsh` in `.venv/bin` of the checkout or on the server's `PATH`, or no database | `uv sync` in the checkout; `fsh kb doctor` |
 
-Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/canary/` start the installed Google Chrome with its sandbox on pages of their own; without Chrome, Xvfb or x11vnc they are skipped, and the last line says so.
+Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/browser/` start the Firefox of fsh on an invented site of this computer. `TEST_FIREFOX` names the folder in which it lies, as `fsh browser install` fills it; without one they are skipped, and the last line says so.

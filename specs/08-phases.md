@@ -77,10 +77,12 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 
 ## Phase 3 — Agent Browser and Session Bridge
 
+> Record of what was planned in 2026-10. What counts now: `04-sessions-browser.md`, ADR-010 and ADR-011 (FSH-19).
+
 **Read:** 04 (all), 00 §6, §10 (secret-leak test).
 
 **Tasks**
-1. `fsh/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml` (the last two are gone: 04 §5, `config/sources.yaml`).
+1. `fsh/core/browser.py`, `budgets.py`, `config/platforms.yaml`, `config/budgets.yaml` (the last two are gone: 04 §7, `config/sources.yaml`).
 2. Skill `agent-browser`: `agent_browser.py start|stop|status|open|vnc` (Xvfb handling, PID file, idempotent start, proxy, egress IP in status).
 3. `fsh/core/sessions/`: readers for every format in 04 §3.1, bundle create/encrypt (pyrage), push (scp/ssh), import, reapply, verify, purge.
 4. Skill `session-bridge` (remote commands) and `fsh session init-local|export|push` (local).

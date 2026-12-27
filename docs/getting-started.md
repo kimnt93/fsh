@@ -2,7 +2,7 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.1 GB of disk for the embedding model.
+`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
 
 ## Install
 

@@ -19,7 +19,7 @@
 | [`01-database.md`](01-database.md) | Full DDL, FTS5 tables and triggers, views, migration 003 with legacy data mapping, `kb` CLI reference |
 | [`02-knowledge-cards.md`](02-knowledge-cards.md) | Knowledge Card JSON Schema, claim grammar, vocabulary rules and seed, transformer instructions, few-shot examples, Query Card |
 | [`03-pipelines.md`](03-pipelines.md) | Agent procedures: mining, dedup, search, person matching, speaker attribution, rulebook synthesis; candidate retrieval algorithm |
-| [`04-sessions-browser.md`](04-sessions-browser.md) | The login window, the browser on its protected profile, the rules `SES-R1` to `SES-R4`, budgets |
+| [`04-sessions-browser.md`](04-sessions-browser.md) | The import of a login, the browser that only reads, its rules (`IMP`, `SES`, `BRW`), the plain requests, the sites with a warning |
 | [`05-platform-skills.md`](05-platform-skills.md) | Platform adapter contract and every platform skill; which of them are closed |
 | [`06-explore-improve-eval.md`](06-explore-improve-eval.md) | Source explorer loop, self-improver, evaluation sets and scoring |
 | [`07-harness-integration.md`](07-harness-integration.md) | Multi-harness install, slash commands, CLI/TUI changes, skill installer (§5) |
@@ -59,7 +59,7 @@
 | P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / disputes / new`, with a stored rationale. |
 | P6 | **Person-centric** | Knowledge belongs to people, not channels. Every citation records who said it and in which role. |
 | P7 | **No person skill folders on disk** | `.agents/skills/` holds system skills only. Person rulebooks live in `person_skills`. |
-| P8 | **The user logs in, nobody else** | The login happens in a real Chrome window on the computer where fsh runs and stays in one protected folder there. Nothing copies a login; no credentials in `.env`. |
+| P8 | **The user logs in, nobody else** | The user logs in in their own browser and brings the cookies of one site at a time, in a terminal that no agent program has started. They stay in one protected folder. No program takes a login from anywhere; no credentials in `.env`. |
 | P9 | **Search → explore → improve** | Weak searches become gaps; gaps drive exploration; runs produce lessons; lessons become reviewed improvements. |
 | P10 | **Traceability** | Every card traces to citations, every citation to a content segment, every write to an agent run. |
 
@@ -133,20 +133,24 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 **Decision.** `config/sources.yaml` alone says what fsh may read, and how fast. An open source is read with plain requests, after its robots.txt, within limits that all processes share. A site that warns against programs, or whose terms nobody could read, is off until the user types its name under its warning in a terminal; no plain request goes there, on or off. fsh works around no limit, check or block, and no error text proposes a way. Everything that is fetched is stored as before, and caps (such as comments per thread) are logged when hit.
 **Why.** "Nothing ignored" let fsh read sites against their word, at the risk of the user's account. Whether to take that risk is the user's choice, one site at a time, with the site's own words in front of them.
-**What it cannot do.** The switch binds fsh and an agent that uses its commands. A program under the user's own name can write `sites.db`, imitate a terminal and type the name, or change the code. Only a browser under a user name that agents cannot become would stop it (04 §4), and fsh does not run one yet.
+**What it cannot do.** The switch binds fsh and an agent that uses its commands. A program under the user's own name can write `sites.db`, imitate a terminal and type the name, or change the code. fsh looks at the programs above the terminal, which stops an agent that simply types the command, and no more than that. Only a browser under a user name that agents cannot become would stop such a program (04 §6), and fsh does not run one.
 **Revisit when** a site gives programs an official way, or fsh runs the browser under another user name.
 
-### ADR-010 — The user logs in, in a window of fsh; no login is copied. *(accepted plan v2, issue #1)*
+### ADR-010 — The user brings the login of one site; no program takes one. *(owner, 2026-12-27; replaces the login window of plan v2, issue #1)*
 
-**Decision.** The user logs in to a site in a plain Chrome window on the computer where fsh runs (`fsh browser login`, with `--view` on a server). The login stays in `~/.local/state/fsh/browser`, mode 0700. The transfer of cookies, storage and history is removed, and so are the readers of sites that warn against automated reading, of search result pages, SEC data and Anna's Archive, the REA bridge and the site recipes.
-**Why.** A copied login is a second key to every account of the user, on a computer where agents run, and it breaks at sites that bind it to the first computer. Reading a site against its warning puts the user's account at risk.
+**Decision.** The user logs in in a private window of their own browser, exports the cookies of that site and types `fsh site import <site>` with the file or a paste. fsh keeps only the cookies of the site's own hosts, tries them once at its front page, and deletes the file. The login stays in `~/.local/state/fsh/browser/sites/<site>`, mode 0700. The command runs only in a terminal that no agent program has started. The transfer of whole sessions with its bundles and keys stays removed, and so are the readers of search result pages, SEC data and Anna's Archive, the REA bridge and the site recipes.
+**Why.** The window needed an installed Chrome, on a server also a screen, a VNC viewer and an administrator. An import needs none of them, and it works the same on every computer.
+**What it costs.** A copied login is a second key to the account of the user, on a computer where agents run, and a site that binds a login to one browser may end it. One site at a time, a private window that is closed afterwards, and an account that the user could do without keep the harm small. The clipboard, old bytes on the disk and copies in a cloud folder are beyond fsh.
 **Revisit when** a site gives its users an official way for programs that needs a login.
 
-### ADR-011 — Chrome without a port, on one profile, for one at a time. *(accepted plan v2, issue #1)*
+### ADR-011 — A Firefox of fsh, without a port, that only reads. *(owner, 2026-12-27; replaces the installed Chrome of plan v2, issue #1)*
 
-**Decision.** Only `fsh/browser/` starts a browser: an installed Chrome with its sandbox, Playwright's own flags, a window size and `--password-store=basic`, held through a pipe. Agent and user never have the profile at the same time.
-**Why.** Every program on the computer can use an open browser port, and through it every login in the browser. A flag that hides the control, a proxy or a false user agent would deceive the site.
-**Revisit when** Playwright changes its flags: its version is exact, and `SES-R4` compares them.
+**Decision.** Only `fsh/browser/` starts a browser: the Firefox that the locked version of Playwright loads, with its sandbox, fixed settings and an environment that fsh writes, held through a pipe, one folder for each site and one process at a time. Two checks stand between an agent and a site: what may be clicked, and which request may leave. In doubt both say no. Before the first page the second proves itself with a planted `POST`.
+**Why Firefox.** It is loaded without admin rights and has its sandbox on systems where a downloaded Chromium gets none. fsh never starts a browser without one.
+**Why two checks.** On an invented site with 60 clicks, 48 of 50 harmful ones changed something without a check, 3 with the check of the requests alone, 2 with both. The two are a `GET` that changes something under a harmless name; from outside it looks like any other link.
+**Why no port, no disguise.** Every program on the computer can use an open browser port, and through it every login in the browser. A flag that hides the control, a proxy or a false user agent would deceive the site.
+**What it costs.** Lists that a page loads by `POST` stay empty until the user has allowed that one operation. Only Linux, because `/proc` tells what really runs. Security fixes come with a new version of Playwright only; `fsh browser doctor` warns after 45 days.
+**Revisit when** the version of Playwright changes: the build, the settings and the proof belong to it, and `tests/browser/` must pass with the new one.
 
 ### ADR-012 — One command forgets, and only the user gives it. *(accepted plan v2, issue #1)*
 
@@ -184,9 +188,10 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 ### Never do
 - Add or import a second store or a heavyweight stack for vectors: `chromadb`, `sentence-transformers`, `torch`, `faiss`, `sqlite-vec`, `lancedb`, `qdrant-client` (ADR-001). Embeddings are allowed only as ADR-009 describes: a local ONNX encoder, float32 BLOBs in `embeddings`, English text only.
 - Call an LLM API or SDK from any script (ADR-002).
-- Start a browser anywhere but in `fsh/browser/`, without its sandbox, with an open port, a proxy or a changed user agent (ADR-011).
+- Start a browser anywhere but in `fsh/browser/`, another one than the Firefox of fsh, without its sandbox or its guard, with an open port, a proxy or a changed user agent (ADR-011).
+- Post, follow, like, send, save or change anything at a site, or fill in a form there (ADR-011).
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
-- Add login by username/password, or credentials in `.env`; copy a login from another browser or computer (ADR-010).
+- Add login by username/password, or credentials in `.env`; take a login out of a browser; ask the user for a cookie or their export (ADR-010).
 - Create per-person folders under `.agents/skills/`.
 - Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns; a quote is taken back with `kb card quote --withdraw`. Only `fsh forget`, given by the user, deletes (ADR-012).
 - Store the support of a card, or call it anything but how well this store backs the claim (ADR-013).
@@ -283,8 +288,8 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 │   explore_queue · knowledge_gaps · history_entries                   │
 │   agent_runs · lessons · feedback · browser_sessions                 │
 │                                                                      │
-│ User ── fsh browser login ──► Chrome window ──► the site             │
-│                               └─ ~/.local/state/fsh/browser (0700)   │
+│ User ── fsh site import ──► Firefox of fsh ──► the site (reads only) │
+│                             └─ ~/.local/state/fsh/browser (0700)     │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -355,7 +360,7 @@ fsh sends no key, token or mail address to a source. The user logs in to a site 
 
 ## 9. Open Questions for Review
 
-1. **All-domain cookie import.** Closed: no cookie is imported any more (ADR-010).
+1. **All-domain cookie import.** Closed: the user imports the cookies of one site at a time; the others are left out (ADR-010, `IMP-R1`).
 2. **Discord, Facebook, LinkedIn, Instagram ToS.** Closed: off until the user turns one on under its warning (ADR-007).
 3. **Private-group members.** Spec creates them as persons with `visibility = 'private_source'`, excluded from harness exports by default. Reviewer: confirm.
 4. **User-agent spoofing.** Closed: fsh changes no user agent and uses no other network (`SES-R4`).
