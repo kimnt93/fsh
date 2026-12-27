@@ -27,7 +27,7 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 stop() { echo -e "${RED}$1${NC}" >&2; exit 1; }
-[ "${1:-}" != "--local" ] || stop "--local is gone: no computer sends browser sessions any more. The user logs in with: fsh browser login"
+[ "${1:-}" != "--local" ] || stop "--local is gone: no computer sends browser sessions any more. The user brings a login with: fsh site import"
 
 # Where the code comes from: this checkout, the clone that an earlier installer made, or GitHub.
 # Code is never put into the data folder (`fsh home` shows it).
@@ -106,6 +106,6 @@ echo -e "  ${BOLD}fsh kb init${NC}                      # Create the database in
 echo -e "  ${BOLD}fsh${NC}                              # Knowledge base summary"
 echo -e "  ${BOLD}fsh tui${NC}                          # Terminal UI: cards, persons, gaps, sessions"
 echo -e "  ${BOLD}fsh strategy minervini${NC}           # A person's rulebook"
-echo -e "  ${BOLD}fsh browser doctor${NC}               # What the browser for your logins needs on this computer"
+echo -e "  ${BOLD}fsh browser doctor${NC}               # What the browser of fsh needs on this computer"
 echo -e "  ${BOLD}/finsocnet:search <question>${NC}           # Slash command inside Claude Code, OMP, Pi, Codex, Hermes, OpenClaw"
 echo ""
