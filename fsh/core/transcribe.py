@@ -1,4 +1,5 @@
-"""Speech to text with local faster-whisper (the only model scripts run; ADR-002). Results are cached by audio hash."""
+"""Speech to text with local faster-whisper (the only model scripts run; ADR-002). Results are cached by audio hash. The library is an extra: without it
+everything else works, and a recording is answered with the command that installs it."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Any, Callable
 from fsh.core import config
 from fsh.core.output import CliError
 
+INSTALL = "in a checkout: `uv sync --extra audio`; for the command alone: `uv tool install --reinstall-package fsh \"fsh[audio] @ git+https://github.com/kimnt93/fsh\"`"
 LARGEST_AUDIO = 500 * 1024 * 1024  # about nine hours of a podcast
 AUDIO_TYPES = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/wav": ".wav", "audio/x-wav": ".wav",
                "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/ogg": ".ogg", "audio/opus": ".opus", "application/ogg": ".ogg"}
@@ -75,9 +77,17 @@ def download_audio(url: str) -> Path:
             part.unlink(missing_ok=True)
 
 
+def check_installed() -> None:
+    """Asked before a recording is loaded, so that nothing is sent for one that cannot be read."""
+    from importlib.util import find_spec
+    if _model_factory is None and find_spec("faster_whisper") is None:
+        raise CliError("UNSUPPORTED", "a recording needs the extra `audio`, which is not installed", INSTALL)
+
+
 def load_model() -> Any:
     if _model_factory:
         return _model_factory()
+    check_installed()
     os.environ["ORT_DISABLE_TELEMETRY"] = "1"  # read when the ONNX runtime loads
     from faster_whisper import WhisperModel
     name = os.getenv("WHISPER_MODEL", "openai/whisper-large-v3-turbo")
@@ -88,6 +98,8 @@ def load_model() -> Any:
 
 def transcribe(source: str, language: str = "auto", content_id: str | None = None) -> dict[str, Any]:
     """Transcribe a local file or a URL. Returns `{segments:[{start_sec,end_sec,text}], language, model, duration_sec, cached, audio_sha256}`."""
+    if is_url(source):
+        check_installed()
     path = download_audio(source) if is_url(source) else Path(source).expanduser()
     if not path.exists():
         raise CliError("NOT_FOUND", f"{source} does not exist")

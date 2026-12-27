@@ -273,17 +273,33 @@ def test_github_repo_with_three_skills_and_shorthand(home, tmp_path, net):
     assert e.value.code == "CONFLICT"
 
 
-def test_git_clone_with_hooks_disabled_and_never_executes(home, tmp_path):
-    src = tmp_path / "gitrepo"
-    make_skill(src, "pdf-tools")
-    hook = src / ".git" / "hooks"
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    subprocess.run(["git", "init", "-q", str(src)], check=True, env=env)
-    subprocess.run(["git", "-C", str(src), "add", "-A"], check=True, env=env)
-    subprocess.run(["git", "-C", str(src), "commit", "-qm", "init"], check=True, env=env)
-    f = si.fetch(f"file://{src}")
-    assert f["source"]["kind"] == "git" and len(f["source"]["commit"]) == 40 and not (config.data_dir() / "skill-staging" / f["staging_id"] / "skill" / ".git").exists()
-    assert si.check(f["staging_id"])["installable"]
+@pytest.mark.parametrize("link", ["https://gitlab.com/o/r", "https://gitlab.com/o/r/-/tree/main/skills/a", "https://www.gitlab.com/o/r", "https://codeberg.org/o/r/src/branch/main/a", "https://code.example/o/r.git", "http://code.example/r.git/",
+                                  "git://code.example/r", "ssh://git@code.example/r", "git@github.com:o/r.git", "git@code.example:o/r", "ext::sh -c id", "git+https://code.example/r", "ftp://code.example/r"])
+def test_no_skill_comes_by_git_clone(home, net, monkeypatch, link):
+    """It would go around the client and its robots.txt. One sentence says so, and what the user does instead; nothing is sent, and no program starts."""
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail(f"started {a}"))
+    for ask in (si.resolve, si.fetch):
+        e = pytest.raises(CliError, ask, link).value
+        assert e.code == "UNSUPPORTED" and "git clone" in e.message and "robots.txt" in e.message and "the user clones" in e.hint and "folder" in e.hint
+    assert net.urls == [] and not (config.data_dir() / "skill-staging").exists()
+
+
+def test_a_file_address_is_refused_and_the_folder_itself_is_installed(home, tmp_path, net):
+    """The way that is left for every other host: the user clones, and fsh copies the folder, without what git keeps in it."""
+    make_skill(tmp_path / "clone" / "skills")
+    (tmp_path / "clone" / "skills" / "pdf-tools" / ".git" / "hooks").mkdir(parents=True)
+    (tmp_path / "clone" / "skills" / "pdf-tools" / ".git" / "hooks" / "post-checkout").write_text("exit 1")
+    folder = tmp_path / "clone" / "skills" / "pdf-tools"
+    e = pytest.raises(CliError, si.fetch, f"file://{folder}").value
+    assert e.code == "UNSUPPORTED" and "path of the folder" in e.hint
+    f = si.fetch(str(folder))
+    assert f["source"]["kind"] == "local" and si.check(f["staging_id"])["installable"] and not list((config.data_dir() / "skill-staging").rglob(".git")) and net.urls == []
+
+
+def test_an_archive_of_any_host_still_goes_through_the_client(home, net):
+    net.robots = lambda r: httpx.Response(200, text="User-agent: *\nDisallow: /*/-/archive/")
+    e = pytest.raises(CliError, si.fetch, "https://gitlab.com/o/r/-/archive/main/r.zip").value
+    assert e.code == "URL_REFUSED" and "robots.txt" in e.message and net.pages == []
 
 
 def test_web_pages_are_not_skills(home):

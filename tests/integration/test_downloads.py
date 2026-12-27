@@ -1,16 +1,15 @@
-"""What loads files through the client: audio, documents, repositories; and `fsh read`, the readers under one name."""
+"""What loads files through the client: audio, documents; and `fsh read`, the readers under one name."""
 
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import httpx
 import pytest
 
 from fsh.commands import read
-from fsh.core import http, skill_install, sources, transcribe
+from fsh.core import sources, transcribe
 from fsh.core.output import CliError
 
 SOUND = b"ID3" + bytes(range(256)) * 40
@@ -29,6 +28,14 @@ def sound(kind: str = "audio/mpeg", **headers: str) -> httpx.Response:
 
 
 # --- audio ------------------------------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def with_speech_to_text():
+    """The library is an extra, and no test needs it."""
+    transcribe.set_model_factory(lambda: None)
+    yield
+    transcribe.set_model_factory(None)
+
 
 def test_an_enclosure_is_loaded_once_under_a_name_of_fsh(net, home):
     net.answer(lambda r: httpx.Response(302, headers={"location": "https://files.example/x/../..%2f..%2fevil.sh?a=1"}) if r.url.host == "show.example"
@@ -79,27 +86,6 @@ def test_a_document_is_loaded_into_a_file(net, home):
     net.answer(lambda r: httpx.Response(200, content=b"<p>" + b"A paragraph that is long enough to be kept. " * 3, headers={"content-type": "text/html"}))
     path = document.download("https://a.example/paper")
     assert path.suffix == ".html" and path.read_bytes().startswith(b"<p>A paragraph") and [p.name for p in path.parent.iterdir()] == [path.name]
-
-
-# --- git --------------------------------------------------------------------------------------------------
-
-def test_git_gets_only_an_address_that_passed_the_questions(net, home, tmp_path, monkeypatch):
-    ran = []
-    monkeypatch.setattr(skill_install.subprocess, "run", lambda args, **how: ran.append((args, how["env"])) or subprocess.CompletedProcess(args, 0, "", ""))
-    monkeypatch.setattr(http, "public_addresses", lambda host, port: [("93.184.216.34", port), ("2606:4700::1111", port)])
-    for n in ("HTTPS_PROXY", "GITHUB_TOKEN", "GIT_ASKPASS", "GIT_SSL_NO_VERIFY", "GIT_CONFIG_COUNT"):
-        monkeypatch.setenv(n, "planted")
-    skill_install.clone("https://Code.example/a/b.git", tmp_path / "t" / "clone")
-    (args, env), = ran
-    assert net.urls == ["https://code.example/robots.txt"] and len(net.clock.waits) == 1  # the clone waited for its turn after robots.txt
-    assert args[-2:] == ["https://code.example/a/b.git", str(tmp_path / "t" / "clone")] and args[-3] == "--"
-    said = {args[i + 1] for i, a in enumerate(args) if a == "-c"}
-    assert said == {"core.hooksPath=/dev/null", "http.followRedirects=false", "protocol.allow=never", "protocol.https.allow=always", "http.curloptResolve=code.example:443:93.184.216.34,2606:4700::1111"}
-    assert "planted" not in str(env) and env["HOME"] == str(tmp_path / "t") and env["GIT_CONFIG_GLOBAL"] == "/dev/null"
-    net.robots = lambda r: httpx.Response(200, text="User-agent: *\nDisallow: /*/*.git/")
-    for url in ("https://closed.example/a/b.git", "https://x.com/a/b.git", "https://10.0.0.5/a.git", "https://user@code.example/a.git", "ssh://code.example/a.git", "ext::sh -c id"):
-        assert pytest.raises(CliError, skill_install.clone, url, tmp_path / "clone").value.code == "URL_REFUSED"
-    assert len(ran) == 1
 
 
 # --- fsh read ---------------------------------------------------------------------------------------------
