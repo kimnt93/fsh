@@ -69,6 +69,7 @@ def test_persons_review_confirm_reject_reassign(seeded, run_id, capsys, monkeypa
     monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda _="": "people")
+    monkeypatch.setattr("fsh.core.caller.who", lambda: ("person", ""))  # an agent may run this test
     code, env = run(capsys, persons_main, "review", "--reassign", str(a), "--to", "example-owner")
     assert code == 0
     from fsh.core.db import connect

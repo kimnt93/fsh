@@ -19,7 +19,7 @@ def test_the_list_of_this_package():
     e = sources.entries()
     assert (e["arxiv"].fast.min_gap_ms, e["arxiv"].fast.per_day) == (15000, 1000) and (e["page"].fast.min_gap_ms, e["page"].fast.per_day, e["page"].per_host) == (5000, 200, True)
     assert e["stackexchange"].fast.per_day == 300 and e["github"].fast.per_hour == 60
-    assert all(not x.open and not x.controls and not x.reads and x.steps in (20, 60) for x in e.values() if x.own)
+    assert all(not x.open and not x.controls and not x.reads and x.steps in (20, 60) for x in e.values() if x.own and x.name != "invented")
     assert all(x.terms.startswith("https://") and x.read_on for x in e.values() if x.quote and x.name != "invented")
 
 
@@ -48,6 +48,33 @@ def test_a_mistake_refuses_the_whole_list(old, new, why):
     with pytest.raises(CliError, match=why) as e:
         sources.parse(text)
     assert e.value.code == "VALIDATION_ERROR" and "reads nothing until" in e.value.hint
+
+
+def with_field(field: str) -> str:
+    return GOOD.replace("reads: [], ", "", 1).replace("login: needed", f"login: needed, {field}", 1)
+
+
+@pytest.mark.parametrize(("field", "why"), [
+    ("session: sid", "list of texts"), ("session: ['a b']", "not the name of a cookie"), ("session: [1]", "list of texts"),
+    ("find: 'http://site.example/s?q={words}'", "`find` must be"), ("find: 'https://site.example/s'", "`find` must be"), ("find: 'https://other.example/s?q={words}'", "`find` must be"),
+    ("find: 'https://site.example.other.example/s?q={words}'", "`find` must be"), ("find: 'https://site.example/{words}/{words}'", "`find` must be"),
+    ("never: [chat]", "neither the path of a page nor a part"), ("never: ['/a b']", "neither the path of a page nor a part"),
+    ("reads: ['https://site.example/api']", "must be a list of method"), ("reads: [{method: POST, address: 'https://site.example/api', field: op}]", "belong together"),
+    ("reads: [{method: DELETE, address: 'https://site.example/api', field: op, is: Read}]", "must be POST"), ("reads: [{method: POST, address: 'https://other.example/api', field: op, is: Read}]", "on a host of the entry"),
+    ("reads: [{method: POST, address: 'https://site.example/api', field: op, is: '['}]", "no pattern"), ("reads: [{method: POST, address: 'https://site.example/api', field: op, is: Read, also: 1}]", "must be a list of method"),
+])
+def test_a_mistake_in_what_the_browser_may_do_refuses_the_whole_list(field, why):
+    """A field that is written wrong never opens more: nothing is read until it is right."""
+    with pytest.raises(CliError, match=why) as e:
+        sources.parse(with_field(field))
+    assert e.value.code == "VALIDATION_ERROR"
+
+
+def test_what_the_browser_may_do_is_taken_as_it_is_written():
+    more = "session: [sid, auth.t-1], never: [/chat, '#drawer', '.ads', '[data-x]'], find: 'https://www.site.example/s?q={words}', reads: [{method: POST, address: 'https://site.example/api', field: op, is: '[A-Z]+Query'}]"
+    e = sources.parse(with_field(more))["site"]
+    assert (e.session, e.never, e.find) == (("sid", "auth.t-1"), ("/chat", "#drawer", ".ads", "[data-x]"), "https://www.site.example/s?q={words}")
+    assert e.reads == (sources.Read("POST", "https://site.example/api", "op", "[A-Z]+Query"),)
 
 
 def test_a_list_that_cannot_be_read_opens_nothing(tmp_path):

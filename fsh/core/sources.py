@@ -44,6 +44,16 @@ class Fast:
     hosts: tuple[str, ...] = ()
 
 
+class Read(NamedTuple):
+    """A list that a page loads with POST: exactly this address, and only while the field of the request says one of these names. Without a field the
+    address alone decides."""
+
+    method: str
+    address: str
+    field: str = ""
+    is_: str = ""
+
+
 @dataclass(frozen=True)
 class Entry:
     name: str
@@ -57,7 +67,9 @@ class Entry:
     find: str = ""
     open: tuple[str, ...] = ()
     controls: tuple[str, ...] = ()
-    reads: tuple[str, ...] = ()
+    session: tuple[str, ...] = ()
+    never: tuple[str, ...] = ()
+    reads: tuple[Read, ...] = ()
     terms: str = ""
     read_on: str = ""
     quote: str = ""
@@ -72,9 +84,30 @@ class Entry:
 ANY = "*"
 HOST = re.compile(r"(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 TEXTS = ("login", "find", "terms", "quote", "says", "account")
-LISTS = ("hosts", "also", "open", "controls", "reads")
-FIELDS = {"open": {"class", "hosts", "also", "per", "robots", "steps", "fast", "find", "open", "controls", "reads", "terms", "read_on", "quote", "says"},
-          "own": {"class", "hosts", "also", "steps", *TEXTS, "open", "controls", "reads", "read_on"}}
+LISTS = ("hosts", "also", "open", "controls", "session", "never")
+FIELDS = {"open": {"class", "hosts", "also", "per", "robots", "steps", "fast", "find", "open", "controls", "never", "reads", "terms", "read_on", "quote", "says"},
+          "own": {"class", "hosts", "also", "steps", *TEXTS, *LISTS, "reads", "read_on"}}
+
+
+def _reads(raw: Any, hosts: tuple[str, ...]) -> tuple[Read, ...]:
+    """The listed reads: what stands here is the only thing besides GET that ever leaves the browser, so every part is exact."""
+    out = []
+    for r in raw if isinstance(raw, list) else [None]:
+        if not isinstance(r, dict) or not {"method", "address"} <= set(r) <= {"method", "address", "field", "is"} or not all(isinstance(v, str) and v for v in r.values()):
+            raise ValueError("`reads` must be a list of method, address, field and is")
+        if r["method"] != "POST":
+            raise ValueError("`method` in `reads` must be POST: GET needs no line, and nothing else is a read")
+        at = urlsplit(r["address"])
+        if at.scheme != "https" or not any(names(at.netloc, h) for h in hosts) or at.query or at.fragment or not at.path.startswith("/"):
+            raise ValueError("`address` in `reads` must be a full https address on a host of the entry, without a query")
+        if ("field" in r) != ("is" in r):
+            raise ValueError("`field` and `is` in `reads` belong together")
+        try:
+            re.compile(r.get("is", ""))
+        except re.error:
+            raise ValueError("`is` in `reads` is no pattern") from None
+        out.append(Read(r["method"], r["address"], r.get("field", ""), r.get("is", "")))
+    return tuple(out)
 
 
 def _entry(name: Any, raw: Any) -> Entry:
@@ -109,6 +142,14 @@ def _entry(name: Any, raw: Any) -> Entry:
         raise ValueError("`read_on` must be a day such as 2026-12-25")
     if raw.get("per", "host") != "host" or ("per" in raw) != (ANY in lists["hosts"]):
         raise ValueError("`per: host` belongs to the entry for every other host, and only there")
+    if bad := next((p for p in lists["open"] if not re.fullmatch(r"/[^\s?#]*", p)), None):
+        raise ValueError(f"`{bad}` in `open` is not the path of a page")
+    if bad := next((p for p in lists["never"] if not re.fullmatch(r"/[^\s?#]+|[#.\[][^\s{}]+", p)), None):
+        raise ValueError(f"`{bad}` in `never` is neither the path of a page nor a part of one")
+    if bad := next((c for c in lists["session"] if not re.fullmatch(r"[\w.-]+", c)), None):
+        raise ValueError(f"`{bad}` in `session` is not the name of a cookie")
+    if (find := raw.get("find", "")) and not (find.startswith("https://") and find.count("{words}") == 1 and any(names(urlsplit(find).netloc, h) for h in lists["hosts"])):
+        raise ValueError("`find` must be an https address on a host of the entry with {words} in it")
     fast = None
     if own:
         if not raw.get("login") or not raw.get("read_on"):
@@ -122,7 +163,7 @@ def _entry(name: Any, raw: Any) -> Entry:
             raise ValueError(f"unknown field `{unknown[0]}` in `fast`" if isinstance(f, dict) else "`fast` is missing")
         fast = Fast(number(f, "min_gap_ms", DAY), number(f, "per_day", DAY), number(f, "per_hour", DAY) if "per_hour" in f else None, words(f, "hosts"))
         steps = number(raw, "steps", MOST_STEPS) if "steps" in raw else MOST_STEPS
-    return Entry(name, own, per_host="per" in raw, fast=fast, steps=steps, read_on=str(raw.get("read_on") or ""), **lists, **{k: raw.get(k, "") for k in TEXTS})
+    return Entry(name, own, per_host="per" in raw, fast=fast, steps=steps, read_on=str(raw.get("read_on") or ""), reads=_reads(raw.get("reads", []), (*lists["hosts"], *lists["also"])), **lists, **{k: raw.get(k, "") for k in TEXTS})
 
 
 def parse(text: str) -> dict[str, Entry]:

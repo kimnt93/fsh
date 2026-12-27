@@ -1,4 +1,4 @@
-"""The browser of fsh: an installed Chrome on a profile of its own (contract C9; specs/04-sessions-browser.md).
+"""The browser of fsh: a Firefox of its own that only reads (contracts C9 and C11; specs/04-sessions-browser.md).
 
-`chrome.py` has the profile folder, who may use it, and the start for the agent; `window.py` has the window in which the user logs in.
-Only the commands of the browser import this package; Playwright is loaded when the agent's Chrome starts."""
+`firefox.py` loads and starts it and says who has the folder of a site; `guard.py` judges each request, `clicks.py` each click; `outline.py` says what a
+person could see on a page; `reader.py` has the eight tools of a session. Only the commands of the browser import this package (DMN-R5)."""

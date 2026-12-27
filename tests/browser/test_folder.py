@@ -1,0 +1,214 @@
+"""Who has the folder of a site (SES-R3), how Firefox runs (SES-R4), and that nothing stays behind, on real processes."""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from fsh.browser import firefox
+from fsh.core import sites
+from fsh.core.output import CliError
+from tests.browser.conftest import invented
+from tests.conftest import clean_env
+
+ROOT = Path(__file__).resolve().parents[2]
+# Another command that has the folder and its browser; it says `ready` and waits. Whatever comes on its input ends it in good order.
+HOLDER = """
+import sys
+from fsh.browser import firefox
+from fsh.core import sources, sites
+site = sites.of_entry(sources.entries()['invented'])
+with firefox.held(site) as place:
+    b = firefox.start(place.new if 'new' in sys.argv else place.path, site)
+    if 'hang' in sys.argv:
+        b.guard.page.evaluate("() => { setTimeout(() => { for (;;) {} }, 0) }")
+    print('ready', flush=True)
+    sys.stdin.read(1)
+    b.close()
+"""
+
+
+def holder(home: Path, *how: str) -> subprocess.Popen:
+    p = subprocess.Popen([sys.executable, "-c", HOLDER, *how], env=clean_env(HOME=str(home), FSH_HOME=str(home / "data"), PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{ROOT}"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         cwd=ROOT, start_new_session=True, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+    assert p.stdout.readline() == b"ready\n"
+    return p
+
+
+def wait_until_gone(folder: Path, seconds: float = 30) -> None:
+    until = time.monotonic() + seconds
+    while left := firefox.users(folder) + firefox.users(folder.with_name(folder.name + "~new")):
+        assert time.monotonic() < until, [firefox.arguments(p)[:2] for p in left]
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("how", ["path", "new"])
+def test_ses_r3_one_process_at_a_time(home, how):
+    p = holder(home, how)
+    try:
+        for _ in range(2):
+            with pytest.raises(CliError) as e, firefox.held(invented()):
+                pass
+            assert e.value.code == "SITE_BUSY"
+        with firefox.held(invented(name="other")):  # another site has a folder of its own
+            pass
+    finally:
+        p.communicate(b"x", 40)
+    assert p.returncode == 0
+    with firefox.held(invented()) as place:
+        assert not place.left() and not place.new.exists()
+
+
+@pytest.mark.parametrize("sign", [signal.SIGKILL, signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("how", ["well", "hang"])
+def test_nothing_stays_behind_and_the_folder_opens_again(home, how, sign):
+    """A killed fsh, Ctrl-C (which the whole group gets), a closed terminal, also while a page hangs."""
+    p = holder(home, how)
+    folder = firefox.site_folder(invented())
+    assert firefox.browsers(folder)
+    (os.killpg if sign == signal.SIGINT else os.kill)(p.pid, sign)
+    p.wait(40)
+    p.stdin.close()
+    p.stdout.close()
+    with firefox.held(invented()) as place:
+        firefox.start(place.path, invented()).close()
+    wait_until_gone(folder)
+
+
+def test_a_hanging_page_ends_its_browser_and_the_call(reader, net_site, monkeypatch):
+    from fsh.browser import reader as module
+    monkeypatch.setattr(module, "HANGS", 4)
+    net_site.pages["/ana"] = "<p>text</p><script>setTimeout(() => { for (;;) {} }, 100)</script>"
+    r = reader()
+    said = r.call("open", {"address": "/ana"})
+    if not said.startswith("REFUSED"):
+        said = r.call("look", {})
+    assert said.startswith("REFUSED BROWSER_UNAVAILABLE")
+    r.close()
+    wait_until_gone(firefox.site_folder(invented()))
+    reader(run=2).call("open", {"address": "/"})
+
+
+# --- an import that is cut off ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("cut", range(5))
+def test_an_import_that_is_cut_off_leaves_one_whole_login(home, cut, monkeypatch):
+    """`swap` stops before each of its steps, then the next command has the folder: one login is there, whole, and no other one lies beside it."""
+    place = firefox.Folder(sites.private_folder(firefox.site_folder(invented()).parent) / "invented")
+    for folder, word in ((place.path, "old"), (place.new, "new")):
+        folder.mkdir()
+        (folder / "login").write_text(word)
+        (folder / "more").write_text(word)
+    left = [cut]
+
+    class Cut(Exception):
+        pass
+
+    def step(real):
+        def do(*a, **k):
+            if left[0] == 0:
+                raise Cut
+            left[0] -= 1
+            return real(*a, **k)
+        return do
+    with monkeypatch.context() as m:
+        m.setattr(Path, "rename", step(Path.rename))
+        m.setattr(firefox.shutil, "rmtree", step(firefox.shutil.rmtree))
+        try:
+            place.swap()
+        except Cut:
+            pass
+    with firefox.held(invented()):
+        words = {p.name: p.read_text() for p in place.path.iterdir()}
+        assert words in ({"login": "old", "more": "old"}, {"login": "new", "more": "new"}) and words["login"] == ("old" if cut < 2 else "new")
+        assert not place.new.exists() and not place.old.exists()
+
+
+# --- SES-R4 ---------------------------------------------------------------------------------------------------
+
+def test_ses_r4_the_filter_holds_whatever_the_caller_has_set(home, net_site, monkeypatch, capfd):
+    """Seccomp: 2 in each page process, no port, nothing of the environment of the caller, a driver that says who it is."""
+    planted = {"MOZ_DISABLE_CONTENT_SANDBOX": "1", "MOZ_SANDBOX_LOGGING": "1", "HTTPS_PROXY": "http://127.0.0.1:9", "SSLKEYLOGFILE": str(home / "keys"), "DEBUG": "pw:*", "DEBUGP": "1", "PLAYWRIGHT_BROWSERS_PATH": "/nowhere",
+               "NODE_OPTIONS": "--no-warnings", "LD_LIBRARY_PATH": "/nowhere", "AWS_SECRET_ACCESS_KEY": "PLANTED-secret", "MOZ_REMOTE_DEBUGGING_PORT": "9222"}
+    for k, v in planted.items():
+        monkeypatch.setenv(k, v)
+    with firefox.held(invented()) as place:
+        b = firefox.start(place.path, invented())
+        try:
+            b.guard.open(net_site.url("/login2"))
+            b.check()
+            pages = [p for p in firefox.family(b.pid) if " ".join(firefox.arguments(p)).endswith(" tab")]
+            assert pages and {firefox._status(p, "Seccomp") for p in pages} == {"2"} and {firefox._status(p, "NoNewPrivs") for p in pages} == {"1"}
+            everybody = [int(firefox._status(b.pid, "PPid")), *firefox.family(b.pid)]
+            assert firefox.open_ports(everybody) == []
+            for p in everybody:
+                env = {e.split(b"=")[0].decode(): e.partition(b"=")[2].decode() for e in firefox._read(p, "environ").split(b"\0") if b"=" in e}
+                assert not {k for k, v in planted.items() if env.get(k) == v}, firefox.arguments(p)[:2]  # Firefox gives its pages an LD_LIBRARY_PATH of its own
+                if env:
+                    assert env.get("HOME") in (None, str(place.path / "home")) and env.get("PATH") in (None, "/usr/bin:/bin")
+            args = firefox.arguments(b.pid)
+            assert args[0] == str(firefox.program()) and not [a for a in args if "proxy" in a or "user-agent" in a or a.startswith("--remote")] and "-headless" in args and "-juggler-pipe" in args
+            said = b.guard.page.evaluate("() => [navigator.userAgent, navigator.webdriver]")
+            assert said == [f"Mozilla/5.0 (X11; Linux x86_64; rv:{firefox.build().version.split('.')[0]}.0) Gecko/20100101 Firefox/{firefox.build().version.split('.')[0]}.0", True]
+        finally:
+            b.close()
+    assert os.environ["MOZ_DISABLE_CONTENT_SANDBOX"] == "1" and not (home / "keys").exists()
+    out = capfd.readouterr()
+    assert "pw:" not in out.err + out.out
+
+
+def test_ses_r4_a_page_without_the_filter_ends_the_browser(home, monkeypatch):
+    real = firefox.environment
+    monkeypatch.setattr(firefox, "environment", lambda folder: {**real(folder), "MOZ_DISABLE_CONTENT_SANDBOX": "1"})
+    monkeypatch.setattr(firefox.Browser.check, "__defaults__", (2,))
+    with firefox.held(invented()) as place, pytest.raises(CliError) as e:
+        firefox.start(place.path, invented())
+    assert e.value.code == "BROWSER_UNAVAILABLE" and "without its filter" in e.value.message
+    wait_until_gone(place.path)
+
+
+def test_only_the_loaded_firefox_counts(user_home, monkeypatch):
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", os.environ.get("TEST_FIREFOX", ""))
+    with pytest.raises(CliError) as e:
+        firefox.start(user_home / "x", invented())
+    assert e.value.code == "BROWSER_MISSING" and "fsh browser install" in e.value.hint and not (user_home / "x").exists()
+
+
+def test_deleting_logins(home, clock):
+    a, b = (invented(name=n) for n in ("invented", "other"))
+    folder = sites.browser_folder()
+    with sites.opened() as db:
+        sites.turn_on(db, a)
+    for s in (a, b):
+        with firefox.held(s) as place:
+            place.path.mkdir()
+    (folder / "Default").mkdir()  # the Chrome profile of the earlier version
+    assert firefox.forget(a) is True and firefox.forget(a) is False and firefox.site_folder(b).exists()
+    p = holder(home)
+    with pytest.raises(CliError) as e:
+        firefox.forget_all()
+    assert e.value.code == "SITE_BUSY" and firefox.site_folder(b).exists() and (folder / "Default").exists()
+    p.communicate(b"x", 40)
+    firefox.forget_all()
+    assert [x.name for x in folder.iterdir()] == ["sites.db"]
+    with sites.opened(make=False) as db:
+        assert sites.state(sites._row(db, "invented"), a)[0] == "on"
+
+
+def test_dmn_r5_while_a_page_hangs_a_search_answers_as_always(home):
+    env = clean_env(HOME=str(home), FSH_HOME=str(home / "data"), PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{ROOT}")
+    fsh = lambda *argv: subprocess.run([sys.executable, "-m", "fsh.cli", *argv], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert fsh("init").returncode == 0
+    p = holder(home, "hang")
+    try:
+        for argv in (("search", "gaps stay open"), ("stats",), ("card", "list")):
+            assert '"ok":true' in fsh(*argv).stdout.replace(" ", "")[:20], argv
+        assert p.poll() is None
+    finally:
+        p.communicate(b"x", 60)
