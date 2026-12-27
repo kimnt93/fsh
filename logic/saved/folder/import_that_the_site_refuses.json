@@ -1,0 +1,1 @@
+[{"event":"lock","by":"i1","ok":true},{"event":"look","by":"i1","found":false},{"event":"drop_new","by":"i1"},{"event":"driver","by":"i1"},{"event":"ask","by":"i1"},{"event":"spawn","by":"i1"},{"event":"shut","by":"i1"},{"event":"stop","by":"i1"},{"event":"end","by":"i1"},{"event":"drop_new","by":"i1"},{"event":"unlock","by":"i1"}]

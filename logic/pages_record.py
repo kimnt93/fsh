@@ -35,7 +35,7 @@ def play(script: list[tuple]) -> list[dict]:
             del last[name]
             log("expire", site=name)
 
-    with mock.patch.multiple(sites, with_user=lambda _: False, clock=lambda: now / 1000):
+    with mock.patch.multiple(sites, clock=lambda: now / 1000):
         for what, *about in script:
             site = sites.Site(str(about[-1]), ("site.example",), 60, own=False)
             if what == "wait":
