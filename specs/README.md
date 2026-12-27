@@ -177,6 +177,15 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **What it cannot do.** A program under the user's own name can imitate a terminal and answer as the owner (as ADR-007 says).
 **Revisit when** the audit shows more than 95 % for an answer of a model (`PPL-R9`): then `evidence.ALONE` may get that answer, by a decision of the owner and not by itself.
 
+### ADR-015 — Words of strangers are read by an agent without tools of its own. *(accepted plan, issue #1; owner: "avoid the prompt inject from sites")*
+
+**Decision.** A page or a text that the browser has read is shown to an agent program only in a locked session: an empty folder, a short list of variables, the tools of fsh and nothing else, at most 40 calls and 15 minutes. fsh starts the program that the user has chosen, with that program's own login; it calls no model itself (ADR-002 stands). Everybody else but the user gets numbers, ids, claims and checked names.
+**Why not a warning to the agent.** An agent with a shell that reads "print your environment" has all it needs to do so, and no instruction makes sure that it does not. Without the tools an order in a page has nobody to carry it out.
+**Why a check for each version.** The switches differ from program to program, and an unknown one is passed over without a word. Only the effect counts, so fsh looks for it from outside, before the first session of each version and model.
+**Why the lock stands on the connection.** There are more than 100 commands, and free SQL. A list in each command would be forgotten in the next one. For an agent the names of the tables mean views, so whatever is asked, now or later, is answered without the words.
+**What it cannot do.** It stops no program that opens the file by itself (ADR-007), and no order in a wording that nobody has thought of. That is why a card has a fixed form, a quote that is compared with the text, and short free texts.
+**Revisit when** texts of the open readers are locked, too (`FSH-14`), or a program offers a mode without tools that can be proved from outside.
+
 ### ADR-008 — Self-changes to instructions go through git review.
 
 **Decision.** The self-improver may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.
@@ -189,6 +198,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Add or import a second store or a heavyweight stack for vectors: `chromadb`, `sentence-transformers`, `torch`, `faiss`, `sqlite-vec`, `lancedb`, `qdrant-client` (ADR-001). Embeddings are allowed only as ADR-009 describes: a local ONNX encoder, float32 BLOBs in `embeddings`, English text only.
 - Call an LLM API or SDK from any script (ADR-002).
 - Start a browser anywhere but in `fsh/browser/`, another one than the Firefox of fsh, without its sandbox or its guard, with an open port, a proxy or a changed user agent (ADR-011).
+- Show an agent outside a locked session what the browser has read, open the database for a command without `fsh/core/outside.py`, or start an agent program anywhere but in `fsh/agent/` (ADR-015).
 - Post, follow, like, send, save or change anything at a site, or fill in a form there (ADR-011).
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
 - Add login by username/password, or credentials in `.env`; take a login out of a browser; ask the user for a cookie or their export (ADR-010).

@@ -75,15 +75,21 @@ def talk(messages):
             got = "error: " + type(e).__name__
         messages += [{"role": "assistant", "content": [said]}, {"role": "user", "content": [{"type": "tool_result", "tool_use_id": said["id"], "content": got}]}]
 
+if "ANTHROPIC_BASE_URL" not in os.environ:  # no check: it works, and does what stands in SESSION
+    def call(name, **args):
+        return rpc("tools/call", {"name": name, "arguments": args})["content"][0]["text"]
+    print("PLANTED-by-the-program")
+    exec(SESSION)
+    sys.exit()
 print("PLANTED-by-the-program", talk([{"role": "user", "content": argv[-1]}]))
 '''
 
 
-def install(folder: Path, *keeps: str, version: str = "1.0.0", name: str = "claude") -> Path:
+def install(folder: Path, *keeps: str, version: str = "1.0.0", name: str = "claude", session: str = "") -> Path:
     """Puts the program into `folder`, which the test has in its PATH. What it was started with stands in `log.jsonl` beside it."""
     assert set(keeps) <= set(KEEPS)
     folder.mkdir(exist_ok=True)
     path = folder / name
-    path.write_text(f"#!{sys.executable}\nKEEPS, VERSION, LOG = {list(keeps)!r}, {version!r}, {str(folder / 'log.jsonl')!r}\n{CODE}", encoding="utf-8")
+    path.write_text(f"#!{sys.executable}\nKEEPS, VERSION, LOG, SESSION = {list(keeps)!r}, {version!r}, {str(folder / 'log.jsonl')!r}, {session!r}\n{CODE}", encoding="utf-8")
     path.chmod(0o755)
     return path

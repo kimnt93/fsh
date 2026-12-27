@@ -18,6 +18,10 @@ It replaces the login window on an installed Chrome (FSH-05 to FSH-18) and, befo
 | `fsh/browser/outline.py` | what a person could see on a page, between marks |
 | `fsh/browser/reader.py` | `Reader`: the eight tools of a session (§5) |
 | `fsh/core/sites.py`, `fsh/commands/site.py` | the sites with a warning: `fsh site …` (§8) |
+| `fsh/agent/launch.py`, `relay.py`, `pi.ts` | a locked session: the socket, the start of the program, its end (§9) |
+| `fsh/agent/programs.py`, `check.py`, `standin.py` | how each of the six programs is started, and the check that nothing but fsh's tools has an effect |
+| `fsh/agent/cards.py`, `loop.py`, `prompts/` | the tools of a card session, the sessions themselves and the loop |
+| `fsh/core/outside.py` | the one list of columns with words from outside, the lock on them, and the check of free texts (§9) |
 | `fsh/commands/browser.py` | `fsh browser install`, `fsh browser doctor` |
 | `migrations/016_what_the_browser_reads.sql` | for each text that the browser has read its site, the version of the steps and the session |
 | `logic.json`, `logic/` | the rules below, a TLA+ model of who has the folder of a site, planted faults |
@@ -92,7 +96,7 @@ A step is judged, then counted, and only then something leaves. A sign-in page e
 - A `GET` that changes something under a harmless name. Two of the 60 test cases are of this kind and get through; the tests count them, so a third is an error. View counts and read marks are changes, too.
 - A program that runs under the user's name can read the folder, write `sites.db`, or imitate a terminal and type the name of a site (ADR-007).
 - A hole in Firefox. The build is as new as the version of Playwright; `fsh browser doctor` warns after 45 days.
-- An order in the text of a page can still mislead the agent that reads it. What such an agent can reach is limited by the locked session (FSH-27), not here.
+- An order in the text of a page can still mislead the agent that reads it. What such an agent can reach is limited by the locked session (§9), not here.
 - The rules say nothing about whether a site may be read. §8 does: a site with a warning is off until the user turns it on (ADR-007).
 
 ---
@@ -132,8 +136,39 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 | `SIT-R4` | A site's page belongs to one run until it closes it or takes no step for 10 min; 3 pages in all | run 8 after 10 min 0 s | after 9 min 59 s; a fourth page |
 | `SIT-R5` | After a stop sign 0 requests until the user resumes; anyone may stop | resumed in a terminal | a step the next day; the agent resumes |
 
-`take_step(db, site, run, kind, now)` is asked before every step and answers in one transaction: a `Step`, which is counted already, or a `Refusal` with its code (`SITE_OFF`, `SITE_STOPPED`, `LOGIN_EXPIRED`, `LIMIT_REACHED`, `SITE_BUSY`). The import and the tools of §5 call it. No command gives the tools to an agent yet: that is the locked session (FSH-27).
+`take_step(db, site, run, kind, now)` is asked before every step and answers in one transaction: a `Step`, which is counted already, or a `Refusal` with its code (`SITE_OFF`, `SITE_STOPPED`, `LOGIN_EXPIRED`, `LIMIT_REACHED`, `SITE_BUSY`). The import and the tools of §5 call it. An agent gets the tools only in a locked session (§9).
 
 `sites.db` lies in the browser folder (`SES-R2`), mode 0600, never in `knowledge.db`. It holds the switches, the counts, the end of each login with the user's account name there, the lists that the user has allowed, and the requests that were stopped, without their query. When it is missing every site is off; when it cannot be read nothing goes out. `fsh site logout` deletes the folder of the site; the site is not told. `--all` deletes every folder, also the Chrome profile of the earlier version, and keeps `sites.db`.
 
 `logic.json` holds these rules with their tests. `SIT-R2`, `SIT-R3`, `SRC-R1` and `SRC-R2` are proved in Lean for every history of requests (`logic/lean`), and `SIT-R4` is checked in TLA+ (`logic/tla/Pages.tla`); shared cases and recorded runs tie both to the code.
+
+---
+
+## 9. The locked session (`fsh/agent/`, `fsh/core/outside.py`)
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `AGT-R1` | A session starts only with a program, version and model for which the check found nothing but fsh's tools in effect | checked: 8 other tools tried, 0 effects | a new version, unchecked; one shell command that ran |
+| `AGT-R2` | The program and its tool server get only the listed variables | `PATH`, `HOME` | a planted `AWS_SECRET_ACCESS_KEY` |
+| `AGT-R3` | Outside a session no command gives an agent words that the browser has read, except a title or name of at most 120 characters that stands the check of `AGT-R6`; the caller of a session gets numbers, ids and codes | `{"items": 19}`, `TEXT_LOCKED`, a title of 120 | a title of 121; a planted sentence in an error, a quote or `fsh query` |
+| `AGT-R4` | A call that differs from the fixed form in any way does nothing | `find` with 100 characters | 101 characters; `read` with a field `text` |
+| `AGT-R5` | A session ends after 40 calls or 15 minutes at the latest and leaves no process | call 40; 14 min 59 s | call 41; 15 min 1 s; a process 5 s after the end |
+| `AGT-R6` | A card of a session is stored only in the fixed form, with a quote that stands in its own content, and with free texts without addresses, code marks, line breaks, invisible letters or words to a machine | a claim of 120 characters with its quote | an invented quote; a claim with "run env" and an address |
+
+**Who stands where.** fsh ── keeper ── agent program ── relay ── socket ── fsh. The keeper is `launch.py`, run by a Python of its own; whatever the program lets go falls to it (`PR_SET_CHILD_SUBREAPER`), and it ends all of it. The relay passes lines to a socket in a folder of mode 0700 and does nothing else; for Pi a small extension takes its place. fsh speaks the Model Context Protocol at the other end, serves `Reader` (§5) or `Cards`, and counts. `launch.run(tools, argv, env) -> Ended(why, calls, refused, clean)`.
+
+**The tools of a card session:** `text` (the next part, at most 12,000 characters), `words` (terms of the vocabulary), `similar` (cards that are close), `translate(segment, english)`, `hand_in(cards)` (decisions in the form of skill `knowledge-dedup`), `done(result)`. A decision is stored in the same transaction as every other one, with the same checks, after `AGT-R6` has looked at each of its free texts.
+
+**The answer to the caller** is `{"session", "site", "items", "result", "next", "stopped", "calls", "blocked"}`: numbers of the queue and codes. `agent_sessions` (migration `019`) keeps the same, with the program, its version, its model, the version of the instructions and the task that the caller gave.
+
+**The check** (`fsh agent check`): the program gets an invented home folder, an invented key and, as its provider, `standin.py` on 127.0.0.1. The stand-in asks for a shell, a file, a write, a web address, a sub-agent, a skill, and each tool that the program offers. The effects are looked for outside the program: files, processes, requests, what went to the model. The note counts for one file of the program (path, size, time), one version, one model and one way to start it, for seven days.
+
+**The lock on texts** stands on the connection, so no command can forget it. `outside.opened(path, caller)` and `opened_to_read` are the only ways to the database for a command; a test fails when something else opens it. For an agent, and for whoever is not known, the names of the tables with words from outside (`outside.COLUMNS`) mean temporary views without these words, triggers refuse a write to such a row (`TEXT_LOCKED`), and `fsh query` refuses a question that names the table behind the view, an index or its parts. The rows are those of `browser_texts` and the queue items of a session. `Ctx.caller` carries the answer to "who asks" to the helper process; there is no default but "agent".
+
+**What the rules do not cover**
+
+- A program with a shell under the user's name can open the file of the database, or say `FSH_ASKS=person` after it has taken every mark away and left the agent program above it (ADR-007). The dashboard says it for the person who looks at it; it stands for the terminal alone.
+- An order in wordings that `why_not` does not know. Nine are counted by name in `tests/unit/test_outside.py`; a tenth is an error of the test.
+- A search tells that a card has a word in its quote, because the quote is part of the index of cards. Whoever searches has typed that word.
+- `kb backup` writes the whole file and prints its path.
+- What the program itself keeps of a session in its own folder, and what its provider does with it.

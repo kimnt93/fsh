@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +38,15 @@ class Invented:
 
     def report(self) -> dict[str, Any]:
         return {"result": self.result}
+
+
+@pytest.fixture
+def user_home(monkeypatch):
+    """The socket of a session may have a path of 107 letters, and the folders of pytest are longer below some checkouts: a short one of its own."""
+    home = Path(tempfile.mkdtemp(prefix="fsh-a-", dir="/tmp"))
+    monkeypatch.setenv("HOME", str(home))
+    yield home
+    shutil.rmtree(home, ignore_errors=True)
 
 
 @pytest.fixture
