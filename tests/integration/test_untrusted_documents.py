@@ -206,7 +206,9 @@ def test_a_pdf_that_unpacks_to_gigabytes(tmp_path):
 @pytest.mark.parametrize("limit, value", [("MEMORY", 60 * 1024 ** 2), ("SECONDS", 1)])
 def test_a_file_that_takes_more_than_it_gets_ends_with_its_own_process(tmp_path, monkeypatch, limit, value):
     monkeypatch.setattr(document, limit, value)
-    assert refused(tmp_path, pdf(LINE * 2500), ".pdf").code == "LIMIT_REACHED"
+    monkeypatch.setattr(document, "PAGES", 10 ** 6)  # not the pages end it
+    e = refused(tmp_path, pdf(LINE * 25_000), ".pdf")  # so many that a fast computer needs more than a second too
+    assert e.code == "LIMIT_REACHED" and "more memory or time" in e.message
 
 
 @pytest.mark.parametrize("megabytes", range(30, 121, 10))
