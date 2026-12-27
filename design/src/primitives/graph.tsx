@@ -96,7 +96,13 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
     [edges, focusOn],
   );
   const root = placed[0]?.id ?? "";
-  const shown = useMemo(() => labels(placed, names, [focusOn, root], unit), [placed, names, focusOn, root, unit]);
+  const shown = useMemo(() => {
+    const [halfX, halfY] = [size.width / 2, size.height / 2];
+    const seen = { left: (-halfX - view.x) * unit, right: (halfX - view.x) * unit, top: (-halfY - view.y) * unit, bottom: (halfY - view.y) * unit };
+    return labels(placed, names, [focusOn, root], unit, seen);
+  }, [placed, names, focusOn, root, unit, size, view.x, view.y]);
+  // In a small picture the nodes shrink less than the ways between them.
+  const grow = Math.min(1.6, Math.max(1, 0.75 * unit));
 
   const zoomTo = (zoom: number) => {
     const to = Math.min(8, Math.max(1, zoom));
@@ -211,7 +217,7 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
                   className={css.node}
                   data-selected={at.id === selected || undefined}
                   data-near={at.id === focusOn || neighbours.has(at.id) || undefined}
-                  transform={`translate(${at.x} ${at.y}) scale(${at.ring === 0 ? 1.7 : 1})`}
+                  transform={`translate(${at.x} ${at.y}) scale(${grow * (at.ring === 0 ? 1.7 : 1)})`}
                   role="button"
                   tabIndex={at.id === selected ? 0 : -1}
                   aria-label={`${node.label}, ${node.detail}`}
@@ -243,7 +249,7 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
                   y={one.y}
                   textAnchor={one.anchor}
                   fontSize={14 * unit}
-                  strokeWidth={4 * unit}
+                  strokeWidth={(one.id === focusOn ? 7 : 4) * unit}
                 >
                   {one.text}
                 </text>

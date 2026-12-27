@@ -77,20 +77,18 @@ export function CardView({ id, load, onRetry, back, quotes, onMoreQuotes }: Card
         </Notice>
       ) : null}
       <Columns
-        main={<ClaimPart card={card} />}
-        side={<SupportPartView card={card} />}
-      />
-      <Columns
+        first={<ClaimPart card={card} />}
         main={
           <>
             <Quotes card={card} shown={quotes} onMore={onMoreQuotes} />
             <Months timeline={timeline} />
+            <Links id={card.id} links={card.links.filter((link) => link.relation !== "contradicts")} />
           </>
         }
         side={
           <>
+            <SupportPartView card={card} />
             {contradictions.length > 0 ? <Contradictions id={card.id} all={contradictions} open={open.length} /> : null}
-            <Links id={card.id} links={card.links.filter((link) => link.relation !== "contradicts")} />
           </>
         }
       />

@@ -128,6 +128,11 @@
   padding: var(--space-4) var(--space-4) var(--space-7);
 }
 
+/* On a tablet the bar has no room for it. */
+.pageFoot {
+  display: none;
+}
+
 .search {
   margin-block-end: var(--space-4);
   max-width: var(--layout-reading);
@@ -169,6 +174,11 @@
     display: none;
   }
 
+  .pageFoot {
+    display: block;
+    padding-block-start: var(--space-7);
+  }
+
   .page {
     padding: var(--space-5) var(--space-5) var(--space-7);
   }
@@ -185,7 +195,6 @@
     align-content: flex-start;
     align-items: stretch;
     border-block-end: 0;
-    border-inline-end: var(--border-width-thin) solid var(--color-border-default);
     flex-direction: column;
     flex-wrap: nowrap;
     height: 100vh;
@@ -223,7 +232,12 @@
     padding: var(--space-4);
   }
 
+  .pageFoot {
+    display: none;
+  }
+
   .page {
+    border-inline-start: var(--border-width-thin) solid var(--color-border-default);
     padding: var(--space-5) var(--space-6) var(--space-7);
   }
 }
@@ -355,7 +369,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.column {
+.column,
+.columnFirst,
+.columnSide {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -367,6 +383,24 @@
     align-items: start;
     gap: var(--space-6) var(--space-7);
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  }
+
+  /* The side is as high as it is; what follows the first part begins right under it. */
+  .columnsInner[data-first] {
+    grid-template-areas: "first side" "main side";
+    grid-template-rows: auto 1fr;
+  }
+
+  .columnsInner[data-first] .columnFirst {
+    grid-area: first;
+  }
+
+  .columnsInner[data-first] .columnSide {
+    grid-area: side;
+  }
+
+  .columnsInner[data-first] .column {
+    grid-area: main;
   }
 
   .columnsInner[data-share="even"] {

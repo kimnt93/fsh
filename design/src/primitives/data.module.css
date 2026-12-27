@@ -73,6 +73,7 @@
 
 .rowTitle,
 .rowLink {
+  align-self: flex-start;
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
@@ -162,11 +163,11 @@
 }
 
 @container (min-width: 620px) {
-  .table {
+  .tableBox:not([data-wide]) .table {
     display: table;
   }
 
-  .head {
+  .tableBox:not([data-wide]) .head {
     clip-path: none;
     display: table-header-group;
     height: auto;
@@ -174,7 +175,7 @@
     width: auto;
   }
 
-  .head th {
+  .tableBox:not([data-wide]) .head th {
     border-block-end: var(--border-width-thin) solid var(--color-border-strong);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -184,38 +185,118 @@
     vertical-align: bottom;
   }
 
-  .table tbody {
+  .tableBox:not([data-wide]) .table tbody {
     display: table-row-group;
   }
 
-  .tableRow {
+  .tableBox:not([data-wide]) .tableRow {
     display: table-row;
   }
 
-  .tableRow td,
-  .tableRow td:first-child {
+  .tableBox:not([data-wide]) .tableRow td,
+  .tableBox:not([data-wide]) .tableRow td:first-child {
     border-block-end: var(--border-width-thin) solid var(--color-border-default);
     display: table-cell;
     padding: var(--space-3) var(--space-4) var(--space-3) 0;
     vertical-align: top;
   }
 
-  .tableRow td::before {
+  .tableBox:not([data-wide]) .tableRow td::before {
     content: none;
   }
 
-  .head th[data-number],
-  .tableRow td[data-number] {
+  .tableBox:not([data-wide]) .tableRow td[data-number],
+  .tableBox:not([data-wide]) .tableRow td[data-tight] {
+    white-space: nowrap;
+  }
+
+  .tableBox:not([data-wide]) .tableRow td:first-child {
+    min-width: 9rem;
+  }
+
+  .tableBox:not([data-wide]) .head th[data-number],
+  .tableBox:not([data-wide]) .tableRow td[data-number] {
     font-variant-numeric: tabular-nums;
+    padding-inline-end: var(--space-5);
     text-align: end;
   }
 
-  .head th:last-child,
-  .tableRow td:last-child {
+  .tableBox:not([data-wide]) .head th:last-child,
+  .tableBox:not([data-wide]) .tableRow td:last-child {
     padding-inline-end: 0;
   }
 
-  .tableRow:last-child td {
+  .tableBox:not([data-wide]) .tableRow:last-child td {
+    border-block-end: 0;
+  }
+}
+
+/* More than four columns need more room: the same rules, later. */
+@container (min-width: 860px) {
+  .tableBox[data-wide] .table {
+    display: table;
+  }
+
+  .tableBox[data-wide] .head {
+    clip-path: none;
+    display: table-header-group;
+    height: auto;
+    position: static;
+    width: auto;
+  }
+
+  .tableBox[data-wide] .head th {
+    border-block-end: var(--border-width-thin) solid var(--color-border-strong);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+    padding: 0 var(--space-4) var(--space-1) 0;
+    text-align: start;
+    vertical-align: bottom;
+  }
+
+  .tableBox[data-wide] .table tbody {
+    display: table-row-group;
+  }
+
+  .tableBox[data-wide] .tableRow {
+    display: table-row;
+  }
+
+  .tableBox[data-wide] .tableRow td,
+  .tableBox[data-wide] .tableRow td:first-child {
+    border-block-end: var(--border-width-thin) solid var(--color-border-default);
+    display: table-cell;
+    padding: var(--space-3) var(--space-4) var(--space-3) 0;
+    vertical-align: top;
+  }
+
+  .tableBox[data-wide] .tableRow td::before {
+    content: none;
+  }
+
+  .tableBox[data-wide] .tableRow td[data-number],
+  .tableBox[data-wide] .tableRow td[data-tight] {
+    white-space: nowrap;
+  }
+
+  .tableBox[data-wide] .tableRow td:first-child {
+    min-width: 9rem;
+  }
+
+  .tableBox[data-wide] .head th[data-number],
+  .tableBox[data-wide] .tableRow td[data-number] {
+    font-variant-numeric: tabular-nums;
+    padding-inline-end: var(--space-5);
+    text-align: end;
+  }
+
+  .tableBox[data-wide] .head th:last-child,
+  .tableBox[data-wide] .tableRow td:last-child {
+    padding-inline-end: 0;
+  }
+
+  .tableBox[data-wide] .tableRow:last-child td {
     border-block-end: 0;
   }
 }

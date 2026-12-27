@@ -2,16 +2,26 @@ import type { GraphEdge, PersonRow, PersonRowGap } from "../../contract/fsh";
 
 export type Row = PersonRow & PersonRowGap;
 
-/** Who a person agrees and disagrees with, the most first, from the edges around them. */
-export function others(id: string, edges: readonly GraphEdge[], names: ReadonlyMap<string, string>) {
+export interface Other {
+  id: string;
+  name: string;
+  /** On how many cards the two say the same, and the opposite. */
+  agrees: number;
+  disagrees: number;
+}
+
+/** Who a person agrees and disagrees with, those who disagree first, from the edges around them. */
+export function others(id: string, edges: readonly GraphEdge[], names: ReadonlyMap<string, string>): Other[] {
   const me = `person:${id}`;
-  return edges
-    .filter((edge) => (edge.kind === "agrees" || edge.kind === "disagrees") && (edge.a === me || edge.b === me))
-    .map((edge) => {
-      const other = edge.a === me ? edge.b : edge.a;
-      return { id: other.slice("person:".length), name: names.get(other) ?? other, kind: edge.kind as "agrees" | "disagrees", n: edge.n };
-    })
-    .sort((a, b) => Number(a.kind === "agrees") - Number(b.kind === "agrees") || b.n - a.n || a.name.localeCompare(b.name));
+  const found = new Map<string, Other>();
+  for (const { a, b, kind, n } of edges) {
+    if ((kind === "agrees" || kind === "disagrees") && (a === me || b === me)) {
+      const node = a === me ? b : a;
+      const other = found.get(node) ?? { id: node.slice("person:".length), name: names.get(node) ?? node, agrees: 0, disagrees: 0 };
+      found.set(node, { ...other, [kind]: other[kind] + n });
+    }
+  }
+  return [...found.values()].sort((a, b) => b.disagrees - a.disagrees || b.agrees - a.agrees || a.name.localeCompare(b.name));
 }
 
 /** The people whose name, work or firm holds the words; accents and capitals do not matter. */

@@ -67,6 +67,7 @@ export function Frame({ items, current, search, foot, strip, children }: FramePr
         {strip}
         {search ? <div className={css.search}>{search}</div> : null}
         {children}
+        {foot ? <div className={css.pageFoot}>{foot}</div> : null}
       </div>
     </div>
   );
@@ -180,8 +181,27 @@ export function Stack(props: StackProps) {
   );
 }
 
-/** Two columns where there is room (main, then side), one below. */
-export function Columns({ main, side, share = "wide" }: { main: ReactNode; side: ReactNode; share?: "wide" | "even" }) {
+export interface ColumnsProps {
+  /** What stands on the left and is read before the side, also where all is one column. */
+  first?: ReactNode;
+  main: ReactNode;
+  side: ReactNode;
+  share?: "wide" | "even";
+}
+
+/** Two columns where there is room; below each other in the order first, side, main, or main, side. */
+export function Columns({ first, main, side, share = "wide" }: ColumnsProps) {
+  if (first !== undefined) {
+    return (
+      <div className={css.columns}>
+        <div className={css.columnsInner} data-first>
+          <div className={css.columnFirst}>{first}</div>
+          <div className={css.columnSide}>{side}</div>
+          <div className={css.column}>{main}</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={css.columns}>
       <div className={css.columnsInner} data-share={share}>

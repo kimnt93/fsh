@@ -138,20 +138,18 @@ function Answers({ state, helperRuns, dispatch }: SearchViewProps) {
   );
 }
 
-/** Why a hit is there, for a human: by its words, by its meaning, or both. */
-function reason({ ranks }: Hit): string {
-  return ranks["lex"] === undefined ? "found by meaning" : "found by words and meaning";
-}
+/** Said only when it surprises: none of the words is in the hit. */
+const reason = ({ ranks }: Hit) => (ranks["lex"] === undefined ? "found by its meaning, not by your words" : null);
 
 function HitRow({ hit }: { hit: Hit }) {
   const { meta } = hit;
   const said = meta.who && meta.who.length > 0 ? meta.who.join(", ") : null;
   if (hit.type === "cards") {
-    const facts = [meta.kind && kindName(meta.kind), meta.category && plain(meta.category), meta.evidence_level].filter(Boolean).join(" · ");
+    const facts = [meta.kind && kindName(meta.kind), meta.category && plain(meta.category), meta.evidence_level, said, reason(hit)].filter(Boolean).join(" · ");
     return (
       <ListRow title={hit.title} to={paths.card(Number(hit.id))} trailing={meta.support ? <Balance value={meta.support.value} /> : undefined}>
         <Marked lines={3}>{hit.snippet}</Marked>
-        <Text variant="small" tone="muted">{`${facts}${said ? ` · ${said}` : ""} · ${reason(hit)}`}</Text>
+        <Text variant="small" tone="muted">{facts}</Text>
       </ListRow>
     );
   }

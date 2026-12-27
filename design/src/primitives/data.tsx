@@ -61,10 +61,10 @@ export interface TableRow {
   cells: readonly ReactNode[];
 }
 
-/** A table; where it is narrow, each row becomes a block with its column names. */
-export function Table({ label, columns, rows }: { label: string; columns: readonly { label: string; number?: boolean }[]; rows: readonly TableRow[] }) {
+/** A table (`tight`: a short column that stays on one line); where it is narrow, each row becomes a block with its column names. */
+export function Table({ label, columns, rows }: { label: string; columns: readonly { label: string; number?: boolean; tight?: boolean }[]; rows: readonly TableRow[] }) {
   return (
-    <div className={css.tableBox}>
+    <div className={css.tableBox} data-wide={columns.length > 4 || undefined}>
       <table className={css.table} role="table" aria-label={label}>
         <thead className={css.head}>
           <tr role="row">
@@ -79,7 +79,7 @@ export function Table({ label, columns, rows }: { label: string; columns: readon
           {rows.map((row) => (
             <tr key={row.id} className={css.tableRow} role="row">
               {row.cells.map((cell, index) => (
-                <td key={columns[index]?.label ?? index} data-label={columns[index]?.label} data-number={columns[index]?.number || undefined}>
+                <td key={columns[index]?.label ?? index} data-label={columns[index]?.label} data-number={columns[index]?.number || undefined} data-tight={columns[index]?.tight || undefined}>
                   <div className={css.cell}>{cell}</div>
                 </td>
               ))}

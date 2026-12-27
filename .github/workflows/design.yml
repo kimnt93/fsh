@@ -1,0 +1,47 @@
+name: design
+
+# The design of the dashboard (design/) has its own packages and its own checks. They run only when it changes.
+on:
+  pull_request:
+    paths: ["design/**", ".github/workflows/design.yml"]
+  push:
+    branches: [main]
+    paths: ["design/**", ".github/workflows/design.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  design:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - run: npm --prefix design ci
+
+      - run: make -C design verify
+
+      # Every state at every width, also when a check has failed: the pictures show why.
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: design-shots
+          path: |
+            design/shots/
+            design/.design/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
