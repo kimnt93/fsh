@@ -1,7 +1,7 @@
 """Skill installer core (specs/07 §5, `.agents/skills/skill-installer/references/review_checklist.md`).
 
-Nothing staged is ever executed: files are fetched, hashed, scanned as text/bytes and copied. Subprocess is used only for `git clone`
-(hooks disabled) on a remote URL; no staged path is passed to any interpreter."""
+Nothing staged is ever executed: files are fetched, hashed, scanned as text/bytes and copied. No program is started, git included: it would send its
+requests past the client and its questions."""
 
 from __future__ import annotations
 
@@ -11,17 +11,15 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import tarfile
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import httpcore
 import yaml
 
-from fsh.core import config, http, ids, sources
+from fsh.core import config, http, ids
 from fsh.core.output import CliError
 from fsh.core.records import schema_errors
 
@@ -214,6 +212,8 @@ def copy_local(src: Path, dest: Path) -> Limits:
 GH_TREE = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/(?:tree|blob)/([^/]+)/(.+?)/?$")
 GH_ROOT = re.compile(r"^https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$")
 GH_RAW = re.compile(r"^https?://raw\.githubusercontent\.com/([\w.-]+)/([\w.-]+)/([^/]+)/(.+)$")
+# What only git could fetch: a repository at another host than GitHub, and every address that is not of the web.
+GIT_ONLY = re.compile(r"^https?://([^?#]*\.git/?$|(www\.)?(gitlab\.com|codeberg\.org)/)|^(?!https?://)[\w.+-]+(::|://|@[\w.-]+:)", re.I)
 GH_SHORT = re.compile(r"^([\w.-]+)/([\w.-]+)(?:@([\w.-]+)|/(.+))?$")
 
 
@@ -242,8 +242,11 @@ def parse_link(link: str) -> dict[str, Any]:
         return {"kind": "archive", "url": link}
     if link.lower().endswith("skill.md") and link.startswith("http"):
         return {"kind": "skill_md", "url": link}
-    if re.match(r"^https?://.*\.git$", link) or link.startswith("file://") or re.match(r"^https?://(gitlab\.com|codeberg\.org)/", link):
-        return {"kind": "git", "url": re.sub(r"/(-/)?(tree|src/branch)/.*$", "", link)}
+    if link.lower().startswith("file:"):
+        raise CliError("UNSUPPORTED", "fsh opens no `file://` address", "give the path of the folder itself")
+    if GIT_ONLY.match(link):
+        raise CliError("UNSUPPORTED", "fsh fetches no skill with `git clone`, from any host: git asks no robots.txt and keeps no limit",
+                       "the user clones the repository and gives the path of the folder with the SKILL.md, or a link to it on GitHub")
     m = GH_SHORT.match(link)
     if m and not link.startswith("http") and "." not in m.group(1):
         return {"kind": "github", "repo": f"{m.group(1)}/{m.group(2)}", "ref": None, "path": m.group(4) or "", "skill_name": m.group(3)}
@@ -317,36 +320,12 @@ def resolve(link: str) -> dict[str, Any]:
     elif spec["kind"] == "local":
         root = Path(spec["path"])
         out["candidates"].append({"candidate": 1, "name": root.stem if root.is_file() else root.name, "description": None, "path": "", "source": {"kind": "local", "url": str(root)}, "files": None, "bytes": None, "conflict": None})
-    elif spec["kind"] in ("archive", "git", "skill_md"):
+    elif spec["kind"] in ("archive", "skill_md"):
         out["candidates"].append({"candidate": 1, "name": None, "description": None, "path": "", "source": {"kind": spec["kind"], "url": spec["url"]}, "files": None, "bytes": None, "conflict": None})
     else:
         out["links"] = [spec["url"]]
         out["note"] = "web page: read it with web-reader and pick a GitHub, archive or SKILL.md link from it"
     return out
-
-
-def clone(url: str, to: Path) -> subprocess.CompletedProcess[str]:
-    """`git clone`. Git sends its requests itself, so the questions of the client are asked here, for the addresses that git will use: whose they
-    are, robots.txt, the gap and the day. Git may follow no redirect, connects to the address that was checked, and learns nothing of the user:
-    no settings, no stored login, no proxy. What the client cannot see: git sends about three requests, and they count as one."""
-    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(to.parent), "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
-    how = {"core.hooksPath": "/dev/null", "http.followRedirects": "false", "protocol.allow": "never"}
-    if url.startswith("file://"):
-        how["protocol.file.allow"] = "always"
-    else:
-        at = sources.address(url)
-        base = at.path.partition("?")[0].rstrip("/")
-        for path in ("/info/refs?service=git-upload-pack", "/git-upload-pack"):
-            where = http.allowed(at._replace(path=base + path))
-        port = 443 if at.scheme == "https" else 80
-        try:
-            numbers = [ip for ip, _ in http.public_addresses(at.host, port)]
-        except httpcore.ConnectError:
-            raise CliError("NOT_FOUND", f"{at.host} has no address") from None
-        http.turn(where)
-        how |= {f"protocol.{at.scheme}.allow": "always", "http.curloptResolve": f"{at.host}:{port}:{','.join(numbers)}"}
-        url = f"{at.origin}{base}"
-    return subprocess.run(["git", *(x for k, v in how.items() for x in ("-c", f"{k}={v}")), "clone", "--depth", "1", "--no-recurse-submodules", "--", url, str(to)], capture_output=True, text=True, env=env, timeout=180)
 
 
 # --- fetch -----------------------------------------------------------------------------------------------
@@ -381,32 +360,6 @@ def fetch(link: str, skill: str | None = None) -> dict[str, Any]:
     elif spec["kind"] == "skill_md":
         text = http.get_text(None, spec["url"])
         _store(skill_dir, "SKILL.md", text.encode(), limits)
-    elif spec["kind"] == "git":
-        import tempfile
-        tmp = Path(tempfile.mkdtemp(prefix="fsh-clone-")) / "clone"  # outside staging: no staged path ever reaches a subprocess
-        try:
-            cp = clone(spec["url"], tmp)
-        except BaseException:
-            shutil.rmtree(root, ignore_errors=True)
-            shutil.rmtree(tmp.parent, ignore_errors=True)
-            raise
-        if cp.returncode != 0:
-            shutil.rmtree(root, ignore_errors=True)
-            shutil.rmtree(tmp.parent, ignore_errors=True)
-            raise CliError("NOT_FOUND", f"git clone failed: {cp.stderr.strip()[:200]}")
-        commit = subprocess.run(["git", "-C", str(tmp), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-        shutil.rmtree(tmp / ".git", ignore_errors=True)
-        sub = tmp
-        found = [p.parent for p in tmp.rglob("SKILL.md")]
-        if skill:
-            found = [p for p in found if p.name == skill or p.relative_to(tmp).as_posix() == skill]
-        if len(found) != 1:
-            shutil.rmtree(root, ignore_errors=True)
-            shutil.rmtree(tmp.parent, ignore_errors=True)
-            raise CliError("USAGE", f"{len(found)} skills in the repository; pass --skill <name|path>")
-        limits = copy_local(found[0], skill_dir)
-        source = {"kind": "git", "url": spec["url"], "commit": commit, "path": found[0].relative_to(tmp).as_posix()}
-        shutil.rmtree(tmp.parent, ignore_errors=True)
     else:
         shutil.rmtree(root)
         raise CliError("UNSUPPORTED", "this link is a web page, not a skill", "read it with web-reader and pass a GitHub, archive or SKILL.md link")
