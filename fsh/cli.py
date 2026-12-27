@@ -27,6 +27,7 @@ PASSTHROUGH = {
     "home": ("fsh.core.home", "main"),
     "site": ("fsh.commands.site", "main"),  # it asks the user in a terminal, and shows switches that change without a word to the helper process
     "forget": ("fsh.commands.forget", "main"),  # it asks the user in a terminal, and ends the helper process
+    "agent": ("fsh.commands.agent", "main"),  # it starts a browser and an agent program, and waits up to 15 minutes
     "read": ("fsh.commands.read", "main"),  # it waits for its turn, up to minutes
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
@@ -179,6 +180,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("browser", "The browser of fsh, a Firefox of its own: install | doctor"), ("site", "Sites with a warning: list | steps | warning | off; on | import | logout | resume | allow | add only you, in a terminal"),
+                        ("agent", "An agent program reads with the tools of fsh and nothing else: read | cards | run | check | use | sessions"),
                         ("read", "Read an open source: read <source> search | profile | list | fetch <what> [--ingest]"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:

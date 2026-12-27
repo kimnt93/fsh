@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # --- DMN-R5 -----------------------------------------------------------------------------------------------
 
-STARTERS = {"fsh/commands/site.py", "fsh/commands/browser.py"}  # `fsh/commands/agent.py` comes with FSH-27
+STARTERS = {"fsh/commands/site.py", "fsh/commands/browser.py", "fsh/commands/agent.py"}  # `fsh/commands/agent.py` comes with FSH-27
 WORDS_ONLY = {"fsh/core/sites.py"}  # `fsh site allow` asks the guard for its words
 REPLAY = """
 import importlib.abc, json, shutil, sys, tempfile, time
