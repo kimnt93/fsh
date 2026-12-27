@@ -1244,7 +1244,8 @@ def _ask(known: _Known, s: _Subject, v: evidence.Verdict, run_id: int | None) ->
     r = next((r for r in rows if evidence.same_subject(s.said, s.place, loads(r["said_json"], {}), r["source"])), None)
     points = max([c.points + 1000 * bool(c.proof) for c in v.candidates], default=0)
     if r:
-        rid, said = int(r["id"]), _together(loads(r["said_json"], {}), s.said)
+        rid, then = int(r["id"]), loads(r["said_json"], {})
+        said = {**_together(then, s.said), **({"name": then["name"]} if then.get("name") else {})}  # an answer about this name also covers the texts that say nothing else (PPL-R4)
         conn.execute(f"UPDATE person_reviews SET said_json = ?, candidates_json = ?, why = ?, points = ?, status = {ASKED} WHERE id = ?",
                      (dumps(said), dumps(_shown(known, v, s.content_id)), v.why, points, rid))
     else:  # an account that has changed its handle leaves the old one to somebody else: then the subject is taken
