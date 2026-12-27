@@ -8,7 +8,8 @@ written by
 
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
 its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09), and the answers that changed
-when an agent's answer became a proposal (FSH-23), and when an agent could remove no tie any more (FSH-25)."""
+when an agent's answer became a proposal (FSH-23), when an agent could remove no tie any more (FSH-25), and the help since an agent makes no
+second record for somebody known (FSH-26)."""
 
 from __future__ import annotations
 

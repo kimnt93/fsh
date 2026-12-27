@@ -537,11 +537,11 @@ def test_mrg_r5_what_an_agent_has_answered_is_no_proof_and_what_the_owner_has_is
 
 
 def test_mrg_r5_the_record_that_an_agent_makes_is_no_proof(db):
-    known(db, "ada", ids={"orcid": ORCID})
     has_account(db, "ada", "ada_x")
     q = asks(db, name="Ada Example")
     record = {"id": "ada-new", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID}, "aliases": [{"alias": "ada_y", "platform": "x"}]}
     persons.decide(db, q["review_id"], "new", "another firm", "Ada Example", record=record, ground="not-true", run_id=1)
+    known(db, "ada", ids={"orcid": ORCID})  # later: with a known iD the agent makes no record (PPL-R11)
     assert tried(person_merge.merge, db, "ada", "ada-new", 1).code == "CONFLICT", "MRG-R5: the agent has written the iD itself"
 
 

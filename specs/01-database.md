@@ -766,7 +766,7 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 |---|---|
 | `kb person candidates [--name] [--handle] [--platform] [--context TEXT] [--content ID]` | `[{person, score, reasons, against?}]` (03 §5) |
 | `kb person match --file F|--content ID [--create]` W | per mention `{status: linked|review|new|no_person, person_id?, proof?, review_id?, candidates?}` (03 §5.1) |
-| `kb person upsert --file F [--update]` W | person.schema.json; `created` (with the id given out, and `same_name`), `exists` (proof: nothing changed), `unchanged` (the same call again), `updated` |
+| `kb person upsert --file F [--update]` W | person.schema.json; `created` (with the id given out, and `same_name`), `exists` (proof: nothing changed), `unchanged` (the same call again), `updated`; `CONFLICT` when the data tie somebody to a known person (`PPL-R11`): only the user makes that record, in a terminal; a file is stored whole or not at all |
 | `kb person alias add --person P --alias A [--platform X] [--reason R --quote Q --ground G [--in ID]]` W | an account without proof waits, with quote and ground as a proposal |
 | `kb person appearance add --file F` W / `kb person link add --file F` W | confirmed with proof, else `needs_review`; `evidence`, `quote` (`quote_in`) and `ground` make it a proposal |
 | `kb review list --type person [--status open|owner|settled] [--limit] [--after]` | the questions, best hints first, with candidates, up to 3 texts (`title`, `around`, `topics`, `others`), the cards that wait, and with `owner` what an agent proposed |
