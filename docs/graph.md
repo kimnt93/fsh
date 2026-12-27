@@ -34,7 +34,7 @@ The first node is the one you asked for. `value` is the [support](support.md) of
 
 - **What counts.** Active cards and live quotes. A speaker of whom it is not settled that they speak there gets no `said`, and a source no `owns` until its owner is settled. Who only *rejects* a claim has no `said`; `fsh card get <id> --why` shows them.
 - **Depth.** `--depth 1` gives the edges of the node, `--depth 2` also those of its neighbours. Between two nodes that are both two steps away no edge is drawn.
-- **Too many.** At most `--limit` nodes come back, 500 at the most. The neighbours stay before what stands behind them, the strongest edge first, then the lower id, the same on every call. `cut` is then true and `total` counts all of them. An edge never points to a node that is not there.
+- **Too many.** At most `--limit` nodes come back, 500 at the most. The neighbours stay before what stands behind them, the strongest edge first, then the lower id, the same on every call. `cut` is then true and `total` counts all of them, exactly up to 5,000. When there are more, `total` is 5,000, `more` is true and the command says "more than 5,000 nodes"; without more there is no `more`. Which nodes are shown is chosen from all of them. An edge never points to a node that is not there.
 - **A period.** `--from` and `--to` keep what was *said* on these days (UTC): the other quotes, and cards of which nobody spoke then, are left out, and `owns` counts the texts published then. `value` stays that of today.
 
 ## `fsh timeline`
@@ -51,6 +51,8 @@ For a card, `against` also counts the quotes of people who support a card that c
 
 ## Speed
 
-The target is 100 ms (median) for two steps from any card, person or term at full size: 200,000 cards, 1,000,000 text segments. **It is not reached reliably yet.** On a computer that other work shares, usual nodes took 35 to 216 ms, and the busiest ones up to about 2 s: a term on one card in twenty, a person who has said one card in a hundred. Everything around a node is counted for `total`, and that takes the time. [Issue 27](https://github.com/kimnt93/fsh/issues/27) is to reach the target.
+The target is 100 ms (median) for two steps from any card, person or term at full size: 200,000 cards, 1,000,000 text segments, also from the busiest ones: a term on one card in twenty, a person who has said one card in a hundred, and the card with the most behind its neighbours.
 
-`bench/scale.py --size L --check graph` measures it ([Search](search.md#speed)) and exits with 1 when a node misses it. The rows for a person and a term ask for those that come next after the busiest one; the busiest one has a row without a target.
+`bench/scale.py --size L --check graph` measures these three and three usual ones ([Search](search.md#speed)), says how busy the computer was before and after, and exits with 1 when one of them misses the target. A computer that other work keeps busy takes two or three times as long.
+
+Two things make it fast, and neither is stored: what is cut away is counted only up to 5,000, and of a term with thousands of cards only the 500 with the most quotes get their edges. All of its cards are looked at to find these, so the nodes shown are the same as if every edge had been worked out.
