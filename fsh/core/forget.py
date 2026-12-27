@@ -42,6 +42,7 @@ FIRST_TERMS = "(run_id IS NULL OR run_id IN (SELECT id FROM agent_runs WHERE ski
 COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() for c in cs.split()} for t, given in {
     "agent_runs": {"free": "goal stats_json errors_json", "fixed": "skill harness model started_at finished_at outcome"},
     "browser_sessions": {"fixed": "domain platform earliest_expiry bundle_id imported_at verified_at login_state"},
+    "browser_texts": {"kept": "content_id", "fixed": "site read_at"},
     "budget_usage": {"fixed": "platform window_kind window_start"},
     "card_citations": {"kept": "content_id locator_json person_id author_handle quote", "fixed": "speaker_role stance added_at evidence_level said_on withdrawn_at"},
     "card_history": {"free": "snapshot_json reason", "fixed": "at"},

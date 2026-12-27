@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from typing import Any
+from typing import Any, Callable
 
 from fsh.core import fts, runs
 from fsh.core.db import dumps, loads, savepoint, transaction
@@ -125,8 +125,9 @@ def _content_hash(texts: list[str]) -> str | None:
     return hash_text("\n".join(texts)) if texts else None
 
 
-def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -> dict[str, Any]:
-    """Store a ContentRecord. Returns `{id, status: created|updated|duplicate, segments_added, duplicate_of, warnings}`."""
+def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None) -> dict[str, Any]:
+    """Store a ContentRecord. Returns `{id, status: created|updated|duplicate, segments_added, duplicate_of, warnings}`. `beside` writes in the same
+    transaction what belongs to this content."""
     errs = schema_errors("content_record", record) + check_contiguous(record.get("segments", []))
     if errs:
         raise CliError("VALIDATION_ERROR", f"content record failed validation ({len(errs)} problem(s))", details=errs)
@@ -160,9 +161,25 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
             persons.store_mentions(conn, cid, None, loads(existing["links_json"], []), run_id)  # a page from before migration 011 has its links nowhere else (PPL-R10)
             result = _update_content(conn, existing, record, segments, source_id, author, warnings)
         persons.store_mentions(conn, cid, people, record.get("links") or [], run_id)
+        if beside:
+            beside(cid)
         runs.renew(conn, run_id)
     result["warnings"] = warnings
     return result
+
+
+def add_read(conn: sqlite3.Connection, record: dict[str, Any], run_id: int, session: int | None = None) -> str | None:
+    """Store what the browser has read from a page: its id, or None when it is there already (BRW-R5). A text that stands under a second address of the
+    same site, from the same author and time, is the same text. Beside it stand the site, the version of the steps and the session."""
+    seen = record["extra"]["browser"]
+    text = _content_hash([clean_text(s["text"]) for s in record["segments"]])
+    if conn.execute("SELECT 1 FROM contents WHERE id = ?", (record["id"],)).fetchone() or conn.execute(
+            "SELECT 1 FROM contents c JOIN browser_texts b ON b.content_id = c.id WHERE c.content_hash = ? AND b.site = ? AND c.author_handle IS ? AND c.published_at IS ?",
+            (text, seen["site"], (record.get("author") or {}).get("handle"), record.get("published_at"))).fetchone():
+        return None
+    row = (seen["site"], seen["steps_version"], session, utc_now())
+    return add_content(conn, {**record, "extra": {k: v for k, v in record["extra"].items() if k != "browser"}}, run_id,
+                       lambda cid: conn.execute("INSERT INTO browser_texts (content_id, site, steps_version, session, read_at) VALUES (?, ?, ?, ?, ?)", (cid, *row)))["id"]
 
 
 def _insert_content(conn, record, segments, source_id, author) -> dict[str, Any]:

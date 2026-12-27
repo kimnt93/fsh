@@ -124,6 +124,22 @@ def test_what_others_have_stays_as_it_is(home, kind):
     conn.close()
 
 
+@pytest.mark.parametrize("kind", ["content", "person"])
+def test_fgt_r1_what_the_browser_noted_goes_with_its_text(home, kind):
+    """`browser_texts`: no row names a forgotten text, neither one that was named nor one of a forgotten person; the rows of other texts stay."""
+    conn = connect(home / "knowledge.db")
+    before = [r[0] for r in conn.execute("SELECT id FROM contents ORDER BY id")]
+    for n, cid in enumerate(before):
+        conn.execute("INSERT INTO browser_texts (content_id, site, steps_version, session, read_at) VALUES (?, 'invented', 0, ?, '2026-12-27T00:00:00Z')", (cid, n))
+    rows = {r["content_id"]: tuple(r) for r in conn.execute("SELECT * FROM browser_texts")}
+    forget.forget(conn, ITEMS[kind])
+    left = {r[0] for r in conn.execute("SELECT id FROM contents")}
+    assert (TEXT if kind == "content" else "x:1") not in left and OTHER in left and len(rows) == len(before)
+    after = {r["content_id"]: tuple(r) for r in conn.execute("SELECT * FROM browser_texts")}
+    assert after == {cid: row for cid, row in rows.items() if cid in left}, "FGT-R1: a row of a forgotten text is still there, or one of another text is gone"
+    conn.close()
+
+
 letters = st.text("abcdefghijklmnopqrstuvwxyzäéøžαд", min_size=6, max_size=12).map(lambda w: "q" + w + "x")
 
 
