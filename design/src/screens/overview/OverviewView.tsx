@@ -15,7 +15,7 @@ import {
   Text,
   TextLink,
 } from "../../primitives";
-import { count, day, moment, some } from "../format";
+import { capital, count, day, moment, some } from "../format";
 import type { Load } from "../load";
 import { paths } from "../paths";
 import { Loaded } from "../shared";
@@ -44,7 +44,7 @@ export function OverviewView({ load, onRetry, text, onText, onSearch }: Overview
       <Stack gap={2}>
         <Stack direction="row" gap={2} align="end">
           <SearchField label="What do you want to know?" size="large" placeholder="When do traders sell a breakout?" value={text} onChange={onText} onSubmit={onSearch} slash />
-          <Button label="Search" onPress={onSearch} />
+          <Button label="Search" size="large" onPress={onSearch} />
         </Stack>
       </Stack>
       <Loaded what="The overview" load={load} onRetry={onRetry}>
@@ -130,8 +130,8 @@ function Waits({ data }: { data: OverviewData }) {
     waiting.sample > 0
       ? { key: "sample", title: `${some(waiting.sample, "card")} to check`, to: paths.review("samples"), text: "Drawn at random, to measure how often the cards are right." }
       : null,
-    ...stopped.map((site) => ({ key: site.site, title: `Reading ${site.site} has stopped`, to: paths.sources, text: site.why ?? "" })),
-    ...improve.broken.map((one) => ({ key: `broken ${one.site}`, title: `Reading ${one.site} no longer works`, to: paths.improvement, text: one.what })),
+    ...stopped.map((site) => ({ key: site.site, title: `Reading ${site.site} has stopped`, to: paths.sources, text: capital(site.why ?? "") })),
+    ...improve.broken.map((one) => ({ key: `broken ${one.site}`, title: `Reading ${one.site} no longer works`, to: paths.improvement, text: capital(one.what) })),
   ].filter((row) => row !== null);
   return (
     <Section title="Waits for you">

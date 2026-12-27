@@ -47,8 +47,8 @@ function Full({ status }: { status: ImproveStatus }) {
       <Columns
         main={
           <>
-            {skills.map((skill) => (
-              <Precision key={skill} skill={skill} line={line} periods={periods.filter((period) => period.skill === skill)} />
+            {skills.map((skill, index) => (
+              <Precision key={skill} explain={index === 0} skill={skill} line={line} periods={periods.filter((period) => period.skill === skill)} />
             ))}
             <Versions status={status} />
           </>
@@ -74,14 +74,14 @@ function Verdict({ status }: { status: ImproveStatus }) {
   return (
     <Stack gap={1}>
       <Text variant="lead">
-        {`${count(right)} of the last ${count(judged)} cards that you checked were right. You spent ${status.minutes_per_100_cards} minutes on 100 new cards; ${inTime ? "at most" : "it should be at most"} ${status.minutes_limit}${inTime ? " is the limit" : ""}.`}
+        {`${count(right)} of the last ${count(judged)} cards that you checked were right. You spent ${status.minutes_per_100_cards} minutes on 100 new cards; ${inTime ? "the limit is" : "that is over the limit of"} ${status.minutes_limit}.`}
       </Text>
       <TextLink to={paths.review("samples")} label="Check more cards" />
     </Stack>
   );
 }
 
-function Precision({ skill, periods, line }: { skill: string; periods: PrecisionPeriod[]; line: number }) {
+function Precision({ skill, periods, line, explain }: { explain: boolean; skill: string; periods: PrecisionPeriod[]; line: number }) {
   const versions = [...new Set(periods.map((period) => period.version))];
   const shown = periods.slice(-12);
   return (
@@ -99,13 +99,15 @@ function Precision({ skill, periods, line }: { skill: string; periods: Precision
           detail: `${period.right} of ${period.judged}`,
         }))}
       />
-      <Text variant="small" tone="muted">
-        The dot is what you found; the bar is where the true share lies with 95 % certainty. A version is stopped only when even the best end of the bar over its last 100 checks is below the line.
-      </Text>
+      {explain ? (
+        <Text variant="small" tone="muted">
+          The dot is what you found; the bar is where the true share lies with 95 % certainty. A version is stopped only when even the best end of the bar over its last 100 checks is below the line.
+        </Text>
+      ) : null}
       <Disclosure label="The same as a table">
         <Table
           label={`${skillName(skill)} by month`}
-          columns={[{ label: "Period" }, { label: "Version" }, { label: "Right", number: true }, { label: "Checked", number: true }, { label: "Between", number: true }]}
+          columns={[{ label: "Period" }, { label: "Version", tight: true }, { label: "Right", number: true }, { label: "Checked", number: true }, { label: "Between", number: true }]}
           rows={periods.map((period) => ({
             id: `${period.version} ${period.from}`,
             cells: [`${day(period.from)} to ${day(period.to)}`, period.version.slice(0, 7), count(period.right), count(period.judged), `${period.low} and ${period.high} %`],
@@ -123,7 +125,7 @@ function Versions({ status }: { status: ImproveStatus }) {
     <Section title="Versions of the instructions">
       <Table
         label="Versions of the instructions"
-        columns={[{ label: "For" }, { label: "Version" }, { label: "State" }, { label: "Cards", number: true }]}
+        columns={[{ label: "For" }, { label: "Version", tight: true }, { label: "State" }, { label: "Cards", number: true }]}
         rows={status.versions.map((version) => ({
           id: `${version.skill} ${version.version}`,
           cells: [

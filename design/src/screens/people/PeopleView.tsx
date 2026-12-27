@@ -216,9 +216,9 @@ function Questions({ name, questions }: { name: string; questions: PersonData["q
         return (
           <Tint key={question.id} tone="mark">
             <Text weight="bold">{`Is “${mention.name ?? mention.handle ?? "this voice"}” the same person?`}</Text>
-            <Text variant="small">
-              {[`${capital(mention.role ?? "voice")} in ${question.examples[0]?.title ?? "a text"}`, candidate ? `for it: ${candidate.speaks_for.join(", ")}` : null, candidate?.speaks_against.length ? `against it: ${candidate.speaks_against.join(", ")}` : null].filter(Boolean).join(". ")}
-            </Text>
+            <Text variant="small">{`${capital(mention.role ?? "voice")} in “${question.examples[0]?.title ?? "a text"}”`}</Text>
+            {candidate ? <Text variant="small">{`For it: ${candidate.speaks_for.join(", ")}`}</Text> : null}
+            {candidate && candidate.speaks_against.length > 0 ? <Text variant="small">{`Against it: ${candidate.speaks_against.join(", ")}`}</Text> : null}
             <TextLink to={paths.review("people", question.id)} label="Judge it with the proof beside it" weight="bold" />
           </Tint>
         );
@@ -232,11 +232,11 @@ function CardsOf({ cards }: { cards: PersonCards }) {
   return (
     <Section title={some(cards.total, "card")} note="what this person has said, by topic; the scale is what everybody together says">
       {groups.length === 0 ? <Text tone="muted">No claim of this person is stored yet.</Text> : null}
-      <Stack gap={5}>
+      <Stack gap={2}>
         {groups
           .sort(([, a], [, b]) => b.length - a.length)
           .map(([category, rows], index) => (
-            <Disclosure key={category} label={`${capital(plain(category))} (${rows.length})`} open={index < 3}>
+            <Disclosure key={category} label={`${capital(plain(category))} (${rows.length})`} open={index === 0}>
               <List label={capital(plain(category))}>
                 {rows.map((card) => (
                   <ListRow key={card.id} title={card.subject} to={paths.card(card.id)} trailing={<Balance value={card.support.value} />}>
@@ -319,10 +319,15 @@ function Company({ all }: { all: ReturnType<typeof others> }) {
       <List label="Who agrees and disagrees">
         {all.slice(0, 8).map((one) => (
           <ListRow
-            key={`${one.kind} ${one.id}`}
+            key={one.id}
             title={one.name}
             to={paths.person(one.id)}
-            trailing={<Badge label={`${one.kind === "agrees" ? "same" : "opposite"} on ${some(one.n, "card")}`} tone={one.kind === "agrees" ? "for" : "against"} />}
+            trailing={
+              <>
+                {one.disagrees > 0 ? <Badge label={`opposite on ${some(one.disagrees, "card")}`} tone="against" /> : null}
+                {one.agrees > 0 ? <Badge label={`same on ${some(one.agrees, "card")}`} tone="for" /> : null}
+              </>
+            }
           />
         ))}
       </List>

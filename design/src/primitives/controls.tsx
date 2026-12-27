@@ -6,12 +6,14 @@ export interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "ghost";
+  /** As high as the large search field, to stand beside it. */
+  size?: "normal" | "large";
   disabled?: boolean;
 }
 
-export function Button({ label, onPress, variant = "primary", disabled = false }: ButtonProps) {
+export function Button({ label, onPress, variant = "primary", size = "normal", disabled = false }: ButtonProps) {
   return (
-    <button type="button" className={css.button} data-variant={variant} disabled={disabled} onClick={onPress}>
+    <button type="button" className={css.button} data-variant={variant} data-size={size} disabled={disabled} onClick={onPress}>
       {label}
     </button>
   );

@@ -75,6 +75,8 @@ export function ReviewView({ load, onRetry, dispatch, onTab }: ReviewProps) {
   );
 }
 
+const place = (total: number) => (total === 1 ? "the only one" : `the first of ${count(total)}`);
+
 type Part = { state: ReviewState; dispatch: ReviewProps["dispatch"] };
 
 function Body({ state, dispatch }: Part) {
@@ -180,7 +182,7 @@ function PersonPart({ state, dispatch, question, total }: Part & { question: Per
   return (
     <Section
       title={candidate ? `Is “${nameOf(question)}” the same person as ${candidate.known.names[0] ?? candidate.who}?` : `Who is “${nameOf(question)}”?`}
-      note={`the first of ${count(total)}; it decides ${some(question.cards, "card")} in ${some(question.texts, "text")}`}
+      note={`${place(total)}; it decides ${some(question.cards, "card")} in ${some(question.texts, "text")}`}
       focusOn={question.id}
     >
       <Columns
@@ -420,7 +422,7 @@ function ContradictionPart({ state, dispatch, total }: Part & { total: number })
   return (
     <Section
       title="Two cards say the opposite"
-      note={`the first of ${count(total)}; open for ${some(one.days, "day")}. While it is open, the people of each card count against the other one`}
+      note={`${place(total)}; open for ${some(one.days, "day")}. While it is open, the people of each card count against the other one`}
       focusOn={one.id}
     >
       <Text>{`Why an agent sees it so: ${one.reason}`}</Text>
@@ -461,7 +463,7 @@ function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample;
   const busy = state.step.name === "saving";
   const send = (as: "right" | "wrong" | "unclear", cause: string | null = null) => dispatch({ type: "sent", decision: { type: "sample", id: sample.id, as, cause } });
   return (
-    <Section title="Does the card say what the quote says?" note={`the first of ${count(total)}, drawn at random on ${day(sample.drawn_at)}`} focusOn={sample.id}>
+    <Section title="Does the card say what the quote says?" note={`${place(total)}, drawn at random on ${day(sample.drawn_at)}`} focusOn={sample.id}>
       <Columns
         share="even"
         main={

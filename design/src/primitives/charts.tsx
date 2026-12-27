@@ -55,8 +55,8 @@ export function MonthChart({ label, points }: { label: string; points: readonly 
   const line = points
     .map((point, index) => ({ index, value: point.support }))
     .filter((point): point is { index: number; value: number } => typeof point.value === "number");
-  // About six names fit under the chart, whatever its width.
-  const every = Math.max(1, Math.ceil(points.length / 6));
+  // Four names fit under the narrowest chart.
+  const every = Math.max(1, Math.ceil(points.length / 4));
   if (shown === undefined) {
     return null;
   }

@@ -488,7 +488,9 @@ const LONG_SUBJECT =
   "Sell a first part of a position after a breakout from a long base only when the volume dries up, the index is above its average and no report is due";
 const LONG_CLAIM =
   "IF breakout position from a base of at least twelve weeks AND volume falls below half of its fifty-day average on three days in a row AND the index closes above ma_20 AND no earnings are due within ten trading days THEN EXIT_PARTIAL 1/4-1/3 of position on the open of the next day THEN EXIT remainder in equal parts UNTIL first tf_daily close below ma_10 or a loss of 7% from the highest close, whichever comes first";
-const LONG_QUOTE = `${"I have said this on the show many times, and people still write to me about it, so once more and slowly: first the volume goes, then the buyers go, and the price is the last one to leave the room. ".repeat(4)}<b>This is not a tag</b> <script>alert("only text")</script> and ${UNBROKEN} is one word.`;
+const SENTENCE =
+  "I have said this on the show many times, and people still write to me about it, so once more and slowly: first the volume goes, then the buyers go, and the price is the last one to leave the room. ";
+const LONG_QUOTE = `${SENTENCE.repeat(4)}<b>This is not a tag</b> <script>alert("only text")</script> and ${UNBROKEN} is one word.`;
 
 const awkward: WorldPerson[] = [
   {
@@ -496,7 +498,7 @@ const awkward: WorldPerson[] = [
     name: LONG_NAME,
     profession: "portfolio_manager",
     affiliation: `Vermögensverwaltungsgesellschaft ${LONG_NAME} & Partners International Holding (Luxembourg)`,
-    bio: LONG_QUOTE.slice(0, 520),
+    bio: SENTENCE.repeat(2).trim(),
     relevance: "Publishes long letters.",
     accounts: Array.from({ length: 14 }, (_, index) => ({
       platform: ["x", "youtube", "podcast", "bluesky", "website", "substack", "github"][index % 7] ?? "x",
@@ -607,7 +609,7 @@ export function largeWorld(): World {
       ...Array.from({ length: 9 }, (_, index) => ({ from: 9, to: 40 + index, relation: index % 4 === 0 ? ("contradicts" as const) : ("related" as const), rationale: LONG_SUBJECT })),
     ],
     contradictions: [
-      { id: 99, a: 9, b: 41, state: "open", since: "2026-03-01", reason: LONG_QUOTE.slice(0, 390), whenA: null, whenB: null },
+      { id: 99, a: 9, b: 41, state: "open", since: "2026-03-01", reason: SENTENCE.repeat(2).trim(), whenA: null, whenB: null },
       ...base.contradictions,
     ],
     runs: base.runs.map((one) => ({ ...one, goal: `${one.goal}: ${LONG_SUBJECT}` })),

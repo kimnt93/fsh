@@ -97,6 +97,9 @@ function monthsUntilToday(first: string): string[] {
   }
 }
 
+/** Words that say nothing about what is searched. */
+const SMALL_WORDS = new Set(["the", "and", "for", "with", "from", "that", "this", "are", "was", "has", "have", "how", "what", "when", "why", "who", "does", "your", "you", "not"]);
+
 export function createStore(world: World): Store {
   const people = new Map(world.people.map((one) => [one.id, one]));
   const texts = new Map(world.texts.map((one) => [one.id, one]));
@@ -436,7 +439,9 @@ export function createStore(world: World): Store {
   }
 
   function search(query: SearchQuery): SearchResult {
-    const words = query.text.toLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean);
+    const typed = query.text.toLowerCase().split(/[^\p{L}\p{N}%]+/u).filter(Boolean);
+    const telling = typed.filter((word) => word.length > 2 && !SMALL_WORDS.has(word));
+    const words = telling.length > 0 ? telling : typed;
     const matches = (value: string) => {
       const lower = value.toLowerCase();
       return words.filter((word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word}`, "u").test(lower)).length;

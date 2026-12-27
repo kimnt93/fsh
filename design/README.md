@@ -1,42 +1,59 @@
-# Design
+# The design of the fsh dashboard
 
-The design of a product's screens, written as a running web app on mock data. It is the reference the developers build
-the real apps from; nothing here ships, and nothing here calls a real API.
+Eight screens in every state, as a web app on invented data. It is the design that the owner judges, and what the
+real screens are built from. It calls no command, reads no store and loads nothing from another server.
 
 ```bash
-npm ci
-npm run dev        # the prototype at http://127.0.0.1:3000, the gallery at /gallery
-npm test           # the unit tests: mock data, reducers, every state of the gallery
-make verify        # the proof: lint, unit tests, build, every state at every width, the handoff check
+npm --prefix design ci && npm --prefix design run dev    # http://127.0.0.1:3000
 ```
 
-`make verify` takes the screenshots in the pinned Playwright image (Docker), so every machine renders the same pixels,
-and runs the check scripts copied into `tools/skills/` from the design-handoff skill.
+| Address | Shows |
+|---|---|
+| `/` | the clickable prototype, from the overview on |
+| `/?scenario=<name>` | the same with another store or another behaviour: `empty`, `loading`, `slow`, `error`, `large`, `helper-off`, `save-fails` |
+| `/?theme=dark` | dark from the start; else the system decides, and the switch in the frame |
+| `/gallery` | every state of every screen beside each other, at a width you pick |
+
+**Everything in it is invented:** people, firms, shows, texts, quotes and numbers. The addresses of the sources end in
+`.example` and lead nowhere.
+
+## The look
+
+The interface is ink on paper, and **color is evidence**: blue is for a claim, orange against it, the yellow marker
+says "look here" (a match, or something that waits for the owner). Buttons, links and navigation have no color, so
+these three always mean the same. Red is only for what failed or was stopped.
+
+- **The scale** is what people know the app by: a line with its middle at 50. The same mark stands beside every claim,
+  large on its card with one piece for each person, and as the shape of the whole store on the overview.
+- **Two voices:** the sans is fsh speaking, the serif is somebody else's words. A quote is always plain text.
+- **A ledger, not boxes:** parts are separated by an ink rule; a box holds only one thing among others (a side of a
+  question).
 
 ## Where things are
 
-| Path | What it holds | Ported to the real apps |
-|---|---|---|
-| [`design.json`](design.json) | every screen, its states and what each one shows; the widths; the mock clock | the list of what to build |
-| [`src/tokens/`](src/tokens/tokens.ts) | colours, spacing, type, radii, motion, breakpoints: the only place a value is written | as they are (TypeScript objects) |
-| [`src/primitives/`](src/primitives/index.ts) | Screen, Stack, Text, Button, List, Notice and the rest: the only place with DOM elements and CSS | rewritten per platform, same props |
-| [`src/screens/`](src/screens/orders/OrderListView.tsx) | each screen as a pure view of its state, and a reducer hook that loads it | views and reducers as they are |
-| [`src/contract/`](src/contract/orders.ts) | the types and calls of the API the screens need | the client implements it |
-| [`src/mocks/`](src/mocks/api.ts) | seeded data, the mock API, the live feed and the named scenarios | not at all |
-| [`src/gallery/`](src/gallery/states.tsx) | every state of every screen, frozen, at `/gallery/<screen>/<state>` | not at all |
-| [`e2e/`](e2e/shots.spec.ts) | the screenshots of every state at every width, the accessibility audit, the flows | the flows, as end-to-end tests |
+| Folder | Holds |
+|---|---|
+| `design.json` | the screens, their states in one line each, the widths, the clock |
+| `src/tokens` | every color, size and font; the only place with raw values |
+| `src/primitives` | the parts of the screens; the only place with HTML and CSS |
+| `src/contract/fsh.ts` | what the `fsh` commands answer. Types that end in `Gap` are fields that no command returns yet |
+| `src/screens` | the screens: a view that draws a state, a reducer that moves it, a hook that asks |
+| `src/mocks` | the invented store, worked out as `docs/support.md` says, and its scenarios |
+| `src/gallery` | every state of `design.json`, drawn by the screens' own reducers |
+| `src/app` | the prototype: addresses, colors, the frame around the screens |
 
-## Rules
+A screen moves to the real app as it is; the app gives it its router, the real calls of the contract and the theme.
 
-- **Tokens only.** No colour, size or font is written outside `src/tokens/`; the check fails a hard-coded one.
-- **Screens are portable.** A screen uses primitives, never a DOM element, `className`, `style`, `window` or `document`,
-  so it moves to React Native unchanged.
-- **Mock data only.** No `fetch`, socket, event source or environment variable; data comes from `src/mocks/` through the
-  contract in `src/contract/`.
-- **Every state.** Each screen has loading, empty, error, slow, large and realtime (or says in `design.json` why one
-  cannot happen), shown in the gallery and screenshotted at every width.
-- **Same data every run.** The data is seeded and the clock is fixed at `now` in `design.json`.
+## Checks
 
-Open a state alone at `/gallery/<screen>/<state>`, or the screen with its behaviour at `/?scenario=<name>`
-([the scenarios](src/mocks/scenarios.ts)). The screenshots land in `shots/<width>/<screen>/<state>.png`, and CI uploads
-them as the `design-shots` artifact.
+```bash
+npm --prefix design test       # unit tests: the store adds up, the reducers, one title in every state
+make -C design shots           # every state at three widths, light and dark, with the axe audit, and the flows
+make -C design verify          # all of it, the handoff check, and a clean tree
+```
+
+`make shots` needs Docker: the pictures are taken in the pinned Playwright image, so that they are the same everywhere.
+They go to `shots/<width>/<screen>/<state>.png`. On a computer that others use: `make -C design shots
+DOCKER_ARGS="--cpus 4"`. For a part of it: `SHOTS="e2e/shots.spec.ts --project=mobile -g review"`.
+
+No screen has a button that turns a site on, logs in or forgets a person. It shows the command, and the owner types it.

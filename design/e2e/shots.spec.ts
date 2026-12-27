@@ -14,6 +14,9 @@ interface Design {
 const design = JSON.parse(readFileSync("design.json", "utf8")) as Design;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
+// The audit of 500 nodes takes half a minute on a busy computer.
+test.describe.configure({ timeout: 120_000 });
+
 for (const [screen, { states }] of Object.entries(design.screens)) {
   for (const [state, description] of Object.entries(states)) {
     if (description.startsWith("none:")) {
