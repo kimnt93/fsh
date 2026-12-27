@@ -17,6 +17,7 @@ ACTIONS = ("fetch", "list", "profile", "search", "crawl_source")
 ORIGINS = ("user", "mention", "gap", "history", "citation", "person_crosslink", "search_result", "source_refresh", "retry")
 STATUSES = ("pending", "in_progress", "done", "failed", "deferred", "skipped")
 VERDICTS = ("no_answer", "weak_answer", "conflicting")
+SESSION = "session:"  # `origin_ref` of an item that a locked session has named: its address comes from a page
 GAP_STATUSES = ("open", "exploring", "filled", "wont_fill")
 
 
