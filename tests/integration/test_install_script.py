@@ -89,7 +89,7 @@ def test_without_a_checkout_the_package_comes_from_github_and_no_code_goes_into_
 
 def test_the_old_word_for_a_computer_that_sends_sessions_installs_nothing(home):
     r = install(home, "--local")
-    assert r.returncode != 0 and "fsh browser login" in r.stderr
+    assert r.returncode != 0 and "fsh site import" in r.stderr
     assert not (home / ".local/bin/fsh").exists() and not log(home, "uv.log")
 
 
