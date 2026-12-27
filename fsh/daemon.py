@@ -40,7 +40,7 @@ SOCKET, LOCK, STARTED = "fsh.sock", "fsh.lock", "fsh.start"
 FIELDS = {  # how the daemon uses each field of `Ctx`
     "db": "opened for this one request", "home": "one daemon per home folder; it refuses any other", "cwd": "a relative `--file` counts from it",
     "provider": "picks the vectors", "model": "picks the vectors", "run_id": "handed on", "ui": "handed on", "width": "handed on",
-    "now": "not handed on by `ids.parse_since`: see `alone`", "stdin": "handed on",
+    "now": "not handed on by `ids.parse_since`: see `alone`", "stdin": "handed on", "caller": "handed on; whatever is not `person` or `session` sees no word from outside",
 }
 _AGO = re.compile(r"(--[a-z-]+=)?\s*\d+\s*[hdw]\s*", re.I)  # `--since 7d`
 _CLOCK = re.compile(r"\b(current_date|current_time|current_timestamp|date|time|datetime|julianday|unixepoch|strftime|timediff)\b", re.I)

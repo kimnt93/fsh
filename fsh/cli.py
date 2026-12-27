@@ -69,7 +69,17 @@ def caller(argv: list[str], ui: bool) -> Ctx:
     from fsh.run import Ctx, wants_stdin
     return Ctx(db=str(config.db_path()), home=str(config.data_dir()), cwd=os.getcwd(), provider=config.setting("EMBED_PROVIDER") or "",
                model=config.setting("EMBED_MODEL") or "", run_id=config.env_run_id(), ui=ui, width=terminal_width(),
-               now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=_stdin() if wants_stdin(argv) else None)
+               now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=_stdin() if wants_stdin(argv) else None, caller=asks())
+
+
+def asks() -> str:
+    """Who asks. The dashboard runs commands for the person who looks at it and has no terminal: it says so with `FSH_ASKS=person`. That stands for the
+    terminal alone, so below an agent program, or with the mark of one, it is still an agent."""
+    from fsh.core import caller as who
+    seen = who.look()
+    if os.environ.get("FSH_ASKS") == "person":
+        seen = seen._replace(terminal=True, leader_above=True)
+    return who.judge(seen)[0]
 
 
 def kb(argv: list[str]) -> None:
@@ -94,12 +104,11 @@ def kb(argv: list[str]) -> None:
 # --- the others -----------------------------------------------------------------------------------------
 
 def print_stats() -> None:
-    from fsh.core import config
-    from fsh.core.db import connect
+    from fsh.core import config, outside
     if not config.db_path().exists():
         print("No database yet. Create it with: fsh kb init")
         return
-    conn = connect()
+    conn = outside.opened(config.db_path(), asks())
     try:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
             print("The database is on the v1 schema. Migrate it with: fsh kb migrate")
@@ -135,10 +144,9 @@ def print_skills(skill_type: str | None = None) -> None:
 
 
 def print_strategy(name: str) -> int:
-    from fsh.core import person_skills, persons
-    from fsh.core.db import connect
+    from fsh.core import config, outside, person_skills, persons
     from fsh.core.output import CliError
-    conn = connect()
+    conn = outside.opened(config.db_path(), asks())
     try:
         found = persons.named(conn, name)
         if len(found) > 1:  # never the first one: a name says too little

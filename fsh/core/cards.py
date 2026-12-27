@@ -11,7 +11,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fsh.core import config, contradictions, embed, fts, support, vocab
+from fsh.core import config, contradictions, embed, fts, outside, support, vocab
 from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
@@ -146,6 +146,8 @@ def _check_citation(conn: sqlite3.Connection, cit: dict[str, Any], legacy_cit: b
     content = conn.execute("SELECT id, fetch_method FROM contents WHERE id = ?", (cid,)).fetchone() if cid else None
     if content is None:
         out.append(_problem("/citation/content_id", "VALIDATION_ERROR", f"content {cid} does not exist"))
+    elif outside.withheld(conn, cid):  # an answer to "does this quote stand there" would give the words away, one by one
+        out.append(_problem("/citation/content_id", outside.TOLD, f"content {cid} was read by the browser: an agent cannot quote what it does not see", outside.HINT))
     elif not content["fetch_method"] and not legacy:
         out.append(_problem("/citation/content_id", "VALIDATION_ERROR", f"content {cid} has no fetch provenance (fetch_method is empty): its text was not fetched by a platform skill",
                             "fetch it with the platform skill (`fetch <url> --ingest --run R`); never write content text yourself (docs/agent-guide.md)"))

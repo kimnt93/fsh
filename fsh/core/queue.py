@@ -6,7 +6,7 @@ import sqlite3
 from datetime import timedelta
 from typing import Any
 
-from fsh.core import budgets, runs
+from fsh.core import budgets, outside, runs
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
@@ -63,6 +63,8 @@ def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = 
         for r in rows:
             if len(out) >= limit:
                 break
+            if outside.is_locked(conn) and (r["origin_ref"] or "").startswith(SESSION):
+                continue  # an agent does not see its address: `fsh agent read --item` and `fsh agent run` take it
             pf = r["platform"]
             if pf and pf not in blocked:
                 blocked[pf] = budgets.exhausted(conn, pf)

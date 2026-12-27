@@ -9,7 +9,7 @@ import re
 import sqlite3
 from typing import Any
 
-from fsh.core import config
+from fsh.core import config, outside
 from fsh.core.output import CliError
 
 MAX_ROWS = 1000
@@ -18,10 +18,7 @@ _HIDDEN = re.compile(r"(_fts($|_)|^sqlite_|embeddings?$)")
 
 
 def _readonly() -> sqlite3.Connection:
-    conn = sqlite3.connect(f"file:{config.db_path()}?mode=ro", uri=True, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA query_only = ON")
-    return conn
+    return outside.opened_to_read(config.db_path(), "agent", "ro")
 
 
 def query(sql: str, limit: int = 200) -> dict[str, Any]:
@@ -34,9 +31,8 @@ def query(sql: str, limit: int = 200) -> dict[str, Any]:
     limit = max(1, min(int(limit), MAX_ROWS))
     conn = _readonly()
     try:
-        conn.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY)
         try:
-            cur = conn.execute(sql)
+            cur = outside.ask(conn, sql, _ALLOWED_ACTIONS)
             rows = cur.fetchmany(limit + 1)
         except sqlite3.Error as e:
             raise CliError("VALIDATION_ERROR", f"{type(e).__name__}: {e}", "see `kb schema` for tables and columns") from e
@@ -57,7 +53,7 @@ def schema(table: str | None = None) -> dict[str, Any]:
             names = [table]
         out = {}
         for n in names:
-            cols = [{"name": c["name"], "type": c["type"], "pk": bool(c["pk"]), "notnull": bool(c["notnull"])} for c in conn.execute(f"PRAGMA table_info({n})")]
+            cols = [{"name": c["name"], "type": c["type"], "pk": bool(c["pk"]), "notnull": bool(c["notnull"])} for c in conn.execute(f"PRAGMA main.table_info({n})")]
             out[n] = {"columns": cols, "rows": conn.execute(f"SELECT COUNT(*) FROM {n}").fetchone()[0]} if table else {"columns": [c["name"] for c in cols], "rows": conn.execute(f"SELECT COUNT(*) FROM {n}").fetchone()[0]}
         return {"tables": out}
     finally:

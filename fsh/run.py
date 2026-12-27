@@ -32,6 +32,7 @@ class Ctx(NamedTuple):
     width: int  # columns of the caller's terminal, 0 when it has none
     now: str  # 2026-12-25T10:00:00Z
     stdin: str | None  # what `-` stands for; None when the command does not ask (`wants_stdin`)
+    caller: str = "agent"  # who asks: `person`, `session`, and everything else is an agent (`fsh/core/outside.py`)
 
 
 class Reply(NamedTuple):

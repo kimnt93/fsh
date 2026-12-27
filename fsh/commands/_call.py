@@ -7,7 +7,6 @@ import json
 import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
-from urllib.parse import quote
 
 from fsh.commands import _late
 from fsh.commands._help import PlainHelp
@@ -18,6 +17,14 @@ if TYPE_CHECKING:
     from fsh.run import Ctx, Vectors
 
 _late.install()  # every group imports this file first, so also a caller that imports a group without `fsh.run` loads `embed` late
+
+
+# They work on the file as a whole and print names and numbers, so they need no lock and could not work with one.
+WHOLE_FILE = {("init",), ("migrate",), ("backup",), ("doctor",), ("prune",)}
+
+
+# They answer with nothing but the words of one text, so for a text that the caller does not see they say so instead of answering with empty lines.
+WORDS_OF = {("content", "view"), ("content", "chunks"), ("translate", "get")}
 
 
 class HelpAsked(Exception):
@@ -58,13 +65,27 @@ class Call:
         if self._conn is None:
             if not create and not self.db.exists():
                 raise CliError("NOT_FOUND", f"database {self.db} does not exist", "Create it with `fsh kb init`.")
-            self._conn = _open_to_read(self.db) if self._reads else _open(self.db)
+            self._conn = self._open()
         if require_v2 and not create:
             has = self._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_runs'").fetchone()
             if not has:
                 raise CliError("CONFLICT", "database is not on the v2 schema",
                                "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).")
         return self._conn
+
+    def _open(self) -> sqlite3.Connection:
+        """For whoever asks (`ctx.caller`): an agent gets no word that the browser has read (AGT-R3)."""
+        from fsh.core import outside
+        if self._reads:
+            return outside.opened_to_read(self.db, self.ctx.caller)
+        if getattr(self.args, "words", ()) in WHOLE_FILE:
+            from fsh.core.db import connect
+            return connect(self.db)
+        return outside.opened(self.db, self.ctx.caller)
+
+    def withheld(self, content_id: str) -> bool:
+        from fsh.core import outside
+        return not outside.sees(self.ctx.caller) and outside.withheld(self.conn(), content_id)
 
     def run_id(self) -> int:
         from fsh.core import runs
@@ -107,22 +128,12 @@ class Call:
             self._conn.close()
 
 
-def _open(path: Path) -> sqlite3.Connection:
-    from fsh.core.db import connect
-    return connect(path)
-
-
-def _open_to_read(path: Path) -> sqlite3.Connection:
-    """SQLite itself refuses a write on this connection, so a command that is wrongly listed in `READS` fails instead of writing."""
-    conn = sqlite3.connect(f"file:{quote(str(path))}?mode=rw", uri=True, timeout=10.0, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA query_only = ON")
-    return conn
-
-
 def answered(args: argparse.Namespace, call: Call) -> Any:
     """What the command answers. When a table or a column is missing because the database is older than this version, it says what to run."""
     try:
+        if args.words in WORDS_OF and call._reads and call.withheld(getattr(args, "id", None) or args.content):
+            from fsh.core import outside
+            raise outside.error()
         return args.answer(call)
     except sqlite3.OperationalError as e:
         if not str(e).startswith(("no such table", "no such column")) or call._conn is None:
