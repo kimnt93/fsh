@@ -136,24 +136,32 @@ def decide(conn: sqlite3.Connection, number: int, state: str, reason: str, run_i
     return {**out, "support": {str(c): s for c, s in support.of_cards(conn, out["cards"], day).items()}}
 
 
-def listed(conn: sqlite3.Connection, state: str | None, limit: int, after: int, today: str) -> dict[str, Any]:
-    """The contradictions, the oldest first, with both cards as they are now."""
-    where, args = ("WHERE m.state = ?", [state]) if state else ("", [])
+def listed(conn: sqlite3.Connection, state: str | None, limit: int, after: int, today: str, card: int | None = None) -> dict[str, Any]:
+    """The contradictions, the oldest first, with both cards as they are now. `card`: only those of this card and of the cards that were merged into it.
+    `counts`: how many there are in each state."""
+    whose, args = "1", []
+    if card is not None:
+        lead_ = support.leads(conn, "knowledge_cards", [card])[card]
+        if conn.execute("SELECT 1 FROM knowledge_cards WHERE id = ?", (lead_,)).fetchone() is None:
+            raise CliError("NOT_FOUND", f"card {card} not found")
+        family = [r[0] for r in conn.execute(f"{support.FAMILY} SELECT id FROM family", (dumps([lead_]),))]
+        whose, args = f"x.id IN (SELECT id FROM contradictions WHERE card_a {AMONG} UNION SELECT id FROM contradictions WHERE card_b {AMONG})", [dumps(family)] * 2
+    counts = dict.fromkeys(STATES, 0) | {r[0]: r[1] for r in conn.execute(f"SELECT m.state, COUNT(*) FROM contradictions x JOIN contradiction_moves m ON m.id = {LAST} WHERE {whose} GROUP BY 1", args)}
+    where, args = f"WHERE {whose}{' AND m.state = ?' if state else ''}", [*args, *([state] if state else [])]
     rows = conn.execute(f"SELECT x.id, x.card_a, x.card_b, m.state, m.at, m.by, m.reason, m.when_a, m.when_b, m.gap_id FROM contradictions x JOIN contradiction_moves m ON m.id = {LAST} {where} ORDER BY m.at, x.id LIMIT ? OFFSET ?",
                         (*args, limit, after)).fetchall()
-    total = conn.execute(f"SELECT COUNT(*) FROM contradictions x JOIN contradiction_moves m ON m.id = {LAST} {where}", args).fetchone()[0]
     lead = support.leads(conn, "knowledge_cards", {c for r in rows for c in (r["card_a"], r["card_b"])})
     day = support.day_number(today)
     value = support.of_cards(conn, set(lead.values()), day)
     said = {r["id"]: r for r in conn.execute(f"SELECT id, kind, claim, conditions_json, status FROM knowledge_cards WHERE id {AMONG}", (dumps(sorted(set(lead.values()))),))}
 
-    def card(number: int) -> dict[str, Any]:
+    def shown(number: int) -> dict[str, Any]:
         c = said[lead[number]]
         return {"id": c["id"], "kind": c["kind"], "claim": c["claim"], "conditions": loads(c["conditions_json"], []), "status": c["status"], "support": value[c["id"]]}
 
-    out = [{"id": r["id"], "state": r["state"], "since": r["at"], "days": day - support.day_number(r["at"]), "by": r["by"], "reason": r["reason"], "a": card(r["card_a"]), "b": card(r["card_b"]),
+    out = [{"id": r["id"], "state": r["state"], "since": r["at"], "days": day - support.day_number(r["at"]), "by": r["by"], "reason": r["reason"], "a": shown(r["card_a"]), "b": shown(r["card_b"]),
             **({"when_a": r["when_a"], "when_b": r["when_b"]} if r["state"] == EXPLAINED else {}), **({"gap": r["gap_id"]} if r["gap_id"] is not None else {})} for r in rows]
-    return {"contradictions": out, "total": total}
+    return {"contradictions": out, "total": counts[state] if state else sum(counts.values()), "counts": counts}
 
 
 def overdue(conn: sqlite3.Connection, run_id: int | None) -> int:

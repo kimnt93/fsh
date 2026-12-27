@@ -683,26 +683,63 @@ def get_card(conn: sqlite3.Connection, card_id: int, citations: bool = False, li
         raise CliError("NOT_FOUND", f"card {card_id} not found")
     day = support.asked_day(as_of, today or utc_now())
     card["stats"] = _stats(conn, card_id)
-    card["support"] = support.of_cards(conn, [card_id], day)[card_id]
+    quotes, against = support.histories(conn, [card_id])[card_id]
+    card["support"] = support.support(quotes, against, day)
+    card["parts"] = _parts(conn, quotes, against, day)
     if as_of:
         card["as_of"] = as_of
     if why:
-        card["why"] = _why(conn, card_id, day)
+        card["why"] = _why(conn, card_id, quotes, day)
     if citations:
         card["citations"] = _citations(conn, card_id)
     if links:
         card["links"] = [dict(r) for r in conn.execute("SELECT * FROM card_links WHERE from_card = ? OR to_card = ? ORDER BY relation, from_card, to_card", (card_id, card_id))]
+        _name_the_others(conn, card_id, card["links"], day)
     if history:
         card["history"] = [{"id": r["id"], "reason": r["reason"], "at": r["at"], "run_id": r["run_id"]}
                            for r in conn.execute("SELECT id, reason, at, run_id FROM card_history WHERE card_id = ? ORDER BY id", (card_id,))]
     return card
 
 
-def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any]]:
+def _parts(conn: sqlite3.Connection, quotes: list[support.Said], against: list[support.Contradiction], day: int) -> list[dict[str, Any]]:
+    """Who makes up the number: everybody who counts, on which side, and by which quote: the strongest of that side, of this card before another one, then the
+    newest. `person` is null for all voices together of whom it is not settled who they are; `through_card`: they count by a quote of a card that contradicts this one."""
+    own, counted = {q.quote for q in quotes}, support.counted(quotes, against, day)
+    parts = []
+    for person, (is_against, weight) in support.sides(counted, day).items():
+        best = max((q for q in counted if q.person == person and q.against == is_against), key=lambda q: (support.weight(q, day), q.quote in own, q.said, q.quote))
+        parts.append((person, is_against, weight, best))
+    names = {r["id"]: r["canonical_name"] for r in conn.execute(f"SELECT id, canonical_name FROM persons WHERE id {support.AMONG}", (dumps([p for p, *_ in parts if p]),))}
+    through = {r["id"]: r["card_id"] for r in conn.execute(f"SELECT id, card_id FROM card_citations WHERE id {support.AMONG}", (dumps([q.quote for *_, q in parts if q.quote not in own]),))}
+    parts.sort(key=lambda p: (p[1], -p[2], p[0] is None, p[0] or ""))
+    return [{"side": "against" if is_against else "for", "person": {"id": person, "name": names.get(person, person)} if person else None, "evidence_level": best.level, "weight": weight,
+             "through_card": through.get(best.quote)} for person, is_against, weight, best in parts]
+
+
+def _name_the_others(conn: sqlite3.Connection, card_id: int, links: list[dict[str, Any]], day: int) -> None:
+    """The card at the other end of each link, with its support."""
+    ends = {l["to_card"] if l["from_card"] == card_id else l["from_card"] for l in links}
+    value = support.of_cards(conn, sorted(ends), day)
+    subjects = {r["id"]: r["subject"] for r in conn.execute(f"SELECT id, subject FROM knowledge_cards WHERE id {support.AMONG}", (dumps(sorted(ends)),))}
+    for l in links:
+        other = l["to_card"] if l["from_card"] == card_id else l["from_card"]
+        l["other"] = {"id": other, "subject": subjects[other], "support": value[other]}
+
+
+def _reasons(conn: sqlite3.Connection, card_id: int) -> dict[int, str]:
+    """Why each quote was taken back, the last time that it was: `change_quote` writes it into the history of the card."""
+    out = {}
+    for (text,) in conn.execute(f"{support.FAMILY} SELECT h.reason FROM family f JOIN card_history h ON h.card_id = f.id WHERE h.reason LIKE 'quote % taken back%' ORDER BY h.id", (dumps([card_id]),)):
+        if m := re.fullmatch(r"quote (\d+) taken back[^:]*: (.*)", text, re.S):
+            out[int(m[1])] = m[2]
+    return out
+
+
+def _why(conn: sqlite3.Connection, card_id: int, quotes: list[support.Said], day: int) -> list[dict[str, Any]]:
     """The chain of each quote, from the words to the decision that stored them, and what it counted on that day."""
     from fsh.core import persons
-    rows, _ = support.histories(conn, [card_id])[card_id]
-    live = {q.quote: q for q in support.known(rows, day)}
+    live = {q.quote: q for q in support.known(quotes, day)}
+    back: dict[int, str] | None = None
     decisions: dict[tuple[str, int | None], dict[str, Any]] = {}
     for d in conn.execute(f"{support.FAMILY} SELECT d.id, d.decision, d.rationale, d.produced_by, d.transformer_version, d.reviewed, d.created_at, json_extract(d.new_card_json, '$.citation.content_id') AS content_id, "
                           "json_extract(d.new_card_json, '$.citation.segment_seq') AS seq FROM family f JOIN dedup_decisions d ON d.result_card = f.id ORDER BY d.id", (dumps([card_id]),)):
@@ -713,6 +750,8 @@ def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any
         q = live.get(c["id"])
         states = conn.execute("SELECT at, person_id, stance, evidence_level, live FROM quote_states WHERE citation_id = ? ORDER BY id", (c["id"],)).fetchall()
         method = c["fetch_method"] or ""
+        if c["withdrawn_at"] and back is None:
+            back = _reasons(conn, card_id)
         out.append({
             "citation_id": c["id"], "quote": c["quote"], "stance": c["stance"], "quote_verified": bool(c["quote_verified"]),
             "content_id": c["content_id"], "title": c["title"], "link": c["url"], "place": {"segment_seq": c["segment_seq"], **loads(c["locator_json"], {})},
@@ -722,10 +761,30 @@ def _why(conn: sqlite3.Connection, card_id: int, day: int) -> list[dict[str, Any
             "decision": decisions.get((c["content_id"], c["segment_seq"])),
             "counts": {"side": "against" if q.against else "for", "person": q.person or "not settled: counts together with all others who are not", "evidence_level": q.level, "days_old": day - q.said,
                        "age_share": support.age_share(q.kind, day - q.said), "weight": support.weight(q, day)} if q else None,
-            **({"taken_back": c["withdrawn_at"]} if c["withdrawn_at"] else {}),
+            **({"taken_back": c["withdrawn_at"], "taken_back_why": _shown(conn, (back or {}).get(c["id"]), c["content_id"])} if c["withdrawn_at"] else {}),
             **({"changes": [{**dict(s), "live": bool(s["live"])} for s in states]} if len(states) > 1 else {}),
         })
     return out
+
+
+def _shown(conn: sqlite3.Connection, reason: str | None, content_id: str) -> str | None:
+    """A reason may repeat words of its quote: when the browser has read that text, an agent gets the reason only when it stands the check of a name."""
+    return None if reason and outside.withheld(conn, content_id) and outside.why_not(reason, outside.NAME) else reason
+
+
+MOST_COUNTED, LOOKED_AT = 4000, 2000
+
+
+def by_support(conn: sqlite3.Connection, today: str) -> dict[str, Any]:
+    """The active cards by the tens of their support today. Up to 4,000 cards all are counted; of more only 2,000, spread evenly over the whole store, so the
+    same store gives the same answer, and the numbers are worked out for all: `looked_at` is then less than `of`."""
+    ids = [r[0] for r in conn.execute("SELECT id FROM knowledge_cards WHERE status = 'active' ORDER BY id")]
+    looked = ids if len(ids) <= MOST_COUNTED else [ids[i * len(ids) // LOOKED_AT] for i in range(LOOKED_AT)]
+    tens = dict.fromkeys(range(0, 100, 10), 0)
+    for s in support.of_cards(conn, looked, support.day_number(today)).values():
+        if s["value"] is not None:
+            tens[s["value"] // 10 * 10] += 1
+    return {"looked_at": len(looked), "of": len(ids), "bins": [{"from": ten, "cards": round(n * len(ids) / max(1, len(looked)))} for ten, n in tens.items()]}
 
 
 def list_cards(conn: sqlite3.Connection, person: str | None = None, category: str | None = None, status: str | None = "active",

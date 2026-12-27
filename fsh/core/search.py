@@ -18,8 +18,9 @@ import unicodedata
 from itertools import groupby
 from typing import Any
 
-from fsh.core import cards as cards_mod, embed, fts
+from fsh.core import cards as cards_mod, embed, fts, support
 from fsh.core.db import dumps
+from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
 TYPES = ("cards", "contents", "persons", "skills")
@@ -260,8 +261,20 @@ def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limi
 _RUN = {"cards": _cards, "contents": _contents, "persons": _persons, "skills": _skills}
 
 
+def _complete(conn: sqlite3.Connection, hits: list[dict[str, Any]], today: str) -> None:
+    """What only the hits that are shown need: the support of a card today, and what a person does, to tell two of one name apart."""
+    ids = {t: [h["id"] for h in hits if h["type"] == t] for t in ("cards", "persons")}
+    values = support.of_cards(conn, map(int, ids["cards"]), support.day_number(today)) if ids["cards"] else {}
+    people = {r["id"]: r for r in conn.execute(f"SELECT id, profession, affiliation FROM persons WHERE id {AMONG}", (dumps(ids["persons"]),))} if ids["persons"] else {}
+    for h in hits:
+        if h["type"] == "cards":
+            h["meta"]["support"] = values[int(h["id"])]
+        elif h["type"] == "persons":
+            h["meta"] |= {k: people[h["id"]][k] for k in ("profession", "affiliation")}
+
+
 def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = None, mode: str = "auto", filters: dict[str, Any] | None = None,
-           limit: int = 30, per_type: int | None = None, vectors: embed.Vectors | None = None) -> dict[str, Any]:
+           limit: int = 30, per_type: int | None = None, vectors: embed.Vectors | None = None, today: str | None = None) -> dict[str, Any]:
     """Search `types` (default: all), merge and rank. `mode`: auto | lexical | semantic | hybrid. Returns `{results, facets, mode, warnings}`.
     `vectors`: the ones a long-running process holds; without it those of this process."""
     query = (query or "").strip()
@@ -290,4 +303,6 @@ def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = No
         merged.extend(hits)
     merged.sort(key=lambda h: (-h["relevance"], h["type"], h["id"]))
     effective = mode if mode != "auto" else ("hybrid" if cards_mod.have_vectors(conn, "card", vectors) or cards_mod.have_vectors(conn, "segment", vectors) else "lexical")
-    return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": merged[:limit], "warnings": list(dict.fromkeys(warnings))}
+    shown = merged[:limit]
+    _complete(conn, shown, today or utc_now())
+    return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": shown, "warnings": list(dict.fromkeys(warnings))}

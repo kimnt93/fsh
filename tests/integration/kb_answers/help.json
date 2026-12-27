@@ -113,7 +113,7 @@
    "--help"
   ],
   "code": 0,
-  "out": "usage: fsh kb stats [-h] [--db DB] [--run RUN] [--format {json,text}]\n\noptions:\n  -h, --help            show this help message and exit\n  --db DB               database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)\n  --run RUN             run id (or env FSH_RUN_ID); required by write commands\n  --format {json,text}\n",
+  "out": "usage: fsh kb stats [-h] [--db DB] [--run RUN] [--format {json,text}] [--support]\n\noptions:\n  -h, --help            show this help message and exit\n  --db DB               database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)\n  --run RUN             run id (or env FSH_RUN_ID); required by write commands\n  --format {json,text}\n  --support             also the active cards by the tens of their support today; of more than 4,000 cards it is an\n                        estimate from 2,000 of them (`looked_at` and `of` say so)\n",
   "err": ""
  },
  {

@@ -127,7 +127,7 @@ def list_(call: Call) -> Result:
 
 
 def cards(call: Call) -> Result:
-    return Result(persons.person_cards(call.conn(), call.args.id, call.args.category))
+    return Result(persons.person_cards(call.conn(), call.args.id, call.args.category, call.args.short, call.ctx.now))
 
 
 def avatar_add(call: Call) -> Result:
@@ -241,6 +241,7 @@ def add(g: Leaves) -> None:
     p = g.leaf("cards", cards)
     p.add_argument("id")
     p.add_argument("--category")
+    p.add_argument("--short", action="store_true", help="each card with its claim, its support today and the side of this person, without the quotes")
     avatar = g.group("avatar", "pictures of a person (specs/12-person-images.md)")
     p = avatar.leaf("add", avatar_add, None)
     p.add_argument("--person", required=True)

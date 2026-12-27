@@ -33,6 +33,9 @@ def _stats(call: Call) -> Result:
     data["queue_by_status"] = _count_by(conn, "SELECT status, COUNT(*) FROM explore_queue GROUP BY 1")
     data["sessions"] = {"domains": conn.execute("SELECT COUNT(*) FROM browser_sessions").fetchone()[0],
                         "by_login_state": _count_by(conn, "SELECT login_state, COUNT(*) FROM browser_sessions GROUP BY 1")}
+    if call.args.support:
+        from fsh.core import cards
+        data["cards_by_support"] = cards.by_support(conn, call.ctx.now)
     return Result(data)
 
 
@@ -51,7 +54,8 @@ def _taxonomy(call: Call) -> Result:
 
 
 def stats(g: Leaves) -> None:
-    g.single(_stats)
+    p = g.single(_stats)
+    p.add_argument("--support", action="store_true", help="also the active cards by the tens of their support today; of more than 4,000 cards it is an estimate from 2,000 of them (`looked_at` and `of` say so)")
 
 
 def audit(g: Leaves) -> None:

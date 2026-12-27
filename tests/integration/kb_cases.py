@@ -9,7 +9,9 @@ written by
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
 its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09), and the answers that changed
 when an agent's answer became a proposal (FSH-23), when an agent could remove no tie any more (FSH-25), and the help since an agent makes no
-second record for somebody known (FSH-26). Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else."""
+second record for somebody known (FSH-26). The dashboard (FSH-17) added fields to `card get`, `person get`, `person list`,
+`review list --type contradiction` and the hits of `search`, and the flags at the end of `support` and `review`: without these fields each old
+answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else."""
 
 from __future__ import annotations
 
@@ -165,7 +167,9 @@ SCENARIOS: dict[str, list[Case]] = {
         c("review decide 1 --type contradiction --as explained --run 5 --reason", "two moments", "--when-a", "in the first week"), c("review decide 1 --type contradiction --as explained --run 5 --reason", "two moments", "--when-a", "in the first week", "--when-b", "after the first week"),
         c("card get 1"), c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as open --run 5 --reason", "the first week changes nothing"),
         c("review decide 1 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"), c("review decide 1 --type contradiction --as same --run 5 --reason", "no contradiction"), c("review decide 9 --type contradiction --as withdrawn --run 5 --reason", "no contradiction"),
-        c("review decide 1 --type contradiction --as open --reason", "no run"), c("review list --type contradiction --status any"), c("review list --type contradiction --limit 1 --after 1"), c("card candidates --file k.json", k=SECOND)],
+        c("review decide 1 --type contradiction --as open --reason", "no run"), c("review list --type contradiction --status any"), c("review list --type contradiction --limit 1 --after 1"), c("card candidates --file k.json", k=SECOND),
+        c("card get 1 --links --why"), c("review list --type contradiction --status any --card 1"), c("review list --type contradiction --card 3"), c("review list --type contradiction --card 99"), c("review list --type person --card 1"),
+        c("stats --support"), c("person cards example-swing-trader --short"), c("person cards example-swing-trader --short --category risk_and_sizing"), c("person cards nosuch --short")],
     "graph": [
         START, c("card commit --run 5 --file d.json", d=[decision(SECOND), decision(AVOID, candidate_ids=[1, 2])]), c("card link --from 1 --to 2 --relation contradicts --run 5 --reason", "one holds, one sells"),
         c("graph card:1"), c("graph card:1 --depth 2"), c("graph card:1 --depth 2 --limit 3"), c("graph person:example-swing-trader --depth 2"), c("graph term:breakout"), c("graph content:youtube:abc123def45"),
@@ -190,7 +194,8 @@ SCENARIOS: dict[str, list[Case]] = {
         c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "guest", "name": "Ada B. Example"}]), c("review decide 5 --as new --run 5 --ground name --reason", "another middle initial", "--quote", "Ada B. Example"),
         c("review decide 2 --as same --person ada-example --run 5 --ground id --reason", "their page names it", "--quote", "0099-0000-0000-0011"), c("person get ada-example"),
         c("review decide --run 5 --file d.json", d=[{"id": "4"}]), c("review decide --run 5"), c("review list --status owner"),
-        c("review list"), c("review list --status settled")],
+        c("review list"), c("review list --status settled"),
+        c("review list --person ada-example --status any"), c("review list --type person --person ada-example --limit 1"), c("review list --person nosuch"), c("review list --type contradiction --person ada-example")],
     "person": [
         START, c("person candidates --name", "Example Swing Trader"), c("person candidates --handle @example --platform x --context trading --content youtube:abc123def45"), c("person candidates"),
         c("person upsert --run 5 --file p.json", p=PERSON), c("person upsert --run 5 --file p.json", p=[{"id": "example-author", "canonical_name": "Example Author"}]), c("person upsert --run 5 --file p.json", p={"id": "No"}), c("person upsert --file p.json", p=PERSON),
