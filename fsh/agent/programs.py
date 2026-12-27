@@ -143,7 +143,7 @@ PROGRAMS: dict[str, Program] = {p.name: p for p in (
     Program("claude", "CLAUDE_CONFIG_DIR", {"DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1", "DISABLE_ERROR_REPORTING": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}, _claude, _claude_aim),
     Program("codex", "CODEX_HOME", {}, _codex, _codex_aim, notes="it reads the owner's own global instructions in every session"),
     Program("pi", "PI_CODING_AGENT_DIR", {"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1"}, _pi, _pi_aim, _provider),
-    Program("omp", "PI_CODING_AGENT_DIR", {}, _omp, _omp_aim, _provider),
+    Program("omp", "PI_CODING_AGENT_DIR", {}, _omp, _omp_aim, _provider, notes="it asks several providers for their public lists of models at every start, also in the check, with nothing of yours"),
     Program("openclaw", "OPENCLAW_STATE_DIR", {}, _openclaw, _by_variables),
     Program("hermes", "HERMES_HOME", {}, _hermes, _by_variables, notes="it takes its tool servers only from the owner's own settings, and starts those of the owner, too"),
 )}
