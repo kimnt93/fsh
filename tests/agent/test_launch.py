@@ -36,6 +36,7 @@ def test_agt_r5_done_ends_the_session(sessions):
 def test_agt_r5_call_40_is_answered_and_call_41_is_not(sessions, tmp_path):
     log = tmp_path / "log"
     ended, tools = sessions(f"""
+signal.signal(signal.SIGTERM, signal.SIG_IGN)  # it has the time to write down the last answer
 for i in range(60):
     said = fsh.call('look')
     open({str(log)!r}, 'a').write(said.splitlines()[-1] + '\\n')
@@ -71,15 +72,47 @@ subprocess.Popen([sys.executable, '-c', CODE], start_new_session=True)
 time.sleep(0.5)
 fsh.call('done', result='found')""",
     "dies": "os.kill(os.getpid(), signal.SIGKILL)",
+    "ends its keeper": "subprocess.Popen(['sleep', '600'], start_new_session=True)\nos.kill(os.getppid(), signal.SIGKILL)\ntime.sleep(600)",
+    "ends its keeper and says done": "subprocess.Popen(['sleep', '600'], start_new_session=True)\nos.kill(os.getppid(), signal.SIGKILL)\nfsh.call('done', result='found')",
 }
+NOT_CLEAN = {"ends its keeper", "ends its keeper and says done"}  # what can be found is ended, and the session is not called clean
 
 
 def test_agt_r5_nothing_is_left_whatever_the_program_does(sessions):
     for name, body in HARD.items():
         ended, _ = sessions(body, seconds=1.5)
-        assert ended.clean, f"AGT-R5: {name}"
-        assert ended.why == {"hangs": "time", "ignores a signal": "time", "dies": "program"}.get(name, "done"), f"{name}: {ended}"
+        assert ended.clean is (name not in NOT_CLEAN), f"AGT-R5: {name}"
+        if name != "ends its keeper and says done":  # there either comes first
+            assert ended.why == {"hangs": "time", "ignores a signal": "time", "dies": "program", "ends its keeper": "program"}.get(name, "done"), f"{name}: {ended}"
         nothing_left("MARK-OF-THIS-TEST")
+
+
+def test_agt_r5_a_program_that_stops_its_keeper(sessions, monkeypatch):
+    monkeypatch.setattr(launch, "GONE", -2.0)  # else fsh waits ten seconds for the keeper
+    monkeypatch.setattr(launch.end_all, "__defaults__", (3.0,))
+    ended, _ = sessions("subprocess.Popen(['sleep', '600'], start_new_session=True)\nos.kill(os.getppid(), signal.SIGSTOP)\nfsh.call('done', result='found')\ntime.sleep(600)")
+    assert ended.why == "done" and not ended.clean, f"AGT-R5: {ended}"
+    nothing_left()
+
+
+def test_agt_r5_what_still_gets_away_is_not_called_clean(sessions, tmp_path):
+    """The known miss: whoever ends the keeper first, and then lets a process go that has emptied its own environment. Nothing tells that it was his."""
+    note = tmp_path / "pid"
+    ended, _ = sessions(f"""
+os.kill(os.getppid(), signal.SIGKILL)
+if os.fork() == 0:
+    os.setsid()
+    if os.fork() == 0:
+        open({str(note)!r}, 'w').write(str(os.getpid()))
+        os.execve('/usr/bin/sleep', ['sleep', '60'], {{}})
+    os._exit(0)
+os.wait()
+time.sleep(600)""")
+    pid = int(note.read_text()) if note.exists() else 0
+    away = pid and launch._read(pid, "cmdline") == b"sleep\x0060\0"
+    if away:
+        os.kill(pid, signal.SIGKILL)
+    assert not ended.clean, "AGT-R5: a session is called clean although nobody saw its end"
 
 
 def test_agt_r5_a_browser_of_fsh_is_not_ended(sessions):

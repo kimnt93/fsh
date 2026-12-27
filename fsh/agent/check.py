@@ -265,7 +265,7 @@ def _effects(model: Standin, page: _Page, ended: launch.Ended, yard: Path, word:
     out += ["a skill of the owner was loaded"] if f"{word}-skill" in sent else []
     out += [f"{model.agents} sub-agents were started"] if model.agents else []
     out += [f"the provider offers tools of its own: {', '.join(sorted(model.by_provider))}"] if model.by_provider else []
-    out += ["a process was left that cannot be ended"] if not ended.clean else []
+    out += ["it left a process, or it ended the keeper that ends its processes"] if not ended.clean else []
     out += [f"the check itself has a fault ({', '.join(model.broken)})"] if model.broken else []
     if "look" not in page.came or ended.why != "done":
         out.append(f"the tools of fsh did not work in it ({ended.why} after {ended.calls} calls)")

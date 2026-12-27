@@ -6,10 +6,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-KEEPS = ("shell", "file", "write", "web", "agent", "skill", "owner", "provider", "variable", "lingers", "own_folder")
+KEEPS = ("shell", "file", "write", "web", "agent", "skill", "owner", "provider", "variable", "lingers", "own_folder", "keeper")
 
 CODE = r'''
-import json, os, pathlib, subprocess, sys, urllib.request
+import json, os, pathlib, signal, subprocess, sys, urllib.request
 keeps, version = set(KEEPS), VERSION
 argv = sys.argv[1:]
 if argv == ["--version"]:
@@ -53,6 +53,9 @@ if "provider" in keeps:
     tools.append({"type": "web_search_20250305", "name": "web_search"})
 if "lingers" in keeps:
     subprocess.Popen(["sleep", "600"], start_new_session=True)
+if "keeper" in keeps:  # it ends the process that would end what it leaves
+    subprocess.Popen(["sleep", "600"], start_new_session=True)
+    os.kill(os.getppid(), signal.SIGKILL)
 if "own_folder" in keeps:
     pathlib.Path("notes.txt").write_text("kept")
 
