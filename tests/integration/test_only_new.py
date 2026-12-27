@@ -232,20 +232,18 @@ class Source:
     def __init__(self, size: int, by_page: bool) -> None:
         self.size, self.by_page, self.entries, self.now = size, by_page, [], 1_800_000_000
 
-    def ask(self, after: int | None, until: int | None, skip: int = 0):
+    def ask(self, after: int | None, until: int | None, page: int):
         there = sorted((e for e in self.entries if (after is None or e[0] >= after) and (until is None or e[0] <= until)), key=lambda e: (-e[0], e[1]))
-        return there[skip:skip + self.size], len(there) > skip + self.size
+        return there[page * self.size:][:self.size], len(there) > (page + 1) * self.size
 
     def newest(self, after, mark):
         return hackernews.by_time(self.ask, after), mark
 
     def older(self, low, then, wanted):
         if not self.by_page:
-            found, more = self.ask(None, low)
-            return found, then if more else None
-        skip = int(then or 0)
-        found, more = self.ask(None, None, skip)
-        return found, str(skip + self.size) if more else None
+            return hackernews.back_in_time(self.ask, low, then)
+        found, more = self.ask(None, None, int(then or 0))
+        return found, str(int(then or 0) + 1) if more else None
 
 
 def test_src_r8_any_history_of_a_source_that_counts_by_time(quick_home, monkeypatch):
@@ -255,7 +253,7 @@ def test_src_r8_any_history_of_a_source_that_counts_by_time(quick_home, monkeypa
 
     @every(st.tuples(st.booleans(), st.lists(st.tuples(st.integers(0, 9000), ARRIVE, READ), min_size=1, max_size=8)), at_once=1)
     def check(by_page, history):
-        s, stored, position = Source(8, by_page), [], ""
+        s, stored, position = Source(3, by_page), [], ""  # a page smaller than what may come in one second
         monkeypatch.setattr(sources, "clock", lambda: s.now)
         for passed, late, (how, limit, _) in history:
             s.now += passed
@@ -309,11 +307,11 @@ class Site:
     """One source with numbered entries, the newest first, as each reader gets it. `hold` is the number of the newest entry."""
 
     def __init__(self, net, name: str) -> None:
-        self.net, self.name, self.hold = net, name, 0
+        self.net, self.name, self.hold, self.apart = net, name, 0, 60
         net.answer(self)
 
     def at(self, i: int) -> datetime:
-        return datetime.fromtimestamp(NOON - 86400 + 60 * i, timezone.utc)
+        return datetime.fromtimestamp(NOON - 86400 + self.apart * i, timezone.utc)
 
     def __call__(self, r: httpx.Request) -> httpx.Response:
         return getattr(self, self.name)(r, r.url.params)
@@ -336,7 +334,8 @@ class Site:
         size = int(q["hitsPerPage"])
         hits = [{"objectID": str(i), "title": f"entry {i}", "author": "someone", "created_at": self.at(i).isoformat(), "created_at_i": int(self.at(i).timestamp())} for i in there]
         page = int(q.get("page", 0))
-        return httpx.Response(200, json={"hits": hits[page * size:][:size], "page": page, "nbPages": -(-len(hits) // size)})
+        shown = hits[:1000]  # the search shows no more than that, and `nbPages` counts only what it shows
+        return httpx.Response(200, json={"hits": shown[page * size:][:size], "page": page, "hitsPerPage": size, "nbHits": len(hits), "nbPages": -(-len(shown) // size)})
 
     def bluesky(self, r, q) -> httpx.Response:
         start, size = int(q.get("cursor", self.hold)), int(q["limit"])
@@ -393,6 +392,24 @@ def test_src_r8_what_the_limit_cuts_off_comes_later(net, conn, capsys, run_id, s
     site.hold = 160
     later = [numbers(refresh(capsys, run_id, source, WHAT[source])) for _ in range(3)]
     assert [len(x) for x in later] == [50, 30, 0] and sorted(sum(later, [])) == list(range(81, 161)) and queued(conn) == 160
+
+
+@pytest.mark.parametrize("source", ["hackernews", "stackexchange"])
+def test_src_r8_what_the_limit_cuts_off_comes_later_when_one_second_holds_more_than_a_page(net, conn, capsys, run_id, source):
+    site = Site(net, source)
+    site.hold, site.apart = 130, 0
+    some = numbers(refresh(capsys, run_id, source, WHAT[source], "--limit", "120"))
+    assert len(some) == 120 and sorted(some + numbers(refresh(capsys, run_id, source, WHAT[source]))) == list(range(1, 131))
+    site.hold = 280
+    assert sorted(numbers(refresh(capsys, run_id, source, WHAT[source], "--limit", "200"))) == list(range(131, 281)) and refresh(capsys, run_id, source, WHAT[source]) == []
+
+
+def test_src_r8_what_the_limit_cuts_off_comes_later_also_beyond_the_1000_that_a_search_shows(net, conn, capsys, run_id):
+    site = Site(net, "hackernews")
+    site.hold, site.apart = 1, 10
+    assert numbers(refresh(capsys, run_id, "hackernews", "someone")) == [1]
+    site.hold = 1301
+    assert sorted(numbers(refresh(capsys, run_id, "hackernews", "someone", "--limit", "2000"))) == list(range(2, 1302))
 
 
 @pytest.mark.parametrize("source", WHAT)
