@@ -1,6 +1,6 @@
 ---
 name: podcast-explorer
-description: Find and ingest podcasts on any topic (finance examples such as Chat With Traders, Market Wizards-style interviews, macro shows) — read a show by its feed or its Apple Podcasts page, list episodes, and get hosts, guests and transcripts from its Podcasting 2.0 tags, or a transcript from local Whisper. It has no search: find the show with your own web search. Use for podcast names, Apple Podcasts links, RSS feeds, "interviews with <trader>", or guest appearances.
+description: Find and ingest podcasts on any topic (finance examples such as Chat With Traders, Market Wizards-style interviews, macro shows) — read a show by its feed or its Apple Podcasts page, list episodes, and get hosts, guests and transcripts from its Podcasting 2.0 tags, or a transcript from local Whisper. There is no search; find the show with your own web search. Use for podcast names, Apple Podcasts links, RSS feeds, "interviews with <trader>", or guest appearances.
 license: MIT
 compatibility: fsh repository, feedparser; audio-transcriber (extra `audio`) for episodes without a transcript.
 metadata:

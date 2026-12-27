@@ -146,7 +146,7 @@ class Podcast(PlatformAdapter):
         src = {"id": f"podcast:feed:{feed_key(url)}", **({"title": f.feed.get("title")} if f else {})}
         if r is None:
             return {**list_result([], None, src), "position": after}
-        out = [item_ref(f"{url}#{rss.guid_of(e)}", episode_id(url, rss.guid_of(e)), "episode", e.get("title"), f.feed.get("author"), e.get("published"), re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:300]) for e in entries]
+        out = [item_ref(f"{url}#{rss.guid_of(e)}", episode_id(url, rss.guid_of(e)), "episode", e.get("title"), f.feed.get("author"), rss.entry_date(e), re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:300]) for e in entries]
         save_raw("podcast", feed_key(url), r.text, "xml")
         return {**list_result(out, rss.guid_of(f.entries[0]) if f.entries else None, src), "position": after}
 
