@@ -172,7 +172,7 @@
     {"id": "CNF-F2", "file": "fsh/core/support.py", "find": "if days <= last)", "replace": "if days < last)", "noticed_by": ["CNF-R1", "cases:support"]},
     {"id": "CNF-F3", "file": "fsh/core/support.py", "find": "max(weight(q, day) for q in mine if q.against == against)", "replace": "weight(max(mine, key=lambda q: (q.said, q.quote)), day)", "noticed_by": ["CNF-R2", "cases:support"]},
     {"id": "CNF-F4", "file": "fsh/core/support.py", "find": "against = max(mine, key=lambda q: (q.said, q.quote)).against", "replace": "against = max(mine, key=lambda q: q.quote).against", "noticed_by": ["CNF-R3", "cases:support"]},
-    {"id": "CNF-F5", "file": "fsh/core/support.py", "find": "said[q.person].append(q)", "replace": "said[q.person or str(q.quote)].append(q)", "noticed_by": ["CNF-R3", "cases:support"]},
+    {"id": "CNF-F5", "file": "fsh/core/support.py", "find": "return sides(counted(citations, contradictions, day), day)", "replace": "return sides([q._replace(person=q.person or str(q.quote)) for q in counted(citations, contradictions, day)], day)", "noticed_by": ["CNF-R3", "cases:support"]},
     {"id": "CNF-F6", "file": "fsh/core/cards.py", "find": "done = _settle_cards(conn, [c[\"card_id\"]])", "replace": "done = {}", "noticed_by": ["CNF-R4"]},
     {"id": "CNF-F7", "file": "fsh/core/support.py", "find": "if known(citations, day) else None", "replace": "if citations else None", "noticed_by": ["CNF-R4", "cases:support"]},
     {"id": "CNF-F8", "file": "fsh/core/support.py", "find": "if r.on <= day:", "replace": "if r.on <= day or r.live:", "noticed_by": ["CNF-R5", "cases:support"]},
