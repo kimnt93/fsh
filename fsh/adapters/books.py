@@ -122,7 +122,7 @@ def _record(id: str, url: str, title: str | None, subtitle: str | None, people: 
 class Books(PlatformAdapter):
     platform = "book"
     capabilities = frozenset({"search", "fetch"})
-    opts = {"search": [(("--author",), {"help": "only books of this author"})]}
+    opts = {"search": [(("--author",), {"help": "only books with an author whose name has one of these words; the family name alone finds the fewest others"})]}
 
     def search(self, query, *, limit=20, since=None, author=None, **_):
         if found := isbn(re.sub(r"^isbn[:\s]*", "", query.strip(), flags=re.I)):

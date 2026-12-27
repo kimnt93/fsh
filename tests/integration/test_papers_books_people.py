@@ -183,6 +183,16 @@ def test_a_book_by_its_title_is_searched_at_crossref_alone(answers):
     assert [i["id"] for i in books.Books().search("isbn 9780140328721")] == ["book:isbn:9780140328721"] and net.asked[-1].url.host == "openlibrary.org", "an ISBN is read at Open Library"
 
 
+def test_a_book_by_its_author(answers):
+    """The answer of Crossref of 2026-12-27 to this very request. Its documentation: a field query stands beside the others, and all of them must hold."""
+    net, recorded = answers({}), json.loads((FX / "books/crossref_search_author.json").read_text(encoding="utf-8"))
+    net.answer(lambda r: httpx.Response(200, json=recorded))
+    found = books.Books().search("The Econometrics of Financial Markets", limit=5, author="Lo")
+    assert [(i["title"], i["published_at"][:4]) for i in found] == [("The Econometrics of Financial Markets", "2012"), ("The Econometrics of Financial Markets", "1997"), ("Adaptive Markets", "2017"), ("Adaptive Markets", "2019"), ("Adaptive Markets", "2019")]
+    assert all("Lo" in [a["family"] for a in w["author"]] for w in recorded["message"]["items"])
+    assert {k: v for k, v in net.asked[-1].url.params.items() if k.startswith("query")} == {"query.bibliographic": "The Econometrics of Financial Markets", "query.author": "Lo"}
+
+
 @pytest.mark.parametrize("said", ["9780140328722", "0140328725", "isbn:978014032872", "Fantastic Mr. Fox", "https://openlibrary.org/works/OL45804W", "10.12/x"])
 def test_what_is_no_book_number_asks_nobody(answers, said):
     net = answers({})
