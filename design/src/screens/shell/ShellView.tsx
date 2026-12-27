@@ -50,7 +50,7 @@ export function ShellView(props: ShellProps) {
       ]}
       search={
         own ? undefined : (
-          <SearchField label="Search the store" placeholder="Search the store" value={props.searchText} onChange={props.onSearchText} onSubmit={props.onSearch} slash />
+          <SearchField label="Search the store" placeholder="Search the store" value={props.searchText} onChange={props.onSearchText} onEnter={props.onSearch} slash />
         )
       }
       strip={helper !== null && !helper.running ? <HelperOff why={helper.why} /> : undefined}

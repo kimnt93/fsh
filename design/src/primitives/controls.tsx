@@ -83,7 +83,7 @@ export interface SearchFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  onSubmit?: () => void;
+  onEnter?: () => void;
   placeholder?: string;
   size?: "normal" | "large";
   /** Take the focus when the screen opens: only on the screen that is there to search. */
@@ -92,7 +92,7 @@ export interface SearchFieldProps {
   slash?: boolean;
 }
 
-export function SearchField({ label, value, onChange, onSubmit, placeholder, size = "normal", start = false, slash = false }: SearchFieldProps) {
+export function SearchField({ label, value, onChange, onEnter, placeholder, size = "normal", start = false, slash = false }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const id = useId();
   useEffect(() => {
@@ -121,7 +121,7 @@ export function SearchField({ label, value, onChange, onSubmit, placeholder, siz
       data-size={size}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit?.();
+        onEnter?.();
       }}
     >
       <label htmlFor={id} className={size === "large" ? css.searchLabel : css.hidden}>
