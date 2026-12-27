@@ -20,10 +20,11 @@ def test_size_s_meets_every_target(tmp_path):
     """Without the rows `command`: other tests run beside this one, and the start of a process then takes as long as they let it."""
     r = run(tmp_path, "--check", "words,common,person,people,graph")
     assert r.returncode == 0, r.stdout + r.stderr
-    for part in ("4 of 4 texts", "median ms", "min ms", "rounds", "peak memory", "400 cards, 2,000 text segments, 60 contents, 25 people", "Left out", "every target met"):
+    for part in ("4 of 4 texts", "load average before: ", "load average after: ", "median ms", "min ms", "rounds", "peak memory", "400 cards, 2,000 text segments, 60 contents, 25 people", "Left out", "every target met"):
         assert part in r.stdout
     graphs = [line for line in r.stdout.splitlines() if line.startswith("graph: two steps")]
-    assert len(graphs) == 3 and all(line[79:87].split() == ["-"] and "nodes" in line for line in graphs), "at this size only the answer of the graph is checked"
+    assert [line[:52].strip() for line in graphs] == [f"graph: two steps from the busiest {what}" for what in ("card", "person", "term")] and r.stdout.count("graph: usual: two steps") == 3
+    assert all(line[79:87].split() == ["-"] and "nodes" in line for line in graphs), "at this size only the answer of the graph is checked"
     assert list(tmp_path.iterdir()) == []
 
 
@@ -49,7 +50,7 @@ def test_the_graph_has_its_target_at_full_size_and_a_wrong_answer_is_missed_at_e
     code = f"import runpy, sys\nsys.argv = {[*BENCH[1:], '--check', 'graph']!r}\nfrom fsh.core import graph\nreal = graph.graph\n" \
            "graph.graph = lambda *a, **k: {**(r := real(*a, **k)), 'total': r['total'] + 1000}\nrunpy.run_path(sys.argv[0], run_name='__main__')"
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
-    assert r.returncode == 1 and r.stdout.count("MISSED") >= 3, r.stdout + r.stderr
+    assert r.returncode == 1 and r.stdout.count("MISSED") >= 4, r.stdout + r.stderr
 
 
 def test_a_missed_target_is_exit_code_1(tmp_path):
