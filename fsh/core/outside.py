@@ -153,7 +153,8 @@ def _views(conn: sqlite3.Connection, locked: Mapping[str, Locked], base: str = "
             continue
         read = row.replace("{}", "t").replace("main.", f"{base}.")
         shown = [f"CASE WHEN {read} THEN {_instead(c, how)} ELSE t.{c} END AS {c}" if (how := columns.get(c)) else f"t.{c}" for c in there]
-        yield f"CREATE TEMP VIEW {table} AS SELECT {', '.join(shown)} FROM {base}.{table} t"
+        way = " NOT INDEXED" if table in SORTED and base != "main" else ""
+        yield f"CREATE TEMP VIEW {table} AS SELECT {', '.join(shown)} FROM {base}.{table} t{way}"
     for (sql,) in conn.execute(f"SELECT sql FROM {base}.sqlite_master WHERE type = 'view'").fetchall():  # the same questions, asked of the views above
         yield re.sub(r"CREATE\s+VIEW", "CREATE TEMP VIEW", sql, count=1)
 
@@ -255,6 +256,7 @@ def _agents(path: str | Path, mode: str) -> Connection:
 
 CLOSED = r"\w+_fts(?:_\w+)?|common_words", re.I  # an index and its parts, and what counts words
 NOWHERE = "main.closed"
+SORTED = ("explore_queue",)  # its index is sorted by the hidden address, and a question that needs nothing but the number is answered from it: whoever adds items of their own could compare
 OWN = r"sqlite_(?!(?:master|schema|sequence|version|source_id)(?![\w$]))|dbstat|bytecode|tables_used", re.I  # sizes, samples and pages of the file, statements, TEMP
 TEMPS = r"temp.*sqlite_(?:master|schema)|sqlite_(?:master|schema).*temp", re.I | re.S  # how the views are made
 
