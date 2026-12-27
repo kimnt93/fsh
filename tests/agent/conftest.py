@@ -3,17 +3,16 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from fsh.agent import launch
+from fsh.agent import launch, programs
 from tests.agent.programs import program
 
-RELAY = [("/usr/bin/env"), "-i", sys.executable, "-I", str(Path(launch.__file__).with_name("relay.py"))]
+RELAY = programs.relay("")[:-1]  # the one of the product
 
 
 class Invented:

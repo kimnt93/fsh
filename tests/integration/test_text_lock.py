@@ -101,7 +101,7 @@ def world(tmp_path):
 
 CARD = {"card_version": 1, "kind": "rule", "domain": "trading_strategy", "category": "trade_management", "subject": "rates and bonds", "claim": "IF breakout position THEN EXIT position", "conditions": [], "terms": ["breakout"], "aliases": [],
         "entities": [], "numbers": {}, "evidence_level": "claimed", "invalidation": None, "notes": None, "action": "EXIT", "horizon": "swing_days", "instruments": ["bonds"], "regime": [],
-        "citation": {"content_id": READ, "segment_seq": 0, "quote": WORDS["content_segments", "text"][:40], "speaker": {"person_id": WHO, "handle": None, "role": "author", "confidence": 0.9}}}
+        "citation": {"content_id": READ, "segment_seq": 0, "quote": "words that somebody guesses", "speaker": {"person_id": WHO, "handle": None, "role": "author", "confidence": 0.9}}}
 DECISION = {"new_card": CARD, "candidate_ids": [], "decision": "new", "rationale": "no candidates"}
 F = "--file=in.json"
 # Every command of the database, with what an agent can ask of it. A list per call; a dict is the file that it reads.

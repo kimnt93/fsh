@@ -138,7 +138,7 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 0 | — | success | continue |
 | 1 | `INTERNAL` | unexpected exception (traceback on stderr) | log lesson `script_bug`, skip item |
 | 2 | `USAGE`, `RUN_REQUIRED`, `UNSUPPORTED` | bad arguments / subcommand not supported by this platform | fix the call |
-| 2 | `AGENT_REFUSED`, `TEXT_LOCKED` | an agent program may not start a session / the text is for the locked session only (FSH-27) | tell the user |
+| 2 | `AGENT_REFUSED`, `TEXT_LOCKED` | the agent program kept a tool of its own and may not start a session / the browser has read this text, and an agent asks for its words (04 §9) | tell the user / `fsh agent cards <content id>` |
 | 2 | `URL_REFUSED`, `CLICK_REFUSED` | fsh does not read this address / does not click this (04 §4, §7) | leave it and say why |
 | 3 | `LOGIN_REQUIRED`, `LOGIN_EXPIRED`, `CHECKPOINT` | the site wants a login / the login has ended / the site wants a check | stop this platform, tell the user |
 | 3 | `WITH_USER`, `SITE_OFF`, `SITE_STOPPED`, `HANDOVER` | the browser is with the user (no command says it any more) / the user has not turned the site on / it is stopped / the user must go on in the browser (04) | tell the user; stop this site |

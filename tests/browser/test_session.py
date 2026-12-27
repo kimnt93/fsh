@@ -6,10 +6,9 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import sys
 from pathlib import Path
 
-from fsh.agent import launch, loop
+from fsh.agent import launch, loop, programs
 from fsh.core import config, migrations, sites
 from fsh.core.db import connect
 from fsh.core.runs import start_run
@@ -17,7 +16,7 @@ from tests import fakesite
 from tests.agent.programs import program
 from tests.browser.conftest import invented
 
-RELAY = ["/usr/bin/env", "-i", sys.executable, "-I", str(Path(launch.__file__).with_name("relay.py"))]
+RELAY = programs.relay("")[:-1]  # the one of the product
 SECRET = "PLANTED-value-51c2"
 
 OBEYS = r'''

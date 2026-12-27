@@ -168,6 +168,7 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 **What the rules do not cover**
 
 - A program with a shell under the user's name can open the file of the database, or say `FSH_ASKS=person` after it has taken every mark away and left the agent program above it (ADR-007). The dashboard says it for the person who looks at it; it stands for the terminal alone.
+- The dashboard has no password. An agent on the same computer that asks its address gets what a person gets.
 - An order in wordings that `why_not` does not know. Nine are counted by name in `tests/unit/test_outside.py`; a tenth is an error of the test.
 - A search tells that a card has a word in its quote, because the quote is part of the index of cards. Whoever searches has typed that word.
 - `kb backup` writes the whole file and prints its path.

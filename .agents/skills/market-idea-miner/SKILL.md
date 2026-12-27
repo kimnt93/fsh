@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires the fsh repository (fsh kb CLI) and the knowledge-transformer, knowledge-dedup and person-matcher skills.
 metadata:
   author: finsocnet
-  version: "2.0.0"
+  version: "2.1.0"
   priority: "P0"
   status: ready
   phase: "1"
@@ -20,6 +20,7 @@ Orchestrates other skills for one content item. It has no script of its own; eve
 
 1. `kb run start --skill market-idea-miner --goal "mine <content_id>" --harness <h> --model <m>` → `R`.
 2. `kb content claim <content_id> --run R` → `lease`, `lease_until`: the content is yours for 30 minutes, and every write with `--run R` begins them anew. On `CONFLICT` another run is mining it (the message says until when), or it is done or failed: stop. Work left behind is found with `kb content list --status processing`: what has no `lease_until`, or one in the past, can be claimed.
+   **`TEXT_LOCKED`**: the browser has read this text, and its words are not for an agent with a shell. Do not claim it, and look for no other way to the words: `fsh agent cards <content_id> --run R` starts a locked session that makes the cards. Its answer has `items` (cards stored) and `stopped` (null, or the code of what ended it early; the same command goes on where it stopped). Go on with step 7b. Exit 2 `AGENT_REFUSED` or 7 `AGENT_MISSING`: tell the user, who chooses a program with `fsh agent use`.
 3. `kb content get <content_id> --meta-only` — title, platform, source, author, duration, status. Status `metadata_only` → the text is not fetched yet: fetch it with the platform skill first, or stop. A content with no `fetch_method` is refused by `card validate` (its text was not fetched by a skill): never create or edit content text yourself; abstract-only or metadata-only text yields no card (`docs/agent-guide.md`).
 3b. **Language** (`translator` §1): if `contents.language` is empty, read the sample and `kb translate set-language`. A non-English content still yields English cards with source-language quotes; translate its segments afterwards (`translator` §2) so they become searchable.
 4. **People first** (`person-matcher`): find owner/host/guests/author from title, description, source owner and the first segments. `kb person match` links with proof; the rest waits in `fsh review list`: answer it in batches as `person-matcher` says; the user decides. You need the cast before attributing quotes; a card is stored with its speaker also while the question waits.
@@ -40,6 +41,7 @@ Orchestrates other skills for one content item. It has no script of its own; eve
 |---|---|
 | validator keeps rejecting a correct-looking card | commit the rest, `kb lesson add --skill knowledge-transformer --kind instruction --observation …` |
 | content unreadable / wrong language / empty transcript | `kb content fail <id> --error "<reason>" --run R` (claim it first) |
+| `quote` is empty, `TEXT_LOCKED` | a text of the browser: the claim is yours to use, the quote is shown to the user only |
 | interrupted | rerun the same procedure; `claim` + `processed_upto_seq` + idempotent commits make it safe |
 
 ## Chunk sizes
