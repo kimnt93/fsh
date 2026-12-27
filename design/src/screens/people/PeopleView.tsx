@@ -81,7 +81,7 @@ function NoPeople() {
   return (
     <Notice title="Nobody is in the store yet">
       <Text>Name one person whose rules you want to know. Any page of theirs is enough.</Text>
-      <Command>{"fsh explore add <url of a profile> --person"}</Command>
+      <Command>fsh explore add PROFILE-URL --person</Command>
     </Notice>
   );
 }

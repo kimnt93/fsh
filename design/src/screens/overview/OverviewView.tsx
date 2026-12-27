@@ -188,7 +188,7 @@ function FirstStart() {
         </ListRow>
         <ListRow title="Name somebody whose rules you want to know">
           <Text tone="muted">Any page of theirs is enough; the agent looks for the other ones and asks you when it is not sure.</Text>
-          <Command>{"fsh explore add <url of a profile> --person"}</Command>
+          <Command>fsh explore add PROFILE-URL --person</Command>
         </ListRow>
         <ListRow title="See which sites may be read">
           <Text tone="muted">Open sources work at once. The others stay off until you turn them on.</Text>
