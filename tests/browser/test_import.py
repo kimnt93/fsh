@@ -202,7 +202,8 @@ def test_ses_r1_a_paste_of_one_long_line(home, web, marks):
     assert places(home, PLANTED, leave_out=firefox.site_folder(invented())) == []
 
 
-@pytest.mark.parametrize("keys", ["\x03", f"{PASTE[:9000]}\x03", f"\x1b[200~{PASTE[:9000]}", "\x04"])
+# The ids: a name of a test stands in the environment of its processes, where the test beside it looks for the value.
+@pytest.mark.parametrize("keys", ["\x03", f"{PASTE[:9000]}\x03", f"\x1b[200~{PASTE[:9000]}", "\x04"], ids=["ctrl-c", "after a text", "in a paste", "nothing"])
 def test_a_paste_that_is_left(home, web, keys):
     """Ctrl-C at any time, and a paste of nothing."""
     with Import(home, web) as t:
@@ -218,7 +219,7 @@ def test_a_paste_that_is_left(home, web, keys):
     assert places(home, PLANTED) == []
 
 
-@pytest.mark.parametrize("before", ["", PASTE[:9000], f"\x1b[200~{PASTE[:9000]}"])
+@pytest.mark.parametrize("before", ["", PASTE[:9000], f"\x1b[200~{PASTE[:9000]}"], ids=["before it", "after a text", "in a paste"])
 def test_the_terminal_is_closed_in_the_middle_of_a_paste(home, web, before):
     """Nothing is stored, nothing goes out, and no process stays behind."""
     with Import(home, web) as t:
