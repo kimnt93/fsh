@@ -3,8 +3,10 @@ pages are OCRed when `ocrmypdf` is installed, recordings go through Whisper."""
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
+import os
 import posixpath
 import re
 import shutil
@@ -82,11 +84,21 @@ def child() -> None:
         said = {"read": _READ[kind](Path(path))}
     except CliError as e:
         said = {"error": [e.code, e.message, e.hint]}
-    except MemoryError:
-        return
     except Exception as e:  # a broken file breaks a reader in many ways
+        if _no_memory(e):
+            return
         said = {"error": ["VALIDATION_ERROR", f"{Path(path).name} is no {kind} that fsh can read: {type(e).__name__}: {str(e)[:200]}", "the file is broken or something else than its name says"]}
     sys.stdout.write(json.dumps(said))
+
+
+def _no_memory(e: BaseException | None) -> bool:
+    """Python says it in several ways, by where the memory ran out: also in a system call, in an import, and inside itself (`SystemError`). A library may
+    have made an error of its own of it."""
+    while e:
+        if isinstance(e, (MemoryError, SystemError)) or getattr(e, "errno", None) == errno.ENOMEM or isinstance(e, ImportError) and os.strerror(errno.ENOMEM) in str(e):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
 
 
 def _too_much(what: str) -> CliError:
@@ -108,9 +120,9 @@ def _pdf(path: Path) -> dict[str, Any]:
     for i in range(len(reader.pages)):
         try:
             pages.append(_written(reader.pages[i].extract_text()))
-        except MemoryError:
-            raise
-        except Exception:
+        except Exception as e:
+            if _no_memory(e):
+                raise
             pages.append("")
             broken += 1
         size += len(pages[-1])

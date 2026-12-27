@@ -207,6 +207,16 @@ def test_a_file_that_takes_more_than_it_gets_ends_with_its_own_process(tmp_path,
     assert refused(tmp_path, pdf(LINE * 2500), ".pdf").code == "LIMIT_REACHED"
 
 
+@pytest.mark.parametrize("megabytes", range(30, 121, 10))
+def test_a_file_is_never_called_broken_when_only_the_memory_ran_out(tmp_path, monkeypatch, megabytes):
+    """Wherever it runs out: while a library is loaded, in a system call or in the middle of a page."""
+    monkeypatch.setattr(document, "MEMORY", megabytes * 1024 ** 2)
+    try:
+        assert len(read(tmp_path, pdf(LINE * 1000), ".pdf")[0]) == 1000
+    except CliError as e:
+        assert e.code == "LIMIT_REACHED", e.message
+
+
 def test_a_page_that_cannot_be_read_keeps_its_number(tmp_path, monkeypatch):
     whole = pdf(["The first page has a text of its own.", "The second page is broken.", "The third page has a text of its own."])
     at = whole.index(b"stream\n", whole.index(b"endstream") + 10) + 7
