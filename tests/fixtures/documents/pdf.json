@@ -1,0 +1,53 @@
+{
+ "three pages, the second is empty": {
+  "segments": [
+   {
+    "locator": {
+     "page": 1
+    },
+    "text": "Chapter one: position sizing keeps you alive in drawdowns.\nIt comes before every entry."
+   },
+   {
+    "locator": {
+     "page": 3
+    },
+    "text": "Chapter two: never average down on a losing trade."
+   }
+  ],
+  "meta": {
+   "format": "PDF 1.7",
+   "title": "Sizing",
+   "author": "A. Author",
+   "producer": "a test"
+  },
+  "pages": 3
+ },
+ "accents and signs": {
+  "segments": [
+   {
+    "locator": {
+     "page": 1
+    },
+    "text": "Café (naïve) costs 3 € – 50 % of the \\ account."
+   }
+  ],
+  "meta": {
+   "format": "PDF 1.7"
+  },
+  "pages": 1
+ },
+ "one page": {
+  "segments": [
+   {
+    "locator": {
+     "page": 1
+    },
+    "text": "Only one line."
+   }
+  ],
+  "meta": {
+   "format": "PDF 1.7"
+  },
+  "pages": 1
+ }
+}

@@ -459,7 +459,7 @@ def _project_deps() -> set[str]:
         project = config.repo_root() / "pyproject.toml"  # an installed package has none
         deps = tomllib.loads(project.read_text())["project"]["dependencies"] if project.is_file() else metadata.requires("fsh") or []
         names = {re.split(r"[<>=!\[ ;]", x)[0].lower().replace("-", "_") for x in deps}
-        return names | {"fsh", "finsocnet", "yaml" if "pyyaml" in names else "", "dotenv" if "python_dotenv" in names else "", "fitz", "pymupdf", "docx", "ebooklib", "lxml", "bs4"}
+        return names | {"fsh", "finsocnet", "yaml" if "pyyaml" in names else "", "dotenv" if "python_dotenv" in names else "", "docx", "lxml", "bs4"}
     except Exception:  # noqa: BLE001
         return set()
 

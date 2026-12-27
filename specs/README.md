@@ -235,7 +235,7 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 | `audio-transcriber` | 1 | refactor | Any audio/video file on this computer, or the address of an audio file | faster-whisper |
 | `podcast-explorer` | 1 | new | Podcasts (Apple directory, RSS feeds, Podcasting 2.0 transcripts) | iTunes Search API, RSS |
 | `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
-| `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | PyMuPDF, ebooklib, python-docx, ocrmypdf |
+| `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | pypdf, lxml, python-docx, ocrmypdf |
 | `paper-code-explorer` | 1 | keep | arXiv + Papers With Code / Hugging Face Papers | arXiv API, HF |
 | `stackexchange-explorer` | 2 | new | Stack Overflow, Quantitative Finance SE, Personal Finance & Money SE, Economics, Cross Validated, Data Science | Stack Exchange API v2.3 |
 | `forum-explorer` | 2 | new | Trading forums: Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (VN), any Discourse/XenForo/vBulletin/phpBB | engine adapters (Discourse JSON, HTML) |
