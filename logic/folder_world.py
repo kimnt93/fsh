@@ -65,6 +65,8 @@ class Process:
                     browser.close()
         except (CliError, Killed):
             pass
+        except FileNotFoundError:  # somebody else has moved the folder away: this command ends here, and no run of the model has such an event
+            self.world.log("crash", self.name)
 
     def until_closed(self) -> None:
         while not self.closing:
