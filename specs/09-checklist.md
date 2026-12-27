@@ -195,6 +195,8 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §6). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
 - [ ] Reading a site that is on: a later package.
+- [x] Books at Crossref and Open Library and a person's record at Wikidata by its number; arXiv papers from `arxiv.org`; PDF, EPUB, DOCX and HTML files in a process of their own with limits, by pypdf, lxml and python-docx (05 §3.12, §3.13, issue 30).
+- [x] Only the owner takes away what ties a person, and `kb backup --to` replaces no file: `PPL-R10` (03 §5.2, issue 29).
 - [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §5, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).
 
 ### 2.9e Leases (issue 14)
