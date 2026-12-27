@@ -229,3 +229,23 @@ def test_a_second_ctrl_c_does_not_cut_off_the_clean_up(home, monkeypatch, number
     assert not place.new.exists() and signal.getsignal(number) is before
     with firefox.held(invented()):  # the lock is free
         pass
+
+
+def test_a_browser_that_dies_between_two_steps_is_an_error_and_no_end(home):
+    """`fsh.cli` leaves SIGPIPE to the system: writing to a driver that is gone would then end fsh without a word, and nothing would be put back."""
+    code = HOLDER.replace("import sys\n", "import os, signal, sys\nimport fsh.cli\n", 1).replace("    print('ready', flush=True)\n    sys.stdin.read(1)\n    b.close()\n", """
+    (place.path / 'mine').touch()
+    for pid in firefox.users(place.path):
+        os.kill(pid, signal.SIGKILL)
+    while firefox.users(place.path):
+        pass
+    try:
+        for _ in range(3):
+            b.guard.page.evaluate('1')
+    except Exception as e:
+        print('error', flush=True)
+    b.close()
+print('put back', signal.getsignal(signal.SIGPIPE) == signal.SIG_DFL)
+""")
+    p = subprocess.run([sys.executable, "-c", code], env=clean_env(HOME=str(home), FSH_HOME=str(home / "data"), PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{ROOT}"), cwd=ROOT, capture_output=True, text=True, timeout=90)
+    assert (p.returncode, p.stdout.split("\n")) == (0, ["error", "put back True", ""]), p.stderr[-2000:]

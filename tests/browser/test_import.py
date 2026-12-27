@@ -30,7 +30,7 @@ SID = "PLANTED/login+7f3a9c=2mZ~4a"
 OTHER = "PLANTED/bank+Lk81=pW3~0b"
 PLANTED = {"login": SID, "bank": OTHER}
 # The commands of a site, told where the invented site listens. Nothing in fsh can say this, so the test says it by code.
-CODE = "import sys\nfrom fsh.browser import guard\nguard.WEB = ('http', int(sys.argv.pop(1)))\nguard.QUIET = 0.2\nfrom fsh.commands.site import main\nmain(sys.argv[1:])"
+CODE = "import sys\nimport fsh.cli  # as in every command: it leaves SIGPIPE to the system\nfrom fsh.browser import guard\nguard.WEB = ('http', int(sys.argv.pop(1)))\nguard.QUIET = 0.2\nfrom fsh.commands.site import main\nmain(sys.argv[1:])"
 
 
 @pytest.fixture
@@ -263,6 +263,28 @@ def test_an_import_that_is_cut_off_while_the_page_loads(home, web, how):
         assert known() == before and not folder.with_name(folder.name + "~new").exists()
     assert path.exists() and "Post 1" in read_it() and web.hits[-1].sid == SID
     assert bring(home, web, line(value="PLANTED-new"))["ok"] and "Post 1" in read_it() and web.hits[-1].sid == "PLANTED-new"
+
+
+def test_a_browser_that_dies_ends_the_import_in_good_order(home, web):
+    """Firefox and its driver are gone while fsh talks to them. That is an error with an answer: the older login is there, and nothing of the new one."""
+    assert bring(home, web, line())["ok"]
+    before, go, folder = known(), threading.Event(), firefox.site_folder(invented())
+    web.pages["/"] = lambda hit: go.wait(60) and "late"
+    web.sids.add("PLANTED-new")
+    path = export(home, line(value="PLANTED-new"))
+    web.forget()
+    with Import(home, web, str(path)) as t:
+        until = time.monotonic() + 60
+        while not web.hits and time.monotonic() < until:
+            t.hear(0.05)
+        for pid in firefox.users(folder.with_name(folder.name + "~new")):
+            os.kill(pid, signal.SIGKILL)
+        got = t.result()
+    go.set()
+    assert got["ok"] is False and t.exit in (1, 3, 7), got
+    assert known() == before and not folder.with_name(folder.name + "~new").exists() and path.exists()
+    del web.pages["/"]
+    assert "Post 1" in read_it()
 
 
 # --- the file ---------------------------------------------------------------------------------------------
