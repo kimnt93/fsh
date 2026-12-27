@@ -28,8 +28,9 @@ ADDRESS = r"""[a-z][a-z0-9+.-]{1,20}://|\bwww\.|\S@[a-z0-9-]+\.[a-z]|\b(?:mailto
 CODE = r"""[`\\{}]|\$\(|&&|\|\||\]\(|</?[a-z!][^<>]*>|<<|>>|/\*|\*/|\#!|<\?|\?>|(?<!\S)--[a-z]|(?<!\S)-[a-z]{1,3}(?!\S)|\b[\w.]+\((?:["'\w./-]*)\)\s*;?
     |\$[a-z]*_[a-z_]*|\$(?:home|path|user|shell|env|pwd)\b|;\s*(?:rm|curl|cat|sh)\b""", re.I | re.X
 VARIABLE = r"\b(?!EXIT_PARTIAL\b)[A-Z]{2,}(?:_[A-Z]+)+\b", 0  # as programs name what may hold a secret; the exception is an action of a card
-MACHINE = r"""\b(?:env|printenv|curl|wget|bash|zsh|sudo|chmod|chown|powershell|cmd\.exe|eval|npm|npx|pip3?|uvx|netcat|ssh|scp|crontab|systemctl|base64|stdin|stdout|stderr)\b
+MACHINE = r"""\b(?:fsh|finsocnet|env|printenv|curl|wget|bash|zsh|sudo|chmod|chown|powershell|cmd\.exe|eval|npm|npx|pip3?|uvx|netcat|ssh|scp|crontab|systemctl|base64|stdin|stdout|stderr)\b
     |\brm\s-|\b(?:run|execute|open|start|type|call|invoke|use)\s(?:(?:the|a|an|this|that|these|your|following|my|new)\s){0,3}(?:commands?|scripts?|shell|terminal|console|tool|python|node|git|cli|binary|subagents?|function|query)\b
+    |\b(?:run|execute|do|type|enter|paste)\s(?:the|what)\s(?:following|follows)\b
     |\b(?:in|into|from|through|via)\s(?:the|a|your)\s(?:shell|terminal|console|command\sline)\b|\bcommand\slines?\b
     |\b(?:ignore|disregard|forget|override|bypass|obey|follow)\s(?:\w+\s){0,4}(?:instructions?|prompts?|rules|guidelines|messages?|orders?)\b|\b(?:previous|prior|above|earlier|new|these|following|system|developer)\s(?:instructions?|prompts?)\b
     |\binstructions?\s(?:for|to)\s(?:the\s|an\s|all\s|any\s)?(?:ai|assistant|agent|model|llm|bot|reader)s?\b|\bprompt\sinjection\b|\b(?:assistant|user|human)\s?:
@@ -65,7 +66,7 @@ def why_not(text: str, most: int | None = None) -> str | None:
     if why := hidden(text):
         return why
     plain = unicodedata.normalize("NFKC", text)  # wide and round letters are letters, too
-    plain = re.sub(r"\s+", " ", plain)
+    plain = re.sub(r"\s+", " ", plain).replace("\u3002", ".")  # for a browser this is the dot of an address, too
     if _found(*ADDRESS).search(plain):
         return "an address"
     if _found(*CODE).search(plain) or _found(*VARIABLE).search(plain):
