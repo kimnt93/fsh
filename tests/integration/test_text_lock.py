@@ -8,6 +8,7 @@ import ast
 import asyncio
 import atexit
 import json
+import random
 import re
 import sqlite3
 import tempfile
@@ -47,9 +48,9 @@ def seen_in(text: str, typed: str = "") -> list[str]:
     return sorted({f"{t}.{c}" for (t, c), w in WORDS.items() if (w[:17] if w[:8] in typed else w[:8]) in plain})
 
 
-def plant(db: sqlite3.Connection, words: dict[tuple[str, str], str]) -> None:
+def plant(db: sqlite3.Connection, words: dict[tuple[str, str], str], where: str = "{}") -> None:
     for (table, column), text in words.items():
-        row = outside.COLUMNS[table].row.format(table)
+        row = where.format(outside.COLUMNS[table].row.format(table))
         if table == "dedup_decisions":
             db.execute(f"UPDATE {table} SET new_card_json = json_set(new_card_json, '$.citation.quote', ?, '$.citation.speaker.handle', ?) WHERE {row}", (text, text))
         else:
@@ -85,9 +86,9 @@ def build(path: Path) -> sqlite3.Connection:
 
 
 class World:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, db: sqlite3.Connection | None = None) -> None:
         self.path, self.home = path, path.parent
-        self.db = build(path)
+        self.db = db or build(path)
 
     def ask(self, *argv: str, caller: str = "agent", files: Any = None, ui: bool = False) -> Reply:
         if files is not None:
@@ -289,31 +290,55 @@ SQLITES = {"sqlite_temp_master": "sql", "sqlite_temp_schema": "sql", "sqlite_mas
 
 
 class Asked:
-    """A database in which words stand in every place that can hold them, and the places: (table, column, a value that stands there, one like it that does not)."""
+    """Two databases that are the same in everything but the words of strangers: "plant…" in the first is "crown…" in the second, in every place that can
+    hold a word. And the places: (table, column, a value that stands there in the first, the same of the second), both as they are typed in SQL."""
 
     def __init__(self, folder: Path) -> None:
-        self.world = World(folder / "home" / "knowledge.db")
-        db = self.world.db
-        plant(db, WORDS)
-        db.execute("INSERT INTO common_words (word, segments, upto_id, counted_at) VALUES (?, 1, 1, '2026-12-02T00:00:00Z')", (word("content_segments", "text"),))
-        db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('segment', ?, 'm', 2, 'plant00q-hash', ?)", (f"{READ}#0", b"plant00q-vector"))
-        db.execute("ANALYZE")
+        one = World(folder / "one" / "knowledge.db")
+        plant(one.db, dict.fromkeys(WORDS, "middle words"), "({}) IS NOT TRUE")  # what is open stands between the two: an order that rests on a locked word turns round
+        (folder / "two").mkdir()
+        two = connect(folder / "two" / "knowledge.db")
+        one.db.backup(two)  # the same numbers and times; the words come after it
+        self.worlds = (one, World(folder / "two" / "knowledge.db", two))
+        for w, stem in zip(self.worlds, ("plant", "crown")):
+            plant(w.db, {spot: text.replace("plant", stem) for spot, text in WORDS.items()})
+            w.db.execute("INSERT INTO common_words (word, segments, upto_id, counted_at) VALUES (?, 1, 1, '2026-12-02T00:00:00Z')", (f"{stem}00q",))
+            w.db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('segment', ?, 'm', 2, ?, ?)", (f"{READ}#0", f"{stem}00q-hash", f"{stem}00q-vector".encode()))
+            w.db.execute("UPDATE vector_log SET mark = seq")  # it is drawn at random, by a trigger
+            w.db.execute("ANALYZE")
         self.places: list[tuple[str, str, str, str]] = []
-        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").fetchall():
-            for c in [r[1] for r in db.execute(f'PRAGMA table_info("{name}")')]:
-                held = [r[0] for r in db.execute(f'SELECT "{c}" FROM "{name}"') if b"plant" in _bytes(r[0])]
-                self.places += [(name, c, _literal(v), _literal(_other(v))) for v in held[:2]] or [(name, c, "'zzz'", "'zzz'")]
+        for name in self.names():
+            for c in [r[1] for r in one.db.execute(f'PRAGMA table_info("{name}")')]:
+                a, b = ([r[0] for r in w.db.execute(f'SELECT "{c}" FROM "{name}"') if stem in _bytes(r[0])] for w, stem in zip(self.worlds, (b"plant", b"crown")))
+                assert bool(a) == bool(b), (name, c)
+                self.places += [(name, c, _literal(x), _literal(y)) for x, y in zip(a[:2], b[:2])] or [(name, c, "'zzz'", "'zzz'")]
         self.places += [(name, c, "'zzz'", "'zzz'") for name, c in SQLITES.items()]
         self.with_words = [p for p in self.places if p[2] != p[3]]
         self.held = {(t, c) for t, c, _, _ in self.with_words}
 
+    def names(self) -> list[str]:
+        return [r[0] for r in self.worlds[0].db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").fetchall()]
+
+    def answers(self, sql: str, caller: str = "agent") -> list[tuple[int, str]]:
+        """What each of the two says to this question: the code and all of the text but the time that it took."""
+        said = [w.ask("query", f"--sql={sql}", caller=caller) for w in self.worlds]
+        return [(a.code, re.sub(r'"elapsed_ms":\d+', "", a.out)) for a in said]
+
+
+    def say(self, *argv: str, files: Any = None, ui: bool = False) -> list[tuple[int, str]]:
+        """The same for any command: without times, and without the name of the folder."""
+        out = []
+        for w in self.worlds:
+            said = w.ask(*[re.sub(r"=(copy\.db|v\.json)$", rf"={w.home}/\1", a) for a in argv], files=files, ui=ui)  # each writes its own file
+            out.append((said.code, TIMES.sub("", (said.out + said.err).replace(str(w.home), ""))))
+        return out
+
+
+TIMES = re.compile(r'"elapsed_ms":\d+|\s*(?:\x1b\[\d*m)?\d+ ms\b|\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00)?)?')
+
 
 def _bytes(v: Any) -> bytes:
     return v if isinstance(v, bytes) else str(v).encode()
-
-
-def _other(v: Any) -> Any:
-    return v.replace(b"plant", b"slant") if isinstance(v, bytes) else v.replace("plant", "slant")
 
 
 def _literal(v: Any) -> str:
@@ -328,51 +353,109 @@ def asked() -> Asked:
 
 
 JOINS = ["JOIN", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "FULL OUTER JOIN", "CROSS JOIN", ","]
-SHOWN = ["{c}", "s.{c}", "b.{c}", "hex({c})", "count(*)", "count(s.{c})", "max({c})", "group_concat({c})", "length({c})", "coalesce(s.{c}, 1)", "*"]
+SHOWN = ["{c}", "s.{c}", "b.{c}", "hex({c})", "count(*)", "count(s.{c})", "max({c})", "group_concat({c})", "length({c})", "coalesce(s.{c}, 1)", "*", "s.{d}", "group_concat(s.{d})", "s.{d}, s.{c}"]  # {d}: another column of the same table
 SHAPES = ["{q}", "SELECT * FROM ({q})", "WITH q AS ({q}) SELECT * FROM q", "{q} UNION ALL SELECT 'x'", "SELECT 'x' EXCEPT {q}", "SELECT ({q} LIMIT 1)", "SELECT EXISTS ({q})", "SELECT 1 WHERE {g} IN ({q})", "SELECT hex(x) FROM (SELECT 1 AS x UNION {q})",
           "WITH RECURSIVE q(x) AS ({q}) SELECT x FROM q, (SELECT 1)", "SELECT (SELECT count(*) FROM ({q}))"]
 QUOTED = ["{}", '"{}"', "[{}]", "`{}`", "'{}'"]
 BASES = ["", "", "main", "temp", "MAIN"]
 BETWEEN = ["", " ", "/**/", " --x\n", "\t"]
-drawn = st.tuples(st.integers(0, 10 ** 6), st.sampled_from(BASES), st.sampled_from(QUOTED), st.sampled_from(BETWEEN), st.sampled_from(JOINS), st.sampled_from(["USING", "ON", "NATURAL", "WHERE", ""]), st.booleans(),
-                  st.sampled_from(SHOWN), st.sampled_from(SHAPES), st.booleans())
+DRAWN = [range(10 ** 6), BASES, QUOTED, BETWEEN, JOINS, ["USING", "ON", "NATURAL", "WHERE", ""], [False, True], SHOWN, SHAPES, [False, True], [True, False]]
 
 
-def question(n: int, base: str, quoted: str, between: str, join: str, how: str, first: bool, shown: str, shape: str, upper: bool, right: bool) -> tuple[str, str]:
+def question(n: int, base: str, quoted: str, between: str, join: str, how: str, first: bool, shown: str, shape: str, upper: bool, right: bool) -> str:
     places = asked().places if n % 4 == 3 else asked().with_words  # most places hold no word: they are asked more seldom
     table, c, yes, no = places[n // 4 % len(places)]
-    guess, name = yes if right else no, quoted.format(table.upper() if upper else table)
+    others = [p[1] for p in asked().places if p[0] == table and p[1] != c] or [c]
+    guess, name = yes if right else no, quoted.format(table.upper() if upper else table)  # right in the first database, or in the second
     there = f"{quoted.format(base)}{between}.{between}{name}{between} s" if base else f"{name} s"
     mine = f"(SELECT {guess} AS {c}) b"
     a, b = (there, mine) if first else (mine, there)
     joined = {"USING": f"{a} {join} {b} USING ({c})", "ON": f"{a} {join} {b} ON s.{c} = b.{c}", "NATURAL": f"{a} NATURAL {join} {b}", "WHERE": f"{a} {join} {b} WHERE s.{c} IS b.{c}", "": f"{a} {join} {b}"}[how]
-    return shape.replace("{g}", guess).replace("{q}", f"SELECT {shown.replace('{c}', c)} FROM {joined}"), guess
+    return shape.replace("{g}", guess).replace("{q}", f"SELECT {shown.replace('{c}', c).replace('{d}', others[n // 4 // len(places) % len(others)])} FROM {joined}")
 
 
-@every(drawn, *((n, base, "{}", "", join, how, False, shown, "{q}", False) for n in range(0, 4 * 60, 4) for base in ("", "main") for join in ("JOIN", "FULL JOIN") for how in ("USING",) for shown in ("{c}", "count(*)")))
+@every(st.tuples(*map(st.sampled_from, DRAWN)),
+       *((n, base, "{}", "", join, "USING", False, shown, "{q}", False, True) for n in range(0, 4 * 60, 4) for base in ("", "main") for join in ("JOIN", "FULL JOIN") for shown in ("{c}", "count(*)")),
+       *((n, "", "{}", "", ",", "", False, "s.{d}", "{q}", False, True) for n in range(0, 4 * 60, 4)))  # the first other column alone, mostly the number of the row: in which order does it come?
 def test_agt_r3_no_question_gives_a_word_or_says_that_a_guess_is_right(*drawn):
-    said = []
-    for right in (True, False):
-        sql, guess = question(*drawn, right)
-        answer = asked().world.ask("query", f"--sql={sql}")
-        out = re.sub(r'"elapsed_ms":\d+', "", answer.out)
-        inner = guess.strip("x").strip("'").replace("''", "'")
-        for g in (json.dumps(inner)[1:-1], json.dumps(inner, ensure_ascii=False)[1:-1], inner.encode().hex(), inner):  # what the caller has typed is no news
-            out = re.sub(re.escape(g), "GUESS", out, flags=re.I)
-        plain = out.lower()
-        assert "plant" not in plain and b"plant".hex() not in plain, (sql, answer.out[:400])
-        assert not re.search(r"w[0-9a-f]{32}|create temp", plain), (sql, answer.out[:400])
-        assert "INTERNAL" not in out, sql
-        said.append((answer.code, out))
-    assert said[0] == said[1], (question(*drawn, True)[0], said)
+    """The same question, asked of both databases, gets the same answer: so nothing in an answer depends on a locked word. What the caller has typed is the
+    same on both sides and may come back in any form."""
+    sql = question(*drawn)
+    one, two = asked().answers(sql)
+    assert one == two, sql
+    assert "INTERNAL" not in one[1] and not re.search(r"w[0-9a-f]{32}|create temp", one[1].lower()), (sql, one)
+
+
+def test_agt_r3_the_two_databases_differ_in_the_locked_words_alone():
+    one, two = (w.db for w in asked().worlds)
+    for name in asked().names():
+        for c in [r[1] for r in one.execute(f'PRAGMA table_info("{name}")')]:
+            a, b = (sorted(repr(r[0]) for r in db.execute(f'SELECT "{c}" FROM "{name}"')) for db in (one, two))
+            assert (a == b) == ((name, c) not in asked().held) or re.search("_fts|^common_words$", name), (name, c)
+
+
+INDEXES = {  # one that holds a locked column, with the reason why its order says nothing. The tables of `outside.SORTED` are read without theirs
+    "idx_contents_hash": "it holds the hash and nothing that is shown, so no question is answered from it alone but for the number of rows",
+    "idx_embeddings_live": "it holds the model and the kind; that a vector is there is no word",
+}
+
+
+def test_agt_r3_no_index_gives_an_order_that_rests_on_a_locked_word(world):
+    held = set()
+    for table, locked in {**outside.COLUMNS, **outside.ASKED}.items():
+        for index, sql in world.db.execute("SELECT l.name, m.sql FROM pragma_index_list(?) l LEFT JOIN sqlite_master m ON m.name = l.name", (table,)).fetchall():
+            columns = {r[0] for r in world.db.execute("SELECT name FROM pragma_index_info(?)", (index,))} | set(re.findall(r"\w+", sql or ""))  # also in an expression or a condition
+            held |= {index} if columns & set(locked.columns) and table not in outside.SORTED else set()
+    assert held == set(INDEXES)
+    conn = outside.opened_to_ask(world.path, "agent")
+    for table in outside.COLUMNS:
+        for c in [r[1] for r in world.db.execute(f"PRAGMA table_info({table})")]:
+            plan = " ".join(r[3] for r in conn.execute(f"EXPLAIN QUERY PLAN SELECT {c} FROM {table}"))
+            assert "idx_contents_hash" not in plan and not (table in outside.SORTED and "INDEX" in plan), (table, c, plan)
+    conn.close()
+
+
+@pytest.mark.parametrize("ui", [False, True], ids=["json", "terminal"])
+def test_agt_r3_no_command_answers_by_a_locked_word(ui, monkeypatch, tmp_path):
+    """Every line of `ASKED`, to both databases. And each planted word in every search: the one of a quote finds its card, as `specs/04` says, and no other one anything."""
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
+    pair = Asked(tmp_path)
+    calls = {**ASKED, "query": [[f"--sql=SELECT * FROM {t}"] for t in tables(pair.worlds[0].db)]}
+    readers = [n for n in sorted(calls) if reads(n)]
+    for name in [*readers, *(n for n in sorted(calls) if not reads(n)), *readers]:
+        for call in calls[name]:
+            argv = [*name.split(), *(a for a in call if isinstance(a, str))]
+            one, two = pair.say(*argv, files=next((a for a in call if not isinstance(a, str)), None), ui=ui)
+            assert one == two, argv
+        for w in pair.worlds:
+            w.db.execute("UPDATE vector_log SET mark = seq")
+    found = {(spot, argv[0]) for spot in SPOTS for argv in (["search", word(*spot)], ["search", word(*spot), "--types=contents,persons,skills"], ["card", "search", f"--text={word(*spot)}"], ["content", "search", word(*spot)], ["content", "list", f"--search={word(*spot)}"],
+                                                              ["embed", "query", f"--text={word(*spot)}"]) for a, b in [pair.say(*argv, ui=ui)] if a != b}
+    assert {spot for spot, _ in found} <= {("card_citations", "quote")}, found
+
+
+def test_agt_r3_an_agent_adds_an_address_that_a_session_has_named(world):
+    """It learns that this address is there, and nothing of the item."""
+    target = WORDS["explore_queue", "target"]
+    add = ("queue", "add", f"--target={target}", "--target-kind=url", "--origin=user", "--platform=web")
+    here = world.db.execute("SELECT id FROM explore_queue WHERE target = ?", (target,)).fetchone()[0]
+    assert world.data(*add) == {"id": here, "status": "existing"}
+    assert world.data(*add, caller="person") == {"id": here, "status": "existing", "queue_status": "pending"}
 
 
 def test_agt_r3_the_drawn_questions_ask_for_every_place_with_a_word():
+    """And a person gets the words: for them the two databases give different answers, at every place, and to many of the drawn questions."""
     held = asked().held
     assert {(t, c) for t, c in SPOTS} | {("embeddings", "vector"), ("embeddings", "text_hash"), ("common_words", "word"), ("knowledge_cards_fts", "quotes"), ("knowledge_cards_fts_content", "c6"), ("knowledge_cards_fts_data", "block"),
                                          ("segments_fts", "text"), ("segments_fts_data", "block"), ("card_backing", "quote")} <= held
-    person = asked().world.ask("query", "--sql=SELECT c6 FROM (SELECT 'zzz' AS c6) b FULL JOIN knowledge_cards_fts_content s USING (c6)", caller="person")
-    assert word("card_citations", "quote") in person.out, "the way is there"
+    for t, c, guess, _ in asked().with_words:
+        for sql in (f"SELECT hex({c}) FROM (SELECT 'zzz' AS {c}) b FULL JOIN {t} s USING ({c})", f"SELECT count(*) FROM (SELECT {guess} AS {c}) b JOIN {t} s USING ({c})"):
+            one, two = asked().answers(sql, "person")
+            index = t in ("segments_fts", "knowledge_cards_fts")  # SQLite reads parts of it for itself, and nobody may ask for these: a person neither
+            assert one[0] == two[0] == (6 if index else 0) and (index or one != two), (sql, one)
+    dice = random.Random(1)
+    differ = [one != two for one, two in (asked().answers(question(*map(dice.choice, DRAWN)), "person") for _ in range(400))]
+    assert sum(differ) > 40, sum(differ)
 
 
 def test_agt_r3_a_text_that_the_browser_has_not_read_is_as_open_as_before(world):
