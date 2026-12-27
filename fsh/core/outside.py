@@ -257,8 +257,14 @@ def ask(conn: sqlite3.Connection, sql: str, actions: Collection[int]) -> sqlite3
 
     if is_locked(conn):
         conn.set_authorizer(first)
-        conn.execute(f"EXPLAIN {sql}").close()
-        conn.set_authorizer(None)
+        try:
+            conn.execute(f"EXPLAIN {sql}").close()
+        except sqlite3.DatabaseError as e:
+            if not str(e).startswith("vtable constructor failed"):  # an older SQLite (3.46) asks for more here than a SELECT may do, before it names the table
+                raise
+            past = True
+        finally:
+            conn.set_authorizer(None)
         if past:
             raise error("this question goes past the lock on texts: ask the tables by their names alone, and use `fsh search` for words")
     conn.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in actions else sqlite3.SQLITE_DENY)
