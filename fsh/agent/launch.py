@@ -303,6 +303,7 @@ def keep() -> int:
     ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0)  # PR_SET_CHILD_SUBREAPER
     for s in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)  # it waits for children of its own, whatever fsh has handed on
     how = json.loads(sys.stdin.buffer.readline())
     me, until = os.getpid(), time.clock_gettime(time.CLOCK_BOOTTIME) + how["seconds"]
     out = open(how["out"] or os.devnull, "wb")
@@ -355,10 +356,22 @@ def _children() -> list[int]:
     return [p for p in _pids() if (rest := _read(p, "stat").rpartition(b")")[2].split()) and int(rest[1]) == me]
 
 
+def _hears_children() -> bool:
+    """Whoever started fsh may have ignored SIGCHLD, and that is handed on. Then the system keeps no exit code, and `Popen.wait` says 0 for every child, a
+    killed one too. Python sets a signal in the main thread only. False: this is another one, so nobody knows how the keeper ends, and no session is clean."""
+    if signal.getsignal(signal.SIGCHLD) is signal.SIG_IGN:
+        try:
+            signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+        except ValueError:
+            return False
+    return True
+
+
 class Kept:
     """The program and its keeper, seen from fsh."""
 
     def __init__(self, argv: Sequence[str], env: Mapping[str, str], cwd: Path, seconds: float, out: Path | None = None) -> None:
+        self._hears = _hears_children()
         self._p = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__)], env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TMPDIR": env.get("TMPDIR", "")}, cwd=cwd,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
         assert self._p.stdin and self._p.stdout
@@ -384,7 +397,7 @@ class Kept:
         except OSError:
             pass
         try:
-            clean = self._p.wait(GONE + 5) == 0
+            clean = self._p.wait(GONE + 5) == 0 and self._hears
         except subprocess.TimeoutExpired:
             clean = False
             end_all(lambda: [p for p in _family(self._p.pid) if self._p.poll() is None or p != self._p.pid])
