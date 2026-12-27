@@ -24,7 +24,10 @@ EXIT_CODES: dict[str, int] = {
     "UNSUPPORTED": 2,
     "URL_REFUSED": 2,
     "CLICK_REFUSED": 2,
+    "AGENT_REFUSED": 2,
+    "TEXT_LOCKED": 2,
     "LOGIN_REQUIRED": 3,
+    "LOGIN_EXPIRED": 3,
     "CHECKPOINT": 3,
     "WITH_USER": 3,
     "SITE_OFF": 3,
@@ -47,6 +50,8 @@ EXIT_CODES: dict[str, int] = {
     "SESSION_VALUE": 6,
     "BROWSER_UNAVAILABLE": 7,
     "BROWSER_MISSING": 7,
+    "AGENT_MISSING": 7,
+    "GUARD_OFF": 7,
     "CONFLICT": 8,
 }
 
