@@ -11,8 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fsh.core import config, content, forget, output, persons, queue, runs, seen
-from fsh.core.db import connect, transaction
+from fsh.core import caller, config, content, forget, output, outside, persons, queue, runs, seen
+from fsh.core.db import transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError, Result
 from fsh.core.records import schema_errors
@@ -222,7 +222,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
     def run() -> Result:
         conn = None
         try:
-            conn = connect(config.db_path(args.db)) if (args.db or config.db_path().exists()) else None
+            conn = outside.opened(config.db_path(args.db), caller.caller()) if (args.db or config.db_path().exists()) else None
         except Exception:  # noqa: BLE001
             conn = None
         try:

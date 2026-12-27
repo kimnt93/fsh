@@ -80,6 +80,7 @@ ROWS: list[tuple[str, dict[str, Any]]] = [
     ("lessons", dict(skill="miner", kind="other", observation="slow page", evidence="run 1", proposal="wait", ref="none")), ("common_words", dict(word="gaps", segments=9, upto_id=9)),
     ("embeddings", dict(kind="card", ref="1", model="m", dim=1, text_hash="a", vector=b"\x01")), ("embeddings", dict(kind="card", ref="3", model="m", dim=1, text_hash="a", vector=b"\x03")),
     ("embeddings", dict(kind="segment", ref="1", model="m", dim=1, text_hash="a", vector=b"\x04")), ("embeddings", dict(kind="person", ref=PERSON, model="m", dim=1, text_hash="a", vector=b"\x05")),
+    ("agent_sessions", dict(id=1, kind="read", site="invented", task="posts about gaps", program="p", program_version="1", model="m", prompt_version="a", started_at="2026-01-01T00:00:00Z")),
     ("browser_sessions", dict(domain="else.example", cookie_count=1, bundle_id="b", imported_at="2026-01-01")), ("budget_usage", dict(platform="web", window_kind="day", window_start="2026-01-01")),
 ]
 JSON_AS = {"terms_json": '["gap", "{}"]', "numbers_json": '{{"days of {}": 3}}', "rules_json": '[{{"rule": "wait for {}"}}]', "new_card_json": '{{"claim": "IF {}", "citation": {{"content_id": "' + OTHER + '", "segment_seq": 0}}}}'}

@@ -7,8 +7,7 @@ import time
 from statistics import median
 from typing import Any
 
-from fsh.core import config, dispatch, output, persons, queue, runs
-from fsh.core.db import connect
+from fsh.core import caller, config, dispatch, output, outside, persons, queue, runs
 from fsh.core.ids import parse_since
 from fsh.core.output import CliError, Result
 from fsh.commands._script import _Parser, _run
@@ -17,7 +16,7 @@ from fsh.commands._script import _Parser, _run
 def _conn() -> Any:
     if not config.db_path().exists():
         raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-    return connect()
+    return outside.opened(config.db_path(), caller.caller())
 
 
 def _user_run(conn: Any, skill: str, goal: str) -> int:

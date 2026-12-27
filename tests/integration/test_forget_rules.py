@@ -140,6 +140,22 @@ def test_fgt_r1_what_the_browser_noted_goes_with_its_text(home, kind):
     conn.close()
 
 
+@pytest.mark.parametrize("kind", ["content", "person"])
+def test_fgt_r1_a_session_of_an_agent_keeps_no_trace(home, kind):
+    """`agent_sessions`: the session stays with its program, its version, its model and its numbers; the id of what is forgotten goes, from the task, too."""
+    conn = connect(home / "knowledge.db")
+    gone, item = (TEXT if kind == "content" else "x:1"), ITEMS[kind]
+    for cid, task in ((gone, f"read {item.id} once more"), (OTHER, "gaps")):
+        conn.execute("INSERT INTO agent_sessions (kind, site, content_id, task, program, program_version, model, prompt_version, started_at, items, calls) VALUES ('cards', 'invented', ?, ?, 'claude', '2.1.354', 'm-1', 'abc123', "
+                     "'2026-12-27T00:00:00Z', 2, 9)", (cid, task))
+    forget.forget(conn, item)
+    first, second = (dict(r) for r in conn.execute("SELECT * FROM agent_sessions WHERE id > 1 ORDER BY id"))
+    assert first["content_id"] is None and gone not in str(first) and item.id not in str(first), "FGT-R1: a session still names it"
+    assert [first[c] for c in ("program", "program_version", "model", "prompt_version", "site", "items", "calls")] == ["claude", "2.1.354", "m-1", "abc123", "invented", 2, 9]
+    assert (second["content_id"], second["task"]) == (OTHER, "gaps")
+    conn.close()
+
+
 letters = st.text("abcdefghijklmnopqrstuvwxyzäéøžαд", min_size=6, max_size=12).map(lambda w: "q" + w + "x")
 
 

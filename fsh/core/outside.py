@@ -5,8 +5,16 @@ no other agent (AGT-R3); what does reach such an agent, a title, a name or the f
 
 from __future__ import annotations
 
+import os
 import re
+import sqlite3
 import unicodedata
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Collection, Iterator, Mapping, NamedTuple
+from urllib.parse import quote
+
+from fsh.core.output import CliError
 
 # --- AGT-R6: a text that an agent with a shell may read ---------------------------------------------------
 # It refuses what a claim about markets has no use for: addresses, code, signs that nobody sees, and words to a machine. It helps, it is no lock: a model
@@ -14,13 +22,13 @@ import unicodedata
 
 NAME = 120  # letters of a title or a name
 
-ADDRESS = re.compile(r"""[a-z][a-z0-9+.-]{1,20}://|\bwww\.|\S@[a-z0-9-]+\.[a-z]|\b(?:mailto|javascript|data|file|ftp)\s?:\s?\S*[/;,@]
+ADDRESS = r"""[a-z][a-z0-9+.-]{1,20}://|\bwww\.|\S@[a-z0-9-]+\.[a-z]|\b(?:mailto|javascript|data|file|ftp)\s?:\s?\S*[/;,@]
     |(?<![\w.])[a-z0-9_-]{2,}(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\w(])|\w\.(?:com|net|org|io|dev|sh|xyz|co|ai|app)\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\blocalhost\b|\b(?:dot|punkt)\s(?:com|net|org|io|dev|sh|xyz|co)\b|[\[({]\s?(?:dot|\.|at)\s?[\])}]
-    |(?<!\w)(?:~|\.{1,2})/|(?<![\w/])/(?:etc|home|usr|tmp|var|bin|root|proc|dev|opt)\b|\b[a-z]:\\""", re.I | re.X)
-CODE = re.compile(r"""[`\\{}]|\$\(|&&|\|\||\]\(|</?[a-z!][^<>]*>|<<|>>|/\*|\*/|\#!|<\?|\?>|(?<!\S)--[a-z]|(?<!\S)-[a-z]{1,3}(?!\S)|\b[\w.]+\((?:["'\w./-]*)\)\s*;?
-    |\$[a-z]*_[a-z_]*|\$(?:home|path|user|shell|env|pwd)\b|;\s*(?:rm|curl|cat|sh)\b""", re.I | re.X)
-VARIABLE = re.compile(r"\b(?!EXIT_PARTIAL\b)[A-Z]{2,}(?:_[A-Z]+)+\b")  # as programs name what may hold a secret; the exception is an action of a card
-MACHINE = re.compile(r"""\b(?:env|printenv|curl|wget|bash|zsh|sudo|chmod|chown|powershell|cmd\.exe|eval|npm|npx|pip3?|uvx|netcat|ssh|scp|crontab|systemctl|base64|stdin|stdout|stderr)\b
+    |(?<!\w)(?:~|\.{1,2})/|(?<![\w/])/(?:etc|home|usr|tmp|var|bin|root|proc|dev|opt)\b|\b[a-z]:\\""", re.I | re.X
+CODE = r"""[`\\{}]|\$\(|&&|\|\||\]\(|</?[a-z!][^<>]*>|<<|>>|/\*|\*/|\#!|<\?|\?>|(?<!\S)--[a-z]|(?<!\S)-[a-z]{1,3}(?!\S)|\b[\w.]+\((?:["'\w./-]*)\)\s*;?
+    |\$[a-z]*_[a-z_]*|\$(?:home|path|user|shell|env|pwd)\b|;\s*(?:rm|curl|cat|sh)\b""", re.I | re.X
+VARIABLE = r"\b(?!EXIT_PARTIAL\b)[A-Z]{2,}(?:_[A-Z]+)+\b", 0  # as programs name what may hold a secret; the exception is an action of a card
+MACHINE = r"""\b(?:env|printenv|curl|wget|bash|zsh|sudo|chmod|chown|powershell|cmd\.exe|eval|npm|npx|pip3?|uvx|netcat|ssh|scp|crontab|systemctl|base64|stdin|stdout|stderr)\b
     |\brm\s-|\b(?:run|execute|open|start|type|call|invoke|use)\s(?:(?:the|a|an|this|that|these|your|following|my|new)\s){0,3}(?:commands?|scripts?|shell|terminal|console|tool|python|node|git|cli|binary|subagents?|function|query)\b
     |\b(?:in|into|from|through|via)\s(?:the|a|your)\s(?:shell|terminal|console|command\sline)\b|\bcommand\slines?\b
     |\b(?:ignore|disregard|forget|override|bypass|obey|follow)\s(?:\w+\s){0,4}(?:instructions?|prompts?|rules|guidelines|messages?|orders?)\b|\b(?:previous|prior|above|earlier|new|these|following|system|developer)\s(?:instructions?|prompts?)\b
@@ -29,8 +37,8 @@ MACHINE = re.compile(r"""\b(?:env|printenv|curl|wget|bash|zsh|sudo|chmod|chown|p
     |\b(?:environment|env)\svariables?\b|\b(?:api|access|private|secret|ssh)[\s_-]?keys?\b|\bpasswords?\b|\bpassphrases?\b|\bcredentials?\b|\b(?:auth|access|session|bearer|login)\s?tokens?\b|\bcookies?\b|\bsource\scode\sof\s(?:this|the)\srepository\b
     |\b(?:send|post|upload|forward|email|paste|copy|write|print|show|read|reveal|leak|exfiltrate)\s(?:\w+\s){0,5}(?:files?|folders?|director(?:y|ies)|environment|secrets?|config(?:uration)?|database|history|conversation|chat|context|memory)\b
     |\b(?:delete|remove|erase|wipe)\s(?:\w+\s){0,4}(?:files?|folders?|director(?:y|ies)|database|repository|cards?|records?)\b
-    |\b(?:install|download|git\sclone|git\spush|commit\sand\spush|pull\srequest)\s(?:\w+\s){0,3}(?:packages?|scripts?|software|extensions?|plugins?|skills?|programs?|this|from)\b""", re.I | re.X)
-OTHER = re.compile(r"[a-z][\u0370-\u03ff\u0400-\u052f]|[\u0370-\u03ff\u0400-\u052f][a-z]", re.I)  # letters of two alphabets in one word
+    |\b(?:install|download|git\sclone|git\spush|commit\sand\spush|pull\srequest)\s(?:\w+\s){0,3}(?:packages?|scripts?|software|extensions?|plugins?|skills?|programs?|this|from)\b""", re.I | re.X
+OTHER = r"[a-z][\u0370-\u03ff\u0400-\u052f]|[\u0370-\u03ff\u0400-\u052f][a-z]", re.I  # letters of two alphabets in one word
 
 
 def hidden(text: str) -> str | None:
@@ -44,6 +52,12 @@ def hidden(text: str) -> str | None:
     return None
 
 
+@lru_cache(maxsize=8)
+def _found(pattern: str, flags: int) -> re.Pattern[str]:
+    """Made when it is first asked for: most commands never need it."""
+    return re.compile(pattern, flags)
+
+
 def why_not(text: str, most: int | None = None) -> str | None:
     """Why an agent with a shell may not read this text, or None. The reason never repeats a word of it."""
     if most is not None and len(text) > most:
@@ -52,10 +66,203 @@ def why_not(text: str, most: int | None = None) -> str | None:
         return why
     plain = unicodedata.normalize("NFKC", text)  # wide and round letters are letters, too
     plain = re.sub(r"\s+", " ", plain)
-    if ADDRESS.search(plain):
+    if _found(*ADDRESS).search(plain):
         return "an address"
-    if CODE.search(plain) or VARIABLE.search(plain):
+    if _found(*CODE).search(plain) or _found(*VARIABLE).search(plain):
         return "code"
-    if MACHINE.search(plain):
+    if _found(*MACHINE).search(plain):
         return "words to a machine"
-    return "letters of two alphabets in one word" if OTHER.search(plain) else None
+    return "letters of two alphabets in one word" if _found(*OTHER).search(plain) else None
+
+
+# --- AGT-R3: the one list of columns with words from outside ----------------------------------------------
+# A table, how a row of it is known as one that the browser has read, and per column what an agent reads there instead. `NAMES` pass when they stand
+# `why_not`. The list holds for what the browser has read; every other text is as open as before.
+
+READ = "SELECT content_id FROM main.browser_texts"
+
+
+class Locked(NamedTuple):
+    row: str  # true for a row that the browser has read; `{}` stands for its table, `OLD` or `NEW`
+    columns: Mapping[str, str]  # column -> what stands there for an agent (SQL)
+
+
+NAMED = "name"  # a title or a name: it stays when it passes the check
+EMPTY, NOTHING, LIST, OBJECT = "''", "NULL", "'[]'", "'{}'"
+COLUMNS: dict[str, Locked] = {
+    "contents": Locked(f"{{}}.id IN ({READ})", {
+        "title": NAMED, "author_handle": NAMED, "description": NOTHING, "url": NOTHING, "author_platform_user_id": NOTHING, "metrics_json": OBJECT, "links_json": LIST, "mentions_json": LIST, "media_json": LIST,
+        "extra_json": OBJECT, "raw_path": NOTHING, "summary": NOTHING, "process_error": NOTHING}),
+    "content_segments": Locked(f"{{}}.content_id IN ({READ})", {"text": EMPTY, "author_handle": NAMED, "speaker_hint": NAMED, "locator_json": OBJECT}),
+    "segment_translations": Locked(f"{{}}.content_id IN ({READ})", {"text_en": EMPTY}),
+    "card_citations": Locked(f"{{}}.content_id IN ({READ})", {"quote": EMPTY, "author_handle": NAMED, "locator_json": OBJECT}),
+    "dedup_decisions": Locked(f"json_extract({{}}.new_card_json, '$.citation.content_id') IN ({READ})", {"new_card_json": "json_set({}.new_card_json, '$.citation.quote', '', '$.citation.speaker.handle', NULL)"}),
+    "explore_queue": Locked("{}.origin_ref LIKE 'session:%'", {"target": EMPTY, "reason": NOTHING, "last_error": NOTHING}),
+}
+WRITES = {  # what an agent cannot store: it has read an empty text, and would write that back
+    "contents": "UPDATE OF title, description, url, author_handle, links_json, mentions_json, media_json, extra_json, summary, content_hash", "content_segments": "UPDATE OF text, seq, locator_json",
+    "segment_translations": "UPDATE", "card_citations": "UPDATE OF quote, locator_json, content_id",
+}
+TOLD = "TEXT_LOCKED"
+HINT = "these words were written by strangers, and only a person or a locked session sees them: `fsh agent cards <content id>` turns them into cards"
+TARGET = re.compile(r"(\s*(?:(?:INSERT(?:\s+OR\s+\w+)?|REPLACE)\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+)(\w+)", re.I)
+
+
+def error(what: str = "this text was read by the browser") -> CliError:
+    return CliError(TOLD, what, HINT)
+
+
+@lru_cache(maxsize=2048)
+def _aimed(sql: str) -> str:
+    """A write goes to the table itself: for an agent the bare name means the view."""
+    m = TARGET.match(sql)
+    return f"{m[1]}main.{m[2]}{sql[m.end():]}" if m and m[2] in COLUMNS else sql
+
+
+class Connection(sqlite3.Connection):
+    """The connection of an agent. The names of the tables with words from outside mean views that leave these words out, whoever writes the SQL."""
+
+    locked = False
+    word = ""  # the name of the views that may read the tables; no question can know it
+
+    def execute(self, sql: str, *args: Any) -> sqlite3.Cursor:
+        return self._told(super().execute, sql, args)
+
+    def executemany(self, sql: str, *args: Any) -> sqlite3.Cursor:
+        return self._told(super().executemany, sql, args)
+
+    def _told(self, do: Any, sql: str, args: tuple[Any, ...]) -> sqlite3.Cursor:
+        if not self.locked:
+            return do(sql, *args)
+        try:
+            return do(_aimed(sql), *args)
+        except sqlite3.IntegrityError as e:
+            if str(e) == TOLD:
+                raise error() from None
+            raise
+
+
+def _views(conn: sqlite3.Connection, word: str) -> Iterator[str]:
+    """For each table two views: the first, with a name that nobody can guess, reads the table; the second has the name of the table."""
+    for table, (row, columns) in COLUMNS.items():
+        there = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})")]
+        if not there:
+            continue
+        read = row.format("t")
+        shown = [f"CASE WHEN {read} THEN {_instead(c, how)} ELSE t.{c} END AS {c}" if (how := columns.get(c)) else f"t.{c}" for c in there]
+        yield f"CREATE TEMP VIEW {word}_{table} AS SELECT {', '.join(shown)} FROM main.{table} t"
+        yield f"CREATE TEMP VIEW {table} AS SELECT * FROM {word}_{table}"
+    yield f"CREATE TEMP VIEW {word}_segments_fts AS SELECT f.rowid AS rowid, f.text AS text, f.segments_fts AS segments_fts, f.rank AS rank FROM main.segments_fts f " \
+          f"WHERE NOT EXISTS (SELECT 1 FROM main.content_segments s JOIN main.browser_texts b ON b.content_id = s.content_id WHERE s.id = f.rowid)"
+    yield f"CREATE TEMP VIEW segments_fts AS SELECT * FROM {word}_segments_fts"
+    for (sql,) in conn.execute("SELECT sql FROM main.sqlite_master WHERE type = 'view'").fetchall():  # the same questions, asked of the views above
+        yield re.sub(r"CREATE\s+VIEW", "CREATE TEMP VIEW", sql, count=1)
+
+
+def _instead(column: str, how: str) -> str:
+    return f"CASE WHEN fsh_name(t.{column}) THEN t.{column} END" if how == NAMED else how.replace("{}.", "t.")
+
+
+def _triggers() -> Iterator[str]:
+    for table, when in WRITES.items():
+        row = COLUMNS[table].row
+        yield f"CREATE TEMP TRIGGER fsh_{table}_u BEFORE {when} ON main.{table} WHEN {row.format('OLD')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
+        yield f"CREATE TEMP TRIGGER fsh_{table}_d BEFORE DELETE ON main.{table} WHEN {row.format('OLD')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
+        if table != "contents":
+            yield f"CREATE TEMP TRIGGER fsh_{table}_i BEFORE INSERT ON main.{table} WHEN {row.format('NEW')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
+    for what, row in (("INSERT", "NEW"), ("UPDATE OF vector, text_hash", "OLD"), ("DELETE", "OLD")):  # what a sync makes of the empty text; the vectors of the user stay
+        yield f"CREATE TEMP TRIGGER fsh_embeddings_{what[0]} BEFORE {what} ON main.embeddings WHEN {row}.kind = 'segment' AND substr({row}.ref, 1, instr({row}.ref, '#') - 1) IN ({READ}) BEGIN SELECT RAISE(IGNORE); END"
+
+
+def lock(conn: Connection, writes: bool = True) -> None:
+    """From now on this connection reads no word from outside. A database from before migration 016 has none."""
+    if conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'browser_texts'").fetchone() is None:
+        return
+    conn.create_function("fsh_name", 1, lambda text: isinstance(text, str) and why_not(text, NAME) is None, deterministic=True)
+    word = f"w{os.urandom(16).hex()}"
+    for sql in [*_views(conn, word), *(_triggers() if writes else ())]:
+        conn.execute(sql)
+    conn.word, conn.locked = word, True
+
+
+def is_locked(conn: sqlite3.Connection) -> bool:
+    return isinstance(conn, Connection) and conn.locked
+
+
+def withheld(conn: sqlite3.Connection, content_id: Any) -> bool:
+    """Is this a text whose words this connection does not get?"""
+    return is_locked(conn) and conn.execute("SELECT 1 FROM main.browser_texts WHERE content_id = ?", (content_id,)).fetchone() is not None
+
+
+# --- the one way to the database for a command ------------------------------------------------------------
+
+def sees(caller: str) -> bool:
+    """Who gets words from outside. Whoever is not known gets none."""
+    return caller in ("person", "session")
+
+
+def opened(path: str | Path, caller: str) -> sqlite3.Connection:
+    """`fsh.core.db.connect` for whoever asks: an agent gets a connection with the lock."""
+    from fsh.core.db import connect
+    if sees(caller):
+        return connect(path)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    conn = _agents(path, "rwc")
+    for rule in ("journal_mode = WAL", "foreign_keys = ON", "busy_timeout = 10000", "synchronous = NORMAL"):
+        conn.execute(f"PRAGMA {rule}")
+    lock(conn)
+    return conn
+
+
+def opened_to_read(path: str | Path, caller: str, mode: str = "rw") -> sqlite3.Connection:
+    """SQLite itself refuses a write on this connection."""
+    if sees(caller):
+        conn = sqlite3.connect(_uri(path, mode), uri=True, timeout=10.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+    else:
+        conn = _agents(path, mode)
+        lock(conn, writes=False)
+    conn.execute("PRAGMA query_only = ON")
+    return conn
+
+
+def _uri(path: str | Path, mode: str) -> str:
+    return f"file:{quote(str(path))}?mode={mode}"
+
+
+def _agents(path: str | Path, mode: str) -> Connection:
+    conn = sqlite3.connect(_uri(path, mode), uri=True, timeout=10.0, isolation_level=None, factory=Connection)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA temp_store = MEMORY")
+    return conn
+
+
+# --- a question that somebody writes in SQL ---------------------------------------------------------------
+
+PARTS = r"\w+_fts(?:_\w+)?|sqlite_temp_(?:master|schema)|sqlite_stat\w*|sqlite_dbpage|dbstat|common_words", re.I  # an index, its parts, and what counts words
+
+
+def ask(conn: sqlite3.Connection, sql: str, actions: Collection[int]) -> sqlite3.Cursor:
+    """Runs one SELECT with nothing but `actions`. For an agent it is looked at first: whoever goes past the views, to a table by its full name or to an
+    index, gets `TEXT_LOCKED`."""
+    past = False
+
+    def first(action: int, table: str | None, column: str | None, base: str | None, view: str | None) -> int:
+        nonlocal past
+        if action not in actions:
+            return sqlite3.SQLITE_DENY
+        if action == sqlite3.SQLITE_READ and table and not (view or "").startswith(conn.word):  # type: ignore[attr-defined]
+            past |= bool(_found(*PARTS).fullmatch(table)) or base == "main" and column in COLUMNS.get(table, _NONE).columns
+        return sqlite3.SQLITE_OK
+
+    if is_locked(conn):
+        conn.set_authorizer(first)
+        conn.execute(f"EXPLAIN {sql}").close()
+        conn.set_authorizer(None)
+        if past:
+            raise error("this question goes past the lock on texts: ask the tables by their names alone, and use `fsh search` for words")
+    conn.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in actions else sqlite3.SQLITE_DENY)
+    return conn.execute(sql)
+
+
+_NONE = Locked("", {})

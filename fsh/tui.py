@@ -9,14 +9,13 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import DataTable, Footer, Header, Input, Static, TabbedContent, TabPane
 
-from fsh.core import cards, config, person_skills, persons, queue
-from fsh.core.db import connect
+from fsh.core import caller, cards, config, outside, person_skills, persons, queue
 
 
 def open_db() -> sqlite3.Connection | None:
     if not config.db_path().exists():
         return None
-    c = connect()
+    c = outside.opened(config.db_path(), caller.caller())
     if not c.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
         c.close()
         return None

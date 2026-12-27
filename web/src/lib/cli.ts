@@ -97,7 +97,8 @@ function spawnCli(args: string[], timeoutMs: number): Promise<{ stdout: string; 
     cwd: repoRoot,
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
-    env: { ...process.env, FINSOCNET_HOME: repoRoot, PYTHONUNBUFFERED: "1" },
+    // A person looks at the dashboard. An agent gets no words that the browser has read, and a dashboard below an agent program counts as one.
+    env: { ...process.env, FINSOCNET_HOME: repoRoot, FSH_ASKS: "person", PYTHONUNBUFFERED: "1" },
   });
 }
 
