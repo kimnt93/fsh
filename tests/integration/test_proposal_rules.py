@@ -231,6 +231,12 @@ TWO = {"platform": "x", "handle": "ada_two", "name": "Ada Example"}
 ACCOUNT = ("text", TEXTS[2], TWO)
 
 
+# The owner answers by the name, and then the same text gives the same account another name.
+RENAMED = [("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[0], TWO), ("owner", 1, ("same", "ada-example")),
+           ("text", TEXTS[0], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}})]
+TAKEN_BACK = ("reopen", ""), ("not-same", "ada-example")
+
+
 def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
     fixed = [
         [ACCOUNT, ("owner", 1, ("same", "ada-example")), ("by hand", "link", "ada-example"), ("owner", 1, ("reopen", ""))],
@@ -244,12 +250,34 @@ def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
         [("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}), ("owner", 1, ("same", "ada-example-2")), ("by hand", "update", "ada-example-2"), ("owner", 1, ("reopen", ""))],
         # A text that waits names her page and the account of the question, so the question is not free.
         [("text", TEXTS[0], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}),
-         ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}), ("agent", 1, ("new", "")), ("agent", 2, ("new", ""))]]
+         ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}), ("agent", 1, ("new", "")), ("agent", 2, ("new", ""))],
+        *([*RENAMED, ("owner", 1, answer)] for answer in TAKEN_BACK)]
 
     def history(steps: list[tuple]) -> None:
         play(empty, steps)
 
     every(st.tuples(st.lists(STEP, min_size=2, max_size=8)), *((steps,) for steps in fixed), at_once=1)(history)()
+
+
+@pytest.mark.parametrize("answer,who", TAKEN_BACK)
+def test_ppl_r4_another_name_in_a_later_text_leaves_no_link_behind(db, answer, who):
+    """The question keeps the name that it was asked with and takes the new id, so what the owner takes back frees every text that their answer has linked."""
+    for _, content_id, said in (RENAMED[0], RENAMED[1]):
+        rid = tell(db, content_id, **said)["review_id"]
+    owner(db, rid, "same", "ada-example")
+    assert db.execute("SELECT COUNT(*) FROM mentions WHERE person_id = 'ada-example'").fetchone()[0] == 2
+    assert tell(db, RENAMED[3][1], **RENAMED[3][2])["review_id"] == rid
+    asked = json.loads(db.execute("SELECT said_json FROM person_reviews WHERE id = ?", (rid,)).fetchone()[0])
+    assert (asked["name"], asked["handle"], asked["registry"]) == ("Ada Example", "ada_two", {"orcid": OTHER_ORCID})
+    owner(db, rid, answer, who or None)
+    assert db.execute("SELECT COUNT(*) FROM mentions WHERE person_id IS NOT NULL").fetchone()[0] == 0
+    assert tell(db, TEXTS[0], name="A. Example")["review_id"] != rid, "the new name alone is a question of its own"
+
+
+def test_ppl_r4_a_question_without_a_name_takes_one(db):
+    rid = tell(db, TEXTS[0], platform="x", handle="ada_two")["review_id"]
+    assert tell(db, TEXTS[1], **TWO)["review_id"] == rid
+    assert json.loads(db.execute("SELECT said_json FROM person_reviews WHERE id = ?", (rid,)).fetchone()[0])["name"] == "Ada Example"
 
 
 # --- the examples of `logic.json` -----------------------------------------------------------------------------------------------------------
