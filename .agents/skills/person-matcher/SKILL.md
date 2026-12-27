@@ -102,6 +102,8 @@ Every confirmed or newly created person gets a picture when one can be found (`p
 | fix a wrong speaker on a citation | `kb citation attribute <citation_id> --person <id> --role <role> --confidence <c> --run R` |
 | merge duplicates | `kb person merge --from <dup> --into <keep> --run R`: only with proof (the same account, ORCID iD or CIK). `CONFLICT`: tell the user, who can merge them in a terminal |
 | take a merge back | `kb person merges --person <id>`, then `kb person merge --undo <number> --run R`; a merge of the user only the user takes back |
+| a link, an account or an appearance is not theirs | `fsh person link add` or `fsh person appearance add` with `match_status: "rejected"`, evidence, quote and ground: it waits for the user. `… remove` answers `CONFLICT`: only the user takes a tie away, in a terminal |
+| a record that you made by mistake | `kb person remove <id> --reason … --run R` while it has nothing but names; else merge with proof, or tell the user, who can remove it |
 | remove a person or a text for good | only the user, in a terminal: `fsh forget` (`docs/forget.md`). Never do it for them |
 | uncertain matches | `fsh review list --type person` shows them: answer them as above; the user decides with `fsh persons review` |
 

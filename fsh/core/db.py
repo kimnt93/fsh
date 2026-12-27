@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -55,6 +56,18 @@ def savepoint(conn: sqlite3.Connection, name: str = "sp") -> Iterator[sqlite3.Co
         raise
     else:
         conn.execute(f"RELEASE {name}")
+
+
+def backup_new(conn: sqlite3.Connection, dest: str | Path) -> Path:
+    """The same into a file that this call makes: one that is there, a link too, is a `FileExistsError` and stays as it is (PPL-R10). A copy that fails leaves no file."""
+    d = Path(dest)
+    d.parent.mkdir(parents=True, exist_ok=True)
+    os.close(os.open(d, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+    try:
+        return backup(conn, d)
+    except BaseException:
+        d.unlink(missing_ok=True)
+        raise
 
 
 def backup(conn: sqlite3.Connection, dest: str | Path) -> Path:

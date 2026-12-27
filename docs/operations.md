@@ -4,7 +4,7 @@
 
 ```bash
 fsh kb doctor [--repair-fts]       # integrity, FTS, foreign keys, orphans, migrations
-fsh kb backup [--to path]          # a consistent copy (backups/ in the home folder)
+fsh kb backup [--to path]          # a consistent copy (backups/ in the home folder); --to refuses a file that exists, a link too
 fsh kb migrate [--dry-run]         # applies pending migrations; a backup is taken first
 fsh kb stats --ui
 fsh home                           # which folder and database are used, and why

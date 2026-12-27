@@ -255,8 +255,8 @@
    "--url",
    "https://x.com/example_econ"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.link.remove\",\"data\":{\"person_id\":\"example-economist\",\"url\":\"https://x.com/example_econ\",\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.link.remove\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"the link https://x.com/example_econ ties a person to an account, a page or a text, and only the user takes that away\",\"hint\":\"say what you know, and the user decides: `fsh person link add` with this url, `match_status` rejected, a reason, a quote and a ground, or `fsh review decide` when a question about it is open. Or ask the user to type `fsh person link remove --person example-economist --url …`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -348,8 +348,8 @@
    "--run",
    "5"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.appearance.remove\",\"data\":{\"id\":2,\"removed\":1},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.appearance.remove\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"appearance 2 ties a person to an account, a page or a text, and only the user takes that away\",\"hint\":\"say what you know, and the user decides: `fsh person appearance add` with `match_status` rejected, a reason, a quote and a ground, or `fsh review decide` when a question about it is open. Or ask the user to type `fsh person appearance remove 2`\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -372,7 +372,7 @@
    "example-economist"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.get\",\"data\":{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"bio\":\"Writes about inflation.\",\"avatar_url\":null,\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"visibility\":\"public\",\"status\":\"active\",\"merged_into\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"avatar_path\":null,\"avatar_sha256\":null,\"avatar_mime\":null,\"avatar_fetched_at\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"external_ids\":{},\"aliases\":[{\"alias\":\"Example Economist\",\"platform\":\"\"},{\"alias\":\"@example_econ\",\"platform\":\"x\"}],\"stats\":{\"cards\":0,\"appearances\":0,\"sources\":0},\"links\":[{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"needs_review\",\"evidence\":\"names itself there\",\"source_id\":null}],\"images\":[],\"sources\":[],\"appearances\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.person.get\",\"data\":{\"id\":\"example-economist\",\"canonical_name\":\"Example Economist\",\"moniker\":null,\"bio\":\"Writes about inflation.\",\"avatar_url\":null,\"trading_style\":null,\"primary_markets\":null,\"verified_records\":null,\"visibility\":\"public\",\"status\":\"active\",\"merged_into\":null,\"created_at\":\"<now>\",\"updated_at\":\"<now>\",\"avatar_path\":null,\"avatar_sha256\":null,\"avatar_mime\":null,\"avatar_fetched_at\":null,\"profession\":\"economist\",\"affiliation\":null,\"domains\":null,\"homepage\":null,\"relevance\":null,\"external_ids\":{},\"aliases\":[{\"alias\":\"Example Economist\",\"platform\":\"\"},{\"alias\":\"@example_econ\",\"platform\":\"x\"}],\"stats\":{\"cards\":0,\"appearances\":0,\"sources\":0},\"links\":[{\"id\":2,\"url\":\"https://x.com/example_econ\",\"kind\":\"social\",\"platform\":\"x\",\"handle\":\"example_econ\",\"label\":null,\"confidence\":1.0,\"match_status\":\"needs_review\",\"evidence\":\"another person\",\"source_id\":null},{\"id\":1,\"url\":\"https://example.org\",\"kind\":\"website\",\"platform\":\"\",\"handle\":null,\"label\":null,\"confidence\":0.9,\"match_status\":\"needs_review\",\"evidence\":\"names itself there\",\"source_id\":null}],\"images\":[],\"sources\":[],\"appearances\":[{\"id\":2,\"content_id\":\"youtube:abc123def45\",\"source_id\":null,\"role\":\"guest\",\"match_confidence\":0.5,\"match_status\":\"needs_review\",\"title\":\"Selling into strength\",\"url\":\"https://www.youtube.com/watch?v=abc123def45\",\"platform\":\"youtube\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -693,8 +693,8 @@
    "--run",
    "5"
   ],
-  "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.person.remove\",\"data\":{\"person_id\":\"example-economist\",\"removed\":true,\"reason\":\"x\",\"deleted_rows\":{\"person_aliases\":2,\"person_links\":1,\"person_appearances\":0,\"person_images\":0,\"person_skills\":0}},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "code": 8,
+  "out": "{\"ok\":false,\"command\":\"kb.person.remove\",\"error\":{\"code\":\"CONFLICT\",\"message\":\"example-economist has a link, and only the user takes that away\",\"hint\":\"a record made by mistake: tell the user, who types `fsh person remove example-economist --reason …`; when it is somebody who has a record, `fsh person merge --from example-economist --into <id>` with proof, else the user\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

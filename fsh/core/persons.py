@@ -153,8 +153,12 @@ def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any
     if r["status"] != "active":
         raise CliError("CONFLICT", f"person {pid} was merged into {r['merged_into']}", f"send the id {known.real(pid)}")
     waiting: list[int] = []
+    stays: list[str] = []
     if "external_ids" in person:
         old, new = loads(r["external_ids"], {}) or {}, dict(person["external_ids"])
+        for k in [k for k in old if "openalex" in evidence.registry_of(_registry(json.dumps({k: old[k]})))]:  # it proves nothing, and yet it ties (PPL-R10)
+            stays += [k] if new.get(k, old[k]) != old[k] else []
+            new[k] = old[k]
         for k in [k for k in {**old, **new} if set(_registry(json.dumps({k: "1"}))) & set(evidence.PROVES)]:
             if k in new and not any(i in known.person(pid).registry.get(kind, ()) for kind, found in evidence.registry_of(_registry(json.dumps({k: new[k]}))).items() for i in found):  # type: ignore[union-attr]
                 if evidence.registry_of(_registry(json.dumps({k: new[k]}))):
@@ -173,7 +177,8 @@ def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any
         else:
             waiting.append(_propose(known, s, pid, run_id))
     add_alias(conn, pid, person["canonical_name"], "", quiet=True)
-    return {"id": pid, "status": "updated", "aliases_added": added, **({"waiting": waiting, "note": "an account or an id counts when the user has decided: `fsh review list --type person`"} if waiting else {})}
+    return {"id": pid, "status": "updated", "aliases_added": added, **({"waiting": waiting, "note": "an account or an id counts when the user has decided: `fsh review list --type person`"} if waiting else {}),
+            **({"not_changed": [f"/external_ids/{k}" for k in stays]} if stays else {})}
 
 
 def _record_of(said: dict[str, Any]) -> dict[str, Any]:
@@ -219,6 +224,7 @@ def link_add(conn: sqlite3.Connection, link: dict[str, Any], run_id: int) -> dic
     """One place of a person (specs/16 §3): website, social account, newsletter, channel, paper page... with confidence and evidence.
     A link with platform and handle also becomes an alias (unless it belongs to someone else)."""
     details = []
+    link = {**link, "evidence": (link.get("evidence") or "").strip() or None}  # an empty reason replaces none
     url = _norm_url(link.get("url") or "")
     if not url.startswith(("http://", "https://")):
         details.append({"path": "/url", "problem": "must be an http(s) URL"})
@@ -254,6 +260,8 @@ def link_add(conn: sqlite3.Connection, link: dict[str, Any], run_id: int) -> dic
         named = evidence.account({"platform": platform, "handle": handle})
         if held and named and not evidence.same_account(_link_account(conn.execute("SELECT * FROM person_links WHERE id = ?", (row["id"],)).fetchone()), named):
             raise CliError("CONFLICT", f"the link {url} is confirmed for another account, or for none", "another account of this person is a question of its own: `fsh person alias add`")
+        if held:  # which account it names was decided, and a call that leaves it out does not take it away (PPL-R10)
+            platform, handle = conn.execute("SELECT platform, handle FROM person_links WHERE id = ?", (row["id"],)).fetchone()
         vals = (link["kind"], platform, handle, link.get("label"), conf, "confirmed" if held else "needs_review", link.get("evidence"), link.get("source_id"), run_id, utc_now())
         if row:
             lid, res = row["id"], {"link_id": row["id"], "status": "updated"}
@@ -313,6 +321,7 @@ def alias_add(conn: sqlite3.Connection, person_id: str, alias: str, platform: st
 
 def add_appearance(conn: sqlite3.Connection, a: dict[str, Any], run_id: int) -> dict[str, Any]:
     details = []
+    a = {**a, "evidence": (a.get("evidence") or "").strip() or None}  # an empty reason replaces none
     if a.get("role") not in ROLES:
         details.append({"path": "/role", "problem": f"role must be one of {', '.join(ROLES)}"})
     conf = a.get("match_confidence", 1.0)
@@ -471,21 +480,53 @@ def coverage(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
             "complete": not gaps}
 
 
-def link_remove(conn: sqlite3.Connection, person_id: str, url: str) -> dict[str, Any]:
+LEFT = "say what you know, and the user decides: "  # what an agent does instead of a removal
+PROPOSE = {"link": "`fsh person link add` with this url, `match_status` rejected, a reason, a quote and a ground", "appearance": "`fsh person appearance add` with `match_status` rejected, a reason, a quote and a ground",
+           "account": "`fsh person link add` with the page of this account, `match_status` rejected, a reason, a quote and a ground"}
+
+
+def _only_the_owner(by: str, what: str, instead: str, command: str) -> None:
+    """PPL-R10: an agent takes no tie away. Else it could remove one first, and then say that the person is somebody new."""
+    if by != "owner":
+        raise CliError("CONFLICT", f"{what} ties a person to an account, a page or a text, and only the user takes that away", f"{instead}. Or ask the user to type `{command}`")
+
+
+def _withdraw(conn: sqlite3.Connection, pid: str, s: _Subject) -> None:
+    """The owner takes a tie away: the answers that gave it hold no longer. Else the next text of this account would be linked by them, and the tie be back."""
+    if not has_reviews(conn):
+        return
+    known = _Known(conn)
+    held = [d for d in known.decisions(s) if d["answer"] in ("same", "new") and d["person_id"] and known.real(d["person_id"]) == known.real(pid)]
+    conn.execute(f"UPDATE person_decisions SET removed_at = ? WHERE id {AMONG}", (utc_now(), dumps([d["id"] for d in held])))
+    _judge_again(conn, None, None, [m for d in held for m in _take_back(conn, d, 0, None, keep=True)])
+
+
+def link_remove(conn: sqlite3.Connection, person_id: str, url: str, by: str = "agent") -> dict[str, Any]:
     pid = resolve_id(conn, person_id)
     with transaction(conn):
-        if conn.execute("SELECT 1 FROM person_links WHERE person_id = ? AND url = ? AND match_status = 'rejected'", (pid, _norm_url(url))).fetchone():
+        r = conn.execute("SELECT * FROM person_links WHERE person_id = ? AND url = ?", (pid, _norm_url(url))).fetchone()
+        if r is None:
+            raise CliError("NOT_FOUND", f"no link {url} for {pid}", "see `kb person link list --person ID --all`")
+        if r["match_status"] == "rejected":
             raise CliError("CONFLICT", "this link is decided to be not theirs, and that holds", "only the user takes that back, in a terminal")
-        n = conn.execute("DELETE FROM person_links WHERE person_id = ? AND url = ?", (pid, _norm_url(url))).rowcount
-    if not n:
-        raise CliError("NOT_FOUND", f"no link {url} for {pid}", "see `kb person link list --person ID --all`")
-    return {"person_id": pid, "url": url, "removed": n}
+        _only_the_owner(by, f"the link {_norm_url(url)}", f"{LEFT}{PROPOSE['link']}, or `fsh review decide` when a question about it is open", f"fsh person link remove --person {pid} --url …")
+        _withdraw(conn, pid, _link_subject(dict(r)))
+        n = conn.execute("DELETE FROM person_links WHERE id = ?", (r["id"],)).rowcount
+        own, them = _link_account(r), _Known(conn).person(resolve_id(conn, pid)) if has_reviews(conn) else None
+    still = bool(them) and any(evidence.same_account(own, a) for a in them.accounts)  # type: ignore[union-attr]
+    return {"person_id": pid, "url": url, "removed": n, **({"note": f"the account {own.handle or own.account_id} on {own.platform} still counts as theirs, from another row: see `fsh person get {pid}`"} if still and own else {})}
 
 
-def alias_remove(conn: sqlite3.Connection, person_id: str, alias: str, platform: str = "") -> dict[str, Any]:
+def alias_remove(conn: sqlite3.Connection, person_id: str, alias: str, platform: str = "", by: str = "agent") -> dict[str, Any]:
+    """A plain name ties nobody, so an agent may remove one; an account (with a platform) only the owner."""
     pid = resolve_id(conn, person_id)
+    this = "person_id = ? AND (alias = ? OR platform <> '' AND alias_key = ?) AND platform = ?", (pid, alias, alias_key(alias), platform)
     with transaction(conn):
-        n = conn.execute("DELETE FROM person_aliases WHERE person_id = ? AND (alias = ? OR platform <> '' AND alias_key = ?) AND platform = ?", (pid, alias, alias_key(alias), platform or "")).rowcount
+        held = platform and conn.execute(f"SELECT COUNT(*) FROM person_aliases WHERE {this[0]}", this[1]).fetchone()[0]
+        if held:
+            _only_the_owner(by, f"the account {alias} on {platform}", f"{LEFT}{PROPOSE['account']}, or `fsh review decide` when a question about it is open", f"fsh person alias remove --person {pid} --alias … --platform …")
+            _withdraw(conn, pid, _Subject(evidence.mention(platform=platform, handle=alias), None))
+        n = max(held or 0, conn.execute(f"DELETE FROM person_aliases WHERE {this[0]}", this[1]).rowcount)
         if not platform and has_reviews(conn):
             n += conn.execute("DELETE FROM person_names WHERE person_id = ? AND name = ?", (pid, alias)).rowcount
     if not n:
@@ -500,18 +541,34 @@ def appearance_list(conn: sqlite3.Connection, person_id: str, limit: int = 200) 
         "FROM person_appearances a LEFT JOIN contents c ON c.id = a.content_id WHERE a.person_id = ? ORDER BY a.id LIMIT ?", (pid, limit))]
 
 
-def appearance_remove(conn: sqlite3.Connection, appearance_id: int) -> dict[str, Any]:
+def appearance_remove(conn: sqlite3.Connection, appearance_id: int, by: str = "agent") -> dict[str, Any]:
     with transaction(conn):
+        if conn.execute("SELECT 1 FROM person_appearances WHERE id = ?", (appearance_id,)).fetchone() is None:
+            raise CliError("NOT_FOUND", f"appearance {appearance_id} not found")
         if conn.execute(f"SELECT 1 FROM person_appearances a WHERE a.id = ? AND a.match_status = 'rejected' AND {NO_DUPLICATE}", (appearance_id,)).fetchone():
             raise CliError("CONFLICT", "this appearance is decided to be somebody else's, and that holds", "only the user takes that back, in a terminal")
+        _only_the_owner(by, f"appearance {appearance_id}", f"{LEFT}{PROPOSE['appearance']}, or `fsh review decide` when a question about it is open", f"fsh person appearance remove {appearance_id}")
+        if (q := _question(conn, "appearance", appearance_id)) is not None:
+            r = conn.execute("SELECT * FROM person_reviews WHERE id = ?", (q,)).fetchone()
+            row = _row_of(conn, r)
+            if row:
+                _withdraw(conn, row["person_id"], _subject_of(conn, r, row))
         n = conn.execute("DELETE FROM person_appearances WHERE id = ?", (appearance_id,)).rowcount
-    if not n:
-        raise CliError("NOT_FOUND", f"appearance {appearance_id} not found")
     return {"id": appearance_id, "removed": n}
 
 
-def remove(conn: sqlite3.Connection, person_id: str, reason: str) -> dict[str, Any]:
-    """Delete a person created by mistake. Refused when anything cites them (use `merge` into the right person instead)."""
+def _ties_of(conn: sqlite3.Connection, pid: str) -> str | None:
+    """What an agent would take away with this person; None: nothing but names."""
+    asks = {"a link": "SELECT 1 FROM person_links WHERE person_id = ?", "an account": "SELECT 1 FROM person_aliases WHERE person_id = ? AND platform <> ''", "an appearance": "SELECT 1 FROM person_appearances WHERE person_id = ?",
+            "a source": "SELECT 1 FROM sources WHERE person_id = ?"}
+    if has_reviews(conn):
+        asks |= {"a text": "SELECT 1 FROM mentions WHERE person_id = ?", "a decision": "SELECT 1 FROM person_decisions WHERE person_id = ? AND removed_at IS NULL"}
+    ids = conn.execute("SELECT external_ids FROM persons WHERE id = ?", (pid,)).fetchone()[0]
+    return next((what for what, sql in asks.items() if conn.execute(sql, (pid,)).fetchone()), None) or ("a registry id" if evidence.registry_of(_registry(ids)) else None)
+
+
+def remove(conn: sqlite3.Connection, person_id: str, reason: str, by: str = "agent") -> dict[str, Any]:
+    """Delete a person created by mistake. Refused when anything cites them (use `merge` into the right person instead), and for an agent when anything ties them."""
     pid = resolve_id(conn, person_id)
     if conn.execute("SELECT 1 FROM persons WHERE id = ?", (pid,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"person {person_id} not found")
@@ -521,6 +578,9 @@ def remove(conn: sqlite3.Connection, person_id: str, reason: str) -> dict[str, A
     if n:
         raise CliError("CONFLICT", f"{pid} is cited by {n} citation(s) and cannot be removed", "merge them into the right person: kb person merge --from ID --into ID")
     with transaction(conn):
+        if by != "owner" and (held := _ties_of(conn, pid)):
+            raise CliError("CONFLICT", f"{pid} has {held}, and only the user takes that away",
+                           f"a record made by mistake: tell the user, who types `fsh person remove {pid} --reason …`; when it is somebody who has a record, `fsh person merge --from {pid} --into <id>` with proof, else the user")
         conn.execute("UPDATE sources SET person_id = NULL WHERE person_id = ?", (pid,))
         conn.execute("UPDATE contents SET person_id = NULL WHERE person_id = ?", (pid,))
         conn.execute("UPDATE content_segments SET person_id = NULL WHERE person_id = ?", (pid,))
@@ -582,6 +642,8 @@ NEWER, AT_ODDS = "a text states something that speaks against the decision", "th
 DOUBTED = "an agent says that this is not theirs"  # of what was confirmed: it stays so, and stays evidence, until the owner has decided (PPL-R5)
 PROPOSED = "somebody has proposed it"  # why a question about an account is asked, when only somebody's word speaks for it
 FOLLOWS = "as decided in review {}"  # of a row that is confirmed because a decision holds for its account
+TIED = "a known person was tied to it before"  # why nobody new is made of it without the owner (PPL-R10)
+COUNTED = "counted"  # among the keys of a question about a link: its account was the person's already, so that the question hides nothing (PPL-R10)
 DECIDED = "decided by the "  # `agent: …` or `owner: …`: the proof of a link that rests on an answer
 PROVING = ("id ", "handle ", *(f"{kind} " for kind in evidence.PROVES))  # the keys of a mention that can prove something
 # A question that is asked again: it waits for the owner when it did before, also when another answer had settled it meanwhile.
@@ -635,6 +697,7 @@ class _Known:
         self.conn = conn
         self.merged = {r[0]: r[1] for r in conn.execute("SELECT id, merged_into FROM persons WHERE status = 'merged' AND merged_into IS NOT NULL")}
         self._people: dict[str, evidence.Person | None] = {}
+        self._stored: dict[str, evidence.Person] = {}
         self._elsewhere: dict[str, dict[str, set[str]]] = {}
 
     def real(self, pid: str) -> str:
@@ -669,27 +732,46 @@ class _Known:
         if p is None:
             return None
         family = dumps([pid, *(i for i in self.merged if self.real(i) == pid)])
+        # Every account and id that a text or an answer has given them, each once: with a limit, a thousand new texts would push an old account out (PPL-R10).
+        only = "json_object('name', json_extract({0}, '$.name'), 'platform', json_extract({0}, '$.platform'), 'account_id', json_extract({0}, '$.account_id'), 'handle', json_extract({0}, '$.handle'), 'registry', json_extract({0}, '$.registry'))"
         said = [loads(r[0], {}) for r in self.conn.execute(
-            f"SELECT said_json FROM mentions WHERE person_id {AMONG} UNION SELECT r.said_json FROM person_reviews r JOIN person_decisions d ON d.review_id = r.id "
-            f"WHERE d.person_id {AMONG} AND d.answer IN ('same', 'new') AND d.removed_at IS NULL LIMIT 1000", (family, family))]
+            f"SELECT {only.format('said_json')} FROM mentions WHERE person_id {AMONG} UNION SELECT {only.format('r.said_json')} FROM person_reviews r JOIN person_decisions d ON d.review_id = r.id "
+            f"WHERE d.person_id {AMONG} AND d.answer IN ('same', 'new') AND d.removed_at IS NULL", (family, family))]
         links = self.conn.execute(f"SELECT l.url, l.platform, l.handle FROM person_links l WHERE l.person_id {AMONG} AND l.match_status = 'confirmed' AND TRIM(COALESCE(l.evidence, '')) <> '' "
                                   f"AND NOT EXISTS (SELECT 1 FROM person_reviews r WHERE r.kind = 'link' AND r.subject = CAST(l.id AS TEXT) AND {UNSETTLED}) ORDER BY l.id", (family,)).fetchall()
         doubted = [_link_account(r) for r in self.conn.execute(
-            f"SELECT l.url, l.platform, l.handle FROM person_links l JOIN person_reviews r ON r.kind = 'link' AND r.subject = CAST(l.id AS TEXT) AND {UNSETTLED} WHERE l.person_id {AMONG}", (family,))]
+            f"SELECT l.url, l.platform, l.handle FROM person_links l JOIN person_reviews r ON r.kind = 'link' AND r.subject = CAST(l.id AS TEXT) AND {UNSETTLED} WHERE l.person_id {AMONG} "
+            f"AND NOT EXISTS (SELECT 1 FROM person_review_keys k WHERE k.review_id = r.id AND k.key = '{COUNTED}')", (family,))]
         aliases = self.conn.execute(f"SELECT alias, platform FROM person_aliases WHERE person_id {AMONG} ORDER BY platform, alias", (family,)).fetchall()
         accounts = [a for r in aliases if r["platform"] and (a := {"platform": r["platform"], "handle": r["alias"]}) and not any(evidence.same_account(evidence.account(a), d) for d in doubted)]
-        accounts += [a._asdict() for r in links if (a := _link_account(r))] + [m for m in said if evidence.account(m)]
+        stored = [a for r in aliases if r["platform"] and (a := evidence.account({"platform": r["platform"], "handle": r["alias"]})) and evidence.account(a._asdict()) in {evidence.account(x) for x in accounts}]
+        accounts += [a._asdict() for r in links if (a := _link_account(r))] + [m for m in said if evidence.account(m)] + self._renamed(family)
         accounts += [a._asdict() for r in self.conn.execute(
             f"SELECT s.id, s.platform, s.kind FROM person_appearances a JOIN sources s ON s.id = a.source_id WHERE a.person_id {AMONG} AND a.role = 'owner' AND a.match_status = 'confirmed' AND TRIM(COALESCE(a.evidence, '')) <> '' "
             f"AND NOT EXISTS (SELECT 1 FROM person_reviews r WHERE r.kind = 'appearance' AND r.subject = CAST(a.id AS TEXT) AND {UNSETTLED})", (family,)) if (a := _source_account(r))]
         ids: dict[str, list[str]] = {}
         for given in [*(_registry(r[0]) for r in self.conn.execute(f"SELECT external_ids FROM persons WHERE id {AMONG}", (family,))), *(m.get("registry") or {} for m in said)]:
             for kind, value in given.items():
-                ids.setdefault(kind, []).append(value)
+                ids.setdefault(kind, []).extend(value if isinstance(value, list) else [value])
         names = [p["canonical_name"], p["moniker"], *(r["alias"] for r in aliases if not r["platform"]),
                  *(r[0] for r in self.conn.execute(f"SELECT name FROM person_names WHERE person_id {AMONG} UNION SELECT canonical_name FROM persons WHERE id {AMONG}", (family, family))), *(m.get("name") for m in said)]
-        return evidence.person({"id": pid, "names": list(dict.fromkeys(filter(None, names))), "accounts": accounts, "pages": [{"url": r["url"], "accounts": self._linked_from(r["url"])} for r in links],
+        them = evidence.person({"id": pid, "names": list(dict.fromkeys(filter(None, names))), "accounts": accounts, "pages": [{"url": r["url"], "accounts": self._linked_from(r["url"])} for r in links],
                                 "registry": ids, "employer": [p["affiliation"]] if p["affiliation"] else [], "topics": [t for t in re.split(r"[,;/]", p["domains"] or "") if t.strip()], "beside": self._beside_person(pid, family)})
+        self._stored[pid] = them._replace(accounts=tuple(dict.fromkeys((*them.accounts, *stored))), pages=tuple(page._replace(accounts=tuple(dict.fromkeys((*page.accounts, *self._ever_linked_from(page.url))))) for page in them.pages))
+        return them
+
+    def _renamed(self, family: str) -> list[dict[str, str]]:
+        """The earlier handles of the accounts in their texts: a text keeps the newest one, and its keys keep all."""
+        rows = self.conn.execute(f"SELECT k.mention_id, k.key FROM mention_keys k WHERE k.mention_id IN (SELECT m.id FROM mentions m JOIN mention_keys h ON h.mention_id = m.id AND h.key GLOB 'handle *' WHERE m.person_id {AMONG} GROUP BY m.id HAVING COUNT(*) > 1) "
+                                 "AND (k.key GLOB 'handle *' OR k.key GLOB 'id *') ORDER BY k.mention_id, k.key", (family,)).fetchall()
+        texts: dict[int, list[str]] = {}
+        for r in rows:
+            texts.setdefault(r["mention_id"], []).append(r["key"])
+        return [a._asdict() for keys in texts.values() for a in _accounts_in(keys)]
+
+    def _ever_linked_from(self, url: str) -> list[evidence.Account]:
+        """The accounts to which a page has linked since it was stored first, also when it was stored again without them."""
+        return _accounts_in(r[0] for r in self.conn.execute("SELECT key FROM page_accounts WHERE content_id = ?", (web_content_id(url),)))
 
     def _linked_from(self, url: str) -> list[dict[str, str]]:
         """The accounts to which a page links, when the page is stored."""
@@ -789,7 +871,29 @@ class _Known:
 
     def free(self, s: _Subject) -> bool:
         """May an agent alone say that this is somebody new? Nobody known is tied to it, and no earlier answer holds for it (PPL-R6)."""
-        return not evidence.tied(s.said, self.near(s, frozenset()), self.refused(s, by=("owner",))) and not any(d["answer"] in ("same", "new", "no_person") for d in self.decisions(s))
+        return not self.tied(s) and not any(d["answer"] in ("same", "new", "no_person") for d in self.decisions(s))
+
+    def tied(self, s: _Subject) -> list[str]:
+        """The known people whom the data tie to what this question is about (`evidence.tied`): to any of its texts, and to every account and handle that these
+        have named. What an agent has overwritten since counts as if it still stood there (PPL-R10)."""
+        rows = _mentions_of(self.conn, s)
+        about = {dumps(said): _Subject(said, s.place) for said in [s.said, *(loads(m["said_json"], {}) for m in rows)]}
+        keys = [r[0] for r in self.conn.execute(f"SELECT DISTINCT o.key FROM person_review_keys k JOIN person_reviews r ON r.id = k.review_id AND r.kind = 'mention' JOIN person_review_keys o ON o.review_id = r.id WHERE k.key {AMONG} "
+                                                f"AND r.said_json = ?", (dumps(s.keys), dumps(s.said)))]
+        keys += [r[0] for m in rows for r in self.conn.execute("SELECT key FROM mention_keys WHERE mention_id = ?", (m["id"],))]
+        for a in _accounts_in(keys):
+            said = evidence.mention(**{**s.said, **a._asdict()})
+            about.setdefault(dumps(said), _Subject(said, s.place))
+        # By the address of each link: its page may be stored under another one by now, or have been stored before pages were indexed.
+        pages = [(r["person_id"], [evidence.Account(**a) for a in self._linked_from(r["url"])] + self._ever_linked_from(r["url"]))
+                 for r in self.conn.execute("SELECT DISTINCT person_id, url FROM person_links WHERE match_status = 'confirmed'")]
+        not_them = self.refused(s, by=("owner",))
+        found: dict[str, None] = {}
+        for one in about.values():
+            own, near = evidence.account(one.said), {p.id for p in self.near(one, frozenset())}
+            near |= {self.real(pid) for pid, accounts in pages if any(evidence.same_account(own, a) for a in accounts)}
+            found |= dict.fromkeys(evidence.tied(one.said, [self._stored[i] for i in sorted(near) if self.person(i)], not_them | self.refused(one, by=("owner",))))
+        return list(found)
 
     def _changed_hands(self, s: _Subject, d: sqlite3.Row) -> bool:
         """The decision was about a handle, and the person is known by now to hold it with another account id than this one."""
@@ -825,7 +929,22 @@ def _together(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """Two mentions of one subject as one, without losing an id or a link of the first."""
     one, two = (evidence.registry_of(m.get("registry")) for m in (old, new))
     ids = {k: sorted(one.get(k, frozenset()) | two.get(k, frozenset())) for k in evidence.REGISTRY if k in one or k in two}
+    then, now = evidence.account(old), evidence.account(new)
+    if then and not evidence.same_account(then, now):  # another account of the same subject, or half of one, does not replace the first
+        new = {k: v for k, v in new.items() if k not in ("platform", "account_id", "handle")}
     return evidence.mention(**{**old, **new, "registry": {k: v[0] if len(v) == 1 else v for k, v in ids.items()}, "links": list(dict.fromkeys([*old.get("links", []), *new.get("links", [])]))})
+
+
+def _accounts_in(keys: Iterable[str]) -> list[evidence.Account]:
+    """The accounts in the keys of one mention or one page: `id x 42`, `handle x name`. A handle goes with the id on the same platform."""
+    ids: dict[str, list[str]] = {}
+    handles: dict[str, list[str]] = {}
+    for key in keys:
+        what, _, rest = key.partition(" ")
+        platform, _, value = rest.partition(" ")
+        if value and what in ("id", "handle"):
+            (ids if what == "id" else handles).setdefault(platform, []).append(value)
+    return [evidence.Account(p, i, h) for p in dict.fromkeys((*ids, *handles)) for i in dict.fromkeys(ids.get(p, [""])) for h in dict.fromkeys(handles.get(p, [""]))]
 
 
 def _link_account(r: sqlite3.Row) -> evidence.Account | None:
@@ -840,10 +959,13 @@ def _source_account(r: sqlite3.Row) -> evidence.Account | None:
     return evidence.account({"platform": r["platform"], "account_id" if r["kind"] == "channel" else "handle": native})
 
 
-def _registry(external_ids: str | None) -> dict[str, str]:
+def _registry(external_ids: str | None) -> dict[str, Any]:
     """The ids of a person that the matcher reads, whatever spelling of the key: `openalex_id`, `sec_cik`."""
-    given = {k.lower().removesuffix("_id").removeprefix("sec_"): v for k, v in (loads(external_ids, {}) or {}).items()}
-    return {k: v for k, v in given.items() if k in evidence.REGISTRY}
+    given: dict[str, Any] = {}
+    for key, value in (loads(external_ids, {}) or {}).items():
+        if (k := key.lower().removesuffix("_id").removeprefix("sec_")) in evidence.REGISTRY:  # two spellings of a key hide nothing of each other
+            given[k] = value if given.get(k, value) == value else list(dict.fromkeys(v for x in (given[k], value) for v in (x if isinstance(x, list) else [x])))
+    return given
 
 
 def _place(conn: sqlite3.Connection, content_id: str | None) -> str | None:
@@ -887,11 +1009,17 @@ def _store_mention(conn: sqlite3.Connection, content_id: str, given: dict[str, A
     keys = evidence.keys(m, _place(conn, content_id))
     if not keys:
         return None
-    r = conn.execute("SELECT id, said_json FROM mentions WHERE content_id = ? AND subject = ?", (content_id, keys[0])).fetchone()
+    subject, own = keys[0], evidence.account(m)
+    for n in count(2):  # one text may name two accounts of one person: each is a mention of its own, and neither overwrites the other
+        r = conn.execute("SELECT id, said_json FROM mentions WHERE content_id = ? AND subject = ?", (content_id, subject)).fetchone()
+        there = evidence.account(loads(r["said_json"], {})) if r else None
+        if not own or not there or evidence.same_account(own, there):
+            break
+        subject = f"{keys[0]} ({n})"
     said = _together(loads(r["said_json"], {}), m) if r else m
     if r:
         conn.execute("UPDATE mentions SET said_json = ? WHERE id = ?", (dumps(said), r["id"]))
-    mid = r["id"] if r else int(conn.execute("INSERT INTO mentions (content_id, subject, role, said_json, run_id) VALUES (?, ?, ?, ?, ?)", (content_id, keys[0], m.get("role", "speaker"), dumps(said), run_id)).lastrowid or 0)
+    mid = r["id"] if r else int(conn.execute("INSERT INTO mentions (content_id, subject, role, said_json, run_id) VALUES (?, ?, ?, ?, ?)", (content_id, subject, m.get("role", "speaker"), dumps(said), run_id)).lastrowid or 0)
     called = [f"called {evidence.name_key(m['name'])}"] if m.get("name") else []
     conn.executemany("INSERT OR IGNORE INTO mention_keys (key, mention_id) VALUES (?, ?)", [(k, mid) for k in (*keys, *called)])
     return mid
@@ -914,6 +1042,8 @@ def _match_one(known: _Known, mention_id: int, run_id: int, ask: bool, make: boo
         proof = "; ".join(v.candidates[0].proof)
         _link(conn, mention_id, v.person, proof, run_id)
         return {**out, "status": "linked", "person_id": v.person, "proof": list(v.candidates[0].proof)}
+    if v.status == "new" and make and not known.free(s):
+        v = v._replace(status="review", why=TIED)
     if v.status == "new" and make:
         done = _create(known, _record_of(s.said), run_id)
         _link(conn, mention_id, done["id"], "a new person: no proof and no hints pointed to anybody", run_id)
@@ -1033,13 +1163,16 @@ def _propose(known: _Known, s: _Subject, pid: str, run_id: int | None) -> int:
 
 def _ask_row(conn: sqlite3.Connection, kind: str, row_id: int, s: _Subject, why: str, points: int, run_id: int | None) -> int:
     """The question about one appearance or one link that somebody has proposed."""
+    known, theirs = _Known(conn), conn.execute("SELECT person_id FROM person_links WHERE id = ?", (row_id,)).fetchone() if kind == "link" else None
+    them, own = known.person(theirs[0]) if theirs else None, evidence.account(s.said)
+    counted = bool(them) and any(evidence.same_account(own, a) for a in them.accounts)  # type: ignore[union-attr]
     r = conn.execute("SELECT id FROM person_reviews WHERE kind = ? AND subject = ?", (kind, str(row_id))).fetchone()
     if r:
         rid = int(r["id"])
         conn.execute(f"UPDATE person_reviews SET said_json = ?, source = ?, why = ?, points = ?, status = {ASKED} WHERE id = ?", (dumps(s.said), s.place, why, points, rid))
     else:
         rid = int(conn.execute("INSERT INTO person_reviews (kind, subject, source, said_json, why, points, run_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (kind, str(row_id), s.place, dumps(s.said), why, points, run_id)).lastrowid or 0)
-    conn.executemany("INSERT OR IGNORE INTO person_review_keys (key, review_id) VALUES (?, ?)", [(k, rid) for k in s.keys])
+    conn.executemany("INSERT OR IGNORE INTO person_review_keys (key, review_id) VALUES (?, ?)", [(k, rid) for k in (*s.keys, *([COUNTED] if counted else []))])
     return rid
 
 
@@ -1355,10 +1488,10 @@ def _waits(conn: sqlite3.Connection, a: sqlite3.Row) -> None:
             conn.execute(f"UPDATE {table} SET person_id = NULL WHERE id = ? AND person_id = ?", (a[column], a["person_id"]))
 
 
-def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int | None) -> list[int]:
+def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int | None, keep: bool = False) -> list[int]:
     """What a decision has changed that does not hold any more. Its texts are open again and their appearances wait; an account that only this decision gave the
     person goes, and so do a record that it made and nobody has used since, and what was linked because of it. What the data prove without it stays.
-    Answers the texts to look at again. `asked`: the question that is being answered."""
+    Answers the texts to look at again. `asked`: the question that is being answered; `keep`: the record stays, whoever made it."""
     r = conn.execute("SELECT * FROM person_reviews WHERE id = ?", (d["review_id"],)).fetchone()
     row = _row_of(conn, r)
     if r["kind"] == "link" and row:
@@ -1425,7 +1558,7 @@ def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int
             _confirm(conn, f, there, None, run_id)
         else:
             conn.execute(f"UPDATE person_reviews SET status = {ASKED} WHERE id = ?", (f["id"],))
-    if d["answer"] == "new":
+    if d["answer"] == "new" and not keep:
         _drop_unused(conn, pid)
     return list(texts)
 

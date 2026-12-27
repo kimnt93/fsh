@@ -152,12 +152,13 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int) -
             upsert_source(conn, record["source"])
             source_id = record["source"]["id"]
 
+        from fsh.core import persons
         existing = conn.execute("SELECT * FROM contents WHERE id = ?", (cid,)).fetchone()
         if existing is None:
             result = _insert_content(conn, record, segments, source_id, author)
         else:
+            persons.store_mentions(conn, cid, None, loads(existing["links_json"], []), run_id)  # a page from before migration 011 has its links nowhere else (PPL-R10)
             result = _update_content(conn, existing, record, segments, source_id, author, warnings)
-        from fsh.core import persons
         persons.store_mentions(conn, cid, people, record.get("links") or [], run_id)
         runs.renew(conn, run_id)
     result["warnings"] = warnings

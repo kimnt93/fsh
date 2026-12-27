@@ -2,11 +2,27 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 
 from fsh.commands._call import Call, Leaves
 from fsh.core import evidence, person_merge, persons
 from fsh.core.output import CliError, Result
+
+
+def _by(call: Call) -> str:
+    """Who calls: "owner" only from a terminal, where the command then asks for a typed word, as `fsh review decide` and `fsh site on` check it."""
+    return "owner" if call.args.by != "agent" and sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty() else "agent"
+
+
+def _who_removes(call: Call, word: str, before: str) -> str:
+    """PPL-R10: only the owner takes away what ties a person. An agent needs a run, and is told what to do instead."""
+    if (by := _by(call)) == "owner":
+        from fsh.commands.site import typed
+        typed(word, f"You decide as the owner: {before}")
+    else:
+        call.run_id()
+    return by
 
 
 def candidates(call: Call) -> Result:
@@ -56,14 +72,15 @@ def appearance_add(call: Call) -> Result:
 
 
 def link_remove(call: Call) -> Result:
-    call.run_id()
-    return Result(persons.link_remove(call.conn(), call.args.person, call.args.url))
+    a = call.args
+    by = _who_removes(call, a.person, f"the link {a.url} of {a.person} goes, and what it proved with it.")
+    return Result(persons.link_remove(call.conn(), a.person, a.url, by))
 
 
 def alias_remove(call: Call) -> Result:
-    call.run_id()
     a = call.args
-    return Result(persons.alias_remove(call.conn(), a.person, a.alias, a.platform or ""))
+    by = _who_removes(call, a.person, f"{f'the account {a.alias} on {a.platform}' if a.platform else f'the name {a.alias}'} of {a.person} goes.")
+    return Result(persons.alias_remove(call.conn(), a.person, a.alias, a.platform or "", by))
 
 
 def appearance_list(call: Call) -> Result:
@@ -71,13 +88,14 @@ def appearance_list(call: Call) -> Result:
 
 
 def appearance_remove(call: Call) -> Result:
-    call.run_id()
-    return Result(persons.appearance_remove(call.conn(), call.args.id))
+    by = _who_removes(call, str(call.args.id), f"appearance {call.args.id} goes: the text or source is no longer tied to this person.")
+    return Result(persons.appearance_remove(call.conn(), call.args.id, by))
 
 
 def remove(call: Call) -> Result:
-    call.run_id()
-    return Result(persons.remove(call.conn(), call.args.id, call.args.reason))
+    a = call.args
+    by = _who_removes(call, a.id, f"the record of {a.id} goes, with its names, accounts, links and appearances. Nothing takes that back.")
+    return Result(persons.remove(call.conn(), a.id, a.reason, by))
 
 
 def classes(call: Call) -> Result:
@@ -123,7 +141,7 @@ def merge(call: Call) -> Result:
     if (a.undo is None) == (a.src is None and a.dst is None) or a.undo is None and not (a.src and a.dst):
         raise CliError("USAGE", "give --from and --into, or --undo with the number of a merge")
     conn = call.conn()
-    by = "owner" if a.by != "agent" and sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty() else "agent"
+    by = _by(call)
     if by == "owner":
         from fsh.commands.site import typed
         if a.undo is None:
@@ -138,6 +156,10 @@ def merges(call: Call) -> Result:
     if call.args.limit < 1:
         raise CliError("USAGE", "--limit starts at 1")
     return Result({"merges": person_merge.merges(call.conn(), call.args.person, call.args.limit)})
+
+
+def _by_agent(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--by", choices=["agent"], help="in a terminal: an agent asks this, not the user")
 
 
 def add(g: Leaves) -> None:
@@ -163,18 +185,20 @@ def add(g: Leaves) -> None:
     p.add_argument("--quote", help="the words that say so, from the question or from the text that --in names; with a reason and a ground this is your proposal to the user")
     p.add_argument("--ground", choices=evidence.GROUNDS["same"], help="what settles it: a word of `references/review.md` of the skill person-matcher")
     p.add_argument("--in", dest="within", help="the content id of that text")
-    p = alias.leaf("remove", alias_remove, None)
+    p = alias.leaf("remove", alias_remove, "take a name away; an account (--platform) only the user removes, in a terminal")
     p.add_argument("--person", required=True)
     p.add_argument("--alias", required=True)
     p.add_argument("--platform")
+    _by_agent(p)
     appearance = g.group("appearance", "appearance commands")
     p = appearance.leaf("add", appearance_add, None)
     p.add_argument("--file", required=True, help="JSON: one appearance or a list; each {person_id, content_id or source_id, role, match_confidence?, match_status?, evidence?, quote?, quote_in?, ground?}; without proof it waits in the review list; with evidence, quote and ground it is your proposal to the user")
     p = appearance.leaf("list", appearance_list, None)
     p.add_argument("--person", required=True)
     p.add_argument("--limit", type=int, default=200)
-    p = appearance.leaf("remove", appearance_remove, None)
+    p = appearance.leaf("remove", appearance_remove, "only the user, in a terminal: delete an appearance")
     p.add_argument("id", type=int)
+    _by_agent(p)
     link = g.group("link", "websites, social accounts, newsletters, papers of a person (specs/16)")
     p = link.leaf("add", link_add, None)
     p.add_argument("--file", required=True, help="JSON: one link or a list; each {person_id?, url, kind, platform?, handle?, label?, confidence?, match_status?, evidence, quote?, quote_in?, ground?}; without proof it waits in the review list; with quote and ground it is your proposal to the user")
@@ -182,9 +206,10 @@ def add(g: Leaves) -> None:
     p = link.leaf("list", link_list, None)
     p.add_argument("--person", required=True)
     p.add_argument("--all", action="store_true", help="include rejected links")
-    p = link.leaf("remove", link_remove, "delete a link row (to keep the decision, add it as rejected instead)")
+    p = link.leaf("remove", link_remove, "only the user, in a terminal: delete a link (an agent adds it as rejected instead, with a reason)")
     p.add_argument("--person", required=True)
     p.add_argument("--url", required=True)
+    _by_agent(p)
     p = g.leaf("get", get)
     p.add_argument("id")
     p = g.leaf("list", list_)
@@ -199,9 +224,10 @@ def add(g: Leaves) -> None:
     p = g.leaf("classes", classes, "the static classification with counts")
     p = g.leaf("coverage", coverage, "what we hold about one person and what is missing (the agent's to-do)")
     p.add_argument("id")
-    p = g.leaf("remove", remove, "delete a person created by mistake (refused when cited; merge instead)")
+    p = g.leaf("remove", remove, "delete a person created by mistake (refused when cited; merge instead); one with a link, an account, an appearance or an id only the user removes, in a terminal")
     p.add_argument("id")
     p.add_argument("--reason", required=True)
+    _by_agent(p)
     p = g.leaf("cards", cards)
     p.add_argument("id")
     p.add_argument("--category")
