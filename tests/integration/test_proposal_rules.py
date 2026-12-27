@@ -229,7 +229,8 @@ def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
          ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}), ("owner", 1, ("reopen", ""))],
         [ACCOUNT, ("agent", 1, ("new", "")), ("owner", 1, ("same", "ben-sample")), ("owner", 1, ("same", "ada-example")), ("owner", 1, ("no-person", ""))],
         [("by hand", "not their link", "ada-example"), ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada"}), ("agent", 1, ("new", ""))],
-        [("by hand", "source", "ada-example"), ("owner", 1, ("same", "ada-example")), ("by hand", "alias", "ada-example"), ("owner", 1, ("reopen", ""))]]
+        [("by hand", "source", "ada-example"), ("owner", 1, ("same", "ada-example")), ("by hand", "alias", "ada-example"), ("owner", 1, ("reopen", ""))],
+        [("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": ORCID}}), ("agent", 1, ("new", "ada-example"))]]
 
     def history(steps: list[tuple]) -> None:
         play(empty, steps)
