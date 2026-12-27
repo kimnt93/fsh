@@ -30,6 +30,7 @@ You choose which files to read: `tree` lists them, `fetch <repo>:<path>` reads o
 S=.agents/skills/github-explorer/scripts/github.py
 uv run $S search "<query>" [--topic algorithmic-trading] [--language python] [--limit 30]
 uv run $S profile <user> [--ingest]
+uv run $S list <user> [--limit 100] [--save-cursor] [--enqueue]
 uv run $S tree <owner/repo> [--branch B]
 uv run $S fetch <owner/repo> [--ingest]
 uv run $S fetch <owner/repo>:<path> [--ingest]
@@ -39,11 +40,12 @@ uv run $S fetch <owner/repo>:<path> [--ingest]
 |---|---|
 | `search "<query>"` | repositories by stars |
 | `profile <user>` | user/org |
+| `list <user>` | repositories, the last changed first; one that is known and changed again is not queued again |
 | `tree <owner/repo>` | file list with sizes |
 | `fetch <owner/repo>` | README paragraphs |
 | `fetch <owner/repo>:<path>` | file as ≤ 60-line code segments |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` together with `--enqueue` or `--catalog` keeps how far this source was taken: the next `list` brings only what is new, and what `--limit` cut off comes then too; `--cursor C` only turns pages and moves nothing (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 

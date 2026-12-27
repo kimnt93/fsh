@@ -7,11 +7,10 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 - `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile`
 - `app.bsky.feed.getAuthorFeed`
 - `app.bsky.feed.getPostThread`
-- `app.bsky.feed.searchPosts`
 
 ## Verify in the Phase spike
 
-- [ ] whether searchPosts needs auth
+- (nothing open)
 
 ## Change log
 

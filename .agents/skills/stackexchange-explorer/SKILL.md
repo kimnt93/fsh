@@ -30,7 +30,7 @@ Official API, no browser. Honour `backoff` and stop when `quota_remaining` < 10.
 S=.agents/skills/stackexchange-explorer/scripts/stackexchange.py
 uv run $S search "<query>" [--site quant|money|stackoverflow|economics|stats|datascience] [--tagged t1;t2] [--accepted] [--limit 50]
 uv run $S profile <user_id> --site S [--ingest]
-uv run $S list <tag|user_id> --site S [--limit 100] [--enqueue]
+uv run $S list <tag|user_id> --site S [--kind questions|answers] [--limit 100] [--save-cursor] [--enqueue]
 uv run $S fetch <question url|id> --site S [--comments] [--ingest]
 ```
 
@@ -38,10 +38,10 @@ uv run $S fetch <question url|id> --site S [--comments] [--ingest]
 |---|---|
 | `search "<query>"` | questions by votes |
 | `profile <user_id> --site S` | user + top answer tags |
-| `list <tag|user_id> --site S` | questions by tag or a user's answers |
+| `list <tag|user_id> --site S` | questions of a tag or a user by votes, with `--save-cursor` by age; `--kind answers`: the questions a user answered |
 | `fetch <question url|id> --site S` | question + all answers |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` together with `--enqueue` or `--catalog` keeps how far this source was taken: the next `list` brings only what is new, and what `--limit` cut off comes then too; `--cursor C` only turns pages and moves nothing (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 

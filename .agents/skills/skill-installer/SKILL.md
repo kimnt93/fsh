@@ -1,8 +1,8 @@
 ---
 name: skill-installer
-description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a GitLab/other git URL, a .zip/.skill/.tar.gz archive, a skill directory page, or an uploaded folder. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
+description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a .zip/.skill/.tar.gz archive, a skill directory page, or a folder on this computer, such as a clone the user made. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
 license: MIT
-compatibility: Requires the fsh repository with uv and git; web-reader only for links to web pages that are not GitHub, git or archive URLs.
+compatibility: Requires the fsh repository with uv; web-reader only for links to web pages that are not GitHub or archive URLs.
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -75,6 +75,7 @@ uv run $S discard <staging_id>                              # delete a staging f
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` | fix the call |
+| 2 `UNSUPPORTED` | a repository at another host than GitHub: fsh runs no `git clone`. Ask the user to clone it, and pass the path of the skill's folder |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | 60 requests an hour to GitHub: wait `retry_after_sec` |
 | 5 `NOT_FOUND` | link wrong, repo private or deleted; private repos are not supported — ask the user to upload the folder or archive to the remote host and give the path |
 | 6 `SKILL_INVALID` / `BLOCKED` | report the block findings; not installable |

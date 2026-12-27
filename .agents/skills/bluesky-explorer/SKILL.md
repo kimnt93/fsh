@@ -1,6 +1,6 @@
 ---
 name: bluesky-explorer
-description: Explore Bluesky (fintwit traders who moved from X) — profiles, author feeds, full threads and post search via the public AT Protocol AppView — and store posts as fsh content. Use for bsky.app links, Bluesky handles, "what does <trader> post on Bluesky".
+description: Explore Bluesky (fintwit traders who moved from X) — profiles, author feeds, and full threads via the public AT Protocol AppView — and store posts as fsh content. Use for bsky.app links, Bluesky handles, "what does <trader> post on Bluesky".
 license: MIT
 compatibility: fsh repository with httpx.
 metadata:
@@ -14,7 +14,7 @@ metadata:
 
 # Bluesky Explorer
 
-Public API, no login for profiles, feeds and threads.
+Public API, no login for profiles, feeds and threads. There is no search: find the handle with your own web search.
 
 ## When to use
 
@@ -28,7 +28,6 @@ Public API, no login for profiles, feeds and threads.
 
 ```bash
 S=.agents/skills/bluesky-explorer/scripts/bluesky.py
-uv run $S search "<query>" [--limit 50]
 uv run $S profile <handle> [--ingest]
 uv run $S list <handle> [--limit 100] [--save-cursor] [--enqueue]
 uv run $S fetch <post url|at uri> [--ingest]
@@ -36,12 +35,12 @@ uv run $S fetch <post url|at uri> [--ingest]
 
 | Command | Returns |
 |---|---|
-| `search "<query>"` | posts; the open API mostly refuses this (exit 3), then use `list` of a known profile |
+| `search` | `LOGIN_REQUIRED` (exit 3), nothing is sent: Bluesky shows it only to accounts that are logged in |
 | `profile <handle>` | profile |
-| `list <handle>` | author feed |
+| `list <handle>` | the author's posts. One that carries an older date than posts already taken is not seen as new |
 | `fetch <post url|at uri>` | author self-thread + replies (cap 100) |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` together with `--enqueue` or `--catalog` keeps how far this source was taken: the next `list` brings only what is new, and what `--limit` cut off comes then too; `--cursor C` only turns pages and moves nothing (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 

@@ -34,7 +34,7 @@ Primary sources: speeches, testimony, letters, interviews, annual letters (`web.
 
 ## 7. "Find 20–30 new people on X"
 
-Search with your own web search and `podcast.py search`, collect candidates, drop whom `person candidates` proves to be there (score 1.0), apply the gate, and run the per-person loop on each. Report the names that passed, the ones skipped and why.
+Search with your own web search, collect candidates, drop whom `person candidates` proves to be there (score 1.0), apply the gate, and run the per-person loop on each. Report the names that passed, the ones skipped and why.
 
 ## 8. Reporting
 

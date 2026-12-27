@@ -126,4 +126,4 @@ uv run $S list <source> [--limit N] [--cursor C] [--save-cursor] [--enqueue] [--
 uv run $S fetch <url-or-id> [--ingest --run R] [--full]
 ```
 
-`--no-track` leaves the visited table alone; `--format text` pretty-prints the JSON.
+`--save-cursor` with `--enqueue` or `--catalog` makes the next `list` bring only what is new ([Exploring](exploring.md#only-what-is-new)). `--no-track` leaves the visited table alone; `--format text` pretty-prints the JSON.

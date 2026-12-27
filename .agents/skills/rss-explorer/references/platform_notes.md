@@ -4,7 +4,8 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Endpoints and methods
 
-- feedparser
+- feedparser, on the bytes that `fsh/core/http.py` loaded: it never opens an address or a file itself
+- `ETag` / `Last-Modified` go back to the same address for 7 days; 304 means nothing new
 
 ## Verify in the Phase spike
 

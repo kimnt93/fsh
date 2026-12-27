@@ -9,7 +9,7 @@ Every query is free text in any language; run several and keep the names that ap
 | economists, central bankers, regulators | institution speaker pages (`site:federalreserve.gov speeches`, `site:ecb.europa.eu`, `site:bis.org`), working-paper series |
 | executives, founders | shareholder letters (`"annual letter to shareholders"`), interviews, books |
 | authors, journalists | book lists (publisher pages), column archives, podcast guests |
-| traders, investors | prop-firm and fund blogs, interview podcasts (`podcast.py search "<topic>"`), authors who recur in forums |
+| traders, investors | prop-firm and fund blogs, interview podcasts (your own web search, then `podcast.py list <feed>`), authors who recur in forums |
 | people already in the database | `kb person list`, guests found by `person-matcher` (`role: guest`), questions in `fsh review list --type person`, authors of stored papers (`kb content search`), names in `explore_queue` with `origin=mention` |
 
 ## What to record per candidate before creating
