@@ -383,7 +383,7 @@ class Reader:
     def _record(self, post: Post, page: bool) -> dict[str, Any]:
         """A ContentRecord of what stands on the page. Its id comes from the address of the post itself, else from its words."""
         from fsh.core import ids
-        own = post.address if post.address and self._rules().page(post.address) is None else ""
+        own = post.address if post.address and self._rules().page(post.address) is None and not self._last_look().names_user(post.address) else ""
         said = re.fullmatch(r"\d{4}-\d\d-\d\d(T[\d:.]+(Z|[+-]\d\d:?\d\d)?)?", post.time)
         key = hashlib.sha1("\0".join((self.site.name, post.author, post.time, post.text)).encode()).hexdigest()[:16]
         return {"id": ids.web_content_id(own) if own else f"web:{key}", "platform": "web", "content_type": "page" if page else "post", "url": ids.canonical_url(own) if own else None,
@@ -398,7 +398,7 @@ class Reader:
             address = self._shown.get(n)
             if address is None:
                 raise CliError("NOT_FOUND", f"no link or post of this session has the number {n}")
-            if rules.page(address) is None and address not in found:
+            if rules.page(address) is None and address not in found and not self._last_look().names_user(address):
                 found.append(address)
         self._result, self._next = result, found
         return "the session is over"

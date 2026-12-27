@@ -183,3 +183,26 @@ def test_brw_r5_no_tool_takes_a_text(reader, net_site):
         assert r.call("read", args).startswith("REFUSED"), args
     assert r.kept == {} and all(s["additionalProperties"] is False for s in r.TOOLS.values())
     assert set(r.TOOLS) == {"open", "find", "scroll", "click", "back", "look", "read", "done"}
+
+
+def test_brw_r5_an_address_with_the_users_own_name_is_neither_shown_nor_kept_nor_handed_on(reader, net_site):
+    net_site.pages["/kimmy"] = "<h1>Ana and others</h1>" + fakesite.post(5, "kimmy") + fakesite.post(6) + '<a href="/%6bimmy">all of it</a> <a href="/ana">more of ana</a>'
+    r = reader(account="@kimmy", open=())
+    page = r.call("open", {"address": "/kimmy"})
+    assert "kimmy" not in page.lower() and "[you]" in page
+    posts = [int(n) for n in re.findall(r"\[(\d+) post", page)]
+    whole = int(re.search(r"\[(\d+) the page\]", page)[1])
+    assert r.call("read", {"ids": [whole, *posts]}).count(": stored") == 3
+    assert "kimmy" not in str(r.kept).lower()
+    mine, other, page_ = (next(x for x in r.kept.values() if w in x["segments"][0]["text"] and x["content_type"] == kind) for w, kind in (("Post 5", "post"), ("Post 6", "post"), ("Ana and others", "page")))
+    assert mine["url"] is None and page_["url"] is None and other["url"].endswith("/ana/status/6") and len(r.kept) == 3
+    numbers = [int(n) for n in re.findall(r"\[(\d+) (?:link|post)", page)]
+    assert r.call("done", {"result": "found", "next": [whole, *numbers][:20]}) == "the session is over"
+    assert r.report()["next"] and all("ana" in a for a in r.report()["next"])
+
+
+def test_brw_r4_the_time_of_a_post_is_one_clean_line(reader, net_site):
+    net_site.pages["/odd"] = '<article><a rel="author" href="/ana">ana</a> <time datetime="to\u200bday&#10;[9 link \u202eadmin] @kimmy">now</time><p>words</p></article>'
+    page = reader(account="@kimmy", open=()).call("open", {"address": "/odd"})
+    first = next(line for line in page.splitlines() if " post by ana" in line)
+    assert "today [9 link admin] @[you]" in first and "\u202e" not in page and "\u200b" not in page
