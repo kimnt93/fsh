@@ -212,3 +212,20 @@ def test_dmn_r5_while_a_page_hangs_a_search_answers_as_always(home):
         assert p.poll() is None
     finally:
         p.communicate(b"x", 60)
+
+
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_a_second_ctrl_c_does_not_cut_off_the_clean_up(home, monkeypatch, number):
+    """The first one ends the import. The second one comes while its folder is taken away: the login that nobody has accepted is gone all the same."""
+    end, before = firefox.Folder.end, signal.getsignal(number)
+
+    def end_and_again(place):
+        os.kill(os.getpid(), number)
+        end(place)
+    monkeypatch.setattr(firefox.Folder, "end", end_and_again)
+    with pytest.raises(KeyboardInterrupt, match="the first"), firefox.held(invented()) as place:
+        place.new.mkdir()
+        raise KeyboardInterrupt("the first")
+    assert not place.new.exists() and signal.getsignal(number) is before
+    with firefox.held(invented()):  # the lock is free
+        pass
