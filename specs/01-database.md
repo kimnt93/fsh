@@ -824,7 +824,7 @@ Migration `011` (FSH-08) holds who is meant (03 §5). It adds these tables and c
 | `mentions(id, content_id, subject, role, said_json, status, person_id, proof, run_id)` unique `(content_id, subject)` | one person as a source names them, and why they are linked |
 | `mention_keys(key, mention_id)`, `page_accounts(key, content_id)`, `name_words(word, person_id, name)` | by which account, id or name a mention, a page or a person is found |
 | `person_reviews(id, kind, subject, source, said_json, candidates_json, why, points, status)`, `person_review_keys` | the review list: one question for each account, id, or name in its source |
-| `person_decisions(id, review_id, answer, person_id, reason, quote, by, run_id, created_at, removed_at)` | every decision; never deleted, taken back only with `removed_at` |
+| `person_decisions(id, review_id, answer, person_id, reason, quote, by, run_id, created_at, removed_at)` | every decision; never deleted, taken back only with `removed_at`: when the owner decides otherwise, or removes the link, account or appearance that it gave |
 | `person_names(person_id, name)` | a name that `person_aliases` already holds for somebody else |
 | `person_calls(call, person_id)` | the call that made a person, so that it makes no second one |
 

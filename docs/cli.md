@@ -54,7 +54,7 @@ fsh kb stats --ui
 | `vocab` | `lookup`, `add`, `update`, `merge`, `list`, `export` |
 | `card` | `validate`, `candidates`, `commit`, `search [--mode]`, `get [--as-of D] [--why]`, `list`, `update`, `quote`, `merge`, `link`, `unlink`, `retire`, `undo`; every card comes with its [support](support.md) |
 | `citation`, `decision` | `citation attribute`; `decision list`, `decision review` |
-| `person` | `candidates`, `match`, `upsert [--update]`, `alias add`, `link add`, `appearance add`, `get`, `list`, `cards`, `merge [--undo]`, `merges`, `avatar add|fetch|list` |
+| `person` | `candidates`, `match`, `upsert [--update]`, `alias add`, `link add`, `appearance add`, `get`, `list`, `cards`, `merge [--undo]`, `merges`, `avatar add|fetch|list`; `link remove`, `appearance remove`, `alias remove --platform` and `remove` of a person with a tie are [for you alone](persons.md#taking-an-account-a-link-or-a-person-away) |
 | `review` | `list --type person`, `decide`: [whom a text means](persons.md#the-review-list); `--type contradiction`: [two cards that say the opposite](support.md#contradictions) |
 | `rulebook` (`kb skill`) | `upsert`, `get [--render markdown]`, `list` (person rulebooks) |
 | `queue`, `gap`, `history` | the exploration loop: `queue add|next|update|list|remove` ([who works on what](exploring.md#who-works-on-what)), `gap add|list|update` |

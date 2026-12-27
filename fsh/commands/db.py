@@ -6,12 +6,13 @@ import json
 import sqlite3
 import time
 from datetime import datetime
+from itertools import count
 from pathlib import Path
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
 from fsh.core import config, migrations
-from fsh.core.db import backup as copy, default_backup_path, transaction
+from fsh.core.db import backup_new, default_backup_path, transaction
 from fsh.core.output import CliError, Result
 
 SQLITE_MIN = (3, 38, 0)
@@ -46,8 +47,16 @@ def _migrate(call: Call) -> Result:
 
 def _backup(call: Call) -> Result:
     conn = call.conn(require_v2=False)
-    dest = call.path(call.args.to) if call.args.to else default_backup_path(call.db)
-    return Result({"path": str(copy(conn, dest))})
+    if call.args.to:
+        try:
+            return Result({"path": str(backup_new(conn, call.path(call.args.to)))})
+        except FileExistsError:
+            raise CliError("CONFLICT", f"{call.args.to} exists already, and a backup replaces no file", "name a file that is not there yet, or leave `--to` out")
+    for n in count():  # two within one second have two names
+        try:
+            return Result({"path": str(backup_new(conn, default_backup_path(call.db, f"-{n}" if n else "")))})
+        except FileExistsError:
+            continue
 
 
 FTS_EXTERNAL = ("segments_fts", "person_skills_fts")

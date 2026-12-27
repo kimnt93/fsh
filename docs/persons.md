@@ -63,6 +63,22 @@ Links from before migration 011 that have only a name as evidence are not change
 
 An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof. Everything else waits in the list. With a reason, a quote and a ground it waits as the agent's proposal, else as an open question.
 
+### Taking an account, a link or a person away
+
+**Only you take away what ties a person to an account, a page or a text**, in a terminal, where you type the id of the person (for an appearance its number). Else an agent could remove the tie first and then say that the account belongs to somebody new.
+
+```bash
+fsh person link remove --person tom-dante --url https://example.net/tom
+fsh person alias remove --person tom-dante --platform x --alias @tom     # an account
+fsh person appearance remove 12
+fsh person remove tom-dante-2 --reason "made by mistake"
+```
+
+- **An agent gets `CONFLICT`**, and the hint names what it can do: say with a reason, a quote and a ground that the link or the appearance is not theirs. That waits for you in the review list. No option, setting or pipe makes an agent the owner.
+- **What you remove does not come back by itself:** the answer that gave the person this account is taken back, too, and the texts that hung on it alone are open again. Only [proof](#matching) links them again. A record of a person stays, also when it has nothing left.
+- **An agent still removes** a plain name, and a person who has nothing but names: no link, account, appearance, text, source, answer or id. A record that it made by mistake and that has one of these it merges with proof, or it asks you.
+- **Nor does an agent overwrite a tie.** A link that counts keeps its account and its reason, a text keeps the account that it named first, and an OpenAlex author id stays (`not_changed` in the answer of `person upsert --update`; one more can stand beside it as `openalex_id`). The accounts to which a page of the person has ever linked still count when it is asked whether somebody is new.
+
 How well this works is measured: [`evals/README.md`](../evals/README.md).
 
 ```bash
