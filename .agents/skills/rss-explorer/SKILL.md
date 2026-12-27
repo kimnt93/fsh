@@ -28,25 +28,27 @@ Items share ids with web-reader (`web:<sha1(url)>`), so the same article found t
 
 ```bash
 S=.agents/skills/rss-explorer/scripts/rss.py
-uv run $S profile <site url|feed url> [--ingest]
-uv run $S list <feed url> [--limit 100] [--save-cursor] [--enqueue]
-uv run $S fetch <entry url> [--ingest]
+uv run $S discover <site url>
+uv run $S profile <feed url> [--ingest]
+uv run $S list <feed url> [--limit 100] [--since D] [--save-cursor] [--enqueue]
+uv run $S fetch <entry url> --feed <feed url> [--ingest]
 ```
 
 | Command | Returns |
 |---|---|
-| `profile <site url|feed url>` | feed title, link, description (runs discovery when given a site) |
+| `discover <site url>` | the feeds that a site names |
+| `profile <feed url>` | feed title, link, description |
 | `list <feed url>` | entries newest first |
-| `fetch <entry url>` | full content from the feed, else web-reader |
+| `fetch <entry url> --feed <feed url>` | the full text when the feed has it, with the authors it names; else `UNSUPPORTED`: read the link with web-reader. An entry without an address is `<feed url>#<guid>`, as `list` shows it |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` together with `--enqueue` or `--catalog` keeps how far this source was taken: the next `list` brings only what is new, and what `--limit` cut off comes then too; `--cursor C` only turns pages and moves nothing (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
-Implements only `list,fetch,profile` of the adapter contract; other subcommands exit 2 `UNSUPPORTED`.
+Implements only `discover,list,fetch,profile`; other subcommands exit 2 `UNSUPPORTED`.
 
 ## Procedure
 
 1. `uv run fsh kb run start --skill rss-explorer --goal "<goal>" --harness <h> --model <m>` → `R`. If a parent skill (source-explorer, knowledge-search) already started a run, reuse its `R`.
-2. Site: `profile <site> --ingest` (finds the feed) → `list --enqueue --save-cursor --run R`.
+2. Site: `discover <site>` → `profile <feed> --ingest` → `list <feed> --enqueue --save-cursor --run R`.
 3. Read `warnings` in every envelope (`truncated`, `cap_reached`, `partial`) and pass them on to the user or the queue item; nothing is dropped silently.
 4. `uv run fsh kb run end --run R --outcome success|partial|failed --stats '{…}'` when you started the run.
 

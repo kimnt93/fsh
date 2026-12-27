@@ -28,16 +28,18 @@ Keyless API, full comment tree in one request.
 
 ```bash
 S=.agents/skills/hackernews-explorer/scripts/hackernews.py
-uv run $S search "<query>" [--tags story] [--limit 50]
+uv run $S search "<query>" [--comments] [--limit 50]
+uv run $S list <user> [--limit 100] [--save-cursor] [--enqueue]
 uv run $S fetch <item id|url> [--ingest]
 ```
 
 | Command | Returns |
 |---|---|
-| `search "<query>"` | stories |
+| `search "<query>"` | stories, with `--comments` comments |
+| `list <user>` | the stories of a user, newest first |
 | `fetch <item id|url>` | story + all comments |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` together with `--enqueue` or `--catalog` keeps how far this source was taken: the next `list` brings only what is new, and what `--limit` cut off comes then too; `--cursor C` only turns pages and moves nothing (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 

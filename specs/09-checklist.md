@@ -195,6 +195,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §6). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
 - [ ] Reading a site that is on: a later package.
+- [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §5, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).
 
 ### 2.9e Leases (issue 14)
 

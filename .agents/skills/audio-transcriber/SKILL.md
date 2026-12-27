@@ -2,7 +2,7 @@
 name: audio-transcriber
 description: Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or the address of an audio file, such as a podcast enclosure. Use when a platform has no captions, for podcasts and livestreams, or when the user asks to "transcribe" a recording.
 license: MIT
-compatibility: fsh repository with uv, faster-whisper and ffmpeg; GPU optional (WHISPER_DEVICE=auto).
+compatibility: fsh with the extra `audio` (faster-whisper); GPU optional (WHISPER_DEVICE=auto).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -23,7 +23,8 @@ The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning
 
 ## Before you start
 
-- ffmpeg installed. Whisper model downloads on first use (~1.6 GB).
+- Speech to text is an extra. Without it `transcribe` answers `UNSUPPORTED` with the command that installs it, before it loads anything: in a checkout `uv sync --extra audio`; for the command alone `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/kimnt93/fsh"`. Installing is the user's choice: show the command. What it brings: `docs/getting-started.md`.
+- The Whisper model downloads on first use (~1.6 GB).
 
 ## Commands
 
@@ -57,7 +58,7 @@ An address must lead to an audio file; at most 500 MB are loaded. A web page, al
 | Exit · code | Do |
 |---|---|
 | 2 `USAGE` / `RUN_REQUIRED` | fix the call; writes need `--run R` |
-| 2 `UNSUPPORTED` / `URL_REFUSED` | the address is no audio file, or fsh does not read it: leave it, and tell the user |
+| 2 `UNSUPPORTED` / `URL_REFUSED` | the extra `audio` is missing (the hint has the command), the address is no audio file, or fsh does not read it: leave it, and tell the user |
 | 4 `RATE_LIMITED` / `BUDGET_EXHAUSTED` | stop this platform; queue item → `deferred` with `retry_after_sec` |
 | 5 `NOT_FOUND` / `GONE` | queue item → `failed`; already stored content stays (status `gone`) |
 | 1 `INTERNAL` | `kb lesson add --skill audio-transcriber --kind script_bug …` with the error, then report |

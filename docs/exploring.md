@@ -38,7 +38,7 @@ The `source-explorer` skill carries a recipe per platform; for a topic `T`:
 
 | Where | Command |
 |---|---|
-| Podcasts | `podcast.py search "T"` |
+| Podcasts | your own web search for the show, then `podcast.py list <feed or Apple page>` |
 | Stack Exchange (any of ~180 sites) | `stackexchange.py search "T" --site <slug>` |
 | Forums (any engine) | `forum.py detect <url>` → `forum.py list <board>` |
 | Newsletters, blogs | `rss.py discover <site>` |
@@ -67,6 +67,17 @@ fsh kb seen stats
 
 A later sighting never undoes a decision. `--no-track` disables recording for one call. Details: [`specs/11-explore-visited-open-topics.md`](../specs/11-explore-visited-open-topics.md).
 
+## Only what is new
+
+`list <source> --enqueue --save-cursor --run R` takes a feed, a podcast, a user on Hacker News, Bluesky or GitHub, or a tag or user on Stack Exchange from where the last such call ended:
+
+- The first call takes the newest entries, up to `--limit`. The next one brings what came since then, and after that the older ones that the limit had cut off. With 80 entries and `--limit 50` that is 50, 30, none.
+- fsh notes the place only when the entries were queued (`--enqueue`) or stored (`--catalog`). A call that only shows them, breaks off or could not store one leaves it where it was, and the warning `position_kept` says so. So nothing is lost.
+- `--cursor` turns pages by hand and does not move the place.
+- A feed that did not change is not loaded again: fsh sends back the `ETag` or the `Last-Modified` that this address gave it, to this address alone, for 7 days. The request counts like every other.
+
+Two things it cannot see: a post on Bluesky that carries an older date than the posts already taken, and an entry that appears on a site more than an hour after the time it carries (feeds have neither limit).
+
 ## Respectful by default
 
 `config/sources.yaml` is the one list of what fsh may read. Every request of a reader, a skill, a picture, an audio file, a document or a skill install goes through one client (`fsh/core/http.py`), and it asks four questions first:
@@ -91,8 +102,8 @@ A later sighting never undoes a decision. `--no-track` disables recording for on
 
 After an answer 401, 403 or 451 the source is closed for 24 hours. An answer 429 ends the command with the time to wait; an error of the server or of the connection is tried again at most twice, and each try waits for its turn. fsh sends no key, no mail address and no cookie, and its user agent says that it is fsh. When a site does not show a page to fsh, or wants a check, fsh leaves it: it works around nothing.
 
-**What this closes today** (robots.txt files as read by hand on 2026-12-26 and 2026-12-27): the interface of arXiv (a paper is read from its page and its PDF on `arxiv.org`, which are open, and the search asks Hugging Face), the search of Open Library (`Disallow: /search`; a title is searched at Crossref, an ISBN is read at Open Library) and that of Wikidata (`Disallow: /w/`; a person's record is read by its number, `fsh read wikidata fetch Q80`), the search for podcasts (`itunes.apple.com`; feeds are read), and the install of a skill from gitlab.com or codeberg.org. The search of Bluesky wants a login. When a site changes its robots.txt, fsh follows within a day.
+**What this closes today** (robots.txt files as read by hand on 2026-12-26 and 2026-12-27): the interface of arXiv (a paper is read from its page and its PDF on `arxiv.org`, which are open, and the search asks Hugging Face), the search of Open Library (`Disallow: /search`; a title is searched at Crossref, an ISBN is read at Open Library) and that of Wikidata (`Disallow: /w/`; a person's record is read by its number, `fsh read wikidata fetch Q80`), and the search for podcasts (`itunes.apple.com`: `Disallow: /search*`; a show is read by its feed or its number at Apple). The search of Bluesky wants a login, so there is none here. A skill is not fetched with `git clone` from any host, because git asks no robots.txt and keeps no limit: clone it yourself and install it from the folder. When a site changes its robots.txt, fsh follows within a day.
 
-**What the limits do not cover:** `git clone` for a skill counts as one request, but git sends about three; and the embedding and speech models come from huggingface.co through the libraries that load them. A clock that is set back frees nothing; one that is set ahead counts as time that has passed.
+**What the limits do not cover:** the embedding and speech models come from huggingface.co through the libraries that load them. A clock that is set back frees nothing; one that is set ahead counts as time that has passed.
 
 Sites with a warning are off until you turn them on ([Sessions](sessions.md#sites-with-a-warning)).

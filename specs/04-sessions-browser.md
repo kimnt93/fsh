@@ -65,12 +65,15 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 | `SRC-R4` | After 401, 403 or 451 to a plain request the source is closed for 24 h | after 24 h 0 min | after 23 h 59 min |
 | `SRC-R5` | No plain request goes to a site with a warning, also not by a redirect | a feed redirects to its file host | a feed redirects to `x.com` |
 | `SRC-R6` | Only public addresses are read, also after a redirect | `https://www.bis.org/` | `http://127.0.0.1:9878/`, `http://10.0.0.5/` |
+| `SRC-R7` | `If-None-Match` and `If-Modified-Since` carry only what the same address gave less than 7 days ago, only to that address, never to the target of a redirect. A value with a control character or over 200 characters, and a date less than a minute older than its answer, is dropped. A 304 that nobody asked for is a failure | the `ETag` of `/feed` goes back to `/feed` after 6 days | it goes to `/feed?x=1`, to the target of a redirect, or after 7 days |
+| `SRC-R8` | The position of a list passes only entries that were stored or queued: whatever a limit cuts off or a failure leaves out comes the next time, and nothing comes twice. A 304 counts as nothing new only when everything the earlier answer held was taken | 80 entries, 50 at a time: 50, 30, none | 50, then none |
 
 - **The counts** stand in `~/.local/state/fsh/sources.db`, one file per user of the computer, whatever `FSH_HOME` says. A request is written down in one transaction before it is sent, so a killed one counts. The table `budget_usage` of `knowledge.db` is not used any more.
 - **The clock.** Set back, it frees nothing: a request that seems to lie in the future counts as sent when the clock was seen to be lower. Set ahead, it counts as time that has passed.
 - **A name is looked up once.** fsh checks the numeric addresses it gets and connects to one of them, so a second answer of the name server changes nothing. TLS still checks the name.
 - **Refused as well:** a user name in an address, another port than 80 and 443, a redirect from `https` to `http`, more than ten redirects, and an answer that is longer than its reader wants.
-- `git clone` (skills) is asked for as one request, goes to the checked address and may not be redirected. git sends about three requests for it.
+- **Two headers and no more.** The table `given` of `sources.db` keeps `ETag` and `Last-Modified` under the hash of the exact address for 7 days. A reader never sees them: it gets a mark, 16 characters computed from both, and gives it back with its next question. An older `sources.db` gets the table when it is opened.
+- **No git.** `git clone` would ask no robots.txt and keep no limit, so fsh runs none. A skill comes from GitHub or as an archive through this client, or from a folder that the user cloned.
 - The models of the search and of the transcripts come from huggingface.co through their own libraries, not through this client.
 
 ---

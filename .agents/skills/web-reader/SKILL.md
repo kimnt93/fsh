@@ -40,7 +40,7 @@ uv run fsh read page fetch <url> [--ingest]       # the same reader
 | `discover <url>` | ItemRefs: RSS/Atom feeds, sitemap, outbound links, PDFs, embedded YouTube/Vimeo, `<video>`, `.vtt/.srt` tracks |
 | `web.py discover <url>` | feeds, outbound links, embedded media, caption tracks and PDFs as ItemRefs |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id). There is no `list` here: a site is followed by its feed (`rss-explorer`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 

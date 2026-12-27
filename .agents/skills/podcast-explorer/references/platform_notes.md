@@ -4,19 +4,18 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 ## Endpoints and methods
 
-- `https://itunes.apple.com/search?media=podcast&entity=podcast&term=`
-- `…&entity=podcastEpisode`
 - `https://itunes.apple.com/lookup?id=<id>` → `feedUrl`
-- RSS `<podcast:transcript>` (VTT/SRT/JSON)
+- RSS `<podcast:transcript>` (VTT/SRT/JSON), `<podcast:person>` (role `host` when none is given; those of the episode in place of those of the show)
 
 ## Verify in the Phase spike
 
-- [ ] YouTube duplicate match rule (title + duration ±3%)
+- (nothing open)
 
 ## Change log
 
 | Date | Change | Lesson |
 |---|---|---|
+| 2026-12-27 | The search is gone: robots.txt of itunes.apple.com says `Disallow: /search*`; `/lookup?id=` is open | |
 
 ## Phase 4 implementation notes (2026-10-28)
 

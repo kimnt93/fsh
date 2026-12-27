@@ -19,6 +19,7 @@ class PlatformAdapter(Protocol):
     def profile(self, target: str) -> ProfileRecord: ...
     def list(self, source: str, *, limit: int, cursor: str | None, since: str | None, **opts) -> ListResult: ...
     def fetch(self, item: str, **opts) -> ContentRecord: ...
+    def goes_on_at(self, source: str, **opts) -> str | None: ...   # source id, for a reader whose `list` takes only what is new; then it gets and returns `position`
 
 def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None = None) -> None:
     """Builds argparse with the standard subcommands, handles --format/--run/--ingest/--limit/--since/--cursor,
@@ -37,7 +38,9 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 - `--ingest` on `fetch` calls `kb content add` (requires `--run`) and returns its result inside `data.ingest`.
 - `--enqueue` on `list` adds unknown items to `explore_queue` (`origin=source_refresh`, `action=fetch`).
 - `--catalog` on `list` stores every unknown listed item as a `metadata_only` content (id, title, url, kind such as video/short/stream, duration and views when the platform lists them, source), so a whole channel, archive or feed is *discovered* in one call without fetching each item; text is fetched later (`fetch --ingest`) only for what is worth reading. Needs `--run`.
-- `--save-cursor` stores `next_cursor` in `sources.crawl_cursor`.
+- `--save-cursor` stores where the next `list` goes on in `sources.crawl_cursor`.
+  - `rss`, `podcast`, `hackernews`, `bluesky`, `stackexchange` and `github` keep a **position** (`SRC-R8`, 04 §5). `list --save-cursor` without `--cursor` begins there and brings only what is new, first the entries since the last time, then the older ones that a limit cut off. The position is saved only when the entries were queued (`--enqueue`) or stored (`--catalog`, none failed); else the warning `position_kept` says so. `--cursor` turns pages as before and does not move it. A feed's position names every entry of the feed that was taken; the others hold two times and what stands at these borders, and look back an hour for entries that appear late.
+  - The other readers store `next_cursor`, for the caller to pass on.
 - Unsupported subcommand → exit 2 `UNSUPPORTED`.
 - Every adapter saves the original response to `data/raw/<platform>/<native_id>.<json|html>` and sets `raw_path`.
 
@@ -87,6 +90,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Script | `scripts/transcribe.py` (not a platform adapter; standard envelope) |
 | Commands | `transcribe <url-or-path> [--language auto] [--content-id ID] [--diarize]` → `{segments:[{start_sec,end_sec,text}], language, model, duration_sec}` |
 | Input | local file, or the address of an audio file such as a podcast enclosure; a video page is refused |
+| Install | the extra `audio` of `pyproject.toml`; without it `UNSUPPORTED` with the command that installs it, before anything is loaded |
 | Engine | `faster-whisper` model `WHISPER_MODEL`, `compute_type` `WHISPER_COMPUTE_TYPE`, VAD filter on, `word_timestamps=False` |
 | Cache | `data/transcripts/<sha256(audio)[:16]>.json`; same audio → no re-transcription |
 | Output use | caller builds segments (≤ 45 s windows) into its own ContentRecord |
@@ -98,11 +102,12 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/podcast.py` |
 | IDs | source `podcast:feed:<sha1(feed_url)[:12]>`; content `podcast:<sha1(feed_url)[:12]>:<sha1(guid)[:12]>` |
-| search | iTunes Search API `https://itunes.apple.com/search?media=podcast&entity=podcast&term=<q>&limit=<n>` (shows) and `entity=podcastEpisode` (`--episodes`) |
+| search | none: the robots.txt of itunes.apple.com closes it (`Disallow: /search*`, read 2026-12-27). `UNSUPPORTED` says so and what to do: find the show with a web search, give its feed or its page at Apple |
 | profile | show metadata from the RSS channel (title, author, description, links, image) |
-| list | `feedparser` on the feed URL (or iTunes `lookup?id=` → `feedUrl`); items newest first; cursor = last guid |
-| fetch | 1) Podcasting 2.0 `<podcast:transcript>` (VTT/SRT/JSON) if present → segments; 2) else look for the same episode on YouTube (`youtube.py search` title + show name; match when duration within ±3% and title similarity high) → if found, fetch that and `kb content link-duplicate`; 3) else download enclosure → `audio-transcriber` |
+| list | `feedparser` on the feed URL (a page at podcasts.apple.com: its number → `https://itunes.apple.com/lookup?id=` → `feedUrl`); items newest first; only what is new with `--save-cursor` (§1.2) |
+| fetch | 1) Podcasting 2.0 `<podcast:transcript>` (VTT/SRT/JSON) if present → segments; 2) else the notes, with `needs_audio` and the enclosure for `audio-transcriber` |
 | content_type | `episode`; segments `transcript` |
+| people | `<podcast:person>` with the role host or guest, a host when it names none (as the standard says); those of the episode, else of the show → the mention of 02, never a guess |
 | extra | `{"guests_hint": [...names parsed by regex from title/description: "with X", "ft. X", "feat. X"], "show": "…"}` — hints only; the agent confirms persons |
 | notes | Spotify-exclusive shows are DRM-protected → out of scope; record the show as a source with `status='blocked'` and a note |
 
@@ -278,7 +283,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | API | `https://api.stackexchange.com/2.3/…` with `site=<site>`, `filter=withbody`, no key; honour `backoff` and `quota_remaining` (stop at < 10) |
 | search | `/search/advanced?q=<q>&sort=votes&order=desc&pagesize=<n>` (`--tagged`, `--accepted`) |
 | profile | `/users/<id>` (+ `/users/<id>/top-answer-tags`) |
-| list | `/questions?tagged=<tag>&sort=votes` or `/users/<id>/answers?sort=votes` |
+| list | `/questions?tagged=<tag>&sort=votes` or `/users/<id>/answers?sort=votes`; with a position `sort=creation` (§1.2) |
 | fetch | `/questions/<id>?filter=withbody` + `/questions/<id>/answers?filter=withbody&sort=votes&pagesize=100` + comments (`/posts/<ids>/comments?filter=withbody`, `--comments`) |
 | segments | question `kind=question` `{post_id}`; answers `kind=answer` `{post_id, score, accepted}`; code blocks inside bodies kept as `code` segments `{post_id, block}`; HTML → markdown (markdownify) |
 | persons | high-reputation answerers become persons only when they state knowledge (normal miner rules) |
@@ -330,7 +335,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Script | `scripts/rss.py` |
 | IDs | source `rss:feed:<sha1(feed_url)[:12]>`; items use `web:<sha1(canonical_url)[:16]>` (same id as `web-reader`, so content dedup is natural) |
 | discover | `discover <site_url>` → `<link rel="alternate" type="application/rss+xml|atom+xml">`, common paths (`/feed`, `/rss`, `/atom.xml`, `/index.xml`) |
-| list | feedparser; cursor = newest entry id seen |
+| list | feedparser on the loaded bytes, `ETag`/`Last-Modified` (`SRC-R7`); only what is new with `--save-cursor` (§1.2). An entry without an address is `<feed>#<guid>`; an address that is not of the web is none |
 | fetch | entry with full `content:encoded` → use it; else `web-reader fetch` on the link |
 | Use | blogs, Ghost/WordPress/Beehiiv newsletters, news sites (CafeF, Vietstock, Reuters sections), YouTube channel feeds (`/feeds/videos.xml?channel_id=`) for cheap new-upload checks |
 
@@ -367,7 +372,8 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | API | `https://api.github.com` without a token (60 an hour); honour `X-RateLimit-Remaining` / `Retry-After` |
 | search | `/search/repositories?q=<q>+topic:algorithmic-trading&sort=stars` (`--topic`, `--language`) |
 | profile | `/users/<user>` |
-| list | `tree <repo>` → file list (`/git/trees/<branch>?recursive=1`) with sizes, for the agent to choose files |
+| list | `/users/<user>/repos?sort=pushed`; only what is new with `--save-cursor` (§1.2) |
+| tree | `tree <repo>` → file list (`/git/trees/<branch>?recursive=1`) with sizes, for the agent to choose files |
 | fetch | `fetch <repo>` → README as paragraphs; `fetch <repo>:<path>` → file as `code` segments (≤ 60 lines each) |
 | Use | strategy logic in code → `setup`/`rule` cards (`evidence_level: claimed`, or `backtested` if the repo includes reproducible backtest results) |
 
@@ -377,7 +383,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 |---|---|
 | Script | `scripts/bluesky.py` |
 | IDs | content `bluesky:<did>:<rkey>`; source `bluesky:user:<handle>` |
-| API | public AppView `https://public.api.bsky.app/xrpc/` — `app.bsky.actor.getProfile`, `app.bsky.feed.getAuthorFeed`, `app.bsky.feed.getPostThread`, `app.bsky.feed.searchPosts` (verify whether search needs auth; fallback: browser on `bsky.app/search`) |
+| API | public AppView `https://public.api.bsky.app/xrpc/` — `app.bsky.actor.getProfile`, `app.bsky.feed.getAuthorFeed`, `app.bsky.feed.getPostThread`. No search: it answers only to accounts that are logged in, so `LOGIN_REQUIRED` without a request |
 | fetch | thread: author's self-replies as `post` segments, others as `reply` (cap 100) |
 
 ### 3.12 Books: `fsh read crossref|openlibrary`
@@ -412,7 +418,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | `threads-explorer` | `threads.py` | `threads:<post_id>`; source `threads:user:<handle>` | browser; capture GraphQL where possible | |
 | `linkedin-explorer` | `linkedin.py` | `linkedin:<activity_urn>`; articles `linkedin:article:<slug>` | browser (session required); only profiles of known persons (`profile`, `list` their posts, `fetch` post/article) | Strictest budget; high ban risk |
 | `seekingalpha-explorer` | `seekingalpha.py` | `seekingalpha:<article_id>`; source `seekingalpha:author:<slug>` | browser (session for premium); PerimeterX "Press & Hold" → exit 3 | Articles + comments |
-| `hackernews-explorer` | `hackernews.py` | `hn:<item_id>` | Algolia `https://hn.algolia.com/api/v1/search?query=&tags=story` and `/items/<id>` (full comment tree) | No session |
+| `hackernews-explorer` | `hackernews.py` | `hn:<item_id>` | Algolia `https://hn.algolia.com/api/v1/search?query=&tags=story` and `/items/<id>` (full comment tree); the stories of a user by `search_by_date`, only what is new with `--save-cursor` (§1.2) | No session |
 
 ---
 

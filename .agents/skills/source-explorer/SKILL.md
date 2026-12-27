@@ -64,7 +64,7 @@ For a topic `T` (free text, any language) run the discovery recipe, enqueue what
 
 | Where | Command (every one is `--run R`, `--new-only` hides what you already saw) |
 |---|---|
-| Podcasts | `podcast.py search "T"` |
+| Podcasts | your own web search for the show, then `podcast.py list <feed or Apple page>` |
 | Stack Exchange (any of its ~180 sites) | `stackexchange.py search "T" --site <slug>`; the site list is at stackexchange.com/sites |
 | Forums (any engine) | your own web search for "T forum" → `forum.py detect <url>` → `forum.py list <board>` |
 | Newsletters / blogs | `rss.py discover <site>` |

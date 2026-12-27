@@ -9,11 +9,11 @@
 | 3 | `https://raw.githubusercontent.com/<o>/<r>/<ref>/<path>/SKILL.md` | same as 2 |
 | 4 | `https://github.com/<o>/<r>` (repo root, optionally `.git`) | default branch; every folder in the tree that contains a `SKILL.md` becomes a candidate (also inside Claude plugin layouts: `plugins/*/skills/*/SKILL.md`, `.claude-plugin/marketplace.json`) |
 | 5 | `<o>/<r>` · `<o>/<r>@<skill-name>` · `<o>/<r>/<path>` (skills CLI shorthand) | GitHub; `@<skill-name>` picks the candidate whose frontmatter `name` matches |
-| 6 | `https://gitlab.com/…`, `https://codeberg.org/…`, any `https://…/*.git` | `git clone --depth 1 --no-recurse-submodules` with `GIT_LFS_SKIP_SMUDGE=1` and `core.hooksPath=/dev/null` into staging; then as 4 (`/-/tree/<ref>/<path>` and `/src/branch/<ref>/<path>` select a folder) |
+| 6 | `https://gitlab.com/…`, `https://codeberg.org/…`, any `https://…/*.git`, `ssh://…`, `git@…` | refused (`UNSUPPORTED`): git asks no robots.txt and keeps no limit. The user clones the repository and gives the path of the folder (row 10). `file://…` is refused as well: give the path |
 | 7 | URL ending `.zip`, `.skill`, `.tar.gz`, `.tgz` | download (≤ 20 MB), safe extraction (see review_checklist B1–B4), then as 4 |
 | 8 | Any other URL ending `SKILL.md` | single-file skill: only `SKILL.md`; warning `single_file` (bundled references/scripts, if any, are missing) |
 | 9 | Any other web page (skill directories, marketplaces, blog posts) | the page is read through `web-reader`; GitHub, archive and SKILL.md links found on it are returned as `links`, not candidates. Show them to the user and ask which one, or pick the only obvious one and say so |
-| 10 | Local path on the remote host (folder, archive or SKILL.md the user uploaded) | copied into staging; source `kind = local`, no update tracking |
+| 10 | Local path on the remote host (folder, archive or SKILL.md the user uploaded or cloned) | copied into staging without its `.git`; source `kind = local`, no update tracking |
 
 Candidate fields returned by `resolve`:
 

@@ -6,6 +6,7 @@ Implementation details for the adapter. Update this file (and add `kb lesson add
 
 - `https://hn.algolia.com/api/v1/search?query=&tags=story`
 - `https://hn.algolia.com/api/v1/items/<id>`
+- `https://hn.algolia.com/api/v1/search_by_date?tags=author_<user>,story&numericFilters=created_at_i>=…`
 
 ## Verify in the Phase spike
 

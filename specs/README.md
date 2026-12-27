@@ -232,8 +232,8 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 
 | Skill | P | Status | Platforms / sources | Access method |
 |---|---|---|---|---|
-| `audio-transcriber` | 1 | refactor | Any audio/video file on this computer, or the address of an audio file | faster-whisper |
-| `podcast-explorer` | 1 | new | Podcasts (Apple directory, RSS feeds, Podcasting 2.0 transcripts) | iTunes Search API, RSS |
+| `audio-transcriber` | 1 | refactor | Any audio/video file on this computer, or the address of an audio file | faster-whisper (extra `audio`) |
+| `podcast-explorer` | 1 | new | Podcasts (RSS feeds, a show's number at Apple, Podcasting 2.0 transcripts and persons) | RSS, iTunes Lookup API |
 | `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
 | `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | pypdf, lxml, python-docx, ocrmypdf |
 | `paper-code-explorer` | 1 | keep | arXiv + Hugging Face Papers | pages of arxiv.org, HF |
