@@ -2,7 +2,7 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, `ffmpeg` for transcription, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.1 GB of disk for the embedding model.
+`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, Google Chrome for the sites in which you log in ([Sessions](sessions.md)). About 0.1 GB of disk for the embedding model.
 
 ## Install
 
@@ -18,6 +18,21 @@ uv run fsh install all      # slash commands and skill links for every harness i
 `fsh kb doctor` must print `"ok": true`, and `fsh home` says where your data is and why ([Configuration](configuration.md#home-folder)).
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`. Migrations, settings and skills are part of the package.
+
+### Two extras
+
+| Extra | What for | In a checkout | The command alone |
+|---|---|---|---|
+| `audio` | speech to text, for recordings without a transcript | `uv sync --extra audio` | `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/kimnt93/fsh"` |
+| `ocr` | scanned pages in PDF files | `uv sync --extra ocr` | the same with `fsh[ocr]` |
+
+Everything else works without them. `./install.sh` and the Docker image come without them, and a plain `uv sync` takes them out again.
+
+**What they bring besides Python code**, as read in the packages on 2026-12-27. It matters to whoever passes on an environment or an image that holds them; fsh gives no legal advice.
+
+- `audio` installs `av` (BSD-3-Clause; 19.0.2, for Python 3.11 18.1.1). The ready-made package of both versions holds FFmpeg (LGPL 3 or later) with `libx264` and `libx265`, which are under the GPL, version 2 or later.
+- `ocr` installs `ocrmypdf` and `pikepdf` (MPL 2.0), `fpdf2` and `img2pdf` (LGPL 3). It calls programs that fsh does not install and you bring yourself: Tesseract (Apache 2.0) and Ghostscript (AGPL), and, where you have them, `unpaper`, `pngquant`, `jbig2enc` and veraPDF.
+- An install without extras holds no package under the AGPL, and none that comes under the GPL alone: `tld` lets you choose between MPL 1.1, GPL 2 and LGPL 2.1; `certifi` and `tqdm` are under the MPL 2.0. `numpy` holds a part of the GCC runtime, under the GPL with the exception for programs that use it.
 
 **Coming from the old name:** run `./install.sh` again in your checkout, or `uv sync --reinstall-package fsh` after `git pull`. Your `data/` stays in use, and `finsocnet` starts the same program until 2027-06-30. To keep the data outside the checkout: `fsh home move --to <folder>`.
 
