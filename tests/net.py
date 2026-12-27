@@ -49,8 +49,9 @@ class Net:
     def pages(self) -> list[str]:
         return [u for u in self.urls if not u.endswith("/robots.txt")]
 
-    def send(self, at, accept, limit, seconds, into=None, look=None, cut=False) -> httpx.Response:
-        request = httpx.Request("GET", str(at), headers={"User-Agent": http.USER_AGENT, "Accept": accept})
+    def send(self, at, accept, limit, seconds, into=None, look=None, cut=False, given=None) -> httpx.Response:
+        back = {} if not given else {"If-None-Match": given[0]} if given[0] else {"If-Modified-Since": given[1]}
+        request = httpx.Request("GET", str(at), headers={"User-Agent": http.USER_AGENT, "Accept": accept, **back})
         self.asked.append(request)
         self.at.append(self.clock.now)
         r = (self.robots if at.path == "/robots.txt" else self.handler)(request)

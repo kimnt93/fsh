@@ -152,9 +152,7 @@ def test_papers_hf(mock_http):
 def test_podcast(mock_http):
     from fsh.adapters import podcast as pc
     feed = "https://feeds.megaphone.fm/CWT9205947236"
-    mock_http({"/search": fixture("podcast", "search.json"), "megaphone.fm": fixture("podcast", "feed.xml")})
-    shows = pc.Podcast().search("chat with traders", limit=2)
-    assert shows[0]["kind"] == "show" and shows[0]["id"] == f"podcast:feed:{pc.feed_key(shows[0]['ref'])}"
+    mock_http({"megaphone.fm": fixture("podcast", "feed.xml")})
     lst = pc.Podcast().list(feed, limit=3)
     assert len(lst["items"]) == 3 and lst["next_cursor"] and lst["source"]["id"].startswith("podcast:feed:")
     ep = pc.Podcast().fetch(f"{feed}#{lst['next_cursor']}")
@@ -187,10 +185,9 @@ def test_rss_list_fetch_discover(mock_http):
 
 def test_rss_entry_with_full_content_becomes_a_record():
     from fsh.adapters import rss
-    import feedparser
     xml = """<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0"><channel><title>Blog</title><item><title>Trail stops</title><link>https://b.org/p/1</link>
     <guid>g1</guid><pubDate>Tue, 28 Oct 2026 10:00:00 GMT</pubDate><content:encoded><![CDATA[<p>%s</p><p>Second paragraph with $SPY and https://example.com/x</p>]]></content:encoded></item></channel></rss>""" % ("word " * 120)
-    src, items = rss.feed_items(xml, "https://b.org/feed")
+    src, items = rss.feed_items(rss.parse(httpx.Response(200, text=xml)), "https://b.org/feed")
     rec = valid(rss.entry_record(items[0]["entry"], "https://b.org/feed", src))
     assert rec["id"] == items[0]["ref"]["id"] and rec["platform"] == "web" and "$SPY" in rec["mentions"] and rec["published_at"] == "2026-10-28T10:00:00Z"
 

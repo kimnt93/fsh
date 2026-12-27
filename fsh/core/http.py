@@ -8,15 +8,19 @@ a repeated one and each redirect alike:
 5. Is the numeric address that the name leads to a public one? (SRC-R6)
 
 Nothing here comes from the environment: no proxy, no `~/.netrc`, no key. A request carries the address, what kind of answer is wanted, and the name
-of fsh. There is no cookie, and no way to add a header."""
+of fsh. There is no cookie, and no way to add a header. A reader that wants only what is new passes the mark of the last answer; the client then sends
+back the `ETag` or the `Last-Modified` that this address gave with it (SRC-R7)."""
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
 import socket
 import ssl
 import time
 import zlib
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from typing import IO, Any, Callable, Iterable
 
@@ -84,10 +88,14 @@ class Cut(Exception):
     """The body is longer than wanted, and the beginning is enough."""
 
 
-def _send(at: Address, accept: str, limit: int, seconds: float, into: IO[bytes] | None = None, look: Callable[[httpx.Response], object] | None = None, cut: bool = False) -> httpx.Response:
-    """One request, and nothing else: no question, no repeat, no redirect. `look` sees the head of a good answer before its body is loaded."""
+def _send(at: Address, accept: str, limit: int, seconds: float, into: IO[bytes] | None = None, look: Callable[[httpx.Response], object] | None = None, cut: bool = False,
+          given: tuple[str, str] | None = None) -> httpx.Response:
+    """One request, and nothing else: no question, no repeat, no redirect. `look` sees the head of a good answer before its body is loaded. `given`:
+    the `ETag` and the `Last-Modified` of this address."""
     until = time.monotonic() + seconds
     head = [(b"Host", at.origin.partition("://")[2].encode()), (b"User-Agent", USER_AGENT.encode()), (b"Accept", accept.encode()), (b"Accept-Encoding", b"gzip"), (b"Connection", b"close")]
+    if given:  # one of them: the date counts only seconds, so it is second best
+        head.append((b"If-None-Match", given[0].encode()) if given[0] else (b"If-Modified-Since", given[1].encode()))
     url = httpcore.URL(scheme=at.scheme.encode(), host=at.host.encode(), port=None, target=at.path.encode())
     steps = dict.fromkeys(("connect", "read", "write", "pool"), min(seconds, 60.0))
     with httpcore.ConnectionPool(ssl_context=_tls(), network_backend=_Backend()) as pool, pool.stream("GET", url, headers=head, extensions={"timeout": steps}) as r:
@@ -234,21 +242,55 @@ def allowed(at: Address, source: str | None = None) -> Place:
     return where
 
 
+# --- only what is new -------------------------------------------------------------------------------------
+
+def _values(r: httpx.Response) -> tuple[str, str]:
+    """`ETag` and `Last-Modified` of an answer, "" for one that cannot go back. A date says something only when it was over before the answer: a page
+    can change twice in a second, and a clock that is ahead would hide every change until then."""
+    etag, modified = r.headers.get("etag", ""), r.headers.get("last-modified", "")
+    if not re.fullmatch(r"[\x21-\x7e](?:[\x20-\x7e]{0,198}[\x21-\x7e])?", etag, re.A):
+        etag = ""
+    try:
+        if not re.fullmatch(r"[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d GMT", modified, re.A) or \
+                (parsedate_to_datetime(r.headers.get("date", "")) - parsedate_to_datetime(modified)).total_seconds() < 60:
+            modified = ""
+    except (ValueError, TypeError):  # no date
+        modified = ""
+    return etag, modified
+
+
+def _mark(values: tuple[str, str]) -> str:
+    """What a reader keeps of the two values: enough to know them again, and nothing that could become a header."""
+    return hashlib.sha256("\0".join(values).encode()).hexdigest()[:16] if any(values) else ""
+
+
 # --- what the readers call --------------------------------------------------------------------------------
 
 def get(source: str | None, url: str, *, params: dict[str, Any] | None = None, accept: str = ACCEPT, retries: int = 2, limit: int = 20 * MB, seconds: float = 120,
-        into: IO[bytes] | None = None, look: Callable[[httpx.Response], object] | None = None) -> httpx.Response:
+        into: IO[bytes] | None = None, look: Callable[[httpx.Response], object] | None = None, mark: str | None = None) -> httpx.Response:
     """A page, a feed, a file. `source` names the entry that is meant, for the first address; None: the one that the address belongs to. With `into`
-    the body goes to that file."""
+    the body goes to that file.
+
+    `mark` is for a reader that wants only what is new: "" at first, later the mark of the answer whose content it has stored. The answer has status 304
+    when nothing changed since then, else its own mark in `extensions["mark"]`. A mark that does not fit the kept values does nothing: the page comes."""
     if params:
         url = str(httpx.URL(url).copy_merge_params({k: v for k, v in params.items() if v is not None}))
     at = sources.address(url)
     for hop in range(REDIRECTS + 1):
         where = allowed(at, source if hop == 0 else None)
-        r = _ask(where, at, retries, accept=accept, limit=limit, seconds=seconds, into=into, look=look)
+        given = sources.given(at) if mark and hop == 0 else None
+        if given and _mark(given) != mark:
+            given = None
+        r = _ask(where, at, retries, accept=accept, limit=limit, seconds=seconds, into=into, look=look, given=given)
+        if given and r.status_code == 304:
+            return r
         there = _next(at, r)
         if there is None:
             _raise_for_status(r, where)
+            if mark is not None and hop == 0:
+                values = _values(r)
+                sources.keep_given(at, *values)
+                r.extensions["mark"] = _mark(values)
             return r
         at = there
     raise sources.refused(url, f"it leads on more than {REDIRECTS} times")

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import base64
 import re
+from datetime import datetime
+from itertools import count
 from typing import Any
 
+from fsh.adapters.hackernews import Entry, Position, read_position, take_new
 from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
@@ -26,6 +29,11 @@ def parse_ref(item: str) -> tuple[str, str, str | None]:
 def repo_ref(r: dict[str, Any]) -> dict[str, Any]:
     return item_ref(r["html_url"], f"github:{r['full_name']}", "repo", r["full_name"], r["owner"]["login"], r.get("pushed_at"), r.get("description"),
                     {"stars": r.get("stargazers_count"), "forks": r.get("forks_count"), "language": r.get("language")})
+
+
+def pushed(r: dict[str, Any]) -> int:
+    """When somebody last pushed to it; 0 for a repository without any commit."""
+    return int(datetime.fromisoformat((r.get("pushed_at") or "1970-01-01T00:00:00Z").replace("Z", "+00:00")).timestamp())
 
 
 def owner_of(repo: dict[str, Any]) -> dict[str, Any]:
@@ -75,10 +83,41 @@ class GitHub(PlatformAdapter):
         return profile_record("github", f"github:user:{u['login'].lower()}", u["login"], display_name=u.get("name"), bio=u.get("bio"), followers=u.get("followers"), avatar_url=u.get("avatar_url"),
                               profile_url=u["html_url"], location=u.get("location"), joined_at=(u.get("created_at") or "")[:10], links=[x for x in [u.get("blog")] if x])
 
-    def list(self, source, *, limit=50, cursor=None, since=None, **_):
-        user = source.rsplit("/", 1)[-1]
-        d = self._get(f"/users/{user}/repos", sort="pushed", per_page=min(limit, 100), page=int(cursor or 1))
-        return list_result([repo_ref(r) for r in d][:limit], str(int(cursor or 1) + 1) if len(d) >= min(limit, 100) else None, {"id": f"github:user:{user.lower()}"})
+    def goes_on_at(self, source, **_):
+        return f"github:user:{source.rsplit('/', 1)[-1].lower()}"
+
+    def list(self, source, *, limit=50, cursor=None, since=None, position=None, **_):
+        src, path = {"id": self.goes_on_at(source)}, f"/users/{source.rsplit('/', 1)[-1]}/repos"
+        if position is None:
+            d = self._get(path, sort="pushed", per_page=min(limit, 100), page=int(cursor or 1))
+            return list_result([repo_ref(r) for r in d][:limit], str(int(cursor or 1) + 1) if len(d) >= min(limit, 100) else None, src)
+
+        def page(number: int, mark: str | None = None) -> tuple[list[Entry], str]:
+            r = http.get("github", f"{API}{path}", params={"sort": "pushed", "per_page": 100, "page": number}, accept="application/vnd.github+json", mark=mark)
+            if r.status_code == 304:
+                return [], mark or ""
+            return [(pushed(x), f"{x['full_name']}@{x.get('pushed_at')}", repo_ref(x)) for x in r.json()], r.extensions.get("mark", "")
+
+        def newest(after: int, mark: str) -> tuple[list[Entry], str]:
+            found, mark = page(1, mark)  # a push moves a repository to the first page, so when that is unchanged, all are
+            last = found
+            for number in count(2):
+                if len(last) < 100 or last[-1][0] < after:
+                    return found, mark
+                last = page(number)[0]
+                found += last
+            raise AssertionError
+
+        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
+            number = int(then or 1)
+            found = page(number)[0]
+            more = len(found) == 100
+            if then == start and number > 1:  # since the last time a deleted repository may have moved the rest up by one, into the page before
+                found = page(number - 1)[0] + found
+            return found, str(number + 1) if more else None
+        start = (read_position(position) or Position(0, 0, None, {})).then
+        items, after = take_new(position, limit, since, newest, older)
+        return {**list_result(items, None, src), "position": after}
 
     def fetch(self, item, **_):
         owner, repo, path = parse_ref(item)

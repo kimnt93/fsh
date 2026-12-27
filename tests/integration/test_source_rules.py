@@ -423,10 +423,10 @@ def test_src_r5_a_listed_host_is_never_a_page(net):
     assert http.get(None, "https://arxiv.org/abs/1").text == "a page" and _used("arxiv") == 2  # it counts for arXiv
 
 
-def test_src_r5_pictures_audio_and_repositories(net, tmp_path, monkeypatch):
+def test_src_r5_pictures_audio_and_skills(net, tmp_path, monkeypatch):
     from fsh.core import media, skill_install, transcribe
     monkeypatch.setenv("FSH_HOME", str(tmp_path / "home"))
-    for ask in (lambda u: media.download_image(u, "sources"), transcribe.download_audio, lambda u: skill_install.clone(u, tmp_path / "clone")):
+    for ask in (lambda u: media.download_image(u, "sources"), transcribe.download_audio, lambda u: skill_install.fetch(f"{u}#.zip" if "?" in u else f"{u}/SKILL.md")):
         for url in ("https://pbs.twimg.com/a.png", "https://www.youtube.com/watch?v=1", "http://10.0.0.5/a", "http://127.0.0.1:9878/a"):
             with pytest.raises(CliError) as e:
                 ask(url)
