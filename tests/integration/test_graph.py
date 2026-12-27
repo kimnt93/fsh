@@ -292,7 +292,7 @@ def number(node: str) -> tuple[str, Any]:
     return type_, int(i) if type_ == "card" else i
 
 
-def expected(all_: dict[tuple[str, str, str], tuple[int, str | None]], root: str, depth: int, limit: int) -> tuple[list[str], list[Any], bool, int]:
+def expected(all_: dict[tuple[str, str, str], tuple[int, str | None]], root: str, depth: int, limit: int, counted: int = graph.COUNTED) -> tuple[list[str], list[Any], bool, int, bool]:
     nodes, taken = [root], {}
     for _ in range(depth):
         here, best = set(nodes), {}
@@ -304,7 +304,7 @@ def expected(all_: dict[tuple[str, str, str], tuple[int, str | None]], root: str
         nodes += sorted(best, key=lambda i: (-best[i], number(i)))
     kept = set(nodes[:limit])
     lines = sorted((-n, number(a), number(b), kind, a, b, since) for (kind, a, b), (n, since) in taken.items() if a in kept and b in kept)
-    return nodes[:limit], [{"a": a, "b": b, "kind": kind, "n": -n, "since": since} for n, _, _, kind, a, b, since in lines], len(nodes) > limit, len(nodes)
+    return nodes[:limit], [{"a": a, "b": b, "kind": kind, "n": -n, "since": since} for n, _, _, kind, a, b, since in lines], len(nodes) > limit, min(len(nodes), counted), len(nodes) > counted
 
 
 WHO = st.sampled_from((None, "ada", "ben", "cleo", "dora"))
@@ -354,8 +354,8 @@ def play(w: World, steps: list[Any]) -> None:
 
 
 def test_the_graph_is_the_one_of_all_rows_after_any_history(monkeypatch):
-    @every(st.tuples(st.lists(STEP, min_size=5, max_size=30), st.integers(1, 25), st.sampled_from((Period(), Period(), Period("2025-01-01"), Period(None, "2025-12-31"), Period("2025-10-31", "2026-01-01")))), at_once=1)
-    def check(steps, limit, when):
+    @every(st.tuples(st.lists(STEP, min_size=5, max_size=30), st.integers(1, 25), st.integers(1, 30), st.sampled_from((Period(), Period(), Period("2025-01-01"), Period(None, "2025-12-31"), Period("2025-10-31", "2026-01-01")))), at_once=1)
+    def check(steps, limit, counts, when):
         with monkeypatch.context() as m:
             w = World(m)
             play(w, steps)
@@ -363,9 +363,14 @@ def test_the_graph_is_the_one_of_all_rows_after_any_history(monkeypatch):
             roots = {end for _, a, b in model(w, Period()) for end in (a, b) if not end.startswith("source:")}
             for root in sorted(roots):
                 for depth in (1, 2):
-                    for most in (500, limit):
-                        got = graph.graph(w.conn, root, depth, most, when, w.now())
-                        assert (ids(got), got["edges"], got["cut"], got["total"]) == expected(all_, root, depth, most), (root, depth, most)
+                    for most, counted, shown, at_once in ((500, graph.COUNTED, graph.MOST, graph.AT_ONCE), (limit, counts, limit, 2)):  # small numbers, so that a small store is over them
+                        with monkeypatch.context() as m:
+                            m.setattr(graph, "COUNTED", max(counts, limit) if counted == counts else counted)
+                            m.setattr(graph, "MOST", max(shown, most))
+                            m.setattr(graph, "AT_ONCE", at_once)
+                            got = graph.graph(w.conn, root, depth, most, when, w.now())
+                            assert (ids(got), got["edges"], got["cut"], got["total"], got.get("more", False)) == expected(all_, root, depth, most, graph.COUNTED), (root, depth, most, graph.COUNTED)
+                            assert "more" not in got or got["more"] is True
                         assert {n["id"]: n["value"] for n in got["nodes"]} == {i: w.value(number(i)[1]) if i.startswith("card:") else None for i in ids(got)}
             w.close()
 
