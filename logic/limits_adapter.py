@@ -86,8 +86,7 @@ def steps() -> Iterator[Answer]:
 
         return play(case, ask)
 
-    with mock.patch.object(sites, "with_user", lambda _: False):
-        yield answer
+    yield answer
 
 
 KINDS = {"steps": steps, "requests": requests}
