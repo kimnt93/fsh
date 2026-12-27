@@ -31,11 +31,13 @@ fsh/                              # Python package (installed by `uv run`, edita
     queue.py                            # explore_queue, knowledge_gaps
     skill_install.py                    # skill-installer: resolve, fetch, scan, verify review, install, lock (07 §5)
     runs.py                             # agent_runs, lessons, feedback
-    sources.py                          # config/sources.yaml: whose address it is, its limits and counts (04 §5)
-    budgets.py                          # the arithmetic of the limits, and their files (04 §5)
-    robots.py                           # what a robots.txt closes (04 §5)
-    http.py                             # the one client for plain requests (04 §5)
-    sites.py                            # sites with a warning: switch, steps, pages, stops (04 §6)
+    sources.py                          # config/sources.yaml: whose address it is, its limits and counts (04 §7)
+    budgets.py                          # the arithmetic of the limits, and their files (04 §7)
+    robots.py                           # what a robots.txt closes (04 §7)
+    http.py                             # the one client for plain requests (04 §7)
+    sites.py                            # sites with a warning: switch, steps, pages, stops, the end of a login (04 §8)
+    cookies.py                          # reads the export of a login and picks the cookies of one site (04 §3)
+    caller.py                           # who asks: a person, a session or an agent (04 §3)
     platform.py                         # PlatformAdapter protocol + run_platform_cli() (05 §1)
     schemas/                            # JSON Schemas (draft 2020-12)
       content_record.schema.json
@@ -53,7 +55,7 @@ fsh/                              # Python package (installed by `uv run`, edita
   scripts/<name>.py                     # thin: parse args, call fsh.core, emit envelope
   references/*.md|json                  # instructions, few-shot examples, seeds
 config/
-  sources.yaml                          # the one list of open sources and sites with a warning (04 §5)
+  sources.yaml                          # the one list of open sources and sites with a warning (04 §7)
   forums.yaml                           # known forums and engines (05)
   skills.lock.json                      # third-party skills installed by skill-installer (07 §5); core skills are not listed
 migrations/
@@ -136,16 +138,17 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 0 | — | success | continue |
 | 1 | `INTERNAL` | unexpected exception (traceback on stderr) | log lesson `script_bug`, skip item |
 | 2 | `USAGE`, `RUN_REQUIRED`, `UNSUPPORTED` | bad arguments / subcommand not supported by this platform | fix the call |
-| 2 | `URL_REFUSED`, `CLICK_REFUSED` | fsh does not read this address / does not click this (04 §5) | leave it and say why |
-| 3 | `LOGIN_REQUIRED`, `CHECKPOINT` | the site wants a login or a check | stop this platform, tell the user |
-| 3 | `WITH_USER`, `SITE_OFF`, `SITE_STOPPED`, `HANDOVER` | the login window is open / the user has not turned the site on / it is stopped / the user must go on in the browser (04) | tell the user; stop this site |
+| 2 | `AGENT_REFUSED`, `TEXT_LOCKED` | an agent program may not start a session / the text is for the locked session only (FSH-27) | tell the user |
+| 2 | `URL_REFUSED`, `CLICK_REFUSED` | fsh does not read this address / does not click this (04 §4, §7) | leave it and say why |
+| 3 | `LOGIN_REQUIRED`, `LOGIN_EXPIRED`, `CHECKPOINT` | the site wants a login / the login has ended / the site wants a check | stop this platform, tell the user |
+| 3 | `WITH_USER`, `SITE_OFF`, `SITE_STOPPED`, `HANDOVER` | the browser is with the user (no command says it any more) / the user has not turned the site on / it is stopped / the user must go on in the browser (04) | tell the user; stop this site |
 | 4 | `RATE_LIMITED`, `BUDGET_EXHAUSTED` | remote rate limit or local budget used up | requeue with `retry_after_sec` |
-| 4 | `LIMIT_REACHED`, `SITE_BUSY` | the steps of 24 hours are used / the page belongs to another run, or three are open (04 §6) | requeue with `retry_after_sec` |
+| 4 | `LIMIT_REACHED`, `SITE_BUSY` | the steps of 24 hours are used / the page or the folder of the site belongs to another run, or three pages are open (04 §8) | requeue with `retry_after_sec` |
 | 5 | `NOT_FOUND`, `GONE` | item deleted/private | mark item failed with reason |
 | 6 | `VALIDATION_ERROR`, `VOCAB_UNKNOWN`, `QUOTE_NOT_FOUND`, `GRAMMAR_ERROR`, `REVIEW_INCOMPLETE` | agent JSON failed validation | fix the JSON and retry |
 | 6 | `SKILL_INVALID`, `BLOCKED` | staged skill fails the agentskills.io format or a block rule (07 §5) | report; not installable |
 | 6 | `LAYOUT_CHANGED`, `SESSION_VALUE` | the steps of a site no longer fit its page / a session value was about to leave the browser | report |
-| 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE` | no browser installed / it did not start as the rules say (04) | `fsh browser doctor` names what is missing |
+| 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE`, `GUARD_OFF` | no Firefox loaded / it did not start as the rules say / the check of the requests did not stop a planted one (04) | `fsh browser doctor` names what is missing |
 | 8 | `CONFLICT` | target card merged/retired since candidates were fetched; or skill name already taken | re-run candidates; or install under another name |
 
 Validation errors list every problem at once in `error.details`: `[{"path": "/terms/2", "problem": "unknown term 'ema10'", "suggestion": "ema_10"}]`.
@@ -340,6 +343,6 @@ Rules: the description must contain the trigger words a user would type ("Discor
 - `uv run pytest` runs offline tests only (default marker expression `not live`).
 - Every platform adapter has fixture tests: recorded HTML/JSON in `tests/fixtures/<platform>/` → parsed `ContentRecord` compared to an expected JSON file.
 - Every `kb` command has an integration test against a temp DB created by running all migrations.
-- Secret-leak test (`SES-R1`, `tests/canary/`): three invented session values are planted in the profile and looked for in every byte outside it.
+- Secret-leak test (`SES-R1`, `IMP-R3`, `tests/browser/`): invented cookie values are imported and looked for, in every usual form, in every file outside the folder of the site and in all output.
 - Migration test: copy of a fixture legacy DB (built from current schema, see 01 §5) → run migrations → assert row mappings.
 - Live tests (`@pytest.mark.live`) hit real platforms; run manually with `uv run pytest -m live -k <platform>`.

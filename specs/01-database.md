@@ -837,4 +837,6 @@ Migration `012` (FSH-09) adds these tables and changes no row. A merge from befo
 | `forgotten(mark, kind, done, at)`, `forget_salt`, `forget_work(mark, work_json)` | the marks of what was forgotten, and the note of an unfinished `forget` (§3.6) |
 | `card_suspensions(id, card_id, why, suspended_at, ended_at)` | from when to when a card without a quote is suspended |
 
+Migration `016` (FSH-19) adds `browser_texts(content_id, site, steps_version, session, read_at)`: for each text that the browser has read its site, the version of the steps (0: the general rule for every page) and the session, which migration 019 fills. The row goes with its text, also by `fsh forget`. It is newer than `017`: a database that has `017` gets it as well, once.
+
 Migration `017` (FSH-23) adds three columns to `person_decisions` and changes no row. `proposed` (`same`, `new`, `not_same`, `no_person`): what an agent proposed; such a row has `by = 'agent'` and `answer = 'owner'`, and `person_id` is whom it means. `ground`: the word of the page for reviewers that settles it. `seconds`: how long the question stood before the owner in `fsh persons review`, at most 300; only there the agent's answer is hidden, so only a row with it is a case for the audit. The numbers 014 to 016 belong to other packages.

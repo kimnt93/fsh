@@ -32,7 +32,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **People first, not channels** | discover the people who publish market and economics knowledge (traders, portfolio managers, executives, economists, professors, authors), then their channels and papers; canonical persons across platforms, roles per citation, rulebooks per person, **avatars stored as files** → [People](docs/persons.md) |
 | **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; no HTTP API in Python → [CLI](docs/cli.md) |
 | **Web UI** | Next.js app that calls the CLI: search with semantic mode, data-type chips and filters, cards, traders with avatars, content, operations → [Web UI](docs/web-ui.md) |
-| **Your logins stay yours** | you log in yourself, in a real Chrome window on a protected profile that never leaves the computer; fsh starts no browser without its sandbox, opens no port and asks for no password, cookie or token → [Sessions](docs/sessions.md) |
+| **Your logins stay yours** | you log in in your own browser and bring the cookies of one site at a time; they stay in one protected folder of this computer. fsh reads there and changes nothing, with a Firefox of its own that has its sandbox and no open port, and it asks for no password → [Sessions](docs/sessions.md) |
 | **Self-improving** | failed searches become gaps; lessons become reviewed changes on git branches with evaluation results; the self-improver never merges → [Operations](docs/operations.md) |
 
 <div align="center">
@@ -82,7 +82,7 @@ Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding mod
 
 ## Status
 
-Implemented and tested offline (`make verify`, also run by GitHub on every pull request; the tests of the browser use the installed Chrome with its sandbox and are skipped where there is none). What was checked against real sites, and what still needs your machine (real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
+Implemented and tested offline (`make verify`, also run by GitHub on every pull request; the tests of the browser use the Firefox of fsh on pages of this computer and are skipped where it is not loaded). What was checked against real sites, and what still needs your machine (real harness installs, independent review of the evaluation sets), is listed in [`specs/09-checklist.md`](specs/09-checklist.md) and in each skill's `references/platform_notes.md`.
 
 ## Responsible use
 

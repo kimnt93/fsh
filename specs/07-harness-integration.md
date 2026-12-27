@@ -1,6 +1,6 @@
 # 07 — Harness Integration, CLI and TUI
 
-fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, the login window, and installation.
+fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, the browser, and installation.
 
 ---
 
@@ -96,7 +96,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 ### 5.2 Fetching (never executes anything)
 
 - GitHub: `GET /repos/<o>/<r>/commits/<ref>` → commit SHA; tree via `GET /repos/<o>/<r>/git/trees/<sha>?recursive=1`; files via `https://codeload.github.com/<o>/<r>/tar.gz/<sha>` streamed and filtered to the chosen path. No token is sent: 60 requests an hour.
-- Other git: refused. `git clone` asks no robots.txt and keeps no limit (04 §5), so the user clones, and the folder is copied into staging without its `.git`.
+- Other git: refused. `git clone` asks no robots.txt and keeps no limit (04 §7), so the user clones, and the folder is copied into staging without its `.git`.
 - Archives: Python `zipfile`/`tarfile` with manual member checks before writing (reject links, absolute paths, `..`, device files; enforce B4 limits while streaming). Never `extractall` without filters.
 - Web pages: through `web-reader`; only links are returned.
 - Staging layout: `data/skill-staging/<staging_id>/{skill/, manifest.json, check.json, review.json}`. `staging_id` = `st-<UTC yyyymmddHHMMSS>-<4 hex>`. Staging folders older than 7 days are deleted by `fetch` and `list`.

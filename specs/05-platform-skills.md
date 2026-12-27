@@ -39,7 +39,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 - `--enqueue` on `list` adds unknown items to `explore_queue` (`origin=source_refresh`, `action=fetch`).
 - `--catalog` on `list` stores every unknown listed item as a `metadata_only` content (id, title, url, kind such as video/short/stream, duration and views when the platform lists them, source), so a whole channel, archive or feed is *discovered* in one call without fetching each item; text is fetched later (`fetch --ingest`) only for what is worth reading. Needs `--run`.
 - `--save-cursor` stores where the next `list` goes on in `sources.crawl_cursor`.
-  - `rss`, `podcast`, `hackernews`, `bluesky`, `stackexchange` and `github` keep a **position** (`SRC-R8`, 04 §5). `list --save-cursor` without `--cursor` begins there and brings only what is new, first the entries since the last time, then the older ones that a limit cut off. The position is saved only when the entries were queued (`--enqueue`) or stored (`--catalog`, none failed); else the warning `position_kept` says so. `--cursor` turns pages as before and does not move it. A feed's position names every entry of the feed that was taken; the others hold two times and what stands at these borders, and look back an hour for entries that appear late.
+  - `rss`, `podcast`, `hackernews`, `bluesky`, `stackexchange` and `github` keep a **position** (`SRC-R8`, 04 §7). `list --save-cursor` without `--cursor` begins there and brings only what is new, first the entries since the last time, then the older ones that a limit cut off. The position is saved only when the entries were queued (`--enqueue`) or stored (`--catalog`, none failed); else the warning `position_kept` says so. `--cursor` turns pages as before and does not move it. A feed's position names every entry of the feed that was taken; the others hold two times and what stands at these borders, and look back an hour for entries that appear late.
   - The other readers store `next_cursor`, for the caller to pass on.
 - Unsupported subcommand → exit 2 `UNSUPPORTED`.
 - Every adapter saves the original response to `data/raw/<platform>/<native_id>.<json|html>` and sets `raw_path`.
@@ -435,7 +435,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 ## 6. Adding a New Platform (checklist for implementing agents)
 
-1. Add the platform key to 00 §4 and its entry to `config/sources.yaml`: hosts, gap, daily limit, the page of its terms and the day it was read. Only a source that may be read by a program is `open` (ADR-007). Every request goes through `fsh/core/http.py` (04 §5).
+1. Add the platform key to 00 §4 and its entry to `config/sources.yaml`: hosts, gap, daily limit, the page of its terms and the day it was read. Only a source that may be read by a program is `open` (ADR-007). Every request goes through `fsh/core/http.py` (04 §7).
 2. Create `.agents/skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
 3. Implement the adapter: at least `fetch`; `list`/`search`/`profile` when the platform supports them.
 4. Record fixtures and write tests (§1.3).

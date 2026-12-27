@@ -17,12 +17,12 @@ Logs go to stderr. Read `error.hint` before retrying; `error.details` lists ever
 |---|---|
 | 0 | ok |
 | 1 | internal error: record a `script_bug` lesson |
-| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` · `URL_REFUSED`: fsh does not read this address, and the message says why |
-| 3 | `WITH_USER`: the login window is open; the user closes it · `LOGIN_REQUIRED` / `CHECKPOINT`: the site wants a login or a check; stop that platform and tell the user · `SITE_OFF` / `SITE_STOPPED`: only the user turns a site on or goes on after a stop |
+| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` · `URL_REFUSED`: fsh does not read this address, and the message says why · `CLICK_REFUSED`: fsh does not press this |
+| 3 | `LOGIN_REQUIRED` / `LOGIN_EXPIRED` / `CHECKPOINT`: the site wants a login, the login has ended, or it wants a check; stop that platform and tell the user · `SITE_OFF` / `SITE_STOPPED`: only the user turns a site on or goes on after a stop |
 | 4 | `RATE_LIMITED`: the source said slow down · `BUDGET_EXHAUSTED`: its requests of the hour or day are used · `LIMIT_REACHED`: the steps of 24 hours on a site are used · `SITE_BUSY`: another run has its page, or three are open. Wait `retry_after_sec` |
 | 5 | not found (also: host does not resolve) |
 | 6 | validation failed (cards, recipes, translations…) |
-| 7 | `BROWSER_MISSING`: `fsh browser doctor` names what is missing |
+| 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE`: `fsh browser doctor` names what is missing · `GUARD_OFF`: the check of the requests failed its test, and no page was opened |
 | 8 | conflict (merged target, existing skill folder, …) |
 
 ## `--ui`: a terminal view for people
@@ -107,9 +107,9 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
 | `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
 | `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |
-| `fsh site on|login|logout|resume|allow|add` | the user, in a terminal | turn a site on under its warning, log in or out, go on after a stop, allow one more address, add a site; each wants the name of the site typed |
-| `fsh browser doctor` | where the browser runs | starts Chrome once with an empty profile and names what is missing; changes nothing |
-| `fsh browser login [<address> …] [--view]` | the user, in a terminal | opens the window in which the user logs in; `--view` shows it to a VNC viewer when the computer has no screen ([Sessions](sessions.md)) |
+| `fsh site on|import|logout|resume|allow|add` | the user, in a terminal of their own | turn a site on under its warning, bring a login or delete it, go on after a stop, allow one more list, add a site; each wants the name of the site typed, and none runs below an agent program |
+| `fsh browser install [--yes]` | where the browser runs | loads the Firefox of fsh once, after a yes ([Sessions](sessions.md#the-browser)) |
+| `fsh browser doctor` | where the browser runs | starts it once in an empty folder, names what is missing and what earlier versions left; changes nothing |
 | `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |
 | `fsh stats` | server | counts and distributions, as JSON like every command; for people `fsh stats --ui`, or `fsh` alone for a short summary |
 | `fsh skills`, `strategy <person>`, `tui` | server | the installed skills, a person's rulebook as text, a Textual TUI |
