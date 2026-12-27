@@ -279,7 +279,7 @@ const reviews = (): World["reviews"] => ({
         {
           answer: "owner",
           person_id: "ilse-verhoorn",
-          reason: "The show introduces her by the subject of her two papers, and nobody else we know works on it.",
+          reason: "The show introduces the guest by the subject of two papers, and nobody else we know works on it.",
           quote: "who has spent ten years counting how long trends live",
           by: "agent",
           created_at: "2026-11-29T18:20:00Z",

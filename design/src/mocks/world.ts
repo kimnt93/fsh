@@ -47,7 +47,7 @@ export const people: WorldPerson[] = [
     "Marit Solvang-Reyes",
     "trader",
     "Northlight Capital",
-    "Trades breakouts in growth stocks and holds them for weeks. Publishes a review of her trades each month.",
+    "Trades breakouts in growth stocks and holds them for weeks. Publishes a review of every trade each month.",
     "Publishes rules with the trades that she took on them.",
     [own("x", "maritbreaks"), own("youtube", "northlight-notes"), own("website", "solvangreyes.example")],
   ),
@@ -87,7 +87,7 @@ export const people: WorldPerson[] = [
     "trader",
     null,
     "Trades index options on the day they expire. Known for strict loss limits.",
-    "Explains her loss limits with numbers.",
+    "Explains loss limits with numbers.",
     [own("youtube", "zero-days-left"), own("x", "morvannes0d")],
   ),
   person(
