@@ -19,7 +19,7 @@ from tests.integration.test_owner_commands import not_the_user
 from tests.integration.test_proposal_rules import GROUND, agent, copy_of, owner, stored, tried
 
 ORCID, OTHER_ORCID, THIRD_ORCID = "0099-0000-0000-0011", "0099-0000-0000-0038", "0099-0000-0000-0054"
-SITE, PAGE, FEED = "https://ada.example", "https://notes.example/ada", "bluesky:user:ada.sky"
+SITE, PAGE, OLD, FEED = "https://ada.example", "https://notes.example/ada", "https://old.example/ada", "bluesky:user:ada.sky"
 TEXTS = ("web:text-1", "web:text-2", "web:text-3")
 
 # What ties `ada-example` before any call of an agent, each in its own way.
@@ -27,6 +27,7 @@ TIES: dict[str, dict[str, Any]] = {
     "an account that the owner gave her": {"platform": "x", "handle": "ada"},
     "that account, with an id nobody has seen": {"platform": "x", "handle": "ada", "account_id": "777"},
     "the account of a confirmed link": {"platform": "mastodon", "handle": "ada_m"},
+    "the account of a link from before the review list": {"platform": "threads", "handle": "ada_t"},
     "the account of a text that is hers": {"platform": "forum.example", "account_id": "12"},
     "the handle of that account": {"platform": "forum.example", "handle": "ada_f"},
     "the source that she owns": {"platform": "bluesky", "handle": "ada.sky"},
@@ -56,6 +57,7 @@ def world():
         asked = persons.link_add(db, {"person_id": "ada-example", "evidence": "she says so", **link}, run)
         owner(db, asked["review_id"], "same", "ada-example")
     db.execute("DELETE FROM person_aliases WHERE platform = 'mastodon'")  # so that only the link says it
+    db.execute("INSERT INTO person_links (person_id, url, kind, platform, handle, evidence) VALUES ('ada-example', ?, 'social', 'threads', 'ada_t', 'her profile says so')", (OLD,))  # nobody was ever asked about it
     content.upsert_source(db, {"id": FEED, "platform": "bluesky", "kind": "user"})
     asked = persons.add_appearance(db, {"person_id": "ada-example", "source_id": FEED, "role": "owner", "evidence": "she says so"}, run)
     owner(db, asked["review_id"], "same", "ada-example")
@@ -81,7 +83,7 @@ def missing(db: sqlite3.Connection, pid: str = "ada-example") -> list[str]:
 # --- one call after the other ------------------------------------------------------------------------------------------------------------------
 
 BLANK = st.sampled_from(["", " ", "another reason"])
-LINK = st.fixed_dictionaries({"url": st.sampled_from([SITE, SITE + "/", PAGE, "https://x.com/ada", "https://mastodon.example/@ada_m", "https://new.example"]), "kind": st.sampled_from(["website", "social", "other"])},
+LINK = st.fixed_dictionaries({"url": st.sampled_from([SITE, SITE + "/", PAGE, OLD, "https://x.com/ada", "https://mastodon.example/@ada_m", "https://new.example"]), "kind": st.sampled_from(["website", "social", "other"])},
                              optional={"platform": st.sampled_from(["", "x", "mastodon", "github"]), "handle": st.sampled_from(["", "ada", "ada_m", "other"]), "match_status": st.sampled_from(["confirmed", "needs_review", "rejected"]),
                                        "confidence": st.sampled_from([0.0, 1.0]), "evidence": BLANK, "quote": st.just("ada"), "ground": st.sampled_from(["page", "name"])})
 APPEARANCE = st.fixed_dictionaries({"role": st.sampled_from(["owner", "author", "guest"])}, optional={"match_status": st.sampled_from(["confirmed", "needs_review", "rejected"]), "evidence": BLANK, "match_confidence": st.sampled_from([0.0, 1.0]),
@@ -93,7 +95,7 @@ IDS = st.dictionaries(st.sampled_from(["orcid", "orcid_id", "openalex", "openale
 WHO = st.sampled_from(["ada-example", "ada-example", "ben-sample", "zoe-other"])
 ALIAS = st.tuples(st.sampled_from(["ada", "@Ada", "ada_m", "ada_f", "ada.sky", "Ada Example", "other"]), st.sampled_from(["", "x", "mastodon", "bluesky", "forum.example"]))
 STEP = st.one_of(
-    st.tuples(st.just("link add"), WHO, LINK), st.tuples(st.just("link remove"), WHO, st.sampled_from([SITE, PAGE, "https://x.com/ada"])), st.tuples(st.just("alias add"), WHO, ALIAS), st.tuples(st.just("alias remove"), WHO, ALIAS),
+    st.tuples(st.just("link add"), WHO, LINK), st.tuples(st.just("link remove"), WHO, st.sampled_from([SITE, PAGE, OLD, "https://x.com/ada"])), st.tuples(st.just("alias add"), WHO, ALIAS), st.tuples(st.just("alias remove"), WHO, ALIAS),
     st.tuples(st.just("appearance add"), WHO, APPEARANCE), st.tuples(st.just("appearance remove"), WHO, st.integers(1, 4)), st.tuples(st.just("remove"), WHO, st.none()), st.tuples(st.just("update"), WHO, IDS),
     st.tuples(st.just("match"), st.sampled_from(TEXTS), SAID), st.tuples(st.just("match and make"), st.sampled_from(TEXTS), SAID), st.tuples(st.just("source"), WHO, st.none()),
     st.tuples(st.just("page"), st.sampled_from([PAGE, SITE]), st.sampled_from([[], ["https://new.example"], ["https://x.com/other"]])), st.tuples(st.just("answer"), st.integers(0, 9), st.sampled_from(["same", "new", "not-same", "no-person", "owner"])),
@@ -143,6 +145,7 @@ def test_ppl_r10_any_calls_of_an_agent_leave_every_tie(world):
 # Each way that was open before the rule, by itself.
 WAYS = {
     "a link that is there gets another platform": ("link add", "ada-example", {"url": SITE, "kind": "social", "evidence": "she says so"}),
+    "an old link that is there gets another platform": ("link add", "ada-example", {"url": OLD, "kind": "social", "evidence": "she says so"}),
     "its reason is emptied": ("link add", "ada-example", {"url": SITE, "kind": "social", "match_status": "rejected", "evidence": " "}),
     "another link with the same account is not hers": ("link add", "ada-example", {"url": "https://x.com/ada", "kind": "social", "match_status": "rejected", "evidence": "it is not"}),
     "the reason of an appearance is emptied": ("appearance add", "ada-example", {"role": "owner", "evidence": " "}),
