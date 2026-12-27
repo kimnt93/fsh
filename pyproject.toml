@@ -7,6 +7,8 @@ name = "fsh"
 version = "2.0.0.dev0"
 description = "fsh: agent-operated financial knowledge network (SQLite + FTS5, Knowledge Cards)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "playwright==1.66.1",

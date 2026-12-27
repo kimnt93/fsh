@@ -138,6 +138,13 @@ def test_installed_wheel_holds_every_migration_setting_command_and_skill(install
 
 
 @one_worker
+def test_installed_wheel_holds_its_licence_and_names_it(installed):
+    about = next((installed.parent / "lib").glob("python*/site-packages/fsh-*.dist-info"))
+    assert "License-Expression: MIT" in (about / "METADATA").read_text(encoding="utf-8").splitlines()
+    assert (about / "licenses/LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+
+
+@one_worker
 def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed, tmp_path):
     """The tests reach their local server by replacing functions of the client. Nothing that is installed can do that: no setting, no file."""
     with socket.create_server(("127.0.0.1", 0)) as door:
