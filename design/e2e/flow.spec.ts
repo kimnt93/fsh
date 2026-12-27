@@ -106,8 +106,29 @@ test("the graph works with the keyboard", async ({ page }) => {
   await expect(title(page)).toHaveText(name);
 });
 
+test("the graph opens at one step, and two steps are one choice away", async ({ page }) => {
+  await page.goto("/graph/card:40");
+  await expect(page.getByLabel("How far")).toHaveValue("1");
+  const nodes = page.locator("[data-node]");
+  await expect(nodes.first()).toBeVisible();
+  const near = await nodes.count();
+  await page.getByLabel("How far").selectOption("2");
+  await expect.poll(() => nodes.count()).toBeGreaterThan(near);
+});
+
+test("the overview and the sources say the same about a site that no longer works", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Reading substack no longer works")).toBeVisible();
+  await page.goto("/sources");
+  const row = page.getByRole("table", { name: "Sites that you must allow" }).getByRole("row", { name: /^substack/ });
+  await expect(row).toContainText("No longer works");
+  await expect(row).toContainText("Two reads in a row found no author and no date");
+});
+
 test("500 nodes of more than 5,000 are there as a picture and as a list", async ({ page }) => {
   await page.goto("/graph/term:breakout?scenario=large");
+  await expect(page.getByText("91 nodes")).toBeVisible();
+  await page.getByLabel("How far").selectOption("2");
   await expect(page.getByText("500 of more than 5,000 nodes")).toBeVisible();
   await expect(page.locator("[data-node]")).toHaveCount(500);
   await page.getByRole("button", { name: "List" }).click();
@@ -142,6 +163,7 @@ test("without the helper process every answer is there, and the frame says why i
 test("no screen has a button that allows a site, logs in or forgets a person", async ({ page }) => {
   for (const [path, command] of [
     ["/sources", "fsh site resume x"],
+    ["/sources", "fsh site import linkedin cookies.txt"],
     ["/people/ilse-verhoorn", "fsh forget person:ilse-verhoorn"],
   ] as const) {
     await page.goto(path);

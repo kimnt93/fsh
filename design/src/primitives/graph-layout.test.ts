@@ -46,6 +46,18 @@ describe("the picture of a graph", () => {
     expect(seen.size).toBe(500);
   });
 
+  it("names every node of a small graph, beside its mark and not on it", () => {
+    const few = Array.from({ length: 16 }, (_, index) => ({ id: `n${index}`, group: 0 }));
+    const placed = place(few, few.slice(1).map((node) => ({ a: "n0", b: node.id })));
+    const half = 355 / 1.4;
+    const shown = labels(placed, new Map(few.map((node) => [node.id, `the longer name of ${node.id}`])), ["n0"], 1 / 1.4, { left: -half, right: half, top: -half, bottom: half });
+    expect(shown).toHaveLength(16);
+    for (const one of shown) {
+      const node = placed.find((each) => each.id === one.id);
+      expect(Math.hypot(one.x - (node?.x ?? 0), one.y - (node?.y ?? 0))).toBeGreaterThan(7);
+    }
+  });
+
   it("names the selected node always, and lets no name leave the picture", () => {
     const placed = place(many, edges);
     const seen = { left: -900, right: 900, top: -900, bottom: 900 };

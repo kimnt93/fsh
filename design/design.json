@@ -90,14 +90,15 @@
     "graph": {
       "title": "Graph",
       "states": {
-        "ready": "Two steps around a card as a picture, with the selected node beside it.",
+        "ready": "How it opens: one step around a card as a picture, with the selected node beside it.",
         "loading": "The picture is on its way.",
         "empty": "There is nothing to draw yet.",
         "error": "The graph did not load: the message, what helps, Try again.",
         "slow": "After 3 seconds: a line says that it is still working.",
-        "large": "500 nodes of more than 5,000, with one of them selected.",
+        "large": "Two steps chosen: 500 nodes of more than 5,000, with one of them selected.",
         "realtime": "none: nothing sends changes; the screen asks again when it is opened",
         "start": "No node is chosen: people to start with.",
+        "two-steps": "Two steps, one choice away: also what touches the neighbors of the card.",
         "list": "The same nodes as a list, for a screen reader and for reading.",
         "alone": "With this choice of kinds nothing else is linked.",
         "missing": "Nothing has this address.",
@@ -107,7 +108,7 @@
     "sources": {
       "title": "Sources",
       "states": {
-        "ready": "Sites that are on, off and stopped with the reason, steps, the end of the login, sessions, the queue.",
+        "ready": "Sites that are on, off, stopped or no longer readable with the reason, steps, the end of the login and the command that imports a new one, sessions, the queue.",
         "loading": "The lists are on their way.",
         "empty": "The first start: all sites are off, nothing is in line, no session has run.",
         "error": "The lists did not load: the message, what helps, Try again.",

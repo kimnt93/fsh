@@ -1,13 +1,16 @@
-import type { AgentSession, QueueItem, Site, SiteGap, Sites } from "../../contract/fsh";
+import type { AgentSession, BrokenSteps, QueueItem, Site, Sites } from "../../contract/fsh";
 import { Badge, Button, Command, Disclosure, List, ListRow, Meter, Notice, Screen, Section, Stack, Table, Text } from "../../primitives";
 import { capital, count, day, daysBetween, moment, plain, some } from "../format";
 import type { Load } from "../load";
 import { Loaded } from "../shared";
+import { commandFor, type Row } from "./state";
 
 export interface SourcesData {
   sites: Sites;
   queue: { items: QueueItem[]; total: number };
   sessions: AgentSession[];
+  /** Sites whose pages fsh can no longer read, from `fsh improve status`: the overview says the same. */
+  broken: BrokenSteps[];
 }
 
 export interface SourcesProps {
@@ -25,9 +28,9 @@ export function SourcesView({ load, onRetry, onRefresh, today }: SourcesProps) {
       aside={load.status === "ready" ? <Button label="Refresh" variant="secondary" onPress={onRefresh} /> : undefined}
     >
       <Loaded what="The list of sources" load={load} onRetry={onRetry} rows={9}>
-        {({ sites, queue, sessions }) => (
+        {({ sites, queue, sessions, broken }) => (
           <>
-            <SiteTable sites={sites.sites} today={today} />
+            <SiteTable sites={sites.sites} broken={broken} today={today} />
             <Sessions sessions={sessions} />
             <Queue queue={queue} />
             <Open sites={sites} />
@@ -38,7 +41,6 @@ export function SourcesView({ load, onRetry, onRefresh, today }: SourcesProps) {
   );
 }
 
-type Row = Site & SiteGap;
 const ORDER = { stopped: 0, on: 1, off: 2 } as const;
 
 const LOGINS: Record<Site["login"], string> = {
@@ -48,23 +50,17 @@ const LOGINS: Record<Site["login"], string> = {
   none: "Needs none",
 };
 
-/** What the owner can type next about a site; a screen never does it. */
-function commandFor(site: Row, today: string): { note: string; text: string } {
-  const ended = site.login_ends !== null && site.login_ends < today;
-  if (site.state === "stopped") {
-    return { note: "After you have looked at the site", text: `fsh site resume ${site.site}` };
-  }
-  if (site.state === "off" && ended) {
-    return { note: "Log in again, in a window of its own", text: `fsh site login ${site.site}` };
-  }
-  return site.state === "off" ? { note: "Shows its warning first", text: `fsh site on ${site.site}` } : { note: "To stop reading it", text: `fsh site off ${site.site}` };
-}
-
-function State({ site }: { site: Row }) {
-  if (site.state === "stopped") {
-    return <Badge label="Stopped" tone="danger" />;
-  }
-  return site.state === "on" ? <Badge label="On" tone="outline" /> : <Text tone="muted">Off</Text>;
+function State({ site, broken }: { site: Row; broken: BrokenSteps | undefined }) {
+  return (
+    <Stack gap={1} align="start">
+      <Stack direction="row" gap={2} wrap>
+        {site.state === "stopped" ? <Badge label="Stopped" tone="danger" /> : site.state === "on" ? <Badge label="On" tone="outline" /> : <Text tone="muted">Off</Text>}
+        {broken ? <Badge label="No longer works" tone="danger" /> : null}
+      </Stack>
+      {site.why ? <Text variant="small">{`${capital(site.why)}.`}</Text> : null}
+      {broken ? <Text variant="small">{`${capital(broken.what)}, since ${day(broken.since)}. An agent has to repair how it is read.`}</Text> : null}
+    </Stack>
+  );
 }
 
 function loginLine(site: Row, today: string): string {
@@ -78,7 +74,9 @@ function loginLine(site: Row, today: string): string {
   return days <= 14 ? `Ends in ${some(days, "day")}, on ${day(site.login_ends)}` : `Until ${day(site.login_ends)}`;
 }
 
-function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
+function SiteTable({ sites, broken, today }: { sites: Row[]; broken: BrokenSteps[]; today: string }) {
+  const brokenOf = (site: Row) => (site.state === "off" ? undefined : broken.find((one) => one.site === site.site));
+  const rank = (site: Row) => ORDER[site.state] - (brokenOf(site) ? 0.5 : 0);
   const on = sites.filter((site) => site.state === "on").length;
   return (
     <Section title="Sites that you must allow" note={on === 0 ? "all are off; each one warns against programs, so only you turn one on" : `${on} of ${sites.length} on`}>
@@ -86,7 +84,7 @@ function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
         label="Sites that you must allow"
         columns={[{ label: "Site" }, { label: "State" }, { label: "Steps today" }, { label: "Login", tight: true }, { label: "In a terminal", tight: true }]}
         rows={[...sites]
-          .sort((a, b) => ORDER[a.state] - ORDER[b.state])
+          .sort((a, b) => rank(a) - rank(b))
           .map((site) => {
             const command = commandFor(site, today);
             const soon = site.login_ends !== null && daysBetween(today, site.login_ends) >= 0 && daysBetween(today, site.login_ends) <= 14;
@@ -96,10 +94,7 @@ function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
                 <Text key="site" weight="bold">
                   {site.site}
                 </Text>,
-                <Stack key="state" gap={1} align="start">
-                  <State site={site} />
-                  {site.why ? <Text variant="small">{`${capital(site.why)}.`}</Text> : null}
-                </Stack>,
+                <State key="state" site={site} broken={brokenOf(site)} />,
                 site.state === "off" ? (
                   <Text key="steps" tone="muted">{`${site.steps_limit} allowed`}</Text>
                 ) : (
@@ -109,9 +104,14 @@ function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
                   </Stack>
                 ),
                 soon ? <Badge key="login" label={loginLine(site, today)} tone="mark" /> : <Text key="login">{loginLine(site, today)}</Text>,
-                <Command key="command" note={command.note}>
-                  {command.text}
-                </Command>,
+                <Stack key="command" gap={1} align="start">
+                  <Command note={command.note}>{command.text}</Command>
+                  {command.also ? (
+                    <Text variant="small" tone="muted">
+                      {command.also}
+                    </Text>
+                  ) : null}
+                </Stack>,
               ],
             };
           })}
@@ -120,7 +120,7 @@ function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
         <Stack gap={3} align="start">
           <Command note="What the site says about programs, and what can happen to your account">fsh site warning x</Command>
           <Command note="How it is read, and its limits">fsh site steps x</Command>
-          <Command note="Log out there and delete its login here">fsh site logout x</Command>
+          <Command note="Deletes its login here; the site itself is not told">fsh site logout x</Command>
         </Stack>
       </Disclosure>
     </Section>

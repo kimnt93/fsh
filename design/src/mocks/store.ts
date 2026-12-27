@@ -357,7 +357,13 @@ export function createStore(world: World): Store {
   function graph({ node, depth, from, to, limit }: GraphQuery): Graph {
     const root = world.graph && node === world.graph.nodes[0]?.id ? world.graph.nodes[0] : nodeOf(node);
     if (world.graph && root === world.graph.nodes[0]) {
-      return world.graph;
+      const { nodes, edges: lines } = world.graph;
+      if (depth === 2) {
+        return world.graph;
+      }
+      const own = lines.filter((edge) => edge.a === root.id || edge.b === root.id);
+      const touching = new Set([root.id, ...own.flatMap((edge) => [edge.a, edge.b])]);
+      return { nodes: nodes.filter((one) => touching.has(one.id)), edges: own, cut: false, total: touching.size };
     }
     drawn ??= edges();
     const inside = drawn.filter((edge) => (from === undefined || edge.since >= from) && (to === undefined || edge.since <= to));

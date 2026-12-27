@@ -7,8 +7,8 @@ export function Sources({ api, today }: { api: FshApi; today: string }) {
   const { load, retry } = useLoad(
     useCallback(
       async (signal: AbortSignal): Promise<SourcesData> => {
-        const [sites, queue, sessions] = await Promise.all([api.sites(signal), api.queue(signal), api.sessions(signal)]);
-        return { sites: sites.data, queue: queue.data, sessions: sessions.data.sessions };
+        const [sites, queue, sessions, improve] = await Promise.all([api.sites(signal), api.queue(signal), api.sessions(signal), api.improve(signal)]);
+        return { sites: sites.data, queue: queue.data, sessions: sessions.data.sessions, broken: improve.data.broken };
       },
       [api],
     ),

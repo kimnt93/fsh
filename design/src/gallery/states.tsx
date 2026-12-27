@@ -174,7 +174,7 @@ const skipFirst: ReviewEvent = { type: "skipped" };
 // --- sources ----------------------------------------------------------------------------------------------
 
 const sources = (load: Load<ReturnType<typeof sourcesData>>) => <SourcesView load={load} onRetry={nothing} onRefresh={nothing} today={TODAY} />;
-const sourcesData = (store: Store) => ({ sites: store.sites(), queue: store.queue(), sessions: store.sessions().sessions });
+const sourcesData = (store: Store) => ({ sites: store.sites(), queue: store.queue(), sessions: store.sessions().sessions, broken: store.improve().broken });
 
 export const gallery: Record<string, States> = {
   overview: {
@@ -220,7 +220,8 @@ export const gallery: Record<string, States> = {
     ),
   },
   graph: {
-    ready: { render: () => inShell("graph", graph(START, graphOf(ready(), START, 2), { depth: "2" })), prototype: `/graph/${START}` },
+    ready: { render: () => inShell("graph", graph(START, graphOf(ready(), START, 1))), prototype: `/graph/${START}` },
+    "two-steps": { render: () => inShell("graph", graph(START, graphOf(ready(), START, 2), { depth: "2" })), prototype: `/graph/${START}, then How far: Two steps` },
     empty: { render: () => inShell("graph", <GraphStartView load={loaded([])} onRetry={nothing} />, { store: empty }), prototype: "/graph?scenario=empty" },
     large: {
       render: () => inShell("graph", graph("term:breakout", graphOf(large(), "term:breakout", 2), { depth: "2", selected: "card:1000" }), { store: large }),

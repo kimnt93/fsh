@@ -122,47 +122,57 @@ export function labels(
   unit: number,
   /** What of the graph is in the picture now. */
   seen: Box,
+  /** How much larger than its own size a node is drawn. */
+  grow = 1,
 ): Label[] {
   const size = 14 * unit;
-  const reach = 11 * unit;
-  const boxes: { id: string; box: Box }[] = placed.map((node) => ({
-    id: node.id,
-    box: { left: node.x - 7, right: node.x + 7, top: node.y - 7, bottom: node.y + 7 },
-  }));
+  const alone = placed.every((node) => node.ring < 2);
+  // From the middle of a node to its rim; a selected one has a circle around it.
+  const rim = (node: Placed) => (first.includes(node.id) ? 13 : 7) * grow * (node.ring === 0 ? 1.7 : 1);
+  const boxes: { id: string; box: Box }[] = placed.map((node) => {
+    const half = 7 * grow * (node.ring === 0 ? 1.7 : 1);
+    return { id: node.id, box: { left: node.x - half, right: node.x + half, top: node.y - half, bottom: node.y + half } };
+  });
   const wanted = [...new Set([...first, ...placed.map((node) => node.id)])];
   const where = new Map(placed.map((node) => [node.id, node]));
   const out: Label[] = [];
-  for (const id of wanted) {
-    const node = where.get(id);
-    const full = names.get(id) ?? "";
-    if (!node || full === "") {
-      continue;
-    }
-    if (node.x < seen.left || node.x > seen.right || node.y < seen.top || node.y > seen.bottom) {
-      continue;
-    }
-    const centred = Math.abs(node.x) < 40 || node.ring === 0;
-    const [before, after] = [node.x - seen.left - reach, seen.right - node.x - reach];
-    // Outwards; a name that must be there turns inwards where the outside is too narrow for it.
-    const outside = node.x > 0 ? after : before;
-    const right = node.x > 0 !== (first.includes(id) && outside < size * 0.52 * 12);
-    const anchor = centred ? "middle" : right ? "start" : "end";
-    const room = centred ? 2 * Math.min(node.x - seen.left, seen.right - node.x) : right ? after : before;
+
+  /** The name on one side of its node, or centred above or below it; nothing where it is too narrow. */
+  const at = (node: Placed, full: string, anchor: Label["anchor"], above: boolean): { label: Label; box: Box } | undefined => {
+    const reach = Math.max(11 * unit, rim(node) + 4 * unit);
+    const [before, after] = [node.x - seen.left, seen.right - node.x];
+    const room = anchor === "middle" ? 2 * Math.min(before, after) : (anchor === "start" ? after : before) - reach;
     const letters = Math.min(30, Math.floor(room / (size * 0.52)) - 1);
     if (letters < Math.min(10, full.length)) {
-      continue;
+      return undefined;
     }
     const text = full.length > letters ? `${full.slice(0, letters - 1).trimEnd()}…` : full;
     const wide = text.length * size * 0.52 + 4 * unit;
-    const x = centred ? node.x : node.x + (right ? reach : -reach);
-    // Above or below: away from what hangs on the node, so on the first ring towards the middle.
-    const above = node.ring === 1 ? node.y > 0 : node.y < 0;
-    const y = centred ? node.y + (above ? -reach - size * 0.2 : reach + size * 0.9) : node.y + size * 0.35;
+    const x = anchor === "middle" ? node.x : node.x + (anchor === "start" ? reach : -reach);
+    const y = anchor === "middle" ? node.y + (above ? -reach - size * 0.2 : reach + size * 0.9) : node.y + size * 0.35;
     const left = anchor === "middle" ? x - wide / 2 : anchor === "start" ? x : x - wide;
-    const box = { left, right: left + wide, top: y - size, bottom: y + size * 0.3 };
-    if (first.includes(id) || boxes.every((other) => other.id === id || !touch(box, other.box))) {
-      boxes.push({ id: `label ${id}`, box });
-      out.push({ id, text, x, y, anchor });
+    return { label: { id: node.id, text, x, y, anchor }, box: { left, right: left + wide, top: y - size, bottom: y + size * 0.3 } };
+  };
+
+  for (const id of wanted) {
+    const node = where.get(id);
+    const full = names.get(id) ?? "";
+    if (!node || full === "" || node.x < seen.left || node.x > seen.right || node.y < seen.top || node.y > seen.bottom) {
+      continue;
+    }
+    const must = first.includes(id);
+    // Above or below: away from what hangs on the node, so towards the middle when a second ring is there.
+    const above = node.ring === 1 && !alone ? node.y > 0 : node.y < 0;
+    const outwards = node.x > 0 ? "start" : "end";
+    const inwards = node.x > 0 ? "end" : "start";
+    const sides: Label["anchor"][] = node.ring === 0 ? ["middle"] : Math.abs(node.x) < 40 ? ["middle", ...(alone ? [outwards as Label["anchor"]] : [])] : [outwards, ...(alone ? ["middle" as const] : []), ...(must ? [inwards as Label["anchor"]] : [])];
+    for (const side of sides) {
+      const found = at(node, full, side, above);
+      if (found && (must || boxes.every((other) => other.id === id || !touch(found.box, other.box)))) {
+        boxes.push({ id: `label ${id}`, box: found.box });
+        out.push(found.label);
+        break;
+      }
     }
   }
   return out;

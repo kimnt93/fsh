@@ -49,8 +49,8 @@ const sites = (): Sites => ({
     }),
     site("reddit", "on", "if asked", 22, 60),
     site("youtube", "on", "none", 60, 60),
-    site("substack", "on", "for paid texts", 7, 60, { login_ends: "2026-12-06" }),
-    site("linkedin", "off", "needed", 0, 20, { why: "its login ended on 19 November", login_ends: "2026-11-19" }),
+    site("substack", "on", "for paid texts", 0, 60, { login_ends: "2026-12-06" }),
+    site("linkedin", "stopped", "needed", 0, 20, { why: "its login ended on 19 November", login_ends: "2026-11-19" }),
     site("facebook", "off", "needed", 0, 20, { why: "its warning changed on 2 November; read it and type the name again" }),
     site("telegram", "off", "none", 0, 60),
     site("tradingview", "off", "if asked", 0, 60),
@@ -126,7 +126,7 @@ const sessions = (): AgentSession[] => [
     stopped: "the site showed a check for robots",
   }),
   session(55, "2026-11-30T19:20:00Z", { site: "youtube", finished_at: "2026-11-30T19:33:00Z", items: 19, result: "found", calls: 28 }),
-  session(54, "2026-11-30T18:02:00Z", { site: "substack", finished_at: "2026-11-30T18:05:00Z", result: "nothing_new", calls: 6 }),
+  session(41, "2026-11-24T18:02:00Z", { site: "substack", finished_at: "2026-11-24T18:05:00Z", result: "not_readable", calls: 6 }),
 ];
 
 const run = (id: number, skill: string, goal: string, started: string, more: Partial<Run> = {}): Run => ({

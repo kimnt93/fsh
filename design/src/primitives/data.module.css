@@ -243,7 +243,7 @@
 }
 
 /* Until a wide table has its room, a row is a block of two columns. */
-@container (min-width: 620px) and (max-width: 859px) {
+@container (min-width: 620px) and (max-width: 1039px) {
   .tableBox[data-wide] .tableRow {
     column-gap: var(--space-5);
     display: grid;
@@ -261,7 +261,7 @@
 }
 
 /* More than three columns of text need more room: the same rules, later. */
-@container (min-width: 860px) {
+@container (min-width: 1040px) {
   .tableBox[data-wide] .table {
     display: table;
   }

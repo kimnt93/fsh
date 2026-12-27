@@ -2,11 +2,13 @@ import { CommandError } from "../contract/fsh";
 import { largeWorld, readyWorld } from "../mocks/sets";
 import { createStore } from "../mocks/store";
 import { claimLines, day, daysBetween, duration, placeOf, shellWord, sideOf } from "./format";
+import { startControls } from "./graph/GraphView";
 import { countLine, picture, since, ties, visible } from "./graph/state";
 import { loadReducer, loading, problemOf } from "./load";
 import { filterPeople, others } from "./people/state";
 import { missing, openPersons, reviewReducer, settledPersons, startReview, undo, type ReviewEvent, type ReviewState } from "./review/state";
 import { queryOf, readSearch, searchAddress, searchReducer, startSearch } from "./search/state";
+import { commandFor, type Row } from "./sources/state";
 
 const store = createStore(readyWorld());
 
@@ -129,7 +131,26 @@ describe("judging a person", () => {
   });
 });
 
+describe("the command beside a site", () => {
+  const next = (more: Partial<Row>) =>
+    commandFor({ site: "x", state: "off", hosts: ["x.com"], login: "needed", steps_used: 0, steps_limit: 20, login_ends: null, ...more }, "2026-12-01");
+  const bringsLogin = { text: "fsh site import x cookies.txt", note: "Export the cookies of this site in your browser, then type" };
+  it("imports a login where one is missing or has ended, and says that this turns the site on", () => {
+    expect(next({})).toMatchObject(bringsLogin);
+    expect(next({ state: "stopped", login_ends: "2026-11-19" })).toMatchObject(bringsLogin);
+    expect(next({}).also).toContain("turns the site on");
+  });
+  it("is another one where the login is not what is missing", () => {
+    expect(next({ state: "stopped", login_ends: "2027-01-14" }).text).toBe("fsh site resume x");
+    expect(next({ login: "if asked" }).text).toBe("fsh site on x");
+    expect(next({ state: "on", login_ends: "2027-01-14" }).text).toBe("fsh site off x");
+  });
+});
+
 describe("the graph", () => {
+  it("opens at one step", () => {
+    expect(startControls.depth).toBe("1");
+  });
   const graph = store.graph({ node: "card:40", depth: 1, limit: 500 });
   it("keeps the node in the middle when its kind is off", () => {
     expect(visible(graph, ["person"]).nodes.map((node) => node.type)).toEqual(expect.arrayContaining(["card", "person"]));
