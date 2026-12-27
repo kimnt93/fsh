@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
+from itertools import chain
 from typing import Any, NamedTuple
 
 from fsh.core import contradictions, support
@@ -21,6 +22,8 @@ GONE = "EXISTS (SELECT 1 FROM knowledge_cards k INDEXED BY idx_cards_gone WHERE 
 PERSON = ("CASE WHEN EXISTS (SELECT 1 FROM quote_states d INDEXED BY idx_quote_states_doubt WHERE d.citation_id = c.id AND d.person_id IS NULL) "
           "THEN (SELECT s.person_id FROM quote_states s WHERE s.citation_id = c.id ORDER BY s.id DESC LIMIT 1) ELSE c.person_id END")  # whom `support` counts
 MOST = 500
+COUNTED = 5_000  # `total` is exact up to here; what comes on top is only said to be there (`more`)
+AT_ONCE = 1_000  # so many nodes are asked about before it is looked again whether that is enough
 CHANGES = 10  # the cards that a month of a timeline names
 ROOTS = ("card", "person", "term", "content")
 LINKS = ("related", "contradicts", "prerequisite", "example_of", "refines")
@@ -32,12 +35,7 @@ Node = tuple[str, Any]  # its type, and its id in the store: a card has a number
 Edge = tuple[str, Node, Node]  # its kind, and its two ends
 
 
-class Quote(NamedTuple):
-    card: int
-    content: str
-    person: str | None  # None: nobody, or it is not settled who speaks
-    said: str
-    against: bool
+Quote = tuple[int, str, str | None, str, int]  # card, text, person (None: nobody, or it is not settled who speaks), day, 1 when it is against the card
 
 
 class Period(NamedTuple):
@@ -74,6 +72,7 @@ class Store:
 
     def __init__(self, conn: sqlite3.Connection, when: Period = Period()) -> None:
         self.conn, self.when = conn, when
+        self.within = "" if when.open else f" AND c.said_on BETWEEN '{when.first or ''}' AND '{when.last or '9999'}'"  # two days that `period` has read
         self._cards: dict[int, list[Quote]] = {}
         merged = _plain(conn, "SELECT id, merged_into FROM persons WHERE merged_into IS NOT NULL")
         self.lead = support.leads(conn, "persons", [i for i, _ in merged])
@@ -89,22 +88,21 @@ class Store:
         cards = set(cards)
         if new := cards - self._cards.keys():
             self._cards |= {card: [] for card in new}
-            for q in self.quotes("card_id", new):
-                self._cards[q.card].append(q)
-        return [q for card in cards for q in self._cards[card]]
+            for quote in self.quotes("card_id", new):
+                self._cards[quote[0]].append(quote)
+        return [quote for card in cards for quote in self._cards[card]]
 
     def quotes(self, column: str, ids: Iterable[Any]) -> list[Quote]:
-        """`column`: `card_id` or `content_id`."""
-        all_ = self.when.open
+        """`column`: `card_id`, `content_id` or `person_id`, as the quote itself names them."""
         got = self.rows(f"SELECT c.card_id, c.content_id, {PERSON}, c.said_on, c.stance = 'disputes' FROM card_citations c "
-                        f"WHERE c.{column} {AMONG} AND c.withdrawn_at IS NULL AND NOT {GONE.format('c.card_id')}", ids)
-        return [Quote(card, content, self.lead.get(person, person), said, bool(against)) for card, content, person, said, against in got if all_ or self.when.holds(said)]
+                        f"WHERE c.{column} {AMONG} AND c.withdrawn_at IS NULL{self.within} AND NOT {GONE.format('c.card_id')}", ids)
+        lead = self.lead
+        return [(card, content, lead.get(person, person), said, against) for card, content, person, said, against in got] if lead else got
 
     def spoken(self, cards: Iterable[int]) -> dict[int, tuple[str, int]]:
         """Of each card, the first day and the number of its quotes, for or against."""
-        first, last = self.when.first or "", self.when.last or "9999"
         return {card: (day, n) for card, day, n in self.rows(
-            f"SELECT c.card_id, MIN(c.said_on), COUNT(*) FROM card_citations c WHERE c.card_id {AMONG} AND c.withdrawn_at IS NULL AND c.said_on BETWEEN '{first}' AND '{last}' AND NOT {GONE.format('c.card_id')} GROUP BY c.card_id", cards)}
+            f"SELECT c.card_id, MIN(c.said_on), COUNT(*) FROM card_citations c WHERE c.card_id {AMONG} AND c.withdrawn_at IS NULL{self.within} AND NOT {GONE.format('c.card_id')} GROUP BY c.card_id", cards)}
 
     def links(self, cards: set[int]) -> list[tuple[int, int, str, str]]:
         """Those that begin or end at one of the cards, both ends active."""
@@ -113,6 +111,29 @@ class Store:
             out += [l for l in self.rows(f"SELECT l.from_card, l.to_card, l.relation, substr(l.created_at, 1, 10) FROM card_links l WHERE l.{near} {AMONG} AND NOT {GONE.format('l.from_card')} AND NOT {GONE.format('l.to_card')}", cards)
                     if near == "from_card" or l[0] not in cards]
         return out
+
+    def contradictions(self, cards: Iterable[int], both: bool = False) -> list[tuple[int, int]]:
+        """The open ones with one of these cards on a side, or `both`: the two cards that they are about now, after all merges."""
+        family = step = set(cards)
+        while step := {r[0] for r in self.rows(f"SELECT id FROM knowledge_cards WHERE merged_into {AMONG}", step)} - family:
+            family = family | step
+        sides = ("card_a",) if both else ("card_a", "card_b")
+        near = {pair for side in sides for pair in self.rows(f"SELECT x.id, x.card_a, x.card_b FROM contradictions x WHERE x.{side} {AMONG}", family) if not both or pair[2] in family}
+        opened = {r[0] for r in self.rows(f"SELECT x.id FROM contradictions x CROSS JOIN contradiction_moves m ON m.id = {contradictions.LAST} WHERE x.id {AMONG} AND m.state = 'open'", {i for i, *_ in near})}
+        pairs = [(a, b) for i, a, b in sorted(near) if i in opened]
+        gone = {r[0] for r in self.rows(f"SELECT id FROM knowledge_cards INDEXED BY idx_cards_gone WHERE status <> 'active' AND id {AMONG}", {card for pair in pairs for card in pair})}
+        lead = support.leads(self.conn, "knowledge_cards", gone) if gone else {}
+        return [(one, two) for a, b in pairs if (one := lead.get(a, a)) != (two := lead.get(b, b))]
+
+    def cards_by_quotes(self, term: str) -> list[tuple[int, int]]:
+        """The cards that the word index finds for a term, with the number of their quotes, most quotes first, then the lower number."""
+        return _plain(self.conn, f"SELECT id, n FROM (SELECT f.rowid AS id, (SELECT COUNT(*) FROM card_citations c WHERE c.card_id = f.rowid AND c.withdrawn_at IS NULL{self.within}) AS n "
+                      f"FROM knowledge_cards_fts f WHERE f.knowledge_cards_fts MATCH ? AND NOT {GONE.format('f.rowid')}) WHERE n > 0 ORDER BY n DESC, id", f'terms : "{term}"')
+
+    def with_term(self, term: str, cards: list[int]) -> list[int]:
+        """Those that carry this very term, in the same order: the word index also finds a longer or a bent word."""
+        there = {r[0] for r in _plain(self.conn, f"SELECT id FROM knowledge_cards WHERE id {AMONG} AND instr(terms_json, ?) > 0", dumps(sorted(cards)), f'"{term}"')}
+        return [card for card in cards if card in there]
 
     def cards_of(self, terms: Iterable[str]) -> dict[str, list[int]]:
         """The word index finds the cards, the list of the card decides: the index also finds a longer or a bent word."""
@@ -129,6 +150,7 @@ class Store:
 class Edges:
     def __init__(self) -> None:
         self.found: dict[Edge, tuple[int, str | None]] = {}
+        self.beyond: list[Iterator[set[Node]]] = []  # nodes at the other ends whose edge is too weak to be shown: read only as far as they are counted
 
     def add(self, kind: str, a: Node, b: Node, day: str | None, n: int = 1) -> None:
         edge = kind, a, b
@@ -139,16 +161,22 @@ class Edges:
     def join(self, other: Edges) -> None:
         """An edge that is found from both of its ends is one edge: each function gives it whole."""
         self.found.update(other.found)
+        self.beyond += other.beyond
+
+    def ends(self) -> set[Node]:
+        return {node for _, a, b in self.found for node in (a, b)}
 
 
 def _backers(quotes: Iterable[Quote]) -> dict[int, dict[str, str]]:
     """Of each card, who says it and since when."""
-    out: dict[int, dict[str, str]] = defaultdict(dict)
-    for q in quotes:
-        if q.person and not q.against:
-            who = out[q.card]
-            if q.said < who.get(q.person, "9999"):
-                who[q.person] = q.said
+    out: dict[int, dict[str, str]] = {}
+    for card, _, person, said, against in quotes:
+        if person and not against:
+            who = out.get(card)
+            if who is None:
+                out[card] = {person: said}
+            elif said < who.get(person, "9999"):
+                who[person] = said
     return out
 
 
@@ -166,11 +194,10 @@ def _links(store: Store, cards: set[int], spoken: dict[int, Any]) -> list[tuple[
 
 def _of_cards(store: Store, cards: set[int]) -> Edges:
     out = Edges()
-    quotes = store.quotes_of(cards)
-    for q in quotes:
-        if q.person and not q.against:
-            out.add("said", ("person", q.person), ("card", q.card), q.said)
-        out.add("from", ("card", q.card), ("content", q.content), q.said)
+    for card, content, person, said, against in store.quotes_of(cards):
+        if person and not against:
+            out.add("said", ("person", person), ("card", card), said)
+        out.add("from", ("card", card), ("content", content), said)
     spoken = store.spoken(cards)
     for card, terms in _terms(store, spoken):
         for term in terms:
@@ -181,42 +208,55 @@ def _of_cards(store: Store, cards: set[int]) -> Edges:
     return out
 
 
-def _beside_cards(store: Store, cards: set[int]) -> set[Node]:
-    quotes, spoken = store.quotes_of(cards), store.spoken(cards)
-    return ({("person", p) for p in {q.person for q in quotes if not q.against} if p} | {("content", c) for c in {q.content for q in quotes}}
-            | {("term", t) for t in {t for _, terms in _terms(store, spoken) for t in terms}} | {("card", c) for c in {c for a, b, *_ in _links(store, cards, spoken) for c in (a, b)}})
+def _beside_cards(store: Store, cards: set[int]) -> Iterator[set[Node]]:
+    quotes = store.quotes_of(cards)
+    yield {("content", c) for c in {content for _, content, *_ in quotes}} | {("person", p) for p in {person for _, _, person, _, against in quotes if not against} if p}
+    spoken = store.spoken(cards)
+    yield {("card", c) for c in {c for a, b, *_ in _links(store, cards, spoken) for c in (a, b)}}
+    yield {("term", t) for t in {t for _, terms in _terms(store, spoken) for t in terms}}
 
 
 def _of_contents(store: Store, contents: set[str]) -> Edges:
     out = Edges()
-    for q in store.quotes("content_id", contents):
-        out.add("from", ("card", q.card), ("content", q.content), q.said)
+    for card, content, _, said, _ in store.quotes("content_id", contents):
+        out.add("from", ("card", card), ("content", content), said)
     return out
 
 
-def _beside_contents(store: Store, contents: set[str]) -> set[Node]:
-    return {("card", q.card) for q in store.quotes("content_id", contents)}
+def _beside_contents(store: Store, contents: set[str]) -> Iterator[set[Node]]:
+    yield {("card", card) for card, *_ in store.quotes("content_id", contents)}
 
 
 def _of_terms(store: Store, terms: set[str]) -> Edges:
+    """The edges to the cards with the most quotes, `MOST` of each term: no edge of a card is stronger than this one, so no other card of the term can be shown."""
     out = Edges()
-    cards = store.cards_of(terms)
-    spoken = store.spoken(set().union(*cards.values()))
-    for term, ids in cards.items():
-        for card in ids:
-            if card in spoken:
-                out.add("about", ("card", card), ("term", term), *spoken[card])
+    for term in sorted(terms):
+        cards: list[int] = []
+        rest = _with(store, term)
+        for some in rest:
+            cards += some
+            if len(cards) >= MOST:
+                break
+        for card, (day, n) in store.spoken(cards[:MOST]).items():
+            out.add("about", ("card", card), ("term", term), day, n)
+        out.beyond.append({("card", card) for card in some} for some in chain([cards[MOST:]], rest))
     return out
 
 
-def _beside_terms(store: Store, terms: set[str]) -> set[Node]:
-    return {("card", card) for card in store.spoken(set().union(*store.cards_of(terms).values()))}
+def _with(store: Store, term: str) -> Iterator[list[int]]:
+    """The cards of a term, some at a time, most quotes first."""
+    found = [card for card, _ in store.cards_by_quotes(term)]
+    return (store.with_term(term, found[i:i + AT_ONCE]) for i in range(0, len(found), AT_ONCE))
+
+
+def _beside_terms(store: Store, terms: set[str]) -> Iterator[set[Node]]:
+    return ({("card", card) for card in some} for term in sorted(terms) for some in _with(store, term))
 
 
 class _Around(NamedTuple):
     """What some people say, and what is said of the same claims."""
 
-    mine: list[Quote]
+    mine: list[Quote]  # each with its person
     owns: list[tuple[str, str, int, str | None]]
     said: dict[int, dict[str, str]]  # of their cards
     against: list[tuple[dict[str, str], dict[str, str]]]  # who says the one card and who the other, for each open contradiction of theirs
@@ -225,56 +265,74 @@ class _Around(NamedTuple):
 def _around(store: Store, people: set[str]) -> _Around:
     everyone = {i for p in people for i in (p, *store.family.get(p, ()))}
     of_theirs = store.quotes_of(r[0] for r in store.rows(f"SELECT DISTINCT card_id FROM card_citations WHERE person_id {AMONG} AND withdrawn_at IS NULL", everyone))
-    mine = [q for q in of_theirs if q.person in people and not q.against]
-    cards = {q.card for q in mine}
+    mine = [quote for quote in of_theirs if quote[2] in people and not quote[4]]
+    cards = {card for card, *_ in mine}
     first, last = store.when.first or "", store.when.last or "9999"
     owns = [(store.lead.get(owner, owner), source, n, day) for source, owner, n, day in store.rows(  # an owner of whom it is not settled is none, as with a speaker
         "SELECT s.id, s.person_id, COUNT(c.id), MIN(substr(c.published_at, 1, 10)) FROM sources s LEFT JOIN contents c ON c.source_id = s.id "
         f"AND ('{first}' = '' AND '{last}' = '9999' OR substr(c.published_at, 1, 10) BETWEEN '{first}' AND '{last}') WHERE s.person_id {AMONG} AND "
         "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id AND a.match_status = 'confirmed') GROUP BY s.id", everyone)
         if n or store.when.open]
-    said = _backers(q for q in of_theirs if q.card in cards)
-    pairs = _plain(store.conn, f"{support.FAMILY}, near(id) AS (SELECT x.id FROM family f CROSS JOIN contradictions x ON x.card_a = f.id UNION SELECT x.id FROM family f CROSS JOIN contradictions x ON x.card_b = f.id) "
-                   f"SELECT x.card_a, x.card_b FROM near n CROSS JOIN contradictions x ON x.id = n.id CROSS JOIN contradiction_moves m ON m.id = {contradictions.LAST} WHERE m.state = 'open'", dumps(sorted(said)))
-    lead = support.leads(store.conn, "knowledge_cards", {c for pair in pairs for c in pair})
-    known = said | _backers(store.quotes_of(set(lead.values()) - said.keys()))
-    return _Around(mine, owns, said, [(known.get(lead[a], {}), known.get(lead[b], {})) for a, b in pairs if lead[a] != lead[b]])
+    said = _backers(quote for quote in of_theirs if quote[0] in cards)
+    pairs = store.contradictions(said)
+    known = said | _backers(store.quotes_of({c for pair in pairs for c in pair} - said.keys()))
+    return _Around(mine, owns, said, [(known.get(a, {}), known.get(b, {})) for a, b in pairs])
 
 
 def _of_people(store: Store, people: set[str]) -> Edges:
     out, around = Edges(), _around(store, people)
-    for q in around.mine:
-        out.add("said", ("person", str(q.person)), ("card", q.card), q.said)
+    for card, _, person, day, _ in around.mine:
+        out.add("said", ("person", person), ("card", card), day)
     for owner, source, n, day in around.owns:
         out.add("owns", ("person", owner), ("source", source), day, n)
     for all_ in around.said.values():
-        for p in all_.keys() & people:
+        for p in all_.keys() & people if len(all_) > 1 else ():
             for q_, day in all_.items():
                 if q_ > p or q_ not in people:
                     out.add("agrees", ("person", min(p, q_)), ("person", max(p, q_)), max(day, all_[p]))
     for one, two in around.against:
-        since: dict[tuple[str, str], str] = {}  # two people who both say both cards disagree once
-        for p, day in one.items():
-            for q_ in two if p in people else two.keys() & people:
-                if p != q_:
-                    pair, both = (min(p, q_), max(p, q_)), max(day, two[q_])
-                    since[pair] = min(since.get(pair, both), both)
-        for (p, q_), day in since.items():
-            out.add("disagrees", ("person", p), ("person", q_), day)
+        _disagree(out, one, two, people)
     return out
 
 
-def _beside_people(store: Store, people: set[str]) -> set[Node]:
+def _disagree(out: Edges, one: dict[str, str], two: dict[str, str], people: set[str]) -> None:
+    """One contradiction: who says the one card, and who the other. One of the two is among `people`."""
+    since: dict[tuple[str, str], str] = {}  # two people who both say both cards disagree once
+    for p, day in one.items():
+        for q_ in two if p in people else two.keys() & people:
+            if p != q_:
+                pair, both = (min(p, q_), max(p, q_)), max(day, two[q_])
+                since[pair] = min(since.get(pair, both), both)
+    for (p, q_), day in since.items():
+        out.add("disagrees", ("person", p), ("person", q_), day)
+
+
+def _between(store: Store, people: set[str]) -> Edges:
+    """`agrees` and `disagrees` where both ends are among these people: what others say is not read."""
+    out = Edges()
+    everyone = {i for p in people for i in (p, *store.family.get(p, ()))}
+    said = _backers(store.quotes("person_id", everyone))
+    for all_ in said.values():
+        for p, day in all_.items() if len(all_) > 1 else ():
+            for q_, other in all_.items():
+                if p < q_:
+                    out.add("agrees", ("person", p), ("person", q_), max(day, other))
+    for a, b in store.contradictions(said, both=True):
+        _disagree(out, said.get(a, {}), said.get(b, {}), people)
+    return out
+
+
+def _beside_people(store: Store, people: set[str]) -> Iterator[set[Node]]:
     around = _around(store, people)
     others = {p for all_ in around.said.values() for p in all_}
     for one, two in around.against:
         for here, there in ((one, two), (two, one)):
             if here.keys() & people:
                 others |= there.keys()
-    return {("card", q.card) for q in around.mine} | {("source", source) for _, source, *_ in around.owns} | {("person", p) for p in others}
+    yield {("card", card) for card, *_ in around.mine} | {("source", source) for _, source, *_ in around.owns} | {("person", p) for p in others}
 
 
-OF: dict[str, tuple[Callable[[Store, set[Any]], Edges], Callable[[Store, set[Any]], set[Node]]]] = {  # a source has one edge only, to its owner
+OF: dict[str, tuple[Callable[[Store, set[Any]], Edges], Callable[[Store, set[Any]], Iterator[set[Node]]]]] = {  # a source has one edge only, to its owner
     "card": (_of_cards, _beside_cards), "person": (_of_people, _beside_people), "term": (_of_terms, _beside_terms), "content": (_of_contents, _beside_contents)}
 
 
@@ -294,9 +352,30 @@ def edges_of(store: Store, nodes: Iterable[Node]) -> Edges:
     return out
 
 
-def beside(store: Store, nodes: Iterable[Node]) -> set[Node]:
-    """The nodes at the other ends of `edges_of`, and some of the nodes themselves."""
-    return set().union(*(OF[type_][1](store, ids) for type_, ids in _by_type(nodes).items()))
+def edges_among(store: Store, nodes: set[Node]) -> Edges:
+    """The edges between these nodes that do not lead to a source. A card gives all of its own, so only two people are left."""
+    kind = _by_type(nodes)
+    out = _of_cards(store, kind["card"]) if kind["card"] else Edges()
+    if len(kind["person"]) > 1:
+        out.join(_between(store, kind["person"]))
+    return out
+
+
+def beside(store: Store, nodes: Iterable[Node]) -> Iterator[set[Node]]:
+    """The nodes at the other ends of `edges_of`, some at a time, and some of the nodes themselves. The cards first: beside them stands the most."""
+    for type_, ids in sorted(_by_type(nodes).items()):
+        asked = sorted(ids)
+        for i in range(0, len(asked), AT_ONCE):
+            yield from OF[type_][1](store, set(asked[i:i + AT_ONCE]))
+
+
+def count(there: set[Node], more: Iterable[set[Node]]) -> int:
+    """Puts `more` into `there` until these are more than `COUNTED`; a number above it says only that."""
+    for nodes in more if len(there) <= COUNTED else ():
+        there |= nodes
+        if len(there) > COUNTED:
+            break
+    return len(there)
 
 
 # --- the graph ------------------------------------------------------------------------------------------------------------------
@@ -362,18 +441,18 @@ def graph(conn: sqlite3.Connection, name: str, depth: int, limit: int, when: Per
     edges = edges_of(store, [root])
     near = _next(edges, {root})
     # A neighbour goes before what stands behind it, so every node that is left has its way to the first one.
-    nodes, total = [root, *near][:limit], 1 + len(near)
-    if depth == 2:
-        edges.join(edges_of(store, nodes[1:]))
-        if total <= limit:
-            far = _next(edges, set(nodes))
-            nodes, total = [*nodes, *far][:limit], total + len(far)
-        else:  # nothing behind the neighbours is shown, but it counts
-            total = len(beside(store, near) | {root, *near})
+    nodes, there = [root, *near][:limit], edges.ends() | {root}
+    if depth == 2 and len(there) <= limit:
+        edges.join(edges_of(store, near))
+        nodes, there = [*nodes, *_next(edges, there)][:limit], there | edges.ends()
+    total = count(there, chain.from_iterable(edges.beyond))
+    if depth == 2 and 1 + len(near) > limit:  # nothing behind the neighbours is shown, but it counts
+        edges.join(edges_among(store, set(nodes) - ({root} if root[0] == "person" else set())))  # what leads to the root is there
+        total = count(there, beside(store, there - {root}))
     kept = set(nodes)
     lines = sorted((-n, a, b, kind, since) for (kind, a, b), (n, since) in edges.found.items() if a in kept and b in kept)
     return {"nodes": shown(conn, nodes, today), "edges": [{"a": f"{a[0]}:{a[1]}", "b": f"{b[0]}:{b[1]}", "kind": kind, "n": -n, "since": since} for n, a, b, kind, since in lines],
-            "cut": total > limit, "total": total}
+            "cut": total > limit, "total": min(total, COUNTED), **({"more": True} if total > COUNTED else {})}
 
 
 # --- month by month -------------------------------------------------------------------------------------------------------------
