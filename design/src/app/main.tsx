@@ -15,8 +15,12 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("index.html has no #root element");
 }
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const draw = () =>
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+// The fonts come from this app. Drawn before them, the page would jump when they arrive.
+const fonts = ["Source Sans 3 Variable", "Source Serif 4 Variable", "Source Code Pro Variable"];
+void Promise.allSettled(fonts.map((name) => document.fonts.load(`1em "${name}"`))).then(draw);
