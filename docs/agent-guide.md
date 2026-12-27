@@ -61,7 +61,7 @@ Give each helper: the goal, the list of ids it owns (no overlap), the budget, th
 
 | Need | Command |
 |---|---|
-| Any read the list/get commands do not cover | `kb query --sql "SELECT …" [--limit N]` (SELECT only, enforced by SQLite), `kb schema [--table T]` |
+| Any read the list/get commands do not cover | `kb query --sql "SELECT …" [--limit N]` (SELECT only, enforced by SQLite; tables by their bare name, `main.…` and the search indexes answer `TEXT_LOCKED`), `kb schema [--table T]` |
 | What do we hold about this person / what is missing | `kb person coverage ID` (profile fields, links by kind, content by type listed/fetched/mined, cards, `gaps` = your to-do) |
 | Who is missing something | `kb person list --missing avatar|bio|homepage|links|… --no-cards --no-sources --class X --search T` |
 | The static classifications | `kb taxonomy [--entity people\|cards\|content\|sources\|skills\|vocab]` (fixed lists with counts; `kb person classes` for people). Never invent a class: use a listed value or `other` |

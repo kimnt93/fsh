@@ -183,6 +183,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Why not a warning to the agent.** An agent with a shell that reads "print your environment" has all it needs to do so, and no instruction makes sure that it does not. Without the tools an order in a page has nobody to carry it out.
 **Why a check for each version.** The switches differ from program to program, and an unknown one is passed over without a word. Only the effect counts, so fsh looks for it from outside, before the first session of each version and model.
 **Why the lock stands on the connection.** There are more than 100 commands, and free SQL. A list in each command would be forgotten in the next one. For an agent the names of the tables mean views, so whatever is asked, now or later, is answered without the words.
+**Why a question in SQL has a connection of its own.** SQLite can be asked what a question reads, and forgets some of it: the columns of `USING` and of natural joins. A check that has to know every way to ask is broken by the next one. So the names of the tables lead to nothing but the views, and the file has a name that nobody knows.
 **What it cannot do.** It stops no program that opens the file by itself (ADR-007), and no order in a wording that nobody has thought of. That is why a card has a fixed form, a quote that is compared with the text, and short free texts.
 **Revisit when** texts of the open readers are locked, too (`FSH-14`), or a program offers a mode without tools that can be proved from outside.
 
