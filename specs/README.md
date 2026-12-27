@@ -236,11 +236,11 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 | `podcast-explorer` | 1 | new | Podcasts (Apple directory, RSS feeds, Podcasting 2.0 transcripts) | iTunes Search API, RSS |
 | `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
 | `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | pypdf, lxml, python-docx, ocrmypdf |
-| `paper-code-explorer` | 1 | keep | arXiv + Papers With Code / Hugging Face Papers | arXiv API, HF |
+| `paper-code-explorer` | 1 | keep | arXiv + Hugging Face Papers | pages of arxiv.org, HF |
 | `stackexchange-explorer` | 2 | new | Stack Overflow, Quantitative Finance SE, Personal Finance & Money SE, Economics, Cross Validated, Data Science | Stack Exchange API v2.3 |
 | `forum-explorer` | 2 | new | Trading forums: Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (VN), any Discourse/XenForo/vBulletin/phpBB | engine adapters (Discourse JSON, HTML) |
 | `rss-explorer` | 2 | new | Any RSS/Atom feed: blogs, Ghost, WordPress, Beehiiv, news sites (CafeF, Vietstock, …) | feedparser + web-reader |
-| `research-explorer` | 2 | new | SSRN, NBER, OpenAlex, Semantic Scholar | OpenAlex/S2 APIs, HTTP |
+| `research-explorer` | 2 | new | SSRN, NBER, OpenAlex, Semantic Scholar; records of books | OpenAlex/S2 APIs, Crossref, Open Library, HTTP |
 | `github-explorer` | 2 | new | Strategy/backtest repositories, READMEs, source files | GitHub REST API |
 | `bluesky-explorer` | 2 | new | Bluesky profiles, posts, threads | AT Protocol public AppView |
 | `hackernews-explorer` | 3 | new | Hacker News stories and comment trees | Algolia HN API |

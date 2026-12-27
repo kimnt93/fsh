@@ -1,0 +1,72 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message-version": "1.0.0",
+ "message": {
+  "DOI": "10.1515/9781400830213",
+  "type": "edited-book",
+  "title": [
+   "The Econometrics of Financial Markets"
+  ],
+  "subtitle": [],
+  "author": [
+   {
+    "given": "John Y.",
+    "family": "Campbell",
+    "sequence": "first",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andrew W.",
+    "family": "Lo",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "A. Craig",
+    "family": "MacKinlay",
+    "sequence": "additional",
+    "affiliation": [],
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "publisher": "Princeton University Press",
+  "issued": {
+   "date-parts": [
+    [
+     1997,
+     12,
+     31
+    ]
+   ]
+  },
+  "ISBN": [
+   "9781400830213"
+  ],
+  "isbn-type": [
+   {
+    "value": "9781400830213",
+    "type": "electronic"
+   }
+  ],
+  "URL": "https://doi.org/10.1515/9781400830213",
+  "container-title": []
+ }
+}

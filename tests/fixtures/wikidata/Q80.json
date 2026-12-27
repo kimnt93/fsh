@@ -1,0 +1,157 @@
+{
+ "entities": {
+  "Q80": {
+   "pageid": 139,
+   "ns": 0,
+   "title": "Q80",
+   "lastrevid": 2589035844,
+   "modified": "2026-12-27T04:20:02Z",
+   "type": "item",
+   "id": "Q80",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Tim Berners-Lee"
+    },
+    "en": {
+     "language": "en",
+     "value": "Tim Berners-Lee"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Tim Berners-Lee"
+    }
+   },
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "britischer Informatiker, Erfinder des World Wide Web"
+    },
+    "en": {
+     "language": "en",
+     "value": "English computer scientist (born 1955)"
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 5,
+         "id": "Q5"
+        },
+        "type": "wikibase-entityid"
+       },
+       "datatype": "wikibase-item"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P496": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P496",
+       "datavalue": {
+        "value": "0000-0003-1279-3709",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P2002": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2002",
+       "datavalue": {
+        "value": "timberners_lee",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P3744": [],
+       "P1552": [],
+       "P580": [],
+       "P6552": [],
+       "P585": [],
+       "P407": []
+      }
+     }
+    ],
+    "P12361": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P12361",
+       "datavalue": {
+        "value": "timbl.bsky.social",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P12409": [],
+       "P1552": []
+      }
+     }
+    ],
+    "P2037": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2037",
+       "datavalue": {
+        "value": "timbl",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P4033": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P4033",
+       "datavalue": {
+        "value": "timbl@w3c.social",
+        "type": "string"
+       },
+       "datatype": "external-id"
+      },
+      "type": "statement",
+      "rank": "normal",
+      "qualifiers": {
+       "P580": [],
+       "P407": []
+      }
+     }
+    ]
+   },
+   "sitelinks": {
+    "enwiki": {
+     "site": "enwiki",
+     "title": "Tim Berners-Lee",
+     "badges": [],
+     "url": "https://en.wikipedia.org/wiki/Tim_Berners-Lee"
+    }
+   }
+  }
+ }
+}
