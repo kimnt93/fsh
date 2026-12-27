@@ -2,17 +2,118 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable, Iterable, NamedTuple
 
-from fsh.core import evidence, http
+from fsh.core import evidence, http, sources
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import html_to_markdown, refs
 
 API = "https://hn.algolia.com/api/v1"
 
+
+# --- only what is new, for the readers whose source counts its entries by time (also Bluesky, Stack Exchange and GitHub) -------------------
+
+LATE = 3600  # seconds: an entry may appear this much later than the time it carries
+Entry = tuple[int, str, dict[str, Any]]  # when, what names it at its source, the item
+Newest = Callable[[int, str], tuple[list[Entry], str]]
+Older = Callable[[int | None, str, int], tuple[list[Entry], str | None]]
+
+
+class Position(NamedTuple):
+    """Everything from `low` to `top` was taken. `then` is where the older entries go on, None when none is left. `near` are the entries at the two
+    borders, where the time alone does not say whether an entry was taken."""
+
+    top: int
+    low: int
+    then: str | None
+    near: dict[str, int]
+    mark: str = ""
+
+    def text(self) -> str:
+        return "api1:" + json.dumps(self, separators=(",", ":"))
+
+
+def read_position(text: str) -> Position | None:
+    if not text.startswith("api1:"):
+        return None
+    try:
+        p = Position(*json.loads(text[5:]))
+        return p if isinstance(p.near, dict) and isinstance(p.top, int) and isinstance(p.low, int) and isinstance(p.mark, str) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _short(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()[:8]
+
+
+def take_new(text: str, limit: int, since: str | None, newest: Newest, older: Older) -> tuple[list[dict[str, Any]], str]:
+    """At most `limit` entries that were not taken before, and the position once they are stored (SRC-R8): first what came since the last time, the
+    oldest of it first, so that nothing between is left behind; then the older entries that an earlier limit cut off.
+
+    `newest(after, mark)` gives all entries from that time on. `older(low, then, wanted)` gives one page of those up to `low`, the newest first, and
+    where the next page is: None at the end, the same place again when `low` alone leads on."""
+    p, floor = read_position(text), stamp(since) if since else 0
+    then, near, mark = (p.then, dict(p.near), p.mark) if p else ("", {}, "")
+    took: list[Entry] = []
+
+    def take(found: Iterable[Entry]) -> bool:
+        """Takes what is wanted while there is room. Did it leave anything out?"""
+        left = False
+        for e in found:
+            if _short(e[1]) in near:
+                continue
+            if e[0] < floor or len(took) == limit:
+                left = True
+                continue
+            took.append(e)
+            near[_short(e[1])] = e[0]
+        return left
+
+    if p:
+        found, mark = newest(p.top - LATE, mark)
+        if take(sorted((e for e in found if e[0] >= (p.top - LATE if then is None else max(p.top - LATE, p.low))), key=lambda e: e[0])):
+            mark = ""  # an unchanged answer has to come again as long as something of it is missing
+    low = p.low if p else None
+    while then is not None and len(took) < limit:
+        page, following = older(low, then, limit - len(took))
+        before = len(took)
+        left = take(e for e in page if low is None or e[0] <= low)
+        low = min((e[0] for e in took[before:]), default=low)
+        if left or following == then and len(took) == before:
+            break
+        then = following
+    if low is None:  # nothing was ever there
+        return [], text
+    # One time from a wrong clock, far ahead, must not hide what comes until then: the border is never later than now.
+    top = min(max([*([p.top] if p else []), *(e[0] for e in took)]), int(sources.clock()))
+    low = min(low, top)
+    return [ref for _, _, ref in sorted(took, key=lambda e: -e[0])], Position(top, low, then, {k: n for k, n in near.items() if n >= top - LATE or n == low}, mark).text()
+
+
+def stamp(day: str) -> int:
+    return int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
+
+
+def by_time(ask: Callable[[int, int | None], tuple[list[Entry], bool]], after: int) -> list[Entry]:
+    """Everything from `after` on. `ask(after, until)` gives the newest of it, and whether more is there."""
+    found: list[Entry] = []
+    until = None
+    while True:
+        page, more = ask(after, until)
+        found += page
+        lowest = min((e[0] for e in page), default=after)
+        if not more or lowest == until or not page:
+            return found
+        until = lowest
+
+
+# --- Hacker News ------------------------------------------------------------------------------------------
 
 def hn_id(item_id: Any) -> str:
     return f"hn:{item_id}"
@@ -73,7 +174,7 @@ class HackerNews(PlatformAdapter):
     def search(self, query, *, limit=20, since=None, comments=False, **_):
         params: dict[str, Any] = {"query": query, "tags": "comment" if comments else "story", "hitsPerPage": min(limit, 100)}
         if since:
-            params["numericFilters"] = f"created_at_i>{int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp())}"
+            params["numericFilters"] = f"created_at_i>{stamp(since)}"
         return parse_search(http.get_json("hackernews", f"{API}/search", params=params))[:limit]
 
     def profile(self, target, **_):
@@ -82,11 +183,31 @@ class HackerNews(PlatformAdapter):
         return profile_record("hackernews", f"hackernews:user:{name.lower()}", name, display_name=name, bio=html_to_markdown(d.get("about") or "") or None,
                               followers=None, profile_url=f"https://news.ycombinator.com/user?id={name}")
 
-    def list(self, source, *, limit=50, cursor=None, since=None, **_):
-        name = source.rsplit("=", 1)[-1].strip("/")
-        d = http.get_json("hackernews", f"{API}/search_by_date", params={"tags": f"author_{name},story", "hitsPerPage": min(limit, 100), "page": int(cursor or 0)})
-        nxt = str(d["page"] + 1) if d.get("page", 0) + 1 < d.get("nbPages", 0) else None
-        return list_result(parse_search(d)[:limit], nxt, {"id": f"hackernews:user:{name.lower()}"})
+    def goes_on_at(self, source, **_):
+        return f"hackernews:user:{self._name(source).lower()}"
+
+    @staticmethod
+    def _name(source: str) -> str:
+        return source.rsplit("=", 1)[-1].strip("/")
+
+    def list(self, source, *, limit=50, cursor=None, since=None, position=None, **_):
+        name = self._name(source)
+        src = {"id": self.goes_on_at(source)}
+
+        def ask(size: int, filters: list[str], **more: Any) -> dict[str, Any]:
+            return http.get_json("hackernews", f"{API}/search_by_date", params={"tags": f"author_{name},story", "hitsPerPage": size, "numericFilters": ",".join(filters) or None, **more})
+        if position is None:
+            d = ask(min(limit, 100), [f"created_at_i>={stamp(since)}"] if since else [], page=int(cursor or 0))
+            return list_result(parse_search(d)[:limit], str(d["page"] + 1) if d.get("page", 0) + 1 < d.get("nbPages", 0) else None, src)
+
+        def entries(d: dict[str, Any]) -> tuple[list[Entry], bool]:
+            return [(int(h["created_at_i"]), ref["id"], ref) for h, ref in zip(d.get("hits", []), parse_search(d))], d.get("nbPages", 0) > 1
+
+        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
+            found, more = entries(ask(100, [f"created_at_i<={low}"] if low is not None else []))
+            return found, then if more else None
+        items, after = take_new(position, limit, since, lambda a, m: (by_time(lambda f, u: entries(ask(1000, [f"created_at_i>={f}", *([f"created_at_i<={u}"] if u else [])])), a), ""), older)
+        return {**list_result(items, None, src), "position": after}
 
     def fetch(self, item, **_):
         iid = parse_item_id(item)

@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from fsh.adapters.hackernews import Entry, by_time, stamp, take_new
 from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
@@ -101,7 +102,7 @@ class StackExchange(PlatformAdapter):
         if accepted:
             params["accepted"] = "True"
         if since:
-            params["fromdate"] = int(datetime.fromisoformat(since).replace(tzinfo=timezone.utc).timestamp())
+            params["fromdate"] = stamp(since)
         d = self._get("/search/advanced", site, **params)
         return [item_ref(q["link"], f"stackexchange:{site}:{q['question_id']}", "question", html.unescape(q["title"]), (q.get("owner") or {}).get("display_name"), iso(q.get("creation_date")),
                          html_to_markdown(q.get("body", ""))[:300], {"score": q.get("score"), "answers": q.get("answer_count")}) for q in d.get("items", [])][:limit]
@@ -113,21 +114,44 @@ class StackExchange(PlatformAdapter):
                               followers=None, verified=None, avatar_url=u.get("profile_image"), profile_url=u.get("link"), location=u.get("location"),
                               joined_at=iso(u.get("creation_date")), links=[u["website_url"]] if u.get("website_url") else [])
 
-    def list(self, source, *, limit=50, cursor=None, since=None, site="quant", kind="questions", **_):
+    @staticmethod
+    def _place(source: str, site: str, kind: str) -> tuple[str, str, str, dict[str, str]]:
+        """`(site, path, source id, filter)` of a user or a tag, also from the address of its page, as the explore queue stores it."""
         m = re.search(r"https?://(?:([a-z]+)\.stackexchange\.com|(stackoverflow)\.com)/(?:questions/tagged/([^/?#]+)|users/(\d+))", source)
-        if m:  # a tag or user page URL, as the explore queue stores it
+        if m:
             site, source = (m.group(1) or m.group(2)), (m.group(3) or m.group(4))
         if source.isdigit():
-            path, src = f"/users/{source}/{kind}", f"stackexchange:user:{site}:{source}"
-        else:
-            path, src = "/questions", f"stackexchange:tag:{site}:{source}"
-        params: dict[str, Any] = {"sort": "votes", "order": "desc", "pagesize": min(limit, 100), "page": int(cursor or 1), "filter": "withbody"}
-        if not source.isdigit():
-            params["tagged"] = source
-        d = self._get(path, site, **params)
-        items = [item_ref(q.get("link", ""), f"stackexchange:{site}:{q.get('question_id')}", "question", html.unescape(q.get("title", "")), (q.get("owner") or {}).get("display_name"),
-                          iso(q.get("creation_date")), None, {"score": q.get("score")}) for q in d.get("items", [])]
-        return list_result(items, str(int(cursor or 1) + 1) if d.get("has_more") else None, {"id": src})
+            return site, f"/users/{source}/{kind}", f"stackexchange:user:{site}:{source}", {}
+        return site, "/questions", f"stackexchange:tag:{site}:{source}", {"tagged": source}
+
+    def goes_on_at(self, source, *, site="quant", kind="questions", **_):
+        return self._place(source, site, kind)[2]
+
+    def list(self, source, *, limit=50, cursor=None, since=None, site="quant", kind="questions", position=None, **_):
+        site, path, src, tagged = self._place(source, site, kind)
+
+        def ref(q: dict[str, Any]) -> dict[str, Any]:
+            link = q.get("link") or f"https://{'stackoverflow.com' if site == 'stackoverflow' else f'{site}.stackexchange.com'}/questions/{q.get('question_id')}"
+            return item_ref(link, f"stackexchange:{site}:{q.get('question_id')}", "question", html.unescape(q.get("title", "")), (q.get("owner") or {}).get("display_name"),
+                            iso(q.get("creation_date")), None, {"score": q.get("score")})
+
+        def ask(size: int, **more: Any) -> dict[str, Any]:
+            return self._get(path, site, **{"order": "desc", "pagesize": size, "filter": "withbody", **tagged, **more})
+        if position is None or kind == "answers":  # the best first. A person has one position at a site, that of the questions, so answers come in pages
+            d = ask(min(limit, 100), sort="votes", page=int(cursor or 1), **({"fromdate": stamp(since)} if since else {}))
+            return list_result([ref(q) for q in d.get("items", [])], str(int(cursor or 1) + 1) if d.get("has_more") else None, {"id": src})
+
+        def entries(d: dict[str, Any]) -> tuple[list[Entry], bool]:
+            return [(int(q["creation_date"]), str(q["question_id"]), ref(q)) for q in d.get("items", [])], bool(d.get("has_more"))
+
+        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
+            found, more = entries(ask(100, sort="creation", **({"todate": low + 1} if low is not None else {})))
+            return found, then if more else None
+
+        def newest(after: int, mark: str) -> tuple[list[Entry], str]:
+            return by_time(lambda a, until: entries(ask(100, sort="creation", fromdate=a, **({"todate": until + 1} if until else {}))), after), ""
+        items, after = take_new(position, limit, since, newest, older)
+        return {**list_result(items, None, {"id": src}), "position": after}
 
     def fetch(self, item, *, site="quant", comments=False, **_):
         site, qid = parse_ref(item, site)

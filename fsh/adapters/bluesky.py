@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any
 
+from fsh.adapters.hackernews import Entry, take_new
 from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
@@ -38,6 +40,20 @@ def parse_ref(item: str) -> str:
     if item.startswith("at://"):
         return item
     raise CliError("USAGE", f"cannot read a Bluesky post from {item!r}")
+
+
+def when(post: dict[str, Any], reason: dict[str, Any] | None = None) -> int:
+    """Where Bluesky puts a post in a feed: at the time that its author states, but never later than Bluesky got it. A repost stands at its own time, a
+    pinned post at the top."""
+    def seconds(said: Any) -> int | None:
+        try:
+            return int(datetime.fromisoformat(str(said).replace("Z", "+00:00")).timestamp())
+        except (ValueError, OverflowError, OSError):
+            return None
+    if reason:
+        return seconds(reason.get("indexedAt")) or 1 << 40
+    got = seconds(post.get("indexedAt")) or 0
+    return min(got, seconds((post.get("record") or {}).get("createdAt")) or got)
 
 
 def feed_refs(posts: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -82,7 +98,8 @@ class Bluesky(PlatformAdapter):
 
     def search(self, query, *, limit=20, since=None, **_):
         # Not asked: the public AppView answers 403 (verified 2026-10-28), and a refusal closes the whole source for 24 hours.
-        raise CliError("LOGIN_REQUIRED", "Bluesky shows its post search only to accounts that are logged in", "`list` a known profile")
+        raise CliError("LOGIN_REQUIRED", "there is no search for posts: Bluesky shows it only to accounts that are logged in, and fsh logs in nowhere",
+                       "find the handle with your own web search, then `list <handle>` or `fetch <address of the post>`")
 
     def profile(self, target, **_):
         h = target.rsplit("/", 1)[-1].lstrip("@")
@@ -91,15 +108,48 @@ class Bluesky(PlatformAdapter):
                               avatar_url=p.get("avatar"), profile_url=f"https://bsky.app/profile/{p['handle']}", joined_at=(p.get("createdAt") or "")[:10] or None,
                               links=refs(p.get("description") or "")["links"])
 
-    def list(self, source, *, limit=50, cursor=None, since=None, **_):
-        h = source.rsplit("/", 1)[-1].lstrip("@")
-        params: dict[str, Any] = {"actor": h, "limit": min(limit, 100), "filter": "posts_no_replies"}
-        if cursor:
-            params["cursor"] = cursor
-        d = http.get_json("bluesky", f"{API}/app.bsky.feed.getAuthorFeed", params=params)
-        posts = [f["post"] for f in d.get("feed", []) if not f.get("reason")]
-        items = [i for i in feed_refs(posts) if (not since or (i["published_at"] or "")[:10] >= since)]
-        return list_result(items, d.get("cursor"), {"id": f"bluesky:user:{h.lower()}"})
+    def goes_on_at(self, source, **_):
+        return f"bluesky:user:{self._handle(source).lower()}"
+
+    @staticmethod
+    def _handle(source: str) -> str:
+        return source.rsplit("/", 1)[-1].lstrip("@")
+
+    def list(self, source, *, limit=50, cursor=None, since=None, position=None, **_):
+        src = {"id": self.goes_on_at(source)}
+
+        def ask(size: int, at: str | None) -> dict[str, Any]:
+            return http.get_json("bluesky", f"{API}/app.bsky.feed.getAuthorFeed", params={"actor": self._handle(source), "limit": min(size, 100), "filter": "posts_no_replies", "cursor": at or None})
+
+        def posts(d: dict[str, Any]) -> list[dict[str, Any]]:
+            return [f["post"] for f in d.get("feed", []) if not f.get("reason")]
+        if position is None:
+            d = ask(limit, cursor)
+            return list_result([i for i in feed_refs(posts(d)) if (not since or (i["published_at"] or "")[:10] >= since)], d.get("cursor"), src)
+
+        def entries(d: dict[str, Any], low: int | None) -> list[Entry]:
+            """In the order of Bluesky, which is that of `when` below; should a post stand out of it, it counts as old as the one before it."""
+            out = []
+            for p, ref in zip(posts(d), feed_refs(posts(d))):
+                low = when(p) if low is None else min(low, when(p))
+                out.append((low, ref["id"], ref))
+            return out
+
+        def newest(after: int, mark: str) -> tuple[list[Entry], str]:
+            found: list[Entry] = []
+            at = None
+            while True:
+                d = ask(100, at)
+                found += entries(d, None)
+                at = d.get("cursor")
+                if not at or any(when(f["post"], f.get("reason")) < after for f in d.get("feed", [])):
+                    return found, ""
+
+        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
+            d = ask(wanted, then)
+            return entries(d, low), d.get("cursor")
+        items, after = take_new(position, limit, since, newest, older)
+        return {**list_result(items, None, src), "position": after}
 
     def fetch(self, item, **_):
         uri = parse_ref(item)

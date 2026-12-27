@@ -9,6 +9,7 @@ The counts stand in `~/.local/state/fsh/sources.db`: one place per user of this 
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -305,7 +306,9 @@ TABLES = """CREATE TABLE IF NOT EXISTS request (source TEXT NOT NULL, said INTEG
 CREATE INDEX IF NOT EXISTS request_source ON request (source);
 CREATE TABLE IF NOT EXISTS day (source TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (source, day));
 CREATE TABLE IF NOT EXISTS closed (source TEXT PRIMARY KEY, said INTEGER NOT NULL, at INTEGER NOT NULL, status INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS robots (origin TEXT PRIMARY KEY, asked INTEGER NOT NULL, status INTEGER, rules TEXT NOT NULL)"""
+CREATE TABLE IF NOT EXISTS robots (origin TEXT PRIMARY KEY, asked INTEGER NOT NULL, status INTEGER, rules TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS given (address TEXT PRIMARY KEY, etag TEXT NOT NULL, modified TEXT NOT NULL, at INTEGER NOT NULL)"""
+GIVEN_FOR = 7 * DAY  # then a page is loaded again as a whole: a server that wrongly says "nothing new" hides nothing for longer
 
 
 def counts_file() -> Path:
@@ -408,6 +411,28 @@ def kept_robots(origin: str) -> tuple[int | None, robots.Rules, int] | None:
             return None
         left = row["asked"] + (FAILED_ROBOTS if robots.usable(row["status"]) is None else DAY) - now
         return (row["status"], json.loads(row["rules"]), left) if left > 0 else None
+
+
+def _hash(at: Address) -> str:
+    """An address can hold a secret, such as that of a private feed, and the file needs only to know it again."""
+    return hashlib.sha256(str(at).encode()).hexdigest()
+
+
+def keep_given(at: Address, etag: str, modified: str) -> None:
+    """SRC-R7: what this address gave with its last whole answer. Without either value the older ones are gone too."""
+    with _counts() as db:
+        now = budgets.ms(clock())
+        db.execute("DELETE FROM given WHERE address = ? OR at <= ? OR at > ?", (_hash(at), now - GIVEN_FOR, now))
+        if etag or modified:
+            db.execute("INSERT INTO given (address, etag, modified, at) VALUES (?, ?, ?, ?)", (_hash(at), etag, modified, now))
+
+
+def given(at: Address) -> tuple[str, str] | None:
+    """`ETag` and `Last-Modified` of exactly this address, while they count."""
+    with _counts() as db:
+        now = budgets.ms(clock())
+        row = db.execute("SELECT etag, modified FROM given WHERE address = ? AND at > ? AND at <= ?", (_hash(at), now - GIVEN_FOR, now)).fetchone()
+        return (row["etag"], row["modified"]) if row else None
 
 
 def used_up(platform: str) -> bool:

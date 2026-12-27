@@ -86,6 +86,11 @@ class PlatformAdapter:
     def fetch(self, item: str, **opts: Any) -> dict[str, Any]:
         raise self._unsupported("fetch")
 
+    def goes_on_at(self, source: str, **opts: Any) -> str | None:
+        """For a reader that takes only what is new: the id of the source that `list` reads. With `--save-cursor` and without `--cursor` its `list` then gets
+        `position`, what was stored for that source ("" at first), and answers with the next one. None: this reader has no position, only pages."""
+        return None
+
     def _unsupported(self, what: str) -> CliError:
         return CliError("UNSUPPORTED", f"{self.platform} does not support '{what}'", f"supported: {', '.join(sorted(self.capabilities)) or 'none'}")
 
@@ -249,7 +254,10 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
                 return Result(data)
             if args.cmd == "list":
                 forget.refuse_item(conn, args.source, adapter.platform)
-                res = adapter.list(args.source, limit=args.limit, cursor=args.cursor, since=args.since, **_opts(args, skip))
+                place = adapter.goes_on_at(args.source, **_opts(args, skip)) if args.save_cursor else None
+                goes_on = place is not None and args.cursor is None
+                res = adapter.list(args.source, limit=args.limit, cursor=args.cursor, since=args.since, **({"position": _position(conn, place)} if goes_on else {}), **_opts(args, skip))
+                position = res.pop("position", None)
                 res["items"] = forget.allowed(conn, res["items"])
                 _mark_known(conn, res["items"])
                 seen.annotate(conn, res["items"])
@@ -277,11 +285,14 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
                         for it in res["items"]:
                             if not it["known"] and it.get("visited") != "queued":
                                 _visit(conn, args, it["id"], "queued", platform=adapter.platform, url=it.get("ref"), title=it.get("title"))
+                    if place is not None and not (goes_on and position is not None and (args.enqueue or args.catalog and not data["cataloged"]["failed"])):
+                        # The position passes only what was stored or queued, and paging by hand does not move it (SRC-R8).
+                        return Result(data, ["position_kept: the position of this source stays where it was. It moves on when a list that began there, without --cursor, queues or stores its entries (--enqueue, --catalog)"])
                     if args.save_cursor and (res.get("source") or {}).get("id"):
                         from fsh.core.db import transaction
                         with transaction(conn):
                             content.upsert_source(conn, {"id": res["source"]["id"], "title": _new_source_title(conn, res["source"])})
-                            content.set_source_cursor(conn, res["source"]["id"], res.get("next_cursor"))
+                            content.set_source_cursor(conn, res["source"]["id"], position if goes_on else res.get("next_cursor"))
                 return Result(data)
             forget.refuse_item(conn, args.item, adapter.platform)
             rec = adapter.fetch(args.item, **_opts(args, skip))
@@ -313,6 +324,11 @@ def _new_source_title(conn: Any, src: dict[str, Any]) -> str | None:
     if conn.execute("SELECT 1 FROM sources WHERE id = ?", (src["id"],)).fetchone():
         return None
     return src.get("title")
+
+
+def _position(conn: Any, source_id: str) -> str:
+    row = conn.execute("SELECT crawl_cursor FROM sources WHERE id = ?", (source_id,)).fetchone() if conn is not None else None
+    return row[0] or "" if row else ""
 
 
 def _catalog_items(conn: Any, platform: str, res: dict[str, Any], run_id: int) -> dict[str, Any]:
