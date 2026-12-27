@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import type { ThemeChoice } from "../screens/shell/ShellView";
 
 // Light or dark: what the system says, until somebody picks one. ?theme=dark picks it by address.
@@ -18,7 +18,8 @@ export function useTheme(): [ThemeChoice, (theme: ThemeChoice) => void] {
   });
   const systemDark = useSyncExternalStore(subscribe, () => query()?.matches ?? false);
   const dark = choice === "dark" || (choice === "system" && systemDark);
-  useEffect(() => {
+  // Before the first paint, so that a dark page does not flash light.
+  useLayoutEffect(() => {
     document.documentElement.dataset["theme"] = dark ? "dark" : "light";
   }, [dark]);
   return [choice, setChoice];
