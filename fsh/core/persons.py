@@ -874,9 +874,9 @@ class _Known:
         return not self.tied(s) and not any(d["answer"] in ("same", "new", "no_person") for d in self.decisions(s))
 
     def tied(self, s: _Subject) -> list[str]:
-        """The known people whom the data tie to what this question is about (`evidence.tied`): to any of its texts, and to every account and handle that these
+        """The known people whom the data tie to what this question is about (`evidence.tied`): to any text that waits for it, and to every account and handle that these
         have named. What an agent has overwritten since counts as if it still stood there (PPL-R10)."""
-        rows = _mentions_of(self.conn, s)
+        rows = [m for m in _mentions_of(self.conn, s) if m["person_id"] is None]  # a text that is linked keeps its person whatever is answered here
         about = {dumps(said): _Subject(said, s.place) for said in [s.said, *(loads(m["said_json"], {}) for m in rows)]}
         keys = [r[0] for r in self.conn.execute(f"SELECT DISTINCT o.key FROM person_review_keys k JOIN person_reviews r ON r.id = k.review_id AND r.kind = 'mention' JOIN person_review_keys o ON o.review_id = r.id WHERE k.key {AMONG} "
                                                 f"AND r.said_json = ?", (dumps(s.keys), dumps(s.said)))]
