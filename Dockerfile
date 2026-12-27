@@ -12,7 +12,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/app/.venv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY fsh/ ./fsh/
 RUN uv sync --frozen --no-dev
@@ -52,7 +52,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 COPY --from=py-builder /app/.venv ./.venv
-COPY pyproject.toml uv.lock README.md AGENTS.md ./
+COPY pyproject.toml uv.lock README.md LICENSE AGENTS.md ./
 COPY fsh/ ./fsh/
 COPY migrations/ ./migrations/
 COPY config/ ./config/
