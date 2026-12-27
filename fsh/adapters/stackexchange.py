@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from fsh.adapters.hackernews import Entry, by_time, stamp, take_new
+from fsh.adapters.hackernews import Entry, back_in_time, by_time, stamp, take_new
 from fsh.core import evidence, http
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
@@ -141,16 +141,10 @@ class StackExchange(PlatformAdapter):
             d = ask(min(limit, 100), sort="votes", page=int(cursor or 1), **({"fromdate": stamp(since)} if since else {}))
             return list_result([ref(q) for q in d.get("items", [])], str(int(cursor or 1) + 1) if d.get("has_more") else None, {"id": src})
 
-        def entries(d: dict[str, Any]) -> tuple[list[Entry], bool]:
+        def part(after: int | None, until: int | None, page: int) -> tuple[list[Entry], bool]:
+            d = ask(100, sort="creation", **({"fromdate": after} if after is not None else {}), **({"todate": until + 1} if until is not None else {}), **({"page": page + 1} if page else {}))
             return [(int(q["creation_date"]), str(q["question_id"]), ref(q)) for q in d.get("items", [])], bool(d.get("has_more"))
-
-        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
-            found, more = entries(ask(100, sort="creation", **({"todate": low + 1} if low is not None else {})))
-            return found, then if more else None
-
-        def newest(after: int, mark: str) -> tuple[list[Entry], str]:
-            return by_time(lambda a, until: entries(ask(100, sort="creation", fromdate=a, **({"todate": until + 1} if until else {}))), after), ""
-        items, after = take_new(position, limit, since, newest, older)
+        items, after = take_new(position, limit, since, lambda a, mark: (by_time(part, a), mark), lambda low, then, wanted: back_in_time(part, low, then))
         return {**list_result(items, None, {"id": src}), "position": after}
 
     def fetch(self, item, *, site="quant", comments=False, **_):

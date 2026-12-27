@@ -100,17 +100,30 @@ def stamp(day: str) -> int:
     return int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
 
 
-def by_time(ask: Callable[[int, int | None], tuple[list[Entry], bool]], after: int) -> list[Entry]:
-    """Everything from `after` on. `ask(after, until)` gives the newest of it, and whether more is there."""
+Ask = Callable[[int | None, int | None, int], tuple[list[Entry], bool]]  # `ask(after, until, page)`: the newest first, and whether more is there
+
+
+def by_time(ask: Ask, after: int) -> list[Entry]:
+    """Everything from `after` on. When one second holds more than a page, its next page follows, for the time alone does not lead past it."""
     found: list[Entry] = []
-    until = None
+    until, number = None, 0
     while True:
-        page, more = ask(after, until)
+        page, more = ask(after, until, number)
         found += page
-        lowest = min((e[0] for e in page), default=after)
-        if not more or lowest == until or not page:
+        if not more or not page:
             return found
-        until = lowest
+        lowest = min(e[0] for e in page)
+        until, number = (until, number + 1) if until is not None and lowest >= until else (lowest, 0)
+
+
+def back_in_time(ask: Ask, low: int | None, then: str) -> tuple[list[Entry], str | None]:
+    """One page for `older`. `then` names the page inside one second as `<second>:<page>`; for any other `low` it says nothing."""
+    at, _, n = then.partition(":")
+    number = int(n) if n.isdigit() and at == str(low) else 0
+    page, more = ask(None, low, number)
+    if not more or not page:
+        return page, None
+    return page, f"{low}:{number + 1}" if low is not None and min(e[0] for e in page) >= low else ""
 
 
 # --- Hacker News ------------------------------------------------------------------------------------------
@@ -200,13 +213,14 @@ class HackerNews(PlatformAdapter):
             d = ask(min(limit, 100), [f"created_at_i>={stamp(since)}"] if since else [], page=int(cursor or 0))
             return list_result(parse_search(d)[:limit], str(d["page"] + 1) if d.get("page", 0) + 1 < d.get("nbPages", 0) else None, src)
 
-        def entries(d: dict[str, Any]) -> tuple[list[Entry], bool]:
-            return [(int(h["created_at_i"]), ref["id"], ref) for h, ref in zip(d.get("hits", []), parse_search(d))], d.get("nbPages", 0) > 1
-
-        def older(low: int | None, then: str, wanted: int) -> tuple[list[Entry], str | None]:
-            found, more = entries(ask(100, [f"created_at_i<={low}"] if low is not None else []))
-            return found, then if more else None
-        items, after = take_new(position, limit, since, lambda a, m: (by_time(lambda f, u: entries(ask(1000, [f"created_at_i>={f}", *([f"created_at_i<={u}"] if u else [])])), a), ""), older)
+        def part(after: int | None, until: int | None, page: int) -> tuple[list[Entry], bool]:
+            size = 100 if after is None else 1000
+            d = ask(size, [*([f"created_at_i>={after}"] if after is not None else []), *([f"created_at_i<={until}"] if until is not None else [])], page=page or None)
+            hits = d.get("hits", [])
+            # `nbPages` counts only what one search shows, which may end at 1000; `nbHits` counts all, but may be an estimate.
+            more = d.get("nbPages", 0) > page + 1 or d.get("nbHits", 0) > page * size + len(hits)
+            return [(int(h["created_at_i"]), ref["id"], ref) for h, ref in zip(hits, parse_search(d))], more
+        items, after = take_new(position, limit, since, lambda a, mark: (by_time(part, a), mark), lambda low, then, wanted: back_in_time(part, low, then))
         return {**list_result(items, None, src), "position": after}
 
     def fetch(self, item, **_):
