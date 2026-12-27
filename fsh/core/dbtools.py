@@ -29,7 +29,7 @@ def query(sql: str, limit: int = 200) -> dict[str, Any]:
     if not re.match(r"(?is)^(select|with)\b", sql):
         raise CliError("VALIDATION_ERROR", "only SELECT queries are allowed", "writes go through the typed kb commands (docs/agent-guide.md)")
     limit = max(1, min(int(limit), MAX_ROWS))
-    conn = _readonly()
+    conn = outside.opened_to_ask(config.db_path(), "agent")
     try:
         try:
             cur = outside.ask(conn, sql, _ALLOWED_ACTIONS)
