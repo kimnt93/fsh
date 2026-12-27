@@ -70,7 +70,7 @@ make web-install && make web-build && make web-start                           #
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
 
-Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Logging in to a site: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
+Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Speech to text and scanned pages are extras (`uv sync --extra audio`, `--extra ocr`). `audio` installs `av`, whose ready-made package holds `libx264` and `libx265` under the GPL: [what the extras bring](docs/getting-started.md#two-extras). Logging in to a site: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
 ## Documentation
 
