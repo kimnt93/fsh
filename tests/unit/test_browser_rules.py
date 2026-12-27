@@ -138,6 +138,7 @@ def test_ses_r3_one_process_at_a_time_has_the_folder(script):
     world = World().play(script)
     assert world.both is None, f"SES-R3: {script}, expected one at a time, got: {world.both}"
     assert world.lost is None, f"SES-R3: {script}, expected a whole login at any time, got: {world.lost}"
+    assert "crash" not in {e["event"] for e in world.events}, f"SES-R3: {script}, expected nobody to move a folder away from a command that has it"
 
 
 @every(STORIES, ([*UP, ("outside", "s1"), *[("step", "s1")] * 6],))  # the allowed case: session ended 12:05:00, import 12:05:01
