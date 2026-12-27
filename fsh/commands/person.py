@@ -33,9 +33,18 @@ def candidates(call: Call) -> Result:
 
 
 def upsert(call: Call) -> Result:
-    conn, run = call.conn(), call.run_id()
+    """The owner is asked only when the data tie somebody to a known person (PPL-R11); any other call is the same in a terminal and out of it."""
+    conn, run, update = call.conn(), call.run_id(), call.args.update
     items, many = call.json_items(call.args.file)
-    res = [persons.upsert(conn, p, run, call.args.update) for p in items]
+    try:
+        res = persons.upsert_all(conn, items, run, update)
+    except persons.Tied as e:
+        if _by(call) != "owner":
+            raise
+        from fsh.commands.site import typed
+        them = "\n".join(str(d["problem"]) for d in e.details or [])
+        typed(e.ties[0][1], f"The data tie what you store to people who have a record:\n{them}\nYou decide as the owner: each of them is somebody else{' all the same' if update else ', and gets a record of their own'}.")
+        res = persons.upsert_all(conn, items, run, update, "owner", e.ties)
     return Result({"persons": res} if many else res[0])
 
 
@@ -173,9 +182,10 @@ def add(g: Leaves) -> None:
     p.add_argument("--content", help="match again whom this content names")
     p.add_argument("--file", help="JSON: one mention or a list, whom you read or heard in a text: {content_id, role, name?, platform?, account_id?, handle?, affiliation?, registry?, links?, seq?}")
     p.add_argument("--create", action="store_true", help="make a record for everybody for whom there is neither proof nor a hint")
-    p = g.leaf("upsert", upsert, "store a person; the same name gets a record of its own, the same proof does not")
+    p = g.leaf("upsert", upsert, "store a person; the same name gets a record of its own, the same proof does not; tied to a known person: only the user, in a terminal")
     p.add_argument("--file", required=True)
     p.add_argument("--update", action="store_true", help="complete the record with this id")
+    _by_agent(p)
     alias = g.group("alias", "alias commands")
     p = alias.leaf("add", alias_add, None)
     p.add_argument("--person", required=True)

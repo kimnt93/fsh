@@ -8,7 +8,7 @@ import sqlite3
 import unicodedata
 from hashlib import sha256
 from itertools import chain, count
-from typing import Any, Iterable, Iterator, Mapping, NamedTuple
+from typing import Any, Collection, Iterable, Iterator, Mapping, NamedTuple
 
 from fsh.core import evidence, forget, fts, runs
 from fsh.core.db import dumps, loads, transaction
@@ -71,29 +71,68 @@ def _columns(person: dict[str, Any]) -> dict[str, Any]:
     return given
 
 
-def upsert(conn: sqlite3.Connection, person: dict[str, Any], run_id: int, update: bool = False) -> dict[str, Any]:
-    """Store a person (PPL-R3). Without `update` nothing that is there changes: the same proof is the same person, the same call again makes nothing new,
-    and everybody else gets a record of their own, with the next free id when the id is taken. `update` completes the record with this id."""
-    _checked(person)
-    forget.refuse_person(conn, person)
+class Tied(CliError):
+    """What an agent wants to store is tied to a known person (PPL-R11). `ties`: the place in the file, the id that was sent, and whom the data tie it to."""
+
+    def __init__(self, conn: sqlite3.Connection, ties: list[tuple[int, str, tuple[str, ...]]], new: set[str], total: int) -> None:
+        self.ties = ties
+        who = lambda i: "another person of this file" if i in new else f"{i} ({name_of(conn, i)})"
+        said = [f"{sent} to {', '.join(map(who, them))}" for _, sent, them in ties]
+        super().__init__("CONFLICT", f"an account, a page or an id ties {'; '.join(said)}, and only the user makes a second record{f': none of {total} people was stored' if total > 1 else ''}", MENTION,
+                         details=[{"path": f"/{at}" if total > 1 else "/", "problem": f"tied: {what}"} for (at, *_), what in zip(ties, said)])
+
+
+MENTION = ("the same person: complete the known record (`fsh person upsert --update` with its id). Perhaps somebody else: hand in what the text says as a mention (`fsh person match --file`), leave its question "
+           "to the user with `fsh review decide <number> --as owner`, and it waits for them; or they type this command themselves, in a terminal")
+
+
+def upsert(conn: sqlite3.Connection, person: dict[str, Any], run_id: int, update: bool = False, by: str = "agent") -> dict[str, Any]:
+    return upsert_all(conn, [person], run_id, update, by)[0]
+
+
+def upsert_all(conn: sqlite3.Connection, people: list[dict[str, Any]], run_id: int, update: bool = False, by: str = "agent", agreed: list[tuple[int, str, tuple[str, ...]]] | None = None) -> list[dict[str, Any]]:
+    """Store people, all or none (PPL-R3). Without `update` nothing that is there changes: the same proof is the same person, the same call again makes nothing new,
+    and everybody else gets a record of their own, with the next free id when the id is taken. `update` completes the record with this id.
+    Somebody whom the data tie to a known person gets one from the owner alone (PPL-R11). `agreed`: the ties that the owner has seen before they typed."""
+    done, ties = [], []
     with transaction(conn):
         known = _Known(conn)
-        if update:
-            return _update(known, person, run_id)
-        call = _call(person)
-        r = conn.execute("SELECT person_id FROM person_calls WHERE call = ?", (call,)).fetchone() or _made_before(conn, person)
-        if r:
-            pid = known.real(r[0])
-            return {"id": pid, "status": "unchanged", "aliases_added": 0, **_namesakes(known, person["canonical_name"], pid)}
-        proven: dict[str, evidence.Candidate] = {c.id: c for s in _subjects(person) for c in known.judge(s).candidates if c.proof}
-        if len(proven) > 1:
-            raise CliError("CONFLICT", f"there is proof for {len(proven)} people: {', '.join(sorted(proven))}", "look at them first; `fsh kb person merge` when they are one person")
-        if proven:
-            (pid, c), = proven.items()
-            return {"id": pid, "status": "exists", "aliases_added": 0, "proof": list(c.proof), "note": f"nothing was changed; to complete this record send the id {pid} with --update"}
-        done = _create(known, person, run_id)
-        conn.execute("INSERT INTO person_calls (call, person_id) VALUES (?, ?)", (call, done["id"]))
-        return done
+        for i, person in enumerate(people):
+            try:
+                _checked(person)
+                forget.refuse_person(conn, person)
+                got, them = _update(known, person, run_id) if update else _store(known, person, run_id)
+            except CliError as e:
+                if len(people) == 1:
+                    raise
+                raise CliError(e.code, f"person {i} of the file: {e.message}; none of {len(people)} people was stored", e.hint, details=e.details)
+            done.append(got)
+            if them:
+                ties.append((i, str(person["id"]), tuple(them)))
+        if ties and by != "owner":  # after all of them, so that one answer names every tie; what was written goes back with the error
+            raise Tied(conn, ties, {d["id"] for d in done if d["status"] == "created"}, len(people))
+        if agreed is not None and ties != agreed:
+            raise CliError("CONFLICT", "what the data tie them to has changed since it was shown", "look at it again")
+    return done
+
+
+def _store(known: _Known, person: dict[str, Any], run_id: int) -> tuple[dict[str, Any], list[str]]:
+    """The answer for a person without `--update`, and whom the data tie a new record to."""
+    conn, call = known.conn, _call(person)
+    r = conn.execute("SELECT person_id FROM person_calls WHERE call = ?", (call,)).fetchone() or _made_before(conn, person)
+    if r:
+        pid = known.real(r[0])
+        return {"id": pid, "status": "unchanged", "aliases_added": 0, **_namesakes(known, person["canonical_name"], pid)}, []
+    proven: dict[str, evidence.Candidate] = {c.id: c for s in _subjects(person) for c in known.judge(s).candidates if c.proof and c.id not in known.refused(s, by=("owner",))}
+    if len(proven) > 1:
+        raise CliError("CONFLICT", f"there is proof for {len(proven)} people: {', '.join(sorted(proven))}", "look at them first; `fsh kb person merge` when they are one person")
+    if proven:
+        (pid, c), = proven.items()
+        return {"id": pid, "status": "exists", "aliases_added": 0, "proof": list(c.proof), "note": f"nothing was changed; to complete this record send the id {pid} with --update"}, []
+    ties = known.tied_to(_facts(person))
+    done = _create(known, person, run_id)
+    conn.execute("INSERT INTO person_calls (call, person_id) VALUES (?, ?)", (call, done["id"]))
+    return done, ties
 
 
 def _checked(person: dict[str, Any]) -> dict[str, Any]:
@@ -115,11 +154,38 @@ def _made_before(conn: sqlite3.Connection, person: dict[str, Any]) -> tuple[str]
     return (r["id"],) if all((r[c] or DEFAULTS.get(c)) == (given.get(c) or DEFAULTS.get(c)) for c in COLUMNS) else None
 
 
+class _Facts(NamedTuple):
+    """What tells the person of a record: every account that it names anywhere, its pages, its ids."""
+    accounts: list[evidence.Account]
+    links: list[str]
+    registry: dict[str, Any]
+
+
+PLATFORMS = frozenset((*evidence._HOSTS.values(), *evidence.ONE_NAME.values()))
+
+
+def _account_as(platform: str | None, text: str) -> evidence.Account | None:
+    """The account that somebody has written as a handle, as its number or as the address of its page."""
+    text = text.strip()
+    if "/" in text and (a := evidence.account_in(text)):
+        return a
+    number = text.startswith("did:") or evidence.platform_of(platform) == "youtube" and re.fullmatch(r"UC[\w-]{22}", text)
+    return evidence.account({"platform": platform, "account_id" if number else "handle": text})
+
+
+def _facts(person: Mapping[str, Any]) -> _Facts:
+    ids = person.get("external_ids") or {}
+    others = {k: v.strip() for k, v in ids.items() if isinstance(v, str) and not _registry(json.dumps({k: v})) and (v.strip().startswith(("http://", "https://")) or evidence.platform_of(k) in PLATFORMS)}
+    links = [u for u in ((person.get("homepage") or "").strip(), *(v for v in others.values() if "://" in v)) if u]
+    named = [*(_account_as(a.get("platform"), a["alias"]) for a in person.get("aliases", [])), *map(evidence.account_in, links), *(_account_as(k, v) for k, v in others.items() if v not in links)]
+    return _Facts(list(dict.fromkeys(filter(None, named))), links, _registry(json.dumps(ids)))
+
+
 def _subjects(person: dict[str, Any]) -> list[_Subject]:
-    """What a record says about its person, as mentions: one for each account, with the name, the employer and the ids."""
-    about = {"name": person["canonical_name"], "affiliation": person.get("affiliation"), "registry": _registry(json.dumps(person.get("external_ids") or {}))}
-    accounts = [a for a in person.get("aliases", []) if a.get("platform")]
-    return [_Subject(evidence.mention(**about, platform=a["platform"], handle=a["alias"]), None) for a in accounts] or [_Subject(evidence.mention(**about), None)]
+    """What a record says about its person, as mentions: one for each account, with the name, the employer, the pages and the ids."""
+    facts = _facts(person)
+    about = {"name": person["canonical_name"], "affiliation": person.get("affiliation"), "registry": facts.registry, "links": facts.links}
+    return [_Subject(evidence.mention(**about, **a._asdict()), None) for a in facts.accounts] or [_Subject(evidence.mention(**about), None)]
 
 
 def _namesakes(known: _Known, name: str, pid: str) -> dict[str, Any]:
@@ -145,13 +211,15 @@ def _create(known: _Known, person: dict[str, Any], run_id: int | None) -> dict[s
     return {"id": pid, "status": "created", "aliases_added": sum(added), **_namesakes(known, person["canonical_name"], pid)}
 
 
-def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any]:
-    """Complete a record. An account or a registry id that it did not have proves texts from then on, so it waits for a decision."""
+def _update(known: _Known, person: dict[str, Any], run_id: int) -> tuple[dict[str, Any], list[str]]:
+    """Complete a record. An account or a registry id that it did not have proves texts from then on, so it waits for a decision. An OpenAlex id and a homepage are
+    written at once. Also answers whom these newly tie the record to: else an agent could make a bare record first and complete it then (PPL-R11)."""
     conn, pid = known.conn, person["id"]
     _must_be(conn, "persons", pid)
     r = conn.execute("SELECT * FROM persons WHERE id = ?", (pid,)).fetchone()
     if r["status"] != "active":
         raise CliError("CONFLICT", f"person {pid} was merged into {r['merged_into']}", f"send the id {known.real(pid)}")
+    ties = _new_ties(known, person, r)
     waiting: list[int] = []
     stays: list[str] = []
     if "external_ids" in person:
@@ -177,8 +245,19 @@ def _update(known: _Known, person: dict[str, Any], run_id: int) -> dict[str, Any
         else:
             waiting.append(_propose(known, s, pid, run_id))
     add_alias(conn, pid, person["canonical_name"], "", quiet=True)
+    known.forget(pid)
     return {"id": pid, "status": "updated", "aliases_added": added, **({"waiting": waiting, "note": "an account or an id counts when the user has decided: `fsh review list --type person`"} if waiting else {}),
-            **({"not_changed": [f"/external_ids/{k}" for k in stays]} if stays else {})}
+            **({"not_changed": [f"/external_ids/{k}" for k in stays]} if stays else {})}, ties
+
+
+def _new_ties(known: _Known, person: dict[str, Any], r: sqlite3.Row) -> list[str]:
+    """The other known people to whom the OpenAlex ids and the homepage tie a record that did not have them."""
+    old, new = _facts({"external_ids": loads(r["external_ids"], {}) or {}, "homepage": r["homepage"]}), _facts({"external_ids": person.get("external_ids"), "homepage": person.get("homepage")})
+    had, ids = {evidence.page_key(u) for u in old.links}, evidence.registry_of(new.registry).get("openalex", frozenset()) - evidence.registry_of(old.registry).get("openalex", frozenset())
+    links = [u for u in new.links if evidence.page_key(u) not in had]
+    them = known.person(r["id"])
+    found = known.tied_to(_Facts([a for u in links if (a := evidence.account_in(u))], links, {"openalex": sorted(ids)}), them.accounts if them else ()) if links or ids else []
+    return [i for i in found if i != r["id"]]
 
 
 def _record_of(said: dict[str, Any]) -> dict[str, Any]:
@@ -703,6 +782,7 @@ class _Known:
         self._people: dict[str, evidence.Person | None] = {}
         self._stored: dict[str, evidence.Person] = {}
         self._elsewhere: dict[str, dict[str, set[str]]] = {}
+        self._pages: list[tuple[str, evidence.Account]] | None = None
 
     def real(self, pid: str) -> str:
         seen: set[str] = set()
@@ -777,6 +857,22 @@ class _Known:
         """The accounts to which a page has linked since it was stored first, also when it was stored again without them."""
         return _accounts_in(r[0] for r in self.conn.execute("SELECT key FROM page_accounts WHERE content_id = ?", (web_content_id(url),)))
 
+    def pages(self) -> list[tuple[str, evidence.Account]]:
+        """Each account to which a page of somebody links or has ever linked, with that person. By the address of each link: its page may be stored under another one by
+        now, or have been stored before pages were indexed. Read once: no command changes a link or a page and asks the same `_Known` again."""
+        if self._pages is None:
+            owners: dict[str, set[str]] = {}
+            for r in self.conn.execute("SELECT DISTINCT person_id, url FROM person_links WHERE match_status = 'confirmed'"):
+                owners.setdefault(web_content_id(r["url"]), set()).add(r["person_id"])
+            ids, linked = dumps(sorted(owners)), {}
+            for r in self.conn.execute(f"SELECT id, links_json FROM contents WHERE id {AMONG}", (ids,)):
+                linked[r["id"]] = [a for link in loads(r["links_json"], []) if (a := evidence.account_in(link))]
+            keys: dict[str, list[str]] = {}
+            for r in self.conn.execute(f"SELECT content_id, key FROM page_accounts WHERE content_id {AMONG}", (ids,)):
+                keys.setdefault(r["content_id"], []).append(r["key"])
+            self._pages = [(pid, a) for page, them in owners.items() for a in dict.fromkeys((*linked.get(page, ()), *_accounts_in(keys.get(page, ())))) for pid in sorted(them)]
+        return self._pages
+
     def _linked_from(self, url: str) -> list[dict[str, str]]:
         """The accounts to which a page links, when the page is stored."""
         r = self.conn.execute("SELECT links_json FROM contents WHERE id = ?", (web_content_id(url),)).fetchone()
@@ -794,6 +890,19 @@ class _Known:
             there.setdefault("with " + who.removeprefix("called "), set()).add(content_id)
         return list(there)
 
+    def tied_to(self, facts: _Facts, also: Iterable[evidence.Account] = ()) -> list[str]:
+        """The known people whom the data tie to the person of a record (PPL-R11): `tied` asked about each account, and about its pages and ids. Whoever the owner has
+        said not to be this person is none of them. `also`: accounts of the person that are no news."""
+        shared = {"registry": facts.registry, "links": facts.links}
+        whole = lambda a: _Subject(evidence.mention(**shared, **a._asdict()), None)
+        refused = {a: self.refused(whole(a), by=("owner",)) for a in dict.fromkeys((*facts.accounts, *also))}
+        found = dict.fromkeys(self.tied(_Subject(evidence.mention(**shared), None), set().union(*refused.values())) if evidence.mention(**shared) else ())
+        for a in facts.accounts:
+            found |= dict.fromkeys(self.tied(_Subject(evidence.mention(**a._asdict()), None), refused[a]))
+            if a.handle.isdecimal():  # perhaps it is the number of the account
+                found |= dict.fromkeys(self.tied(_Subject(evidence.mention(platform=a.platform, account_id=a.handle), None), refused[a]))
+        return list(found)
+
     # --- finding the people worth a look
 
     def near(self, s: _Subject, beside: frozenset[str]) -> list[evidence.Person]:
@@ -805,8 +914,8 @@ class _Known:
         if own:
             names = dumps(evidence.platform_names(own.platform))
             if own.handle:
-                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_aliases WHERE alias_key = ? AND platform {AMONG}", (alias_key(own.handle), names))}
-                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_links WHERE platform {AMONG} AND LTRIM(LOWER(handle), '@') = ?", (names, own.handle))}
+                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_aliases WHERE alias_key = ? AND LOWER(TRIM(platform)) {AMONG}", (alias_key(own.handle), names))}
+                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_links WHERE LOWER(TRIM(platform)) {AMONG} AND LTRIM(LOWER(handle), '@') = ?", (names, own.handle))}
             for native in filter(None, (own.account_id, own.handle)):
                 found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM sources WHERE id {AMONG} AND person_id IS NOT NULL", (dumps([f"{own.platform}:{k}:{native}" for k in ("user", "channel")]),))}
             pages = [r[0] for r in self.conn.execute(f"SELECT c.url FROM page_accounts p JOIN contents c ON c.id = p.content_id WHERE p.key {AMONG}", (dumps([k for k in s.keys if k.startswith(("id ", "handle "))]),))]
@@ -877,9 +986,9 @@ class _Known:
         """May an agent alone say that this is somebody new? Nobody known is tied to it, and no earlier answer holds for it (PPL-R6)."""
         return not self.tied(s) and not any(d["answer"] in ("same", "new", "no_person") for d in self.decisions(s))
 
-    def tied(self, s: _Subject) -> list[str]:
+    def tied(self, s: _Subject, but: Collection[str] = ()) -> list[str]:
         """The known people whom the data tie to what this question is about (`evidence.tied`): to any text that waits for it, and to every account and handle that these
-        have named. What an agent has overwritten since counts as if it still stood there (PPL-R10)."""
+        have named. What an agent has overwritten since counts as if it still stood there (PPL-R10). `but`: whom the owner has refused about something else of the same person."""
         rows = [m for m in _mentions_of(self.conn, s) if m["person_id"] is None]  # a text that is linked keeps its person whatever is answered here
         about = {dumps(said): _Subject(said, s.place) for said in [s.said, *(loads(m["said_json"], {}) for m in rows)]}
         keys = [r[0] for r in self.conn.execute(f"SELECT DISTINCT o.key FROM person_review_keys k JOIN person_reviews r ON r.id = k.review_id AND r.kind = 'mention' JOIN person_review_keys o ON o.review_id = r.id WHERE k.key {AMONG} "
@@ -888,14 +997,11 @@ class _Known:
         for a in _accounts_in(keys):
             said = evidence.mention(**{**s.said, **a._asdict()})
             about.setdefault(dumps(said), _Subject(said, s.place))
-        # By the address of each link: its page may be stored under another one by now, or have been stored before pages were indexed.
-        pages = [(r["person_id"], [evidence.Account(**a) for a in self._linked_from(r["url"])] + self._ever_linked_from(r["url"]))
-                 for r in self.conn.execute("SELECT DISTINCT person_id, url FROM person_links WHERE match_status = 'confirmed'")]
-        not_them = self.refused(s, by=("owner",))
+        not_them = self.refused(s, by=("owner",)) | set(but)
         found: dict[str, None] = {}
         for one in about.values():
             own, near = evidence.account(one.said), {p.id for p in self.near(one, frozenset())}
-            near |= {self.real(pid) for pid, accounts in pages if any(evidence.same_account(own, a) for a in accounts)}
+            near |= {self.real(pid) for pid, a in (self.pages() if own else ()) if evidence.same_account(own, a)}
             found |= dict.fromkeys(evidence.tied(one.said, [self._stored[i] for i in sorted(near) if self.person(i)], not_them | self.refused(one, by=("owner",))))
         return list(found)
 
@@ -1103,6 +1209,8 @@ def match(conn: sqlite3.Connection, run_id: int, content_id: str | None = None, 
         for i, m in enumerate(given or []):
             if not isinstance(m, dict) or set(m) - set(evidence.FIELDS):
                 raise CliError("VALIDATION_ERROR", f"mention {i} has unknown fields", details=[{"path": f"/{i}", "problem": f"a mention has only {', '.join(evidence.FIELDS)}"}])
+            if isinstance(m.get("handle"), str) and (own := _account_as(m.get("platform"), m["handle"])) and own != evidence.account({"platform": m.get("platform"), "handle": m["handle"]}):
+                m = {**m, "platform": own.platform, "handle": own.handle, "account_id": m.get("account_id") or own.account_id}  # the handle was written as an address or a number (PPL-R11)
             if m.get("role") not in evidence.ROLES:
                 raise CliError("VALIDATION_ERROR", f"mention {i} has no role", details=[{"path": f"/{i}/role", "problem": f"must be one of {', '.join(evidence.ROLES)}"}])
             _must_be(conn, "contents", m.get("content_id"))
@@ -1380,6 +1488,9 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
         _must_quote(conn, r, quote, within)
         if answer == "owner" or not (answer in evidence.ALONE and r["kind"] == "mention" and known.free(s)):
             return _wait(conn, review_id, answer, pid, reason, quote, ground, run_id)
+        if record and (ties := known.tied_to(_facts(_checked(record)))):  # the question is free, and yet the record names more than it does (PPL-R11)
+            raise CliError("CONFLICT", f"the record names an account, a page or an id that is tied to {', '.join(f'{i} ({name_of(conn, i)})' for i in ties)}, and only the user makes a second record for them",
+                           "answer without `--record`, or leave the question to the user with `--as owner`")
     waiting: list[int] = []
     if by == "owner":
         if answer == "new" and (made := next((d["person_id"] for d in reversed(held) if d["answer"] == "new" and known.person(d["person_id"])), None)):
