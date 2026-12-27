@@ -240,8 +240,7 @@ def _clear(found: Path) -> None:
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         folder = found.with_suffix("")
-        mark = b"TMPDIR=" + os.fsencode(folder / "tmp")
-        end_all(lambda: [q for p in _pids() if mark in _read(p, "environ").split(b"\0") for q in _family(p)])
+        end_all(lambda: _marked(str(folder / "tmp")))
         shutil.rmtree(folder, ignore_errors=True)
         found.unlink(missing_ok=True)
     except BlockingIOError:
@@ -275,6 +274,12 @@ def _family(pid: int) -> list[int]:
     for p in out:
         out += below.get(p, [])
     return out
+
+
+def _marked(tmp: str) -> list[int]:
+    """The processes that have this folder of a session as `TMPDIR`, and what stands below them."""
+    mark = b"TMPDIR=" + os.fsencode(tmp)
+    return [q for p in _pids() if mark in _read(p, "environ").split(b"\0") for q in _family(p)]
 
 
 def end_all(alive: Callable[[], Sequence[int]], seconds: float = GONE - GRACE) -> bool:
@@ -357,6 +362,7 @@ class Kept:
         self._p = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__)], env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TMPDIR": env.get("TMPDIR", "")}, cwd=cwd,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
         assert self._p.stdin and self._p.stdout
+        self._tmp = env.get("TMPDIR", "")
         try:
             self._p.stdin.write(json.dumps({"argv": list(argv), "env": dict(env), "cwd": str(cwd), "seconds": seconds, "out": str(out) if out else ""}).encode() + b"\n")
             self._p.stdin.flush()
@@ -369,7 +375,8 @@ class Kept:
         return bool(select.select([self.word], [], [], seconds)[0])
 
     def end(self) -> bool:
-        """Ends everything. False: a process is left that nobody can end."""
+        """Ends everything. False: a process is left that nobody can end, or the keeper has not ended in good order. Then the program may have ended or
+        stopped it, and nobody knows for certain what it has let go: what can be found is ended here."""
         assert self._p.stdin and self._p.stdout
         try:
             self._p.stdin.write(b"e")
@@ -377,11 +384,14 @@ class Kept:
         except OSError:
             pass
         try:
-            left = self._p.wait(GONE + 5) == 2
-        except subprocess.TimeoutExpired:  # somebody has stopped the keeper itself
-            left = not end_all(lambda: [p for p in _family(self._p.pid) if self._p.poll() is None or p != self._p.pid])
+            clean = self._p.wait(GONE + 5) == 0
+        except subprocess.TimeoutExpired:
+            clean = False
+            end_all(lambda: [p for p in _family(self._p.pid) if self._p.poll() is None or p != self._p.pid])
         self._p.stdout.close()
-        return not left
+        if not clean and self._tmp:
+            end_all(lambda: _marked(self._tmp))
+        return clean
 
 
 # --- the session as a whole -------------------------------------------------------------------------------
@@ -390,7 +400,7 @@ class Ended(NamedTuple):
     why: str  # done, calls, time, program: the last means that the program ended before it said `done`
     calls: int
     refused: int
-    clean: bool  # no process is left
+    clean: bool  # the keeper has ended every process and then itself
 
 
 def run(tools: Tools, argv: Callable[[str], Sequence[str]], env: Callable[[str], Mapping[str, str]], calls: int = CALLS, seconds: float = SECONDS, out: Path | None = None,

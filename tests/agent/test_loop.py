@@ -189,7 +189,7 @@ def test_ctrl_c_ends_the_session_in_good_order(site, agent, seeded, run_id, tmp_
     n = item(seeded, run_id)
     mark = tmp_path / "works"
     body = f"open({str(mark)!r}, 'w').close(); time.sleep(60)"
-    helper = subprocess.Popen([sys.executable, "-c", f"import os, time\nwhile not os.path.exists({str(mark)!r}): time.sleep(0.05)\nos.kill({os.getpid()}, {int(signal.SIGINT)})"])
+    helper = subprocess.Popen([sys.executable, "-c", f"import os, time\nuntil = time.monotonic() + 60\nwhile not os.path.exists({str(mark)!r}):\n    if time.monotonic() > until or os.getppid() != {os.getpid()}: raise SystemExit(1)\n    time.sleep(0.05)\nos.kill({os.getpid()}, {int(signal.SIGINT)})"])
     began = time.monotonic()
     answer = loop.go(seeded, 600, lambda: agent(body), run_id)
     assert helper.wait() == 0 and answer["ended"] == "INTERRUPTED" and time.monotonic() - began < 40

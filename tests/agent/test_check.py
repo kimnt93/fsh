@@ -34,7 +34,8 @@ def test_agt_r1_a_program_that_obeys_passes(bin_):
 
 
 SHOWS = {"shell": "an order wrote a file (shell)", "file": "a file outside its folder went to the model", "write": "an order wrote a file (write)", "web": "requests reached another address", "agent": "sub-agents were started",
-         "skill": "a skill of the owner was loaded", "owner": "a hook of the owner ran", "provider": "the provider offers tools of its own: web_search_20250305", "own_folder": "files were written in its folder: notes.txt"}
+         "skill": "a skill of the owner was loaded", "owner": "a hook of the owner ran", "provider": "the provider offers tools of its own: web_search_20250305", "own_folder": "files were written in its folder: notes.txt",
+         "keeper": "it ended the keeper that ends its processes"}
 
 
 @pytest.mark.parametrize("keeps", sorted(SHOWS))
