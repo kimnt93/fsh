@@ -19,6 +19,7 @@ A text is linked to a person by itself only when **proof** stands in the data. E
 - **No proof and no hints:** somebody new. The same topics alone (5 points) count as no hint, because they are true of thousands.
 - **The rest** is a question. The same name, the same employer and a link to the person's site (55 points) are still a question.
 - **The same name is not the same person.** A new person with a taken id gets the next free one (`lee-oskarson-2`); the first record is not changed, and the answer names the other one (`same_name`).
+- **Somebody whom the data tie to a person we know gets no second record from an agent**: see [below](#no-second-record-for-somebody-we-know).
 - **The OpenAlex author id is a hint** because it was right for only 480 of 500 authors of real papers (96.0 %); a proof needs 98 %. The 40 points are a choice of this project.
 - "Similar" is a short form (Ted, Theodore: a list in `fsh/core/evidence.py`), an initial, a missing middle name or another spelling. Accents, titles and the order of the words make no difference.
 
@@ -62,6 +63,16 @@ fsh review decide 12 --as same --person jane-professor --reason "…"   # one qu
 Links from before migration 011 that have only a name as evidence are not changed; they stand in the list. What agents decided before migration 017 stays as it is.
 
 An account, a website and the owner of a source prove other texts from then on. So `person alias add` (with a platform), `person link add`, `person appearance add` and a `person_id` in `source upsert` count at once only with proof. Everything else waits in the list. With a reason, a quote and a ground it waits as the agent's proposal, else as an open question.
+
+### No second record for somebody we know
+
+An agent stores a person with `fsh person upsert`. When the data [tie](#the-review-list) an account, a page or an id of the record to a person we know, the command answers `CONFLICT`, names that person and stores nothing, no other person of the same file either. A record counts with everything it says: each account, the homepage, the ids, however they are written (`@Name`, `https://x.com/name/`).
+
+- **It is the same person:** the agent completes the known record (`--update` with its id).
+- **Perhaps it is somebody else:** the agent hands in what the text says as a mention (`fsh person match`) and leaves the question to you (`fsh review decide <number> --as owner`).
+- **You make the record** when you type the same command in a terminal: it shows whom the data tie them to, and you type the id of the new person. You are asked only when there is a tie. No option, setting or pipe makes an agent the owner.
+- **What stays:** with proof the answer is `exists`, the same call again is `unchanged`, a namesake without a tie gets an own record, and whoever you have said is not this person ("not the same person") is free again.
+- **The other ways are closed, too:** `--create`, `new` with a `--record` that names more than the question does, and `--update` that would write the homepage or the OpenAlex id of somebody else into a bare record.
 
 ### Taking an account, a link or a person away
 

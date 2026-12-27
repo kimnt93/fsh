@@ -29,7 +29,7 @@ A text is linked to a person by itself only when proof stands in the data. Every
    ```
    `role`: `account`, `author`, `host`, `guest`, `filer`, `speaker`. More fields: `seq`, `account_id`, `registry` (`orcid`, `openalex`, `cik`: only an id that you saw on a page). `kb person match --file mentions.json --run R`.
 3. The answer says for each mention: `linked` (with its proof), `review` (with the number of its question), `new` (no proof, no hints: nobody we know) or `no_person`.
-4. `new` and they state knowledge in this content or own a source: make a record, with `--create` on the same call or with a richer `person.json` and `kb person upsert --file person.json --run R`:
+4. `new` (nobody we know is tied to them) and they state knowledge in this content or own a source: make a record, with `--create` on the same call or with a richer `person.json` and `kb person upsert --file person.json --run R`:
    ```json
    {"id": "example-guest", "canonical_name": "Example Guest", "moniker": "ExampleG",
     "bio": "Prop trader since 2012; runs a small-cap desk.", "trading_style": "Small-cap momentum",
@@ -41,7 +41,7 @@ A text is linked to a person by itself only when proof stands in the data. Every
 
 `source upsert` with a `person_id` names an owner only when proof or a decision is there; otherwise the answer has `owner.review`, and the question waits for the user.
 
-**The same name is not the same person.** `person upsert` answers `created` with the id that was given out: when the id is taken it is the next free one (`lee-oskarson-2`), and `same_name` lists the others: look at them. `exists`: the data prove that it is a person we know; nothing was changed. `unchanged`: the same call was made before. To complete a record: the same command with `--update` and its id.
+**The same name is not the same person.** `person upsert` answers `created` with the id that was given out: when the id is taken it is the next free one (`lee-oskarson-2`), and `same_name` lists the others: look at them. `exists`: the data prove that it is a person we know; nothing was changed. `unchanged`: the same call was made before. `CONFLICT`: an account, a page or an id of the record is tied to a person we know, and only the user makes a second record; nothing was stored. The same person: complete the known record. Perhaps somebody else: hand in the text with `person match` and leave the question to the user (`--as owner`). To complete a record: the same command with `--update` and its id.
 
 ## The review list
 

@@ -70,7 +70,7 @@ Give each helper: the goal, the list of ids it owns (no overlap), the budget, th
 | How well is a card backed, and why | `kb card get ID --why`, a past day with `--as-of` ([Support](support.md)); open contradictions: `fsh review list --type contradiction` |
 | Correct a quote | `kb card quote CITATION --withdraw\|--restore\|--evidence L\|--stance S --reason R` |
 | Update | `kb person upsert --update`, `kb person link add`, `kb person alias add`, `kb person appearance add`, `kb source upsert`, `kb card update`, `kb card retire`, `kb queue update` |
-| Remove | `kb person link remove`, `kb person alias remove`, `kb person appearance remove`, `kb person remove` (refused when cited: `kb person merge`), `kb queue remove`; cards, contents, citations and decisions are never deleted (retire / `fail` / `merge`) |
+| Remove | `kb person alias remove` (a plain name), `kb person remove` (somebody who has nothing but names; else `kb person merge` with proof), `kb queue remove`. An account, a page, a text or a person who has one of these only the user removes: say `not-same`, or that a link is `rejected`, and it waits for them ([People](persons.md#taking-an-account-a-link-or-a-person-away)); cards, contents, citations and decisions are never deleted (retire / `fail` / `merge`) |
 
 If a command you need does not exist, say so in the report (a `script_bug`/`other` lesson: `kb lesson add`); do not write a script around the database.
 
@@ -80,7 +80,7 @@ If a command you need does not exist, say so in the report (a `script_bug`/`othe
 S="uv run fsh kb"
 $S audit --limit 30                              # completeness + provenance (trust this)
 $S person candidates --name "…"                  # before creating anyone
-$S person upsert --file p.json --run R           # a new person; look at `same_name` in the answer; --update completes a record
+$S person upsert --file p.json --run R           # a new person; look at `same_name` in the answer; --update completes a record; CONFLICT: tied to a known person, do what the hint says
 $S person match --file mentions.json --run R     # who speaks: linked with proof, else a question
 fsh review list --type person                    # the questions; answer them with the page of person-matcher, the user decides
 $S person link add --person ID --file l.json --run R

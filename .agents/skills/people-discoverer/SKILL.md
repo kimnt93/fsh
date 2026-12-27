@@ -40,7 +40,7 @@ Read `docs/agent-guide.md` first. For a **list** of people (Nobel laureates, cen
 2. **Find candidates** (any language, no topic limit). Pick the recipes that fit the seed from `references/discovery.md`: web search for "leading X", Wikipedia and Wikidata lists, conference speaker pages, book authors, fund and university staff pages, OpenAlex top authors for a topic, Hacker News / Reddit / YouTube authors who recur across communities, guests of podcasts already stored (`kb person list`, `kb content search`).
 3. **Check what we know**: `uv run fsh kb person candidates --name "<name>" --handle "<handle>" --context "<what you found>"`. Score 1.0 is proof: complete that person (step 5, `--update`), do not create a second one. Less is a hint, and an equal name alone (0.2) is not the same person: whether it is one waits for the user (`person-matcher`).
 4. **Gate**: one sentence of `relevance` + at least one verifiable fact (employer, role, publication, book, channel). If you cannot state both, do not create the person.
-5. **Create or update** the person (`kb person upsert --file person.json --run R`):
+5. **Create or update** the person (`kb person upsert --file person.json --run R`). `CONFLICT`: an account, a page or an id of theirs is tied to a person we know, and only the user makes a second record. The same person: complete the known one with `--update`. Not sure: a mention for the review list (`person-matcher`), left to the user with `--as owner`:
    ```json
    {"id": "jane-professor", "canonical_name": "Jane Professor", "profession": "academic",
     "affiliation": "Example University, Department of Finance", "domains": "asset pricing, market microstructure",
