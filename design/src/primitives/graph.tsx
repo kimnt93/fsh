@@ -84,9 +84,9 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
   const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const where = useMemo(() => new Map(placed.map((node) => [node.id, node])), [placed]);
 
-  // Room for names beside the outer nodes; less where the picture is narrow.
+  // Room for names beside the outer nodes; on a phone the nodes need it more, and a touch names them.
   const reach = Math.max(...placed.map((node) => Math.hypot(node.x, node.y)), 60);
-  const room = Math.min(150, size.width * 0.17);
+  const room = size.width < 500 ? 20 : Math.min(150, size.width * 0.17);
   const fit = Math.min((size.width / 2 - room) / reach, (size.height / 2 - 28) / reach, 1.4);
   const scale = Math.max(fit, 0.05) * view.zoom;
   const unit = 1 / scale;

@@ -135,7 +135,12 @@
 
 .search {
   margin-block-end: var(--space-4);
-  max-width: var(--layout-reading);
+}
+
+@media (min-width: 1024px) {
+  .search {
+    max-width: var(--layout-reading);
+  }
 }
 
 @media (min-width: 600px) {
@@ -402,8 +407,13 @@
   .columnsInner[data-first] .column {
     grid-area: main;
   }
+}
 
+/* Two sides of one question stand beside each other as soon as both can be read. */
+@container (min-width: 620px) {
   .columnsInner[data-share="even"] {
+    align-items: start;
+    gap: var(--space-5);
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }

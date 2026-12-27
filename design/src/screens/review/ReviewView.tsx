@@ -226,7 +226,7 @@ function PersonPart({ state, dispatch, question, total }: Part & { question: Per
         <Compare state={state} dispatch={dispatch} question={question} />
       ) : (
         <Stack gap={4}>
-          <Stack direction="row" gap={2} wrap>
+          <Stack direction="row" gap={3} wrap>
             {candidate ? <Button label="Yes, the same person" disabled={busy} onPress={() => dispatch({ type: "answered", as: "same" })} /> : null}
             <Button label="No, somebody new" variant="secondary" disabled={busy} onPress={() => dispatch({ type: "answered", as: "new" })} />
             {candidate ? <Button label="No, but I do not know who" variant="secondary" disabled={busy} onPress={() => dispatch({ type: "answered", as: "not-same" })} /> : null}
@@ -297,7 +297,7 @@ function Proposal({ state, dispatch, question }: Part & { question: PersonQuesti
     );
   }
   return (
-    <Stack direction="row" gap={2} align="center" wrap>
+    <Stack direction="row" gap={3} align="center" wrap>
       <Text variant="small" tone="muted">
         An agent has a proposal. You see it when your answer is another one.
       </Text>
@@ -492,7 +492,7 @@ function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample;
       {state.draft.cause === "asked" ? (
         <Stack gap={3}>
           <Text weight="bold">What is wrong with it?</Text>
-          <Stack direction="row" gap={2} wrap>
+          <Stack direction="row" gap={3} wrap>
             {CAUSES.map((cause) => (
               <Button key={cause.value} label={cause.label} variant="secondary" disabled={busy} onPress={() => send("wrong", cause.value)} />
             ))}
@@ -500,7 +500,7 @@ function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample;
           </Stack>
         </Stack>
       ) : (
-        <Stack direction="row" gap={2} wrap>
+        <Stack direction="row" gap={3} wrap>
           <Button label="Right" disabled={busy} onPress={() => send("right")} />
           <Button label="Wrong" variant="secondary" disabled={busy} onPress={() => dispatch({ type: "drafted", draft: { cause: "asked" } })} />
           <Button label="Cannot be told" variant="secondary" disabled={busy} onPress={() => send("unclear")} />

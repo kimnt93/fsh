@@ -10,6 +10,12 @@
   grid-template-columns: 7.5rem minmax(0, 1fr);
 }
 
+@media (max-width: 599px) {
+  .fact {
+    grid-template-columns: 6.25rem minmax(0, 1fr);
+  }
+}
+
 .factLabel {
   color: var(--color-text-muted);
 }
@@ -157,6 +163,10 @@
   content: none;
 }
 
+.tableRow td[data-none] {
+  display: none;
+}
+
 .cell {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -194,6 +204,7 @@
   }
 
   .tableBox:not([data-wide]) .tableRow td,
+  .tableBox:not([data-wide]) .tableRow td[data-none],
   .tableBox:not([data-wide]) .tableRow td:first-child {
     border-block-end: var(--border-width-thin) solid var(--color-border-default);
     display: table-cell;
@@ -231,7 +242,24 @@
   }
 }
 
-/* More than four columns need more room: the same rules, later. */
+/* Until a wide table has its room, a row is a block of two columns. */
+@container (min-width: 620px) and (max-width: 859px) {
+  .tableBox[data-wide] .tableRow {
+    column-gap: var(--space-5);
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .tableBox[data-wide] .tableRow td {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .tableBox[data-wide] .tableRow td:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* More than three columns of text need more room: the same rules, later. */
 @container (min-width: 860px) {
   .tableBox[data-wide] .table {
     display: table;
@@ -264,6 +292,7 @@
   }
 
   .tableBox[data-wide] .tableRow td,
+  .tableBox[data-wide] .tableRow td[data-none],
   .tableBox[data-wide] .tableRow td:first-child {
     border-block-end: var(--border-width-thin) solid var(--color-border-default);
     display: table-cell;

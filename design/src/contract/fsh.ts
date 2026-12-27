@@ -416,7 +416,7 @@ export interface Site {
 }
 
 export interface SiteGap {
-  /** The day on which the imported login ends; null without a login. Never a cookie name or value. */
+  /** The day on which the login ends; null without a login. Never a cookie name or value. */
   login_ends: string | null;
 }
 

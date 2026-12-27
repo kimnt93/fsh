@@ -32,7 +32,7 @@ export function TextLink(props: { label: string; weight?: "regular" | "bold"; qu
   return (
     <a {...look} href={props.source} target="_blank" rel="noreferrer noopener">
       {props.label}
-      <span aria-hidden="true">{" ↗"}</span>
+      <span aria-hidden="true">{"\u00a0↗"}</span>
       <span className={css.hidden}> (opens the source in a new tab)</span>
     </a>
   );

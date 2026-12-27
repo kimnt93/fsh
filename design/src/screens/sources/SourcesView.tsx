@@ -84,7 +84,7 @@ function SiteTable({ sites, today }: { sites: Row[]; today: string }) {
     <Section title="Sites that you must allow" note={on === 0 ? "all are off; each one warns against programs, so only you turn one on" : `${on} of ${sites.length} on`}>
       <Table
         label="Sites that you must allow"
-        columns={[{ label: "Site" }, { label: "State" }, { label: "Steps today" }, { label: "Login" }, { label: "Type in a terminal" }]}
+        columns={[{ label: "Site" }, { label: "State" }, { label: "Steps today" }, { label: "Login", tight: true }, { label: "In a terminal", tight: true }]}
         rows={[...sites]
           .sort((a, b) => ORDER[a.state] - ORDER[b.state])
           .map((site) => {

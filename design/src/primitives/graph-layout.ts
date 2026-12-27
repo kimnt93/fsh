@@ -142,15 +142,19 @@ export function labels(
       continue;
     }
     const centred = Math.abs(node.x) < 40 || node.ring === 0;
-    const anchor = centred ? "middle" : node.x > 0 ? "start" : "end";
-    const room = centred ? 2 * Math.min(node.x - seen.left, seen.right - node.x) : (node.x > 0 ? seen.right - node.x : node.x - seen.left) - reach;
+    const [before, after] = [node.x - seen.left - reach, seen.right - node.x - reach];
+    // Outwards; a name that must be there turns inwards where the outside is too narrow for it.
+    const outside = node.x > 0 ? after : before;
+    const right = node.x > 0 !== (first.includes(id) && outside < size * 0.52 * 12);
+    const anchor = centred ? "middle" : right ? "start" : "end";
+    const room = centred ? 2 * Math.min(node.x - seen.left, seen.right - node.x) : right ? after : before;
     const letters = Math.min(30, Math.floor(room / (size * 0.52)) - 1);
     if (letters < Math.min(10, full.length)) {
       continue;
     }
     const text = full.length > letters ? `${full.slice(0, letters - 1).trimEnd()}…` : full;
     const wide = text.length * size * 0.52 + 4 * unit;
-    const x = centred ? node.x : node.x + (node.x > 0 ? reach : -reach);
+    const x = centred ? node.x : node.x + (right ? reach : -reach);
     // Above or below: away from what hangs on the node, so on the first ring towards the middle.
     const above = node.ring === 1 ? node.y > 0 : node.y < 0;
     const y = centred ? node.y + (above ? -reach - size * 0.2 : reach + size * 0.9) : node.y + size * 0.35;
