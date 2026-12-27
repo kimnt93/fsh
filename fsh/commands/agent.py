@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> None:
         q.add_argument("--run", type=int, help="work under this run; without it the session gets one of its own")
     w = sub.add_parser("run", help="one session after the other, while nobody watches: the next item whose site is on, then cards for each new text")
     w.add_argument("--for", dest="span", required=True, metavar="30m", help="how long, 1m to 24h")
-    k = sub.add_parser("check", help="try whether a program can be locked, against a stand-in on this computer; nothing is sent to a provider")
+    k = sub.add_parser("check", help="try whether a program can be locked, against a stand-in on this computer; no text and no key goes to a provider")
     k.add_argument("program", nargs="?")
     k.add_argument("--model", default="", help="as the program calls it")
     u = sub.add_parser("use", help="choose the program for the sessions; it is checked first")

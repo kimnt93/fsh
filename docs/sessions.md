@@ -117,7 +117,7 @@ An answer looks like this, whoever asks:
 - A session ends when the program says so, after 40 calls, or after 15 minutes. Then fsh ends every process that the program has started.
 - What the program prints is thrown away.
 
-**What it sends.** The text of the page or of the stored text, posts of others included, and your task go to the provider of the program that you have chosen, through that program and its login. fsh itself calls no model. `fsh agent check` sends no text and no key to a provider. One program, omp, asks several providers and a price list for their public lists of models at every start, in the check too, and has no switch for that.
+**What it sends.** The text of the page or of the stored text, posts of others included, and your task go to the provider of the program that you have chosen, through that program and its login. fsh itself calls no model. `fsh agent check` sends no text and no key to a provider. One program, omp, asks several providers and a price list for their public lists of models at every start, in the check too. fsh does not switch this off: it would have to replace your own list of disabled providers.
 
 **Who sees the words.** What the browser has read is shown to you, in a terminal of your own and in the dashboard, and to a locked session. Every other agent gets numbers, ids, claims, and titles or names of at most 120 characters that hold no address, no code and no words to a machine; quotes, texts, links and descriptions come out empty, and a command that would show nothing but such words says `TEXT_LOCKED`. This holds for every command, `fsh query` included. Texts from the open readers (`fsh read`) are shown to agents as before. A dashboard that an agent program has started counts as an agent.
 
