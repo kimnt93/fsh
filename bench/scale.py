@@ -203,6 +203,11 @@ COMMAND_TARGETS = {SIZES["S"]: (120, 120), SIZES["L"]: (250, 700)}
 GRAPH_TARGETS = {SIZES["L"]: 100}  # two steps; at the other sizes only the answer is checked
 
 
+def load() -> str:
+    """How busy the computer is with everything that runs on it, in the last 1, 5 and 15 minutes."""
+    return f"{', '.join(f'{x:.1f}' for x in os.getloadavg())} on {os.cpu_count()} processors"
+
+
 def python_alone() -> None:
     subprocess.run([sys.executable, "-c", "pass"], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=120)
 
@@ -252,12 +257,17 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     with_most = lambda sql: conn.execute(sql).fetchone()[0]  # noqa: E731
     count = "SELECT value FROM knowledge_cards, json_each(terms_json) GROUP BY value ORDER BY COUNT(*) DESC, value LIMIT 1"
     said = "SELECT person_id FROM card_citations GROUP BY person_id ORDER BY COUNT(*) DESC, person_id LIMIT 1"
+    # The card with the most behind its neighbours: the cards on its terms, those of its people, and its links.
+    crowd = """WITH t AS MATERIALIZED (SELECT value AS term, COUNT(*) AS n FROM knowledge_cards, json_each(terms_json) GROUP BY 1), p AS MATERIALIZED (SELECT person_id, COUNT(*) AS n FROM card_citations GROUP BY 1),
+        behind(id, n) AS (SELECT k.id, t.n FROM knowledge_cards k, json_each(k.terms_json) j JOIN t ON t.term = j.value UNION ALL SELECT c.card_id, p.n FROM card_citations c JOIN p ON p.person_id = c.person_id
+                          UNION ALL SELECT from_card, 1 FROM card_links UNION ALL SELECT to_card, 1 FROM card_links) SELECT id FROM behind GROUP BY id ORDER BY SUM(n) DESC, id LIMIT 1"""
     around = lambda node: lambda: graph.graph(conn, node, 2, 500, graph.Period(), today)  # noqa: E731
-    shown = lambda r: f"{len(r['nodes'])} of {r['total']:,} nodes, {len(r['edges'])} edges"  # noqa: E731
+    shown = lambda r: f"{len(r['nodes'])} of {'more than ' if r.get('more') else ''}{r['total']:,} nodes, {len(r['edges'])} edges"  # noqa: E731
 
     def whole(r: dict[str, Any]) -> bool:
         there = {n["id"] for n in r["nodes"]}
-        return 1 < len(there) <= 500 and r["cut"] is (r["total"] > 500) and len(there) == min(500, r["total"]) and all(e["a"] in there and e["b"] in there for e in r["edges"])
+        full = r["total"] == graph.COUNTED if "more" in r else r["total"] <= graph.COUNTED
+        return 1 < len(there) <= 500 and full and r["cut"] is (r["total"] > 500) and len(there) == min(500, r["total"]) and all(e["a"] in there and e["b"] in there for e in r["edges"])
 
     ordinary, common = COMMAND_TARGETS.get(size, (None, None))
     rows = [
@@ -266,12 +276,13 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         Row("person: the same, only one person's texts", None, lambda: ask(COMMON, filters={"person_id": [ONE_PERSON]}), lambda r: f"{len(mine(r) & their)} of {ONE_PERSON_TEXTS} texts",
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
-        Row("graph: two steps from a card with many links", GRAPH_TARGETS.get(size), around("card:1"), shown, whole),
-        Row("graph: two steps from the person with most cards *", GRAPH_TARGETS.get(size), around(f"person:{with_most(f'{said} OFFSET 1')}"), shown, whole),
-        Row("graph: two steps from the term on most cards *", GRAPH_TARGETS.get(size), around(f"term:{with_most(f'{count} OFFSET 1')}"), shown, whole),
-        Row("graph: info: a term on 5 % of all cards", None, around(f"term:{with_most(count)}"), shown, whole),
-        Row("graph: info: a person who says 1 % of all cards", None, around(f"person:{with_most(said)}"), shown, whole, 3),
-        Row("graph: info: timeline of the term on most cards *", None, lambda: graph.timeline(conn, f"term:{with_most(f'{count} OFFSET 1')}", today), lambda r: f"{len(r['months'])} months", lambda r: bool(r["months"])),
+        Row("graph: two steps from the busiest card", GRAPH_TARGETS.get(size), around(f"card:{with_most(crowd)}"), shown, whole),
+        Row("graph: two steps from the busiest person", GRAPH_TARGETS.get(size), around(f"person:{with_most(said)}"), shown, whole),
+        Row("graph: two steps from the busiest term", GRAPH_TARGETS.get(size), around(f"term:{with_most(count)}"), shown, whole),
+        Row("graph: usual: two steps from a card with many links", GRAPH_TARGETS.get(size), around("card:1"), shown, whole),
+        Row("graph: usual: two steps from the next person *", GRAPH_TARGETS.get(size), around(f"person:{with_most(f'{said} OFFSET 1')}"), shown, whole),
+        Row("graph: usual: two steps from the next term *", GRAPH_TARGETS.get(size), around(f"term:{with_most(f'{count} OFFSET 1')}"), shown, whole),
+        Row("graph: info: timeline of the next term *", None, lambda: graph.timeline(conn, f"term:{with_most(f'{count} OFFSET 1')}", today), lambda r: f"{len(r['months'])} months", lambda r: bool(r["months"])),
         Row("command: word search, new process, one word", ordinary, by_command("vostrim"), lambda r: total(r["data"]), by_words, 25, python_alone),
         Row("command: word search, new process, six words", ordinary, by_command(*ORDINARY), lambda r: total(r["data"]), by_words, 25, python_alone),
         Row("command: word search, new process, common words", common, by_command(*COMMON), lambda r: total(r["data"]), by_words, 25, python_alone),
@@ -293,7 +304,8 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         began = time.perf_counter()
         ask(ORDINARY)
         print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
-    print("* after the one term and the one person that the rows below `info` ask for: they were made to be everywhere")
+    print("* after the busiest one, which was made to be everywhere: one term on 5 % of all cards, one person who says 1 % of them")
+    print(f"load average before: {load()}")
     print(f"\n{'row':52}{'median ms':>10}{'min ms':>9}{'rounds':>8}{'target':>8}  result")
     good = True
     for row in rows:
@@ -311,7 +323,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         print(f"{row.name:52}{statistics.median(times):10.1f}{min(times):9.1f}{len(times):8}{row.target or '-':>8}  {row.show(results[-1])}{'' if ok else '  MISSED'}")
         if beside:
             print(f"{'  info: Python alone, in the same rounds':52}{statistics.median(beside):10.1f}{min(beside):9.1f}{len(beside):8}{'-':>8}")
-    print(f"\npeak memory of this process: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:,.0f} MB; load average {', '.join(f'{x:.1f}' for x in os.getloadavg())} on {os.cpu_count()} processors")
+    print(f"\npeak memory of this process: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:,.0f} MB; load average after: {load()}")
     conn.close()
     return good
 
