@@ -39,6 +39,7 @@ a {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* None at all: any duration makes every color of every element a transition when the theme changes. */
+    transition: none !important;
   }
 }
