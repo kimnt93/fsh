@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires the fsh repository (fsh kb CLI) and the platform skills.
 metadata:
   author: finsocnet
-  version: "2.0.0"
+  version: "2.1.0"
   priority: "P2"
   status: ready
   phase: "5"
@@ -21,6 +21,7 @@ metadata:
 3. For each item:
    a. Choose the skill with `references/dispatch.md` (URL pattern → skill · subcommand).
    b. Run the action (`fetch` with `--ingest --run R`, `list` with `--enqueue --save-cursor --run R`, `profile --ingest`, or `search`).
+   b2. **A site with a warning that the user has turned on** (`fsh site list` says `on`), or an item without an address (`origin_ref` begins with `session:`; `queue next` leaves these out, `kb queue list` shows them): do not open it yourself. `fsh agent read --item <id> --run R`, or `fsh agent read <site> "<what>" --run R`, lets a locked session read it. It takes the item, updates it and answers with numbers; `next` are new items of the queue. Then `fsh agent cards <content id> --run R` for each new text (`kb content list --status new --platform web`), or `fsh agent run --for 30m` for all of it, one session after the other. Say what to read in your own words, never in words of a page.
    c. Handle the result:
       - **fetch** → content stored; run `market-idea-miner` on it now (default) or leave it `new` when the step is "fetch only".
       - **list** → unknown items were enqueued; mark obviously irrelevant ones `skipped` with a reason (never silently drop them).
@@ -28,7 +29,7 @@ metadata:
       - **search** → enqueue the promising results with a priority and one-line reason.
    c2. **Visited items.** Platform scripts record every item they show you in `seen_items` (when a run id is given): `search`/`list` print `visited` (`null|seen|queued|fetched|skipped|failed`) and `seen_count` per item and `known` is true for stored, fetched or skipped items. Add `--new-only` to hide those. When you judge an item irrelevant, say so once so it never comes back: `kb seen mark --key <item id> --status skipped --note "<why>" --run R`. `kb seen check <key>…`, `kb seen list --status skipped`, `kb seen stats` answer "did we look at this already?".
    d. `kb queue update <id> --status done|failed|deferred [--retry-after S] [--error "…"] --run R`. `CONFLICT`: your 30 minutes were over and another run has the item; leave it. What you no longer want to do goes back with `--status pending`.
-4. Errors: exit 3 → `skipped`, the site does not show it to fsh; exit 4 → `deferred` with `retry_after_sec`; exit 5 → `failed`. A closed site → `skipped`.
+4. Errors: exit 2 with `AGENT_REFUSED` → tell the user, their agent program cannot be locked; exit 3 → `skipped`, the site does not show it to fsh; exit 4 → `deferred` with `retry_after_sec`; exit 5 → `failed`. A closed site → `skipped`.
 5. Gaps touched in this step: re-run the gap's Query Card (`kb card search`). Good answer → `kb gap update <id> --status filled --filled-by <card ids>`.
 6. `kb run end --run R --outcome success --stats '{"items": N, "fetched": N, "mined": N, "enqueued": N}'`.
 
@@ -56,7 +57,7 @@ Content is explored because of who publishes it. When a seed is (or reveals) a p
 
 ## Discovering communities, channels and threads on any topic
 
-Closed sites: fsh reads no X, Reddit, YouTube, LinkedIn, Facebook, Instagram, Threads, Discord, Telegram, Substack, TradingView, Seeking Alpha, TikTok, Medium, StockTwits or SEC EDGAR at the moment, and no result pages of search engines. Keep such a link as a fact about the person or the topic, set its queue item to `skipped` with the reason `closed site`, and look for no other way to it.
+Closed sites: by a skill script fsh reads no X, Reddit, YouTube, LinkedIn, Facebook, Instagram, Threads, Discord, Telegram, Substack, TradingView, Seeking Alpha, TikTok, Medium, StockTwits or SEC EDGAR at the moment, and no result pages of search engines. A site that `fsh site list` shows as `on` is read by a locked session (step 3 b2). Of the others keep the link as a fact about the person or the topic, set its queue item to `skipped` with the reason `closed site`, and look for no other way to it.
 
 There is **no topic limit** in exploration: a seed can be a hobby, a language, a country, a profession, a niche. Finance is the default interest of the card miner, not a filter on what the explorers may find, store or follow (everything fetched is stored, "nothing ignored"; `market-idea-miner` writes cards only where there is finance knowledge, and every segment stays searchable by text and, once translated, by meaning).
 

@@ -12,6 +12,8 @@ make web-install && make web-build && make web-start      # http://localhost:300
 
 It runs from the repository root (it finds `pyproject.toml`) and uses the database that `fsh home` names; restart it after a change of the home folder. `uv sync` puts the `fsh` command it starts into `.venv`; without a checkout `fsh` must be on `PATH`.
 
+It is made for you, so it shows the words that the browser has read, which `fsh` keeps from agents ([Sessions](sessions.md#an-agent-reads-for-you)). Started by an agent program, it does not. It has no password: whoever can open its address reads what it shows, a program on this computer too.
+
 ## Pages
 
 | Page | What |
