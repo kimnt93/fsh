@@ -758,7 +758,7 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 | `kb card update ID --file PATCH --reason R` W | snapshot + patch (allowed fields: 03 §3.4 + `kind`,`category`,`domain`,`claim`,`subject`) |
 | `kb card merge --from A --into B --reason R` W / `kb card retire ID --reason R` W / `kb card undo --history-id H` W | |
 | `kb citation attribute ID --person P --role R --confidence C` W | fixes speaker attribution |
-| `kb graph <card\|person\|term\|content>:<id> [--depth 1\|2] [--limit 500] [--from D] [--to D]` | `{nodes: [{id, type, label, value}], edges: [{a, b, kind, n, since}], cut, total}` (03 §4.3) |
+| `kb graph <card\|person\|term\|content>:<id> [--depth 1\|2] [--limit 500] [--from D] [--to D]` | `{nodes: [{id, type, label, value}], edges: [{a, b, kind, n, since}], cut, total}`, and `more: true` when there are more than the 5,000 that `total` counts (03 §4.3) |
 | `kb timeline <node>` | `{node, months: [{month, for, against, support}]}`; for a person, term or text `cards` and `changed` instead of `support` (03 §4.3) |
 
 ### 6.6 Persons and person skills
