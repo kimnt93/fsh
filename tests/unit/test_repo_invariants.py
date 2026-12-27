@@ -65,11 +65,11 @@ def test_texts_only_name_scripts_that_exist():
 
 
 def test_nothing_proposes_a_removed_way_into_a_site():
-    """No open browser port, no login copied from another computer, no proxy, no other network, in texts and in the messages of the code."""
-    bad = re.compile(r"9222|CDP_URL|connect_over_cdp|XVFB_DISPLAY|session (export|push|init-local)\b(?! was sent)|session_bridge|cookies\.txt|cookies-from-browser|cookiefile|age1|"
+    """No open browser port, no login copied by a program (the user brings one: `fsh site import`), no proxy, no other network, in texts and in the messages of the code."""
+    bad = re.compile(r"9222|CDP_URL|connect_over_cdp|XVFB_DISPLAY|session (export|push|init-local)\b(?! was sent)|session_bridge|cookies-from-browser|cookiefile|age1|"
                      r"FSH_PROXY|socks5|(different|another|other) network\b|residential|home IP|rookiepy|npx")
     texts = {**living_texts(), **{str(p.relative_to(ROOT)): p.read_text(encoding="utf-8") for p in (ROOT / "fsh").rglob("*.py")}}
-    texts = {n: t for n, t in texts.items() if n not in ("fsh/core/skill_install.py", ".agents/skills/skill-installer/references/review_checklist.md")}  # they look for such things in others
+    texts = {n: t for n, t in texts.items() if n not in ("fsh/core/skill_install.py", "fsh/core/caller.py", ".agents/skills/skill-installer/references/review_checklist.md")}  # they look for such things in others
     assert {f"{n}: {m.group(0)}" for n, t in texts.items() for m in bad.finditer(t)} == set()
 
 

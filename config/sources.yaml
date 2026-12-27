@@ -8,7 +8,13 @@
 # fast          the plain requests (`fsh read`, the skills): more hosts, the shortest time from start to start, and at most so many a day (and hour)
 # per: host     each host is counted by itself
 # steps         own: at most so many in any 24 hours, never above 200
-# open, controls, reads   what the browser may open, click and load of a site; empty: nothing yet
+# session       own: the cookies that make a login. Without a living one an import stores nothing, and the site stays as it is
+# find          the address of the site's own search, with {words} in it
+# open          the pages that may open, such as "/{name}/status/{id}"; empty: every page on `hosts` whose address holds no action word and no private
+#               word (`fsh/browser/guard.py`). It never allows more than that rule
+# controls      names of buttons that only show more on this site, besides the general ones such as "Show more" and "Next page"
+# never         addresses and parts of a page that are neither loaded nor shown
+# reads         the lists that a page loads with POST: method, exact address, and the names that its field may hold. Nothing else than GET leaves the browser
 # terms, read_on, quote   where the site says what it allows, when that was read, and its words. `says` is our wording, `account` what can happen to an account
 
 # --- open sources -------------------------------------------------------------------------------------------------------------------------
@@ -86,5 +92,7 @@ stocktwits: {class: own, hosts: [stocktwits.com], login: if asked, steps: 60, op
 ssrn: {class: own, hosts: [ssrn.com], login: if asked, steps: 60, open: [], controls: [], reads: [], read_on: 2026-12-25, says: "Its terms could not be read."}
 sec: {class: own, hosts: [sec.gov], login: none, steps: 60, open: [], controls: [], reads: [],
   terms: "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data", read_on: 2026-12-25, says: "Programs name a contact there; fsh has none and reads pages."}
-invented: {class: own, hosts: [invented.localhost], also: [files.invented.localhost, invented-files.localhost], login: needed, steps: 60, open: [], controls: [], reads: [],
+invented: {class: own, hosts: [invented.localhost], also: [files.invented.localhost], login: needed, steps: 60, session: [sid], find: "https://invented.localhost/search?q={words}",
+  open: ["/", "/{name}", "/{name}/status/{id}"], controls: ["More from Ana"], never: ["/chat", "#chat-drawer"],
+  reads: [{method: POST, address: "https://invented.localhost/graphql", field: operationName, is: "[A-Za-z]+Query"}],
   read_on: 2026-12-26, quote: "No program may read this invented site", says: "It exists only in the tests of fsh, on this computer.", account: "There is no account to lose."}

@@ -4,16 +4,11 @@ invented one; nothing is opened."""
 from __future__ import annotations
 
 import dataclasses
-import fcntl
-import json
 import os
-import pty
-import select
 import signal
 import sqlite3
 import subprocess
 import sys
-import termios
 import time
 from pathlib import Path
 
@@ -29,6 +24,7 @@ from fsh.run import READS
 from logic import limits_adapter, pages_record, saved
 from logic.every import every
 from tests.conftest import clean_env
+from tests.integration import terminal as owner
 from tests.integration.test_source_rules import memory_home, two  # noqa: F401 - a fixture
 from tests.net import NOON
 
@@ -36,8 +32,7 @@ INVENTED = sites.of_entry(sources.entries()["invented"])
 
 
 @pytest.fixture
-def db(clock, user_home, monkeypatch):
-    monkeypatch.setattr(sites, "with_user", lambda db: False)  # it looks at every process of this computer: slow, and tested below
+def db(clock, user_home):
     with sites.opened() as d:
         yield d
 
@@ -61,7 +56,7 @@ def test_sit_r1_on_only_under_the_present_warning(db, clock):
     sites.turn_on(db, INVENTED)
     assert take(INVENTED) == "ok"
     changes = {"steps": 59, "quote": entry.quote + ".", "terms": "https://invented.localhost/terms", "read_on": "2026-12-27", "says": "x", "account": "", "login": "none", "hosts": ("invented.localhost", "b.localhost"), "name": "invented2"}
-    shown = {f.name for f in dataclasses.fields(sources.Entry)} - {"own", "also", "per_host", "fast", "find", "open", "controls", "reads"}
+    shown = {f.name for f in dataclasses.fields(sources.Entry)} - {"own", "also", "per_host", "fast", "find", "open", "controls", "reads", "session", "never"}
     assert set(changes) == shown
     for field, value in changes.items():
         other = sites.of_entry(dataclasses.replace(entry, **{field: value}))
@@ -72,53 +67,12 @@ def test_sit_r1_on_only_under_the_present_warning(db, clock):
     assert take(INVENTED) == "SITE_OFF" and take(sites.of_user("added.example")) == "SITE_OFF"
 
 
-def own_terminal() -> None:
-    """Ctrl-C reaches the command, also when whoever started the tests ignores it."""
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+def terminal(*argv: str, home: Path, **how) -> tuple[int, str]:
+    """`fsh site …` as the user calls it, see `terminal.run`."""
+    return owner.run(home, "site", *argv, **{"FSH_HOME": "", **how})
 
 
-def terminal(*argv: str, home: Path, types: str = "", stdin: bool = True, stdout: bool = True, **env: str) -> tuple[int, str]:
-    """The command as the user calls it: a terminal, into which `types` goes when it asks. Else that end is a pipe."""
-    ours, theirs = pty.openpty()
-    pipe = subprocess.PIPE
-    p = subprocess.Popen([sys.executable, "-c", "from fsh.cli import main; main()", "site", *argv], stdin=theirs if stdin else pipe, stdout=theirs if stdout else pipe, stderr=subprocess.STDOUT if stdout else pipe,
-                         env=clean_env(HOME=str(home), PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{Path(__file__).resolve().parents[2]}", **env), start_new_session=True,
-                         preexec_fn=own_terminal if stdin else None)
-    os.close(theirs)
-    said, sent = b"", 0.0
-    try:
-        if not stdin:
-            p.stdin.write(types.encode())
-            p.stdin.close()
-        if not stdout:
-            if stdin:
-                os.write(ours, types.encode())
-            said = p.stdout.read()
-        until = time.monotonic() + 30
-        while stdout and time.monotonic() < until:
-            if select.select([ours], [], [], 0.1)[0]:
-                try:
-                    part = os.read(ours, 65536)
-                except OSError:
-                    break
-                if not part:
-                    break
-                said += part
-            # Python's `input` misses a Ctrl-C that comes between its question and its first look at the keys, and hears the next one.
-            if stdin and b"to go on" in said and (not sent or types == "\x03" and time.monotonic() > sent + 0.5):
-                os.write(ours, types.encode())
-                sent = time.monotonic()
-        return p.wait(10), said.decode().replace("\r\n", "\n")
-    finally:
-        os.close(ours)
-        for s in (p.stdin, p.stdout, p.stderr):
-            if s:
-                s.close()
-
-
-def data_of(text: str) -> dict:
-    return json.loads(text[text.rindex('{"ok"'):])
+data_of = owner.answer
 
 
 def state_of(name: str, home: Path) -> str:
@@ -137,10 +91,10 @@ def test_sit_r1_a_name_typed_in_a_terminal_and_nothing_else(user_home):
     for option in ("--yes", "-y", "--force", "--name=invented"):
         assert terminal("on", "invented", option, home=user_home, types="invented\n")[0] == 2
     assert state_of("invented", user_home) == "off" and not (user_home / ".local").exists()  # nothing was even written
-    got, text = terminal("on", "invented", home=user_home, types="invented\n")
+    got, text = terminal("on", "invented", home=user_home, types="invented\nno\n")  # no browser is loaded
     assert got == 0 and data_of(text)["data"] == {"site": "invented", "state": "on"} and INVENTED.warning in text
     assert state_of("invented", user_home) == "on" and state_of("x", user_home) == "off"
-    for cmd, *more in (("login", "invented"), ("logout", "invented"), ("logout", "--all"), ("resume", "invented"), ("allow", "invented", "https://invented.localhost/list"), ("add", "added.example")):
+    for cmd, *more in (("import", "invented"), ("logout", "invented"), ("logout", "--all"), ("resume", "invented"), ("allow", "invented", "POST", "https://invented.localhost/list", "op=ListQuery"), ("add", "added.example")):
         got, text = terminal(cmd, *more, home=user_home, types="invented\nall\nadded.example\n", stdin=False)
         assert got == 2 and data_of(text)["error"]["code"] == "USAGE", cmd
     got, text = terminal("off", "invented", home=user_home, stdin=False, stdout=False)  # anybody may
@@ -182,7 +136,6 @@ def play(db, events, limit: int) -> list[tuple]:
 @pytest.fixture
 def fast_db(memory_home, monkeypatch):  # noqa: F811
     monkeypatch.setenv("HOME", str(memory_home))
-    monkeypatch.setattr(sites, "with_user", lambda db: False)
     with sites.opened() as d:
         yield d
 
@@ -352,39 +305,39 @@ def test_saved_pages_runs():
 
 # --- SIT-R5: stops ----------------------------------------------------------------------------------------
 
-STATES = ("off", "on", "stopped", "with user", "off and stopped")
+STATES = ("off", "on", "stopped", "login over", "off and stopped")
 AFTER = {  # state, event -> what a step then gets; the site is the invented one, and every event comes from somebody who may do it
     ("off", "nothing"): "SITE_OFF", ("off", "on"): "ok", ("off", "off"): "SITE_OFF", ("off", "stop"): "SITE_OFF", ("off", "resume"): "USAGE", ("off", "a day"): "SITE_OFF",
     ("on", "nothing"): "ok", ("on", "on"): "ok", ("on", "off"): "SITE_OFF", ("on", "stop"): "SITE_STOPPED", ("on", "resume"): "USAGE", ("on", "a day"): "ok",
     ("stopped", "nothing"): "SITE_STOPPED", ("stopped", "on"): "SITE_STOPPED", ("stopped", "off"): "SITE_OFF", ("stopped", "stop"): "SITE_STOPPED", ("stopped", "resume"): "ok", ("stopped", "a day"): "SITE_STOPPED",
-    ("with user", "nothing"): "WITH_USER", ("with user", "on"): "WITH_USER", ("with user", "off"): "SITE_OFF", ("with user", "stop"): "SITE_STOPPED", ("with user", "resume"): "WITH_USER", ("with user", "a day"): "WITH_USER",
+    ("login over", "nothing"): "LOGIN_EXPIRED", ("login over", "on"): "LOGIN_EXPIRED", ("login over", "off"): "SITE_OFF", ("login over", "stop"): "SITE_STOPPED", ("login over", "resume"): "USAGE", ("login over", "a day"): "LOGIN_EXPIRED",
     ("off and stopped", "nothing"): "SITE_OFF", ("off and stopped", "on"): "SITE_STOPPED", ("off and stopped", "off"): "SITE_OFF", ("off and stopped", "stop"): "SITE_OFF", ("off and stopped", "resume"): "SITE_OFF",
     ("off and stopped", "a day"): "SITE_OFF",
 }
 
 
-def test_sit_r5_every_state_and_every_event(db, clock, monkeypatch):
+def test_sit_r5_every_state_and_every_event(db, clock):
     events = {"nothing": lambda: None, "on": lambda: sites.turn_on(db, INVENTED), "off": lambda: sites.turn_off(db, INVENTED), "stop": lambda: sites.stop(db, INVENTED, "verify you are human"),
               "resume": lambda: sites.resume(db, INVENTED), "a day": lambda: setattr(clock, "now", clock.now + 86400)}
     assert {s for s, _ in AFTER} == set(STATES) and len(AFTER) == len(STATES) * len(events)
     for (state, event), expected in AFTER.items():
-        for table in ("site", "step", "page"):
+        for table in ("site", "step", "page", "login"):
             db.execute(f"DELETE FROM {table}")
         if "off" not in state:
             sites.turn_on(db, INVENTED)
         if "stopped" in state:
             sites.stop(db, INVENTED, "a check")
-        with monkeypatch.context() as m:
-            m.setattr(sites, "with_user", lambda db: state == "with user")
-            got = None
-            try:
-                events[event]()
-            except CliError as e:
-                got = e.code
-            if got is None:
-                got = code(sites.take_step(db, INVENTED, 7, "open", clock()))
+        if state == "login over":
+            sites.keep_login(db, INVENTED, clock(), "")
+        got = None
+        try:
+            events[event]()
+        except CliError as e:
+            got = e.code
+        if got is None:
+            got = code(sites.take_step(db, INVENTED, 7, "open", clock()))
         assert got == expected, (state, event)
-        if event == "resume" and got in ("USAGE", "WITH_USER"):  # refused: nothing has changed
+        if event == "resume" and got == "USAGE":  # refused: nothing has changed
             assert sites.state(sites._row(db, "invented"), INVENTED)[0] == ("off" if state == "off" else "on")
 
 
@@ -395,7 +348,7 @@ def test_sit_r5_only_the_user_resumes(user_home, on):
     for how in (dict(stdin=False), dict(stdout=False), dict(types="yes\n")):
         assert terminal("resume", "invented", home=user_home, **{"types": "invented\n", **how})[0] == 2
         assert state_of("invented", user_home) == "stopped"
-    got, text = terminal("on", "invented", home=user_home, types="invented\n")  # turning it on again ends no stop
+    got, text = terminal("on", "invented", home=user_home, types="invented\nno\n")  # no browser is loaded  # turning it on again ends no stop
     assert data_of(text)["data"]["state"] == "stopped"
     got, text = terminal("resume", "invented", home=user_home, types="invented\n")
     assert got == 0 and "a captcha" in text and data_of(text)["data"]["state"] == "on"
@@ -413,43 +366,89 @@ def test_sit_r5_a_stop_while_a_step_is_taken(on, clock):
     assert (refused.code, EXIT_CODES[refused.code]) == ("SITE_STOPPED", 3) and "429" in refused.why
 
 
-def test_an_open_window_is_seen_from_the_file(clock, user_home, monkeypatch):
-    """The window belongs to the profile in whose folder the switches lie."""
-    from fsh.browser import chrome
-    seen = []
-    monkeypatch.setattr(chrome.Profile, "window", lambda self: seen.append(self.path) or chrome.Browser(1, False))
-    with sites.opened() as db:
-        sites.turn_on(db, INVENTED)
-        assert sites.take_step(db, INVENTED, 7, "open", clock()).code == "WITH_USER"
-        with pytest.raises(CliError) as e:
-            sites.resume(db, INVENTED)
-    assert e.value.code == "WITH_USER" and seen == [chrome.profile_folder()] * 2
-
-
-def test_the_order_of_the_refusals(on, clock, monkeypatch):
-    """Off, stopped, with the user, the limit, busy, and only then the five seconds."""
+def test_the_order_of_the_refusals(on, clock):
+    """Off, stopped, the login, the limit, busy, and only then the five seconds."""
     small = INVENTED._replace(steps=1)  # the same warning
-    window = [True]
-    monkeypatch.setattr(sites, "with_user", lambda db: window[0])
     take = lambda run=8: code(sites.take_step(on, small, run, "open", clock()))
-    window[0] = False
     assert take(7) == "ok"
-    window[0] = True
+    sites.keep_login(on, small, clock() - 1, "")
     sites.stop(on, small, "x")
     sites.turn_off(on, small)
     on.execute("INSERT INTO page VALUES ('invented', 7, ?, ?)", (budgets.ms(clock()),) * 2)
     assert take() == "SITE_OFF"
     sites.turn_on(on, small)
     assert take() == "SITE_STOPPED"
-    window[0] = False
     sites.resume(on, small)
-    window[0] = True
-    assert take() == "WITH_USER"
-    window[0] = False
+    assert take() == "LOGIN_EXPIRED"
+    sites.keep_login(on, small, clock() + 1, "")
     assert take() == "LIMIT_REACHED"
     small = INVENTED
     assert take() == "SITE_BUSY" and take(7) == sites.WAIT
     assert on.execute("SELECT count(*) FROM step").fetchone()[0] == 1  # a refusal costs no step
+
+
+# --- SES-R5: an ended login -------------------------------------------------------------------------------
+
+def test_ses_r5_the_borders(on, clock):
+    """It ends 12:00:00: a step at 11:59:59, none at 12:00:01, and none when the site has ended it before."""
+    take = lambda: sites.take_step(on, INVENTED, 7, "open", clock())
+    sites.keep_login(on, INVENTED, clock.now + 60, "")
+    clock.now += 59
+    assert isinstance(take(), Step)
+    clock.now += 1
+    for _ in range(2):
+        refused = take()
+        assert (refused.code, EXIT_CODES[refused.code]) == ("LOGIN_EXPIRED", 3) and "fsh site import invented cookies.txt" in refused.hint
+        clock.now += 5
+    sites.keep_login(on, INVENTED, clock.now + 86400, "")
+    assert isinstance(take(), Step)
+    clock.now += 5
+    sites.end_login(on, INVENTED)
+    assert take().code == "LOGIN_EXPIRED"
+    sites.move_login(on, INVENTED, clock.now + 10 * 86400)  # another end of its cookies does not bring it back
+    assert take().code == "LOGIN_EXPIRED"
+    with pytest.raises(CliError, match="is not stopped"):
+        sites.resume(on, INVENTED)
+    sites.stop(on, INVENTED, "a captcha")
+    clock.now += 5
+    sites.keep_login(on, INVENTED, clock.now + 86400, "")  # a new login lifts this stop and no other one
+    assert take().code == "SITE_STOPPED"
+    sites.resume(on, INVENTED)
+    assert isinstance(take(), Step)
+
+
+LIVES = st.tuples(st.lists(st.one_of(st.tuples(st.just("pass"), st.sampled_from([5.0, 5.001, 59.999, 60.0, 3600.0, 86400.0])), st.tuples(st.just("import"), st.sampled_from([0.0, 0.001, 5.0, 60.0, 86400.0, 2e6])), st.tuples(st.just("end"), st.just(0.0)),
+                                     st.tuples(st.just("move"), st.sampled_from([0.0, 5.0, 86400.0])), st.tuples(st.just("off and on"), st.just(0.0))), max_size=14))
+
+
+def test_ses_r5_any_history_of_a_login(fast_db):
+    count = [0]
+
+    @every(LIVES, at_once=1)
+    def check(events):
+        count[0] += 1
+        site, now, until, ended = Site(f"l{count[0]}", ("invented.localhost",), 200, own=False), NOON, None, False
+        fast_db.execute("DELETE FROM page")
+        for what, number in events:
+            if what == "pass":
+                now += number
+            elif what == "import":
+                until, ended = now + number, False
+                sites.keep_login(fast_db, site, until, "")
+            elif what == "end":
+                until, ended = until or 0, True
+                sites.end_login(fast_db, site)
+            elif what == "move" and until is not None:
+                until = until if ended else now + number
+                sites.move_login(fast_db, site, now + number)
+            else:
+                sites.turn_off(fast_db, site)
+                sites.turn_on(fast_db, site)
+            got = code(sites.take_step(fast_db, site, 7, "open", now))
+            dead = until is not None and (ended or budgets.ms(now) >= budgets.ms(until))
+            assert (got == "LOGIN_EXPIRED") == dead, f"SES-R5: {events}, at {what} {number}: expected {'a refusal' if dead else 'none'}, got {got}"
+            now += 5
+    check()
 
 
 # --- the file ---------------------------------------------------------------------------------------------
@@ -524,93 +523,77 @@ def test_an_added_site(db, clock):
     assert sites.add(db, "www.ck").name == "www.ck"  # the one name under `ck` that is a site
 
 
-def test_an_allowed_address(db):
+def test_an_allowed_list(db):
+    """`fsh site allow`: a POST with its operation, never one with a word of `NEVER_LISTS`."""
     site = Site("site.example", ("site.example",), 20)
-    assert sites.allow(db, site, "https://api.site.example/v1/list?a=b#c") == "https://api.site.example/v1/list"
-    assert sites.allowed_addresses(db, site) == ["https://api.site.example/v1/list"]
-    for path in ("post", "Create", "x/unlike", "follow", "VOTE", "send?x", "delete", "%64elete", "%2564elete", "a?b=send", "ｄelete", "messages/%73end"):
+    allow = lambda address, operation="op=HomeQuery", method="POST": sites.allow(db, site, method, address, operation)
+    assert allow("https://api.site.example/v1/list?a=b#c") == ("POST", "https://api.site.example/v1/list", "op", "HomeQuery")
+    assert allow("https://site.example/graphql", "") == ("POST", "https://site.example/graphql", "", "")
+    assert len(sites.allowed_reads(db, site)) == 2 and sites.allowed_reads(db, INVENTED) == []
+    for path in ("post", "Create", "x/unlike", "follow", "VOTE", "send?x", "delete", "%64elete", "%2564elete", "ｄelete", "messages/%73end", "post/7"):
         with pytest.raises(CliError, match="never allowed"):
-            sites.allow(db, site, f"https://site.example/{path}")
+            allow(f"https://site.example/{path}")
     with pytest.raises(CliError, match="never allowed"):
-        sites.allow(db, site, "https://post.site.example/x")
+        allow("https://post.site.example/x")
     for address in ("https://other.example/list", "http://site.example/list", "https://notsite.example/list"):
         with pytest.raises(CliError, match="only an https address"):
-            sites.allow(db, site, address)
+            allow(address)
+    for operation in ("op=FollowMutation", "op=CreatePost", "op=unlikeItem", "op=VoteUp"):
+        with pytest.raises(CliError, match="never allowed"):
+            allow("https://site.example/graphql", operation)
+    for operation in ("HomeQuery", "op=", "=x", "op=a b", "op=[A-Z]*", "o p=x", "op=" + "x" * 121):
+        with pytest.raises(CliError, match="is written as"):
+            allow("https://site.example/graphql", operation)
+    for method in ("GET", "PUT", "post"):
+        with pytest.raises(CliError, match="only POST"):
+            allow("https://site.example/graphql", method=method)
 
 
-# --- login and logout -------------------------------------------------------------------------------------
-
-@pytest.fixture
-def screen(monkeypatch):
-    """A user who types what is asked, and the window and Chrome replaced: what they were told to do."""
-    from contextlib import nullcontext
-    from fsh.browser import chrome, window
-    did = []
-    monkeypatch.setattr(command, "typed", lambda name, before: did.append(("typed", name)))
-    monkeypatch.setattr(command, "_screen", lambda: nullcontext(":99"))
-    monkeypatch.setattr(window, "user_window", lambda profile, urls, view: did.append(("window", urls, view)))
-    monkeypatch.setattr(chrome, "forget", lambda profile, hosts, screen: did.append(("forget", hosts)) or 3)
-    return did
-
-
-def test_login_opens_only_a_site_that_is_on(db, screen):
-    with pytest.raises(CliError) as e:
-        command.login("invented", False)
-    assert e.value.code == "SITE_OFF" and screen == []
-    with pytest.raises(CliError, match="needs no switch"):
-        command.login("arxiv", False)
-    sites.turn_on(db, INVENTED)
-    assert command.login("invented", True).data == {"site": "invented", "closed": True, "state": "on"}
-    assert screen == [("typed", "invented"), ("window", ["https://invented.localhost/"], True)]
-    sites.stop(db, INVENTED, "a check")  # the user looks into it: allowed, and it stays stopped
-    assert command.login("invented", False).data["state"] == "stopped"
+def test_stopped_requests_are_shown_to_the_user_and_go_when_they_are_allowed(db, user_home):
+    site = sites.add(db, "https://added.example")
+    for n in [*range(60), 59]:
+        sites.note_stopped(db, site, "POST", f"https://added.example/l{n}?secret=PLANTED", "op=HomeQuery", "not on the list")
+    kept = sites.stopped_requests(db, site)
+    assert len(kept) == sites.SHOWN and kept[0]["times"] == 2 and "PLANTED" not in str(kept)
+    assert command.show_steps(site.name).data["stopped"] == sites.SHOWN  # an agent gets their number: the page has chosen the addresses
+    shown = data_of(terminal("steps", site.name, home=user_home)[1])["data"]["stopped"]
+    assert shown[0] == {"method": "POST", "address": "https://added.example/l59", "operation": "op=HomeQuery", "why": "not on the list", "times": 2}
+    got, text = terminal("allow", site.name, shown[0]["method"], shown[0]["address"], shown[0]["operation"], home=user_home, types="added.example\n")
+    assert got == 0, text
+    after = data_of(terminal("steps", site.name, home=user_home)[1])["data"]
+    assert len(after["stopped"]) == sites.SHOWN - 1 and after["allowed"] == [{"method": "POST", "address": "https://added.example/l59", "operation": "op=HomeQuery"}]
 
 
-def test_logout_opens_the_site_first_and_then_deletes_what_is_on_all_its_hosts(on, screen, monkeypatch):
-    hosts = ("invented.localhost", "files.invented.localhost", "invented-files.localhost")
-    out = command.logout("invented", False)
-    assert screen == [("typed", "invented"), ("window", ["https://invented.localhost/"], False), ("forget", hosts)]
-    assert out.data == {"site": "invented", "cookies_deleted": 3} and "--all" in out.warnings[0]
-    screen.clear()
-    sites.turn_off(on, INVENTED)  # off: no request goes to the site, but what lies here can go
-    assert "was not told" in command.logout("invented", False).warnings[1] and screen == [("typed", "invented"), ("forget", hosts)]
+# --- logout -----------------------------------------------------------------------------------------------
+
+def test_logout_deletes_the_folder_of_one_site(on, user_home):
+    folder = sites.private_folder(sites.browser_folder() / "sites")
+    for name in ("invented", "x"):
+        (folder / name).mkdir(mode=0o700)
+        (folder / name / "cookies.sqlite").write_text("x")
+    sites.keep_login(on, INVENTED, 9e9, "me")
+    got, text = terminal("logout", "invented", home=user_home, types="no\n")
+    assert got == 2 and (folder / "invented").exists()
+    got, text = terminal("logout", "invented", home=user_home, types="invented\n")
+    assert got == 0 and data_of(text)["data"] == {"site": "invented", "deleted": True} and "was not told" in data_of(text)["warnings"][0]
+    assert not (folder / "invented").exists() and (folder / "x" / "cookies.sqlite").exists()
+    assert sites.login(on, INVENTED) is None and sites.state(sites._row(on, "invented"), INVENTED) == ("on", "")
+    assert data_of(terminal("logout", home=user_home)[1])["error"]["code"] == "USAGE"
 
 
-def test_logout_all_keeps_the_switches_and_the_counts(on, user_home, monkeypatch):
-    from fsh.browser import chrome
-    monkeypatch.setattr(command, "typed", lambda name, before: None)
-    profile = chrome.profile_folder()
-    (profile / "Default").mkdir()
-    (profile / "Default" / "Cookies").write_text("x")
-    (profile / "SingletonLock").symlink_to("nowhere")
+def test_logout_all_keeps_the_switches_and_the_counts(on, user_home):
+    profile = sites.browser_folder()
+    for old in ("Default", "sites/x", "sites/invented"):
+        (profile / old).mkdir(parents=True)
+        (profile / old / "Cookies").write_text("x")
+    (profile / "SingletonLock").symlink_to("nowhere")  # the Chrome of the earlier version
     (user_home / "mine").write_text("stays")
     (profile / "link").symlink_to(user_home)
-    command.logout_all()
-    assert sorted(p.name for p in profile.iterdir()) == [chrome.LOCK, "sites.db"] and (user_home / "mine").exists()
-    assert sites.state(sites._row(on, "invented"), INVENTED) == ("on", "")
-
-
-def test_where_a_site_has_stored_something(tmp_path):
-    from fsh.browser import chrome
-    store = tmp_path / "Default" / "Local Storage" / "leveldb"
-    store.mkdir(parents=True)
-    (store / "1.log").write_bytes(b"\x00_https://app.site.example\x00\x01http://site.example:8080\x00https://notsite.example\x00https://site.example.org\x00")
-    (tmp_path / "Default" / "IndexedDB" / "https_db.site.example_0.indexeddb.leveldb").mkdir(parents=True)
-    (tmp_path / "Default" / "IndexedDB" / "https_db.site.example_8443.indexeddb.leveldb").mkdir()
-    ports = {f"http://site.example:{p}" for p in (8, 80, 808, 8080)} | {f"https://db.site.example:{p}" for p in (8, 84, 844, 8443)}
-    assert chrome._origins(tmp_path, ("site.example",)) == {"https://site.example", "https://www.site.example", "https://m.site.example", "https://app.site.example", "https://db.site.example"} | ports
-
-
-def test_a_digit_of_the_next_value_does_not_spoil_a_port(tmp_path):
-    """The files of Chrome have no space between two values. Seen with the real Chrome: port 39383 and an 8 behind it, and Chrome refused the
-    address `:393838`, so nothing of the site was deleted from its storage."""
-    from fsh.browser import chrome
-    store = tmp_path / "Default" / "Session Storage"
-    store.mkdir(parents=True)
-    (store / "1.log").write_bytes(b"https://site.example:393838\x00https://app.site.example:80015\x00https://db.site.example:" + b"9" * 5000)
-    found = chrome._origins(tmp_path, ("site.example",))
-    assert {"https://site.example:39383", "https://app.site.example:8001"} <= found
-    assert max(int(port) for o in found if (port := o.partition("://")[2].partition(":")[2])) <= 65535
+    sites.keep_login(on, INVENTED, 9e9, "me")
+    got, text = terminal("logout", "--all", home=user_home, types="all\n")
+    assert got == 0, text
+    assert sorted(p.name for p in profile.iterdir() if not p.name.startswith("sites.db-")) == ["sites.db"] and (user_home / "mine").exists()
+    assert sites.state(sites._row(on, "invented"), INVENTED) == ("on", "") and sites.login(on, INVENTED) is None
 
 
 def test_steps_and_warnings_for_everybody(on):

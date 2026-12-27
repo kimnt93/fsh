@@ -1,18 +1,20 @@
 """The sites with a warning: the switch that only the user turns on, and the steps a browser may take there.
 
 `take_step` is asked before every step, by every process, and answers in one transaction. It refuses in this order: the site is off (SIT-R1), stopped
-(SIT-R5), the user has the browser (SES-R3), its steps of 24 hours are used (SIT-R2), its page belongs to another run or three pages are open (SIT-R4),
-the last step was less than five seconds ago (SIT-R3). What it allows is counted at once, so a step that is killed on its way is counted too.
+(SIT-R5), its login has ended (SES-R5), its steps of 24 hours are used (SIT-R2), its page belongs to another run or three pages are open (SIT-R4), the
+last step was less than five seconds ago (SIT-R3). What it allows is counted at once, so a step that is killed on its way is counted too.
 
-Switches and counts stand in `sites.db` in the browser folder (SES-R2), never in `knowledge.db`: no backup takes them along. A missing file means that
-every site is off; one that cannot be read lets nothing through. A program that runs under the user's own name can write that file, imitate a terminal
+The browser folder stands here too (SES-R2): every login lies below it. Switches and counts are in its `sites.db`, never in `knowledge.db`: no backup
+takes them along. That file knows when a login ends and nothing of its value. A missing file means that every site is off; one that cannot be read lets nothing through. A program that runs under the user's own name can write that file, imitate a terminal
 or change fsh (ADR-007): these rules bind fsh and an agent that uses its commands, they are no lock against another program."""
 
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import sqlite3
+import stat
 import time
 import unicodedata
 from contextlib import contextmanager
@@ -22,9 +24,10 @@ from pathlib import Path
 from typing import Iterator, NamedTuple
 from urllib.parse import unquote, urlsplit
 
-from fsh.core import budgets, sources
+from fsh.core import budgets, config, sources
 from fsh.core.budgets import DAY, Taken
 from fsh.core.output import CliError
+from fsh.core.sources import Read
 
 clock = time.time  # tests set their own
 pause = time.sleep
@@ -34,7 +37,55 @@ PAGES = 3
 KINDS = ("open", "find", "scroll", "click", "back")
 STRICT = 20  # the steps of a site that the user has added
 NEVER_LISTS = ("post", "create", "like", "follow", "vote", "send", "delete")
+SHOWN = 50  # so many different stopped requests of a site are kept
 AGAIN = "ask the user to type `fsh site {}` in a terminal"
+
+
+# --- SES-R2: the browser folder ---------------------------------------------------------------------------
+
+def browser_folder() -> Path:
+    return budgets.state_folder() / "browser"
+
+
+def unsafe_place(folder: Path, home: Path) -> str | None:
+    """Why this is no place for a login, or None. `home` is fsh's home folder: backups and `fsh home move` copy what lies there."""
+    if not folder.is_absolute():
+        return "it is not an absolute path"
+    real, home = folder.resolve(), home.resolve()
+    if real.is_relative_to(home) or home.is_relative_to(real):
+        return f"it is not apart from fsh's home folder {home}"
+    checkout = next((p for p in (real, *real.parents) if os.path.lexists(p / ".git")), None)
+    return f"it lies in the git checkout {checkout}" if checkout else None
+
+
+def unsafe_folder(found: os.stat_result, user: int) -> str | None:
+    """Why this folder does not protect a login, or None. `found` comes from `lstat`."""
+    if stat.S_ISLNK(found.st_mode):
+        return "it is a symbolic link"
+    if not stat.S_ISDIR(found.st_mode):
+        return "it is not a folder"
+    if found.st_uid != user:
+        return "it belongs to another user"
+    mode = stat.S_IMODE(found.st_mode) & 0o777
+    return f"its mode is {mode:04o}, not 0700" if mode != 0o700 else None
+
+
+def private_folder(folder: Path, home: Path | None = None) -> Path:
+    """The real path of this folder; it is made when it is missing. Refused when it would not protect a login. The browser folder itself is asked
+    first for every folder below it."""
+    if folder != browser_folder() and folder.is_relative_to(browser_folder()):
+        private_folder(browser_folder(), home)
+    why = unsafe_place(folder, home or config.data_dir())
+    if why is None:
+        folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            os.mkdir(folder, 0o700)  # with its mode at once: there is no moment in which others can open it
+        except FileExistsError:
+            pass
+        why = unsafe_folder(os.lstat(folder), os.geteuid())
+    if why:
+        raise CliError("UNSUPPORTED", f"the browser folder {folder} is not safe for a login: {why}", "correct this by hand; fsh changes and deletes nothing there")
+    return folder.resolve()
 
 
 # --- a site and its warning -------------------------------------------------------------------------------
@@ -45,6 +96,14 @@ class Site(NamedTuple):
     steps: int
     own: bool = True  # off until the user turns it on
     warning: str = ""
+    also: tuple[str, ...] = ()  # pictures and scripts come from there, too; no page opens there and no cookie goes there
+    login: str = "none"
+    session: tuple[str, ...] = ()  # the cookies that make a login
+    find: str = ""
+    open: tuple[str, ...] = ()
+    controls: tuple[str, ...] = ()
+    never: tuple[str, ...] = ()
+    reads: tuple[Read, ...] = ()
 
     @property
     def mark(self) -> str:
@@ -56,7 +115,8 @@ def _warning(name: str, hosts: tuple[str, ...], login: str, steps: int, words: l
     return "\n".join([
         f"WARNING: {name} ({', '.join(hosts)}) does not want programs, or nobody knows whether it does.", *words,
         account or "Your account there may be limited or closed.",
-        "Chrome tells the site that a program drives it. fsh does not hide this.",
+        "The browser tells the site that a program drives it. fsh does not hide this.",
+        "fsh also reads there while nobody watches, with the login that you import.",
         "What the agent sees there, posts of other people included, goes to the provider of its model.",
         f"Limits: at most {steps} steps in any 24 hours, {GAP // 1000} seconds from step to step, one page at a time. A step opens, finds, scrolls, clicks or goes back.",
         f"Login: {login}. Use only your own account."])
@@ -66,12 +126,21 @@ def of_entry(e: sources.Entry) -> Site:
     words = [f"Its page says: \"{e.quote}\"" + (f" ({e.terms}, read on {e.read_on})" if e.terms else f" (read on {e.read_on})")] if e.quote else \
             [f"There is no word-for-word quote of its terms here ({e.terms + ', ' if e.terms else ''}{e.read_on})."]
     steps = min(e.steps, sources.MOST_STEPS)
-    return Site(e.name, e.hosts, steps, e.own, _warning(e.name, e.hosts, e.login, steps, [*words, *([e.says] if e.says else [])], e.account) if e.own else "")
+    return Site(e.name, e.hosts, steps, e.own, _warning(e.name, e.hosts, e.login, steps, [*words, *([e.says] if e.says else [])], e.account) if e.own else "",
+                (*e.also, *(e.fast.hosts if e.fast else ())), e.login or "none", e.session, e.find, e.open, e.controls, e.never, e.reads)
 
 
 def of_user(host: str) -> Site:
     return Site(host, (host,), STRICT, True, _warning(host, (host,), "if asked", STRICT, ["You added this site yourself. Nobody has read its terms: read them before you go on.",
-                                                                                      "fsh only reads there: it sends nothing but GET requests."], ""))
+                                                                                      "fsh only reads there: it sends nothing but GET requests."], ""), login="if asked")
+
+
+def of_page(host: str) -> Site:
+    """One host of `page`: an open source that no other entry names. Its steps count for `page`."""
+    entry = sources.owner(host)
+    if entry is None or not entry.per_host or host in added_hosts() or is_suffix(host):
+        raise CliError("USAGE", f"{host} is not read as an open page", "fsh site list shows the sites and the open sources")
+    return Site(entry.name, (host,), min(entry.steps, sources.MOST_STEPS), False)
 
 
 # --- the file ---------------------------------------------------------------------------------------------
@@ -81,12 +150,15 @@ CREATE TABLE IF NOT EXISTS step (site TEXT NOT NULL, run INTEGER NOT NULL, kind 
 CREATE INDEX IF NOT EXISTS step_site ON step (site);
 CREATE TABLE IF NOT EXISTS page (site TEXT PRIMARY KEY, run INTEGER NOT NULL, said INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS added (host TEXT PRIMARY KEY, at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS allowed (site TEXT NOT NULL, address TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (site, address))"""
+CREATE TABLE IF NOT EXISTS login (site TEXT PRIMARY KEY, until INTEGER NOT NULL, ended INTEGER, account TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS list_read (site TEXT NOT NULL, method TEXT NOT NULL, address TEXT NOT NULL, field TEXT NOT NULL, operation TEXT NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (site, method, address, field, operation));
+CREATE TABLE IF NOT EXISTS stopped_request (site TEXT NOT NULL, method TEXT NOT NULL, address TEXT NOT NULL, operation TEXT NOT NULL, why TEXT NOT NULL, times INTEGER NOT NULL, at INTEGER NOT NULL,
+  PRIMARY KEY (site, method, address, operation))"""
 
 
 def sites_file() -> Path:
-    from fsh.browser import chrome
-    return chrome.profile_folder() / "sites.db"
+    return browser_folder() / "sites.db"
 
 
 @contextmanager
@@ -94,8 +166,7 @@ def opened(make: bool = True) -> Iterator[sqlite3.Connection | None]:
     """The file of the switches. Without `make` nothing is written, and None stands for a missing one: every site is off."""
     path = sites_file()
     if make:
-        from fsh.browser import chrome
-        path = chrome.private_folder(path.parent) / path.name
+        path = private_folder(path.parent) / path.name
     db = budgets.open_file(path, TABLES, make)
     try:
         yield db
@@ -168,18 +239,63 @@ def stop(db: sqlite3.Connection, site: Site, reason: str) -> None:
 
 
 def resume(db: sqlite3.Connection, site: Site) -> None:
-    """Only by the user, after they have looked into the site and closed the window."""
-    if with_user(db):
-        raise CliError("WITH_USER", "the login window is open", "close it first")
+    """Only by the user, after they have looked into the site."""
     with budgets.write(db):
         if not db.execute("UPDATE site SET stopped = NULL, reason = NULL WHERE name = ? AND stopped IS NOT NULL", (site.name,)).rowcount:
             raise CliError("USAGE", f"{site.name} is not stopped")
 
 
-def with_user(db: sqlite3.Connection) -> bool:
-    """Is the login window open on the profile in whose folder this file lies?"""
-    from fsh.browser import chrome
-    return chrome.Profile(Path(db.execute("PRAGMA database_list").fetchone()["file"]).parent).window() is not None
+# --- the login of a site ----------------------------------------------------------------------------------
+
+class Login(NamedTuple):
+    until: int  # the end that the cookies name, in milliseconds
+    ended: bool  # the site has ended it before
+    account: str  # what the user calls themselves there: it is cut from everything that is read
+
+    def over(self, t: int) -> bool:
+        return self.ended or t >= self.until
+
+
+def login(db: sqlite3.Connection | None, site: Site) -> Login | None:
+    row = db.execute("SELECT * FROM login WHERE site = ?", (site.name,)).fetchone() if db else None
+    return Login(row["until"], row["ended"] is not None, row["account"]) if row else None
+
+
+def keep_login(db: sqlite3.Connection, site: Site, until: float, account: str) -> None:
+    """A new login is there: it lifts the stop of an ended one, and no other stop."""
+    with budgets.write(db):
+        db.execute("INSERT OR REPLACE INTO login (site, until, ended, account, at) VALUES (?, ?, NULL, ?, ?)", (site.name, budgets.ms(until), account, _now()))
+
+
+def move_login(db: sqlite3.Connection, site: Site, until: float) -> None:
+    """The site has given its cookies another end. One that it has ended stays so."""
+    with budgets.write(db):
+        db.execute("UPDATE login SET until = ? WHERE site = ? AND ended IS NULL", (budgets.ms(until), site.name))
+
+
+def end_login(db: sqlite3.Connection, site: Site) -> None:
+    """SES-R5: the site has shown its sign-in page. From now on no step is allowed, until the next import."""
+    with budgets.write(db):
+        db.execute("INSERT INTO login (site, until, ended, at) VALUES (?, 0, ?, ?) ON CONFLICT (site) DO UPDATE SET ended = COALESCE(ended, excluded.ended)", (site.name, _now(), _now()))
+        db.execute("DELETE FROM page WHERE site = ?", (site.name,))
+
+
+def put_back(db: sqlite3.Connection, site: Site, old: Login | None) -> None:
+    """After an import that came to nothing: what was known of the older login."""
+    with budgets.write(db):
+        db.execute("DELETE FROM login WHERE site = ?", (site.name,))
+        if old:
+            db.execute("INSERT INTO login (site, until, ended, account, at) VALUES (?, ?, ?, ?, ?)", (site.name, old.until, _now() if old.ended else None, old.account, _now()))
+
+
+def drop_login(db: sqlite3.Connection, site: Site | None) -> None:
+    """After the folder of a site is gone; None: of every site."""
+    with budgets.write(db):
+        db.execute("DELETE FROM login WHERE site = ? OR ?", (site.name if site else "", site is None))
+
+
+def import_hint(site: Site) -> str:
+    return f"ask the user: log in there in a private window, export again and type `fsh site import {site.name} cookies.txt`"
 
 
 # --- steps ------------------------------------------------------------------------------------------------
@@ -208,12 +324,11 @@ def take_step(db: sqlite3.Connection, site: Site, run: int, kind: str, now: floa
     """May `run` take one more step on this site? One transaction, before the request; the only clock is `now`."""
     if kind not in KINDS:
         raise CliError("USAGE", f"a step is one of {', '.join(KINDS)}")
-    user = with_user(db)
     t = budgets.ms(now)
     with budgets.write(db):
         db.execute("UPDATE step SET at = ? WHERE at > ?", (t, t))
         db.execute("UPDATE page SET at = ? WHERE at > ?", (t, t))
-        refusal = _refusal(db, site, run, t, user)
+        refusal = _refusal(db, site, run, t)
         if isinstance(refusal, Refusal):
             return refusal
         db.execute("DELETE FROM step WHERE said <= ? OR (said > ? AND at <= ?)", (t - DAY, t, t - DAY))
@@ -222,15 +337,15 @@ def take_step(db: sqlite3.Connection, site: Site, run: int, kind: str, now: floa
         return Step(refusal + 1, min(site.steps, sources.MOST_STEPS))
 
 
-def _refusal(db: sqlite3.Connection, site: Site, run: int, t: int, user: bool) -> Refusal | int:
+def _refusal(db: sqlite3.Connection, site: Site, run: int, t: int) -> Refusal | int:
     """The first reason against a step, or how many are used."""
     now, why = state(_row(db, site.name), site)
     if now == "off":
         return Refusal("SITE_OFF", f"{site.name} is off" + (f": {why}" if why else ""), AGAIN.format(f"on {site.name}"))
     if now == "stopped":
         return Refusal("SITE_STOPPED", f"{site.name} is stopped: {why}", AGAIN.format(f"resume {site.name}"))
-    if user:
-        return Refusal("WITH_USER", "the user has the browser: the login window is open", "wait until the user has closed it")
+    if (known := login(db, site)) and known.over(t):
+        return Refusal("LOGIN_EXPIRED", f"{site.name}: the login has ended", import_hint(site))
     ages = [Taken(r["said"], r["at"]).age(t) for r in db.execute("SELECT said, at FROM step WHERE site = ?", (site.name,))]
     limit = min(site.steps, sources.MOST_STEPS)
     if left := budgets.wait_for(ages, DAY, limit):
@@ -261,6 +376,12 @@ def close_page(db: sqlite3.Connection, site: Site, run: int) -> bool:
     """The run gives the page of the site back. False: it was not its page."""
     with budgets.write(db):
         return db.execute("DELETE FROM page WHERE site = ? AND run = ?", (site.name, run)).rowcount > 0
+
+
+def free_page(db: sqlite3.Connection, site: Site) -> None:
+    """Whoever holds the folder of a site knows that no other page of it is open: a killed session has left this row."""
+    with budgets.write(db):
+        db.execute("DELETE FROM page WHERE site = ?", (site.name,))
 
 
 def used(db: sqlite3.Connection | None, site: Site) -> int:
@@ -332,8 +453,9 @@ def _plain(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
 
 
-def allow(db: sqlite3.Connection, site: Site, address: str) -> str:
-    """One more address from which a page of this site may load a list."""
+def allow(db: sqlite3.Connection, site: Site, method: str, address: str, operation: str = "") -> Read:
+    """One more list that a page of this site may load: method, address and operation, as `fsh site steps` shows them."""
+    from fsh.browser import guard
     at = sources.address(address)
     host = next((h for h in site.hosts if sources.names(at.host, h)), None)
     if host is None or at.scheme != "https":
@@ -341,10 +463,36 @@ def allow(db: sqlite3.Connection, site: Site, address: str) -> str:
     text = _plain(at.host.removesuffix(host) + at.path)
     if word := next((w for w in NEVER_LISTS if w in text), None):
         raise CliError("USAGE", f"an address with `{word}` in it is never allowed: fsh only reads")
+    field, _, name = operation.partition("=")
+    if operation and not (re.fullmatch(r"[\w.-]{1,60}", field) and re.fullmatch(r"[\w.-]{1,120}", name)):
+        raise CliError("USAGE", "the operation is written as `fsh site steps` shows it, such as operationName=HomeQuery")
+    if word := guard.action_word(name) or next((w for w in NEVER_LISTS if name and w in _plain(name)), None):
+        raise CliError("USAGE", f"an operation with `{word}` in it is never allowed: fsh only reads")
+    if method != "POST":
+        raise CliError("USAGE", "only POST needs this: GET is allowed already, and nothing else ever is")
+    read = Read(method, f"{at.origin}{urlsplit(str(at)).path}", field, re.escape(name))
     with budgets.write(db):
-        db.execute("INSERT OR IGNORE INTO allowed (site, address, at) VALUES (?, ?, ?)", (site.name, f"{at.origin}{urlsplit(str(at)).path}", _now()))
-    return f"{at.origin}{urlsplit(str(at)).path}"
+        db.execute("INSERT OR IGNORE INTO list_read (site, method, address, field, operation, at) VALUES (?, ?, ?, ?, ?, ?)", (site.name, read.method, read.address, field, name, _now()))
+        db.execute("DELETE FROM stopped_request WHERE site = ? AND method = ? AND address = ? AND operation = ?", (site.name, read.method, read.address, operation))
+    return read
 
 
-def allowed_addresses(db: sqlite3.Connection | None, site: Site) -> list[str]:
-    return [r["address"] for r in db.execute("SELECT address FROM allowed WHERE site = ? ORDER BY address", (site.name,))] if db else []
+def allowed_reads(db: sqlite3.Connection | None, site: Site) -> list[Read]:
+    """What the user has allowed besides the list of fsh."""
+    rows = db.execute("SELECT * FROM list_read WHERE site = ? ORDER BY method, address, operation", (site.name,)) if db else ()
+    return [Read(r["method"], r["address"], r["field"], re.escape(r["operation"])) for r in rows]
+
+
+def note_stopped(db: sqlite3.Connection, site: Site, method: str, address: str, operation: str, why: str) -> None:
+    """What the guard has stopped, so that the user can see what a page wanted. Without the query of the address: it can hold anything."""
+    at = urlsplit(address)
+    key = (site.name, method[:10], f"{at.scheme}://{at.netloc}{at.path}"[:300], operation[:200])
+    with budgets.write(db):
+        db.execute("INSERT INTO stopped_request (site, method, address, operation, why, times, at) VALUES (?, ?, ?, ?, ?, 1, ?) "
+                   "ON CONFLICT (site, method, address, operation) DO UPDATE SET times = times + 1, why = excluded.why, at = excluded.at", (*key, why[:200], _now()))
+        db.execute("DELETE FROM stopped_request WHERE site = ? AND rowid NOT IN (SELECT rowid FROM stopped_request WHERE site = ? ORDER BY at DESC, rowid DESC LIMIT ?)", (site.name, site.name, SHOWN))
+
+
+def stopped_requests(db: sqlite3.Connection | None, site: Site) -> list[dict[str, object]]:
+    rows = db.execute("SELECT * FROM stopped_request WHERE site = ? ORDER BY times DESC, method, address, operation", (site.name,)) if db else ()
+    return [{k: r[k] for k in ("method", "address", "operation", "why", "times")} for r in rows]
