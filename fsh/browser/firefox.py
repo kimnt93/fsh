@@ -273,6 +273,20 @@ def take(place: Place, patience: float = 5) -> int | None:
 
 
 @contextmanager
+def undisturbed() -> Iterator[None]:
+    """For putting things back: a second Ctrl-C, a kill or a closed terminal does not cut it off. What stands inside ends by itself, and soon."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = {s: signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for s, old in before.items():
+            signal.signal(s, old)
+
+
+@contextmanager
 def held(site: Site) -> Iterator[Folder]:
     """The folder of a site, for this process alone."""
     place = Folder(sites.private_folder(site_folder(site).parent) / site.name)
@@ -282,11 +296,12 @@ def held(site: Site) -> Iterator[Folder]:
     try:
         yield place
     finally:
-        try:
-            place.end()
-            place.tidy()  # a login that the site has not accepted does not stay here
-        finally:
-            place.unlock(lock)
+        with undisturbed():
+            try:
+                place.end()
+                place.tidy()  # a login that the site has not accepted does not stay here
+            finally:
+                place.unlock(lock)
 
 
 @contextmanager
@@ -304,11 +319,12 @@ def empty(site: Site) -> Iterator[Folder]:
     try:
         yield place
     finally:
-        try:
-            place.end()
-            _forget(place)
-        finally:
-            place.unlock(lock)
+        with undisturbed():
+            try:
+                place.end()
+                _forget(place)
+            finally:
+                place.unlock(lock)
 
 
 def _forget(place: Folder) -> None:

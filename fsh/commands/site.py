@@ -314,11 +314,12 @@ def _bring(site: Site, data: bytes, account: str) -> dict[str, Any]:
             place.swap()
             sites.keep_login(db, site, end, account)
         except BaseException as e:
-            sites.put_back(db, site, old)
-            if was == "off":
-                sites.turn_off(db, site)
-            if isinstance(e, CliError) and e.code == "SITE_STOPPED":  # SIT-R5: a stop sign counts here, too
-                sites.stop(db, site, e.message.partition(": ")[2])
+            with firefox.undisturbed():
+                sites.put_back(db, site, old)
+                if was == "off":
+                    sites.turn_off(db, site)
+                if isinstance(e, CliError) and e.code == "SITE_STOPPED":  # SIT-R5: a stop sign counts here, too
+                    sites.stop(db, site, e.message.partition(": ")[2])
             raise
     return {"cookies_taken": stored, "of_other_sites_left_out": choice.left_out, "ended_already": choice.ended, "refused_by_the_browser": len(choice.taken) - stored, "login_ends": sites.day_of(int(end * 1000))}
 

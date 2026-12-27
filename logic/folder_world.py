@@ -241,7 +241,7 @@ class World:
         nothing = lambda *_: None
         switches = SimpleNamespace(opened=lambda: nullcontext(True), clock=lambda: 0.0, state=lambda *_: ("on", ""), _row=nothing, login=nothing, free_page=nothing, turn_on=nothing, keep_login=nothing, step=nothing,
                                    put_back=nothing, turn_off=nothing, stop=nothing, day_of=nothing)
-        with mock.patch.multiple(firefox, Folder=Place, start=start, shutil=SimpleNamespace(rmtree=rmtree), time=SimpleNamespace(monotonic=monotonic, sleep=nothing)), \
+        with mock.patch.multiple(firefox, Folder=Place, start=start, undisturbed=nullcontext, shutil=SimpleNamespace(rmtree=rmtree), time=SimpleNamespace(monotonic=monotonic, sleep=nothing)), \
                 mock.patch.object(firefox.sites, "private_folder", lambda p, *_: p), mock.patch.object(command, "sites", switches), \
                 mock.patch.multiple(reader, put_in=lambda *_: 1, signed_in=signed_in, keep=lambda *_: 1.0), \
                 mock.patch.multiple(cookies, read=nothing, choose=lambda *_: cookies.Choice((), 0, 0, 1.0)):
