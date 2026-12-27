@@ -64,6 +64,7 @@ class Import(Terminal):
     def __init__(self, home: Path, web: fakesite.Site, *argv: str, account: str = "") -> None:
         super().__init__(home, str(web.port), "import", "invented", *argv, code=CODE, FSH_HOME=str(home / "data"))
         self.wait_for("to go on")
+        self.before = termios.tcgetattr(self.ours)  # now: after the last answer that is typed, fsh makes the terminal silent at any moment
         self.type("invented\n")
         self.wait_for("Your account name")
         self.type(f"{account}\n")
@@ -191,13 +192,12 @@ def test_ses_r1_a_paste_of_one_long_line(home, web, marks):
     """Longer than the 4,096 signs at which a terminal cuts a line, and nothing of it on the screen."""
     assert len(PASTE) > 3 * 4096 and "\n" not in PASTE
     with Import(home, web) as t:
-        before = termios.tcgetattr(t.ours)
         t.wait_for("\x1b[?2004h")
         assert termios.tcgetattr(t.ours)[3] & (termios.ICANON | termios.ECHO) == 0
         t.type(f"\x1b[200~{PASTE}\x1b[201~" if marks == "bracketed" else f"{PASTE}\x04")
         t.wait_for("\x1b[?2004l")
         got = t.result()
-        assert termios.tcgetattr(t.ours) == before
+        assert termios.tcgetattr(t.ours) == t.before
     assert got["ok"] and got["data"]["cookies_taken"] == 61 and "file_deleted" not in got["data"], got
     assert places(home, PLANTED, leave_out=firefox.site_folder(invented())) == []
 
@@ -207,14 +207,13 @@ def test_ses_r1_a_paste_of_one_long_line(home, web, marks):
 def test_a_paste_that_is_left(home, web, keys):
     """Ctrl-C at any time, and a paste of nothing."""
     with Import(home, web) as t:
-        before = termios.tcgetattr(t.ours)
         t.wait_for("\x1b[?2004h")
         t.type(keys)
         if keys.startswith("\x1b"):
             time.sleep(0.2)  # the end of a paste never came
             t.type("\x03")
         got = t.result()
-        assert termios.tcgetattr(t.ours) == before
+        assert termios.tcgetattr(t.ours) == t.before
     assert got["error"]["code"] == ("VALIDATION_ERROR" if keys == "\x04" else "USAGE") and web.connections == 0 and known() == ("off", None)
     assert places(home, PLANTED) == []
 
