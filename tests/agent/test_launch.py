@@ -10,8 +10,11 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from fsh.agent import launch
 from tests.agent.conftest import Invented
+from tests.agent.programs import program
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -113,6 +116,39 @@ time.sleep(600)""")
     if away:
         os.kill(pid, signal.SIGKILL)
     assert not ended.clean, "AGT-R5: a session is called clean although nobody saw its end"
+
+
+IGNORES = """
+import json, os, signal, sys, threading
+assert signal.getsignal(signal.SIGCHLD) is signal.SIG_IGN, "whoever has started this ignores the signal"
+from fsh.agent import launch
+from tests.agent.conftest import RELAY, Invented
+def one(path):
+    ended = launch.run(Invented(), lambda socket: [path, "--mcp", json.dumps([*RELAY, socket])], lambda tmp: launch.environment(os.environ, tmp), seconds=20)
+    said.append([ended.why, ended.clean])
+said = []
+for path in sys.argv[2:]:
+    if sys.argv[1] == "main":
+        one(path)
+    else:
+        thread = threading.Thread(target=one, args=(path,))
+        thread.start(), thread.join()
+print(json.dumps(said))
+"""
+
+
+@pytest.mark.parametrize("thread, good_order", [("main", True), ("another", False)])
+def test_agt_r5_whoever_starts_fsh_ignores_the_end_of_children(user_home, tmp_path, thread, good_order):
+    """Then the system keeps no exit code, and Python says 0 for every child, a killed keeper too. fsh takes the signal back; only its main thread can, and in
+    another one no session is called clean. A process of its own: the signal of this one stays as it is."""
+    good, bad = program(tmp_path, "fsh.call('done', result='found')", "good"), program(tmp_path, HARD["ends its keeper"], "bad")
+    ignore = "import os, signal, sys; signal.signal(signal.SIGCHLD, signal.SIG_IGN); os.execv(sys.executable, [sys.executable, '-c', *sys.argv[1:]])"
+    before = signal.getsignal(signal.SIGCHLD)
+    done = subprocess.run([sys.executable, "-c", ignore, IGNORES, thread, str(good), str(bad)], cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True, timeout=100)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == [["done", good_order], ["program", False]], "AGT-R5"
+    assert signal.getsignal(signal.SIGCHLD) == before
+    nothing_left()
 
 
 def test_agt_r5_a_browser_of_fsh_is_not_ended(sessions):
