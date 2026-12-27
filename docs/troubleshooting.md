@@ -6,6 +6,9 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 |---|---|---|
 | exit 2 `RUN_REQUIRED` | a write without a run | `kb run start …`, pass `--run <id>` (or `FSH_RUN_ID`) |
 | exit 3 `LOGIN_REQUIRED`, `LOGIN_EXPIRED` | the site shows nothing without a login, or the login has ended | tell the user; only they type `fsh site import <site>` ([Sessions](sessions.md#bring-your-login)) |
+| `TEXT_LOCKED` | the browser has read this text, and an agent asks for its words | an agent uses `fsh agent cards <content id>`; you see the text in your own terminal and in the dashboard |
+| `AGENT_REFUSED` | this version of the agent program still had a tool of its own when fsh tried it | `fsh agent check <program>` names it; take another program with `fsh agent use` |
+| `AGENT_MISSING` | no agent program is chosen, it is not in the `PATH`, or the variable of its key is empty | `fsh agent use <program>` |
 | "only the user does this, in a terminal" | the command is for the user, and an agent program stands above this terminal, or it is none | the user types it in a terminal that they have opened themselves |
 | "does not accept this login" after `fsh site import` | the login had ended, the window was left with a log-out, or the site binds a login to one browser | log in again in a private window, export, and close the window without logging out; an older login is still there |
 | exit 2 `URL_REFUSED` | the site has a warning, its robots.txt closes the page, or the address is not a public one; the message says which | leave it, and note it as not readable |

@@ -90,7 +90,7 @@ def item(conn, run_id, target="https://invented.localhost/ana", platform="invent
     return queue.add(conn, {"target": target, "target_kind": "url", "platform": platform, "origin": "user", "priority": priority, **more}, run_id)["id"]
 
 
-def test_c12_the_caller_gets_numbers_and_codes(site, agent, seeded, run_id, capfd):
+def test_agt_r3_the_caller_gets_numbers_ids_and_codes(site, agent, seeded, run_id, capfd):
     answer, new = loop.read(seeded, site, "new posts about rates", agent(), run_id)
     assert answer == {"session": 1, "site": "invented", "items": 2, "result": "found", "next": answer["next"], "stopped": None, "calls": 3, "blocked": 2} and len(new) == len(answer["next"]) == 2
     out = capfd.readouterr()

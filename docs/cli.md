@@ -108,6 +108,8 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
 | `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |
 | `fsh site on|import|logout|resume|allow|add` | the user, in a terminal of their own | turn a site on under its warning, bring a login or delete it, go on after a stop, allow one more list, add a site; each wants the name of the site typed, and none runs below an agent program |
+| `fsh agent read <site> "<what>"|read --item <id>|cards <content id>|run --for 30m` | where the browser runs | an agent program without a shell reads a page or a stored text and stores posts and cards; the answer holds numbers and codes ([Sessions](sessions.md#an-agent-reads-for-you)) |
+| `fsh agent check [program]|use <program> [--model m] [--key-from VARIABLE]|sessions` | where the browser runs | try whether a program can be locked, choose one, see the last sessions |
 | `fsh browser install [--yes]` | where the browser runs | loads the Firefox of fsh once, after a yes ([Sessions](sessions.md#the-browser)) |
 | `fsh browser doctor` | where the browser runs | starts it once in an empty folder, names what is missing and what earlier versions left; changes nothing |
 | `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |

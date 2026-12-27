@@ -24,6 +24,8 @@ Several agents can explore and mine at the same time. `kb queue next --run R` an
 
 An item that was handed out five times and never finished is `failed`, with the reason in `fsh kb queue list --status failed` or `fsh kb content get <id> --meta-only`. To try it again: `kb queue update <id> --status pending`, or `kb content claim <id> --reprocess`. Items that nobody holds can also be set to `skipped` by hand. The rules are in [`specs/01-database.md`](../specs/01-database.md) §3.4.
 
+An item that a locked session has found on a page shows no address to an agent (`origin_ref` begins with `session:`), and `kb queue next` leaves it out. `fsh agent read --item <id>` reads it, and `fsh agent run --for 30m` takes such items by itself ([Sessions](sessions.md#an-agent-reads-for-you)).
+
 Where items come from: your seeds, **knowledge gaps** (a question the base could not answer becomes search queries), people and books mentioned in mined content, cross-platform links, search results, source refreshes. Priorities and the loop are in [`specs/06-explore-improve-eval.md`](../specs/06-explore-improve-eval.md).
 
 A gap closes like this (a real run on this database: pairs trading → 9 cards from 3 Stack Exchange threads):

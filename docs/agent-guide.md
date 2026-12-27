@@ -20,6 +20,8 @@ Scripts fetch, store and measure. **You read, judge and write.** Everything in t
 | Skip hard parts silently (login, bot check, paywall) | The user cannot act on silence | Report exit code 3/4/7 with the hint, and what is queued instead |
 | Mark a person "complete" because every column is non-empty | Placeholder text fills columns | A field counts only if you can name the page that proved it |
 
+**A text that the browser has read is not yours to read.** Its commands answer `TEXT_LOCKED`, and its quotes, links and descriptions are empty. That is no fault and nothing to work around: `fsh agent cards <content id>` lets a locked session make the cards, `fsh agent read --item <queue id>` reads an item whose address you do not see. You get the numbers, and claims that you may use like any other.
+
 ## 3. Definition of done (measurable)
 
 Run `uv run fsh kb audit --limit 30` before and after your task and include both in your report.
@@ -47,7 +49,7 @@ Run `uv run fsh kb audit --limit 30` before and after your task and include both
 1. `kb run start --skill <skill> --goal "<one line>" --harness <h> --model <m>` → `R`; every write passes `--run R`; end with `kb run end --run R --outcome success|partial|failed --stats '{...}'` (real numbers).
 2. Read the SKILL.md of every skill before you use it; the names and flags in this guide are the contract, `--help` is the truth.
 3. Work in small batches (one person, one source, one book). After each batch: `kb card validate` → `kb card candidates` (dedup judgment: same / refines / related / contradicts / disputes / new) → `kb card commit` → `kb content done`.
-4. Mind the platform limits: exit 3 = a site is off or stopped, or it wants a login or a check (stop that platform, tell the user), 4 = budget/rate (defer, `retry_after_sec`), 7 = no browser (`fsh browser doctor` says what is missing), or one that is not safe to use, 6 = validation (read `error.details`, fix every item). Do not retry the same failing command more than twice.
+4. Exit 2 with `TEXT_LOCKED` or `AGENT_REFUSED`: use `fsh agent …`, or tell the user; there is no other way. Mind the platform limits: exit 3 = a site is off or stopped, or it wants a login or a check (stop that platform, tell the user), 4 = budget/rate (defer, `retry_after_sec`), 7 = no browser (`fsh browser doctor` says what is missing), or one that is not safe to use, 6 = validation (read `error.details`, fix every item). Do not retry the same failing command more than twice.
 5. Temporary files go to the scratchpad/temp directory you were given, never into the repo or `data/`.
 6. Finish with a report: what changed (before/after audit numbers), what is blocked and why, what is queued next, doubts. No celebration, no tables of things you did not verify.
 
@@ -94,6 +96,8 @@ $S card validate --file cards.json; $S card candidates --file cards.json; $S car
 $S content done ID --upto-seq B --cards N --run R
 $S queue add --target … --origin person_crosslink --origin-ref person:ID --action fetch --reason "…" --run R
 $S embed sync
+fsh agent read x "new posts about rates" --run R    # a site that the user has turned on: a locked session reads, you get numbers
+fsh agent cards ID --run R                       # a text that answers TEXT_LOCKED: a locked session makes the cards
 ```
 
 See also: [`AGENTS.md`](../AGENTS.md) (rules), [`specs/16-people-first-discovery.md`](../specs/16-people-first-discovery.md), skills `person-explorer`, `people-discoverer`, `person-profiler`, `market-idea-miner`, `source-explorer` (with its `references/playbooks.md`).

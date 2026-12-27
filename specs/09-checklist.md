@@ -194,7 +194,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] One client for plain requests with shared limits, robots.txt and public addresses only; `SRC-R1` to `SRC-R6` (04 §7).
 - [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §8). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
-- [~] Reading a site that is on: the import, the Firefox, the guard and the tools are there and tested on an invented site (FSH-19, 04); the locked session that gives them to an agent is FSH-27.
+- [~] Reading a site that is on: the import, the Firefox, the guard and the tools are there and tested on an invented site (FSH-19, 04); an agent gets them in a locked session (FSH-27, 04 §9).
 - [x] Books at Crossref and Open Library and a person's record at Wikidata by its number; arXiv papers from `arxiv.org`; PDF, EPUB, DOCX and HTML files in a process of their own with limits, by pypdf, lxml and python-docx (05 §3.12, §3.13, issue 30).
 - [x] Only the owner takes away what ties a person, and `kb backup --to` replaces no file: `PPL-R10` (03 §5.2, issue 29).
 - [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §7, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).
@@ -206,6 +206,14 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] The guard, the clicks and the eight tools, on an invented site with 60 clicks and 14 places for an order (`SES-R5`, `BRW-R1` to `BRW-R6`, `DMN-R5`). TLA+ model of the folder of a site with recorded runs of the real code.
 - [ ] No real site with a warning was opened and no real login was imported.
 - [ ] macOS and Windows: the browser says that it runs on Linux only.
+
+### 2.9j The locked session (issue 36)
+
+- [x] `fsh agent read|cards|run|check|use|sessions`; migration `019`; `AGT-R1` to `AGT-R6` with planted faults (04 §9, ADR-015).
+- [x] The lock on what the browser has read, for every command, `fsh query`, the terminal view and the helper process.
+- [x] Claude Code, Codex, Pi and OMP pass the check in the versions named in PR 41.
+- [ ] OpenClaw and Hermes were not installed: their switches are written down and not checked.
+- [ ] No session with a real model, and none on a real site.
 
 ### 2.9e Leases (issue 14)
 
