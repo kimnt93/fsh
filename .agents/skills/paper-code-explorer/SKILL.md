@@ -39,7 +39,7 @@ uv run $S trending [--limit 10] [--has-code]
 | `fetch <arxiv id|url>` | title, authors, day, category and abstract from the page of the paper; also old numbers (`math/0211159`). `--pdf` adds the command that reads the full text |
 | `trending` | HF daily papers |
 
-Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` stores the paging position in `sources.cursor_json` so the next `list` continues where it stopped; `--cursor C` overrides it. Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
+Common flags (specs/00-conventions.md §3): `--ingest --run R` stores the record (writes require a run id); `--enqueue --run R` adds unseen items to the explore queue; `--save-cursor` only stores the `next_cursor` of the answer with the source: the next `list` begins at the top again, and to go on you pass that `next_cursor` with `--cursor C`. By itself `list` goes on only for feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub (`docs/exploring.md`). Output is always the JSON envelope `{ok, command, data, warnings, meta}`.
 
 ## Procedure
 
