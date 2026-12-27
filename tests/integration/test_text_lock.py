@@ -117,7 +117,7 @@ DECISION = {"new_card": CARD, "candidate_ids": [], "decision": "new", "rationale
 F = "--file=in.json"
 # Every command of the database, with what an agent can ask of it. A list per call; a dict is the file that it reads.
 ASKED: dict[str, list[list[Any]]] = {
-    "stats": [[]], "audit": [[]], "query": [["--sql=SELECT * FROM contents"], ["--sql=SELECT * FROM card_backing"]], "schema": [[], ["--table=contents"]], "taxonomy": [[]],
+    "stats": [[], ["--support"]], "audit": [[]], "query": [["--sql=SELECT * FROM contents"], ["--sql=SELECT * FROM card_backing"]], "schema": [[], ["--table=contents"]], "taxonomy": [[]],
     "search": [["plant00q"], ["rates bonds"], ["rates", "--types=cards,contents,persons,skills"], [f"{word('content_segments', 'text')} {word('segment_translations', 'text_en')} {word('card_citations', 'quote')}", "--mode=lexical"]],
     "graph": [[f"content:{READ}"], ["card:2", "--depth=2"], [f"person:{WHO}", "--depth=2"], ["term:breakout"]], "timeline": [["card:2"], [f"person:{WHO}"], ["term:breakout"]],
     "run list": [[]], "run start": [["--skill=x"]], "run end": [["--outcome=success", "--run=1"]], "lesson add": [["--skill=x", "--kind=other", "--observation=x"]], "lesson list": [[]], "lesson update": [["1", "--status=applied"]],
@@ -137,8 +137,8 @@ ASKED: dict[str, list[list[Any]]] = {
     "person upsert": [[F, {"id": "ben-sample", "canonical_name": "Ben Sample"}]], "person alias add": [[f"--person={WHO}", "--alias=Ana E", "--reason=x"]], "person alias remove": [[f"--person={WHO}", "--alias=Ana E"]],
     "person appearance add": [[F, {"person_id": WHO, "content_id": READ, "role": "author", "confidence": 0.9}]], "person appearance list": [[f"--person={WHO}"]], "person appearance remove": [["1"]],
     "person link add": [[F, f"--person={WHO}", []]], "person link list": [[f"--person={WHO}"]], "person link remove": [[f"--person={WHO}", "--url=https://a.example/"]], "person get": [[WHO]], "person list": [[], ["--missing=links"]],
-    "person classes": [[]], "person coverage": [[WHO]], "person remove": [["nobody", "--reason=x"]], "person cards": [[WHO]], "person avatar add": [[f"--person={WHO}", "--url=http://x"]], "person avatar fetch": [[f"--person={WHO}"]],
-    "person avatar list": [[f"--person={WHO}"]], "person merge": [["--from=a", "--into=b"]], "person merges": [[]], "review list": [[], ["--type=person"], ["--type=contradiction"]], "review decide": [["1", "--type=person", "--as=new", "--reason=x"]],
+    "person classes": [[]], "person coverage": [[WHO]], "person remove": [["nobody", "--reason=x"]], "person cards": [[WHO], [WHO, "--short"]], "person avatar add": [[f"--person={WHO}", "--url=http://x"]], "person avatar fetch": [[f"--person={WHO}"]],
+    "person avatar list": [[f"--person={WHO}"]], "person merge": [["--from=a", "--into=b"]], "person merges": [[]], "review list": [[], ["--type=person"], ["--type=contradiction"], ["--type=person", f"--person={WHO}", "--status=owner"], ["--type=contradiction", "--card=2", "--status=any"]], "review decide": [["1", "--type=person", "--as=new", "--reason=x"]],
     "skill upsert": [[F, {}]], "skill get": [[WHO], [WHO, "--render=markdown"]], "skill list": [[]],
     "queue add": [["--target=https://pages.example/new", "--target-kind=url", "--origin=user"]], "queue next": [[], ["--platform=web"]], "queue update": [["2", "--status=skipped"]], "queue remove": [["3"]], "queue list": [[], ["--status=pending"]],
     "seen check": [[READ]], "seen mark": [[f"--key={READ}", "--status=seen"]], "seen list": [[]], "seen stats": [[]], "embed status": [[]], "embed sync": [[]], "embed query": [["--text=rates"], ["--text=plant13q"]],

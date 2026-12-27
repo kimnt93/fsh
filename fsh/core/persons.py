@@ -10,7 +10,7 @@ from hashlib import sha256
 from itertools import chain, count
 from typing import Any, Collection, Iterable, Iterator, Mapping, NamedTuple
 
-from fsh.core import evidence, forget, fts, runs
+from fsh.core import evidence, forget, fts, runs, support
 from fsh.core.db import dumps, loads, transaction
 from fsh.core.ids import slugify, utc_now, web_content_id
 from fsh.core.normalize import alias_key, quote_in
@@ -463,7 +463,25 @@ def get(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
     d["appearances"] = [dict(x) for x in conn.execute(
         "SELECT a.id, a.content_id, a.source_id, a.role, a.match_confidence, a.match_status, c.title, c.url, c.platform FROM person_appearances a "
         "LEFT JOIN contents c ON c.id = a.content_id WHERE a.person_id = ? ORDER BY a.id LIMIT 100", (person_id,))]
+    d["settled"] = _settled_by_owner(conn, person_id)
     return d
+
+
+def _settled_by_owner(conn: sqlite3.Connection, person_id: str) -> list[dict[str, Any]]:
+    """What the owner has decided about this person, or about somebody who was merged into them, the last first. The number of the question is there to take it
+    back; `proof` is what spoke for this person when it was asked."""
+    if not has_reviews(conn):
+        return []
+    family = set(_family(conn, person_id))
+    rows = conn.execute(f"SELECT r.*, d.answer, d.created_at AS decided_at FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.person_id {AMONG} AND d.by = 'owner' AND d.answer IN ('same', 'not_same') "
+                        "AND d.removed_at IS NULL ORDER BY d.id DESC", (dumps(sorted(family)),)).fetchall()
+    out = []
+    for r in rows:
+        proof = next((c.get("speaks_for") or [] for c in loads(r["candidates_json"], []) if c["who"] in family), [])
+        if r["kind"] != "mention" and (row := _row_of(conn, r)) and row["evidence"]:
+            proof = [row["evidence"]]
+        out.append({"review_id": r["id"], "answer": r["answer"].replace("_", "-"), "about": r["kind"], "mention": loads(r["said_json"], {}), "proof": proof, "at": r["decided_at"]})
+    return out
 
 
 FIRST_PICTURE = "SELECT path FROM person_images WHERE person_id = ? AND kind = 'avatar' ORDER BY id LIMIT 1"  # of somebody without a main one: it may have come with a merge
@@ -478,7 +496,7 @@ MISSING_FIELDS = {
 
 def list_persons(conn: sqlite3.Connection, needs_review: bool = False, limit: int = 100, profession: str | None = None, search: str | None = None,
                  no_cards: bool = False, no_sources: bool = False, missing: str | None = None, sort: str = "cards") -> list[dict[str, Any]]:
-    """People with counts. Filters: class (`profession`), text, no cards, no sources, or a missing field (bio, avatar, homepage, links, ...)."""
+    """People with counts; `questions` are those about them that wait for the owner. Filters: class (`profession`), text, no cards, no sources, or a missing field (bio, avatar, homepage, links, ...)."""
     if needs_review:
         return [dict(r) for r in conn.execute(
             "SELECT a.id AS appearance_id, a.person_id, p.canonical_name, a.content_id, a.source_id, a.role, a.match_confidence, a.evidence "
@@ -498,8 +516,9 @@ def list_persons(conn: sqlite3.Connection, needs_review: bool = False, limit: in
         if missing not in MISSING_FIELDS:
             raise CliError("VALIDATION_ERROR", f"--missing must be one of {', '.join(MISSING_FIELDS)}")
         where.append(MISSING_FIELDS[missing])
+    asked = _asked_about(conn, "owner")
     order = {"cards": "s.cards DESC, p.id", "name": "p.canonical_name", "sources": "s.sources DESC, p.id", "recent": "p.updated_at DESC"}.get(sort, "s.cards DESC, p.id")
-    return [dict(r) for r in conn.execute(
+    return [{**dict(r), "questions": len(asked.get(r["id"], ()))} for r in conn.execute(
         "SELECT p.id, p.canonical_name, p.moniker, p.visibility, p.status, p.trading_style, p.primary_markets, p.verified_records, "
         "COALESCE(p.avatar_path, (SELECT path FROM person_images i WHERE i.person_id = p.id AND i.kind = 'avatar' ORDER BY i.id LIMIT 1)) AS avatar_path, COALESCE(p.profession, 'other') AS profession, p.affiliation, p.domains, p.homepage, p.relevance, s.cards, s.appearances, s.sources, "
         f"s.cards AS cards_count FROM persons p JOIN person_stats s ON s.person_id = p.id WHERE {' AND '.join(where)} ORDER BY {order} LIMIT ?", [*args, limit])]
@@ -676,8 +695,9 @@ def remove(conn: sqlite3.Connection, person_id: str, reason: str, by: str = "age
     return {"person_id": pid, "removed": True, "reason": reason, "deleted_rows": counts}
 
 
-def person_cards(conn: sqlite3.Connection, person_id: str, category: str | None = None) -> dict[str, Any]:
-    """Active cards with at least one citation by the person, grouped by category (input of the rulebook synthesizer)."""
+def person_cards(conn: sqlite3.Connection, person_id: str, category: str | None = None, short: bool = False, today: str | None = None) -> dict[str, Any]:
+    """Active cards with at least one citation by the person, grouped by category (input of the rulebook synthesizer). `short`: the same cards, each with its
+    support today and the side on which the person stands, which their newest quote says, and without the quotes."""
     if conn.execute("SELECT 1 FROM persons WHERE id = ?", (person_id,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"person {person_id} not found")
     person_id = resolve_id(conn, person_id)
@@ -689,6 +709,13 @@ def person_cards(conn: sqlite3.Connection, person_id: str, category: str | None 
         args.append(category)
     from fsh.core import cards as cards_mod
     groups: dict[str, list[dict[str, Any]]] = {}
+    if short:
+        ids = [r[0] for r in conn.execute(sql, args)]
+        stance = {r["card_id"]: r["stance"] for r in conn.execute("SELECT card_id, stance FROM card_citations WHERE person_id = ? AND withdrawn_at IS NULL ORDER BY said_on, id", (person_id,))}
+        value = support.of_cards(conn, ids, support.day_number(today or utc_now()))
+        for r in conn.execute(f"SELECT id, category, subject, claim, kind, evidence_level FROM knowledge_cards WHERE id {AMONG} ORDER BY id", (dumps(ids),)):
+            groups.setdefault(r["category"], []).append({**{k: r[k] for k in ("id", "subject", "claim", "kind", "evidence_level")}, "support": value[r["id"]], "stance": "disputes" if stance[r["id"]] == "disputes" else "supports"})
+        return {"person_id": person_id, "total": len(ids), "categories": groups}
     for r in conn.execute(sql + " ORDER BY k.id", args):
         card = cards_mod.card_row(conn, r["id"])
         card["citations"] = [c for c in cards_mod._citations(conn, r["id"]) if c["person_id"] == person_id]
@@ -1293,13 +1320,37 @@ GONE = ("(r.kind = 'appearance' AND NOT EXISTS (SELECT 1 FROM person_appearances
         " OR r.kind = 'link' AND NOT EXISTS (SELECT 1 FROM person_links l WHERE l.id = CAST(r.subject AS INTEGER) AND l.match_status <> 'rejected'))")
 
 
-def review_list(conn: sqlite3.Connection, status: str = "open", limit: int = 20, after: int = 0) -> dict[str, Any]:
+def _asked_about(conn: sqlite3.Connection, status: str) -> dict[str, set[int]]:
+    """For each person the questions in this state that may mean them: those in which they are a candidate, and those about an appearance or a link of theirs. Of
+    a settled one also whom the decision names."""
+    if not has_reviews(conn):
+        return {}
+    only = "" if status == "settled" else " <> 'rejected'"
+    parts = ["SELECT r.id, json_extract(c.value, '$.who') AS who FROM person_reviews r, json_each(r.candidates_json) c WHERE r.status = :s AND r.kind = 'mention'",
+             *(f"SELECT r.id, x.person_id FROM person_reviews r JOIN {table} x ON x.id = CAST(r.subject AS INTEGER) WHERE r.status = :s AND r.kind = '{kind}'{f' AND x.match_status{only}' if only else ''}"
+               for kind, table in (("appearance", "person_appearances"), ("link", "person_links"))),
+             *(["SELECT d.review_id, d.person_id FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE r.status = :s AND d.person_id IS NOT NULL AND d.removed_at IS NULL"] if status == "settled" else [])]
+    rows = conn.execute(" UNION ".join(parts), {"s": status}).fetchall()
+    now = support.leads(conn, "persons", {r["who"] for r in rows})
+    out: dict[str, set[int]] = {}
+    for r in rows:
+        out.setdefault(now[r["who"]], set()).add(r["id"])
+    return out
+
+
+def review_list(conn: sqlite3.Connection, status: str = "open", limit: int = 20, after: int = 0, person: str | None = None) -> dict[str, Any]:
     """The questions, best hints first. The number of a question stays the same until it is settled and after that. `owner`: they wait for the owner, with
-    what an agent has proposed among the `decisions`."""
+    what an agent has proposed among the `decisions`. `person`: only those that may mean this person, and `waiting` counts these alone."""
     _must_have_reviews(conn)
-    only = "" if status == "settled" else f" AND NOT {GONE}"
-    rows = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.status = ?{only} ORDER BY r.points DESC, r.id LIMIT ? OFFSET ?", (status, limit, after)).fetchall()
-    waiting = {s: conn.execute(f"SELECT COUNT(*) FROM person_reviews r WHERE r.status = ? AND NOT {GONE}", (s,)).fetchone()[0] for s in ("open", "owner")}
+    only, args = "" if status == "settled" else f" AND NOT {GONE}", [status]
+    if person is not None:
+        pid = resolve_id(conn, person)
+        if conn.execute("SELECT 1 FROM persons WHERE id = ?", (pid,)).fetchone() is None:
+            raise CliError("NOT_FOUND", f"person {person} not found")
+        theirs = {s: _asked_about(conn, s).get(pid, set()) for s in dict.fromkeys(("open", "owner", status))}
+        only, args = f"{only} AND r.id {AMONG}", [status, dumps(sorted(theirs[status]))]
+    rows = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.status = ?{only} ORDER BY r.points DESC, r.id LIMIT ? OFFSET ?", (*args, limit, after)).fetchall()
+    waiting = {s: len(theirs[s]) if person is not None else conn.execute(f"SELECT COUNT(*) FROM person_reviews r WHERE r.status = ? AND NOT {GONE}", (s,)).fetchone()[0] for s in ("open", "owner")}
     return {"type": "person", "status": status, "waiting": waiting, "reviews": [_review(conn, r) for r in rows]}
 
 

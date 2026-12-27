@@ -25,12 +25,16 @@ def list_(call: Call) -> Result:
     if a.limit < 1 or a.after < 0:
         raise CliError("USAGE", "--limit starts at 1 and --after at 0")
     if a.type == "contradiction":
+        if a.person is not None:
+            raise CliError("USAGE", "--person belongs to the type person; a contradiction is between two cards: --card")
         if a.status not in STATES:
             raise CliError("USAGE", f"a contradiction is {', '.join(contradictions.STATES)}; --status any shows all")
-        return Result(contradictions.listed(call.conn(), None if a.status == "any" else a.status, a.limit, a.after, call.ctx.now))
+        return Result(contradictions.listed(call.conn(), None if a.status == "any" else a.status, a.limit, a.after, call.ctx.now, a.card))
+    if a.card is not None:
+        raise CliError("USAGE", "--card belongs to the type contradiction")
     if a.status not in QUESTIONS:
         raise CliError("USAGE", f"--status is {', '.join(QUESTIONS)} for the type person")
-    return Result(persons.review_list(call.conn(), a.status, a.limit, a.after))
+    return Result(persons.review_list(call.conn(), a.status, a.limit, a.after, a.person))
 
 
 def _by_owner(call: Call, answers: list[dict[str, Any]]) -> bool:
@@ -99,6 +103,8 @@ def add(g: Leaves) -> None:
     p.add_argument("--type", choices=TYPES, default="person")
     p.add_argument("--status", choices=list(dict.fromkeys((*QUESTIONS, *STATES))), default="open",
                    help="person: open, owner (they wait for the user, with what an agent has proposed) or settled (with the decisions); contradiction: open, explained, withdrawn or any")
+    p.add_argument("--person", help="person: only the questions that may mean this person; `waiting` counts these alone")
+    p.add_argument("--card", type=int, help="contradiction: only those of this card; `counts` counts these alone")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--after", type=int, default=0, help="skip this many")
     p = g.leaf("decide", decide, "answer a question. An agent's answer about a person is a proposal, but for somebody `new` whom nothing ties to a known one (skill person-matcher); the user decides, in a terminal")
