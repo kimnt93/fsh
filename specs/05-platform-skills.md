@@ -205,8 +205,9 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Script | `scripts/document.py` |
 | IDs | `book:<md5>` when the file came from Anna's Archive (md5 known); `arxiv:<id>` for arXiv PDFs; else `file:<sha256(file)[:16]>` |
 | Commands | `fetch <path-or-url> [--title] [--author] [--source-id] [--ocr auto|force|off]`, `scan [--dir data/inbox/documents]` (ingest every new file in the drop folder; moves processed files to `data/inbox/documents/done/`) |
-| PDF | PyMuPDF text per page → `page` segments `{page}` (1-based); page with < 50 chars of text and `--ocr auto` → OCR with `ocrmypdf` (optional dependency group `ocr`); tables kept as text |
-| EPUB | `ebooklib` → chapters → paragraphs `{chapter, para}` |
+| PDF | `pypdf` text per page → `page` segments `{page}` (1-based); page with < 50 chars of text and `--ocr auto` → OCR with `ocrmypdf` (optional dependency group `ocr`); tables kept as text |
+| EPUB | `zipfile` and `lxml` → chapters in the order of the spine → paragraphs `{chapter, para}`; a chapter's name and the numbers of its paragraphs do not change |
+| Not trusted | a file is read in a process of its own (`document.child`) with limits: 300 s, 3 GB of memory, 10,000 pages, 500 MB unpacked, 100 MB and 20,000 parts; no outside entity, no network, no file it names. What breaks a limit, or is broken or locked, is one clear error |
 | DOCX / HTML / MD / TXT | paragraphs `{para}` |
 | Audio / video (mp3, m4a, wav, mp4, mkv, webm…) | `audio-transcriber transcribe <path>` → `transcript` segments `{start_sec,end_sec}` (≤ 45 s windows); `content_type` `recording` — so a webinar or course recording the user drops is never ignored |
 | Metadata | title/author from file metadata or args; `content_type`: `book` (> 80 pages or EPUB), `paper`, `recording`, `file` |

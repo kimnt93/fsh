@@ -2,7 +2,7 @@
 name: document-reader
 description: Read local or downloaded documents — PDF books and papers (with OCR for scanned pages), EPUB, DOCX, HTML, Markdown and text, including chat exports from Zalo/WhatsApp/Telegram saved as text, and audio/video recordings (webinars, course videos) transcribed with Whisper — into page-, paragraph- or time-level segments stored as fsh content; also scans the user's drop folder data/inbox/documents/. Use for files the user provides, books from Anna's Archive, PDFs from papers or web pages, "read this PDF/book".
 license: MIT
-compatibility: fsh repository with PyMuPDF, ebooklib, python-docx; audio-transcriber for recordings; optional ocr extra (ocrmypdf + tesseract).
+compatibility: fsh repository with pypdf, lxml, python-docx; audio-transcriber for recordings; optional ocr extra (ocrmypdf + tesseract).
 metadata:
   author: finsocnet
   version: "2.0.0"
@@ -69,6 +69,7 @@ Implements only `fetch` of the adapter contract; other subcommands exit 2 `UNSUP
 ## Notes
 
 - Pages with < 50 chars of text trigger OCR when `--ocr auto`.
+- A file is not trusted: it is read in a process of its own with a limit of time and memory. A file that is broken, locked with a password, too large when unpacked (500 MB, 20,000 parts, 10,000 pages) or that wants something from outside gives exit 2 or 6 with one sentence. Tell the user, and try no other tool on it.
 
 ## References
 

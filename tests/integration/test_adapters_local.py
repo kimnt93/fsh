@@ -10,18 +10,14 @@ import pytest
 
 from fsh.core import transcribe
 from fsh.core.records import schema_errors
+from tests.integration import documents
 from tests.integration.test_adapters_api import valid
 
 FX = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def make_pdf(path: Path, pages: list[str]) -> None:
-    import pymupdf
-    doc = pymupdf.open()
-    for t in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), t)
-    doc.save(path)
+    path.write_bytes(documents.pdf(pages))
 
 
 def test_pdf_pages_become_page_segments_and_books_are_detected(repo, tmp_path):
@@ -41,7 +37,6 @@ def test_pdf_pages_become_page_segments_and_books_are_detected(repo, tmp_path):
 
 def test_docx_epub_html_and_text(repo, tmp_path):
     import docx
-    from ebooklib import epub
     from fsh.adapters.document import build_record
     d = tmp_path / "notes.docx"
     doc = docx.Document()
@@ -53,14 +48,7 @@ def test_docx_epub_html_and_text(repo, tmp_path):
     assert r["title"] == "My notes" and "define the stop" in r["segments"][0]["text"]
 
     e = tmp_path / "book.epub"
-    b = epub.EpubBook()
-    b.set_identifier("x"); b.set_title("Trading Book"); b.add_author("Jane Writer"); b.set_language("en")
-    c1 = epub.EpubHtml(title="Ch1", file_name="c1.xhtml", lang="en")
-    c1.content = "<h1>Entries</h1><p>Buy the breakout only when volume confirms the move above resistance.</p><p>Wait for the close.</p>"
-    b.add_item(c1)
-    b.spine = ["nav", c1]
-    b.add_item(epub.EpubNcx()); b.add_item(epub.EpubNav())
-    epub.write_epub(str(e), b)
+    e.write_bytes(documents.epub([("c1.xhtml", "<h1>Entries</h1><p>Buy the breakout only when volume confirms the move above resistance.</p><p>Wait for the close.</p>")]))
     er = valid(build_record(e))
     assert er["content_type"] == "book" and er["author"]["handle"] == "Jane Writer" and er["segments"][0]["locator"]["chapter"] == "Entries"
 

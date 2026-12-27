@@ -1,0 +1,416 @@
+{
+ "two chapters and a table of contents": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Contents",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Contents"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Contents",
+     "para": 1
+    },
+    "text": "1. [The first chapter of this invented book](one.xhtml)\n2. [The second chapter of this invented book](two.xhtml)"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Entries",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Entries"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Entries",
+     "para": 1
+    },
+    "text": "Buying the breakout is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Entries",
+     "para": 2
+    },
+    "text": "Wait for the close.\n\nVolume is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Exits",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n## Exits"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Exits",
+     "para": 1
+    },
+    "text": "Selling a third is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Exits",
+     "para": 2
+    },
+    "text": "The rest is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 3
+  }
+ },
+ "no heading, a title in the head, a name with a space": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "chapter 1.xhtml",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\nRisk is a sentence that is long enough to be a paragraph of its own in this invented book. Risk is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "text/chapter-2.html",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\nSize is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 2
+  }
+ },
+ "marks of every kind": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Risk & *reward*"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 1
+    },
+    "text": "Café costs 3 € <b> and an ampersand is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 2
+    },
+    "text": "* The first point is a sentence that is long enough to be a paragraph of its own in this invented book.\n* The second point is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 3
+    },
+    "text": "| Setup | Exit |\n| --- | --- |\n| Breakout is a sentence that is long enough to be a paragraph of its own in this invented book. | ma\\_10 |"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 4
+    },
+    "text": "> A quote is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 5
+    },
+    "text": "```\na = 1\nb = 2\n```\n\nSee [the page](https://example.com/a) and ![a chart](a.png) **bold**  \nnew line. This is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Risk & *reward*",
+     "para": 6
+    },
+    "text": "var x = 1;\n\n## A second heading\n\nAfter it is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 1
+  }
+ },
+ "greek, chinese and an emoji": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Σύνοψη 总结 📈",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Σύνοψη 总结 📈"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Σύνοψη 总结 📈",
+     "para": 1
+    },
+    "text": "Η θέση είναι μικρή. Το μέγεθος is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Σύνοψη 总结 📈",
+     "para": 2
+    },
+    "text": "仓位管理是关键。仓位 is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Σύνοψη",
+   "author": "Ζoë Ü. 李",
+   "chapters": 1
+  }
+ },
+ "an empty chapter and one with only a picture": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "cover.xhtml",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n![](a.png)"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "empty.xhtml",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Real",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Real"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Real",
+     "para": 1
+    },
+    "text": "The only text is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 3
+  }
+ },
+ "text beside the paragraphs": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Deep heading",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n### Deep heading"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Deep heading",
+     "para": 1
+    },
+    "text": "tail More text is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Deep heading",
+     "para": 2
+    },
+    "text": "A paragraph is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Deep heading",
+     "para": 3
+    },
+    "text": "The end is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 1
+  }
+ },
+ "a chapter beyond the spine": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "One",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# One"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "One",
+     "para": 1
+    },
+    "text": "First is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Two",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Two"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Two",
+     "para": 1
+    },
+    "text": "Second is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Notes",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Notes"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Notes",
+     "para": 1
+    },
+    "text": "A note is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 3
+  }
+ },
+ "the spine has another order": {
+  "segments": [
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Two",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# Two"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "Two",
+     "para": 1
+    },
+    "text": "Second is a sentence that is long enough to be a paragraph of its own in this invented book."
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "One",
+     "para": 0
+    },
+    "text": "xml version='1.0' encoding='utf-8'?\n\n# One"
+   },
+   {
+    "seq": 0,
+    "kind": "paragraph",
+    "locator": {
+     "chapter": "One",
+     "para": 1
+    },
+    "text": "First is a sentence that is long enough to be a paragraph of its own in this invented book."
+   }
+  ],
+  "meta": {
+   "title": "Trading Book",
+   "author": "Jane Writer",
+   "chapters": 2
+  }
+ }
+}
