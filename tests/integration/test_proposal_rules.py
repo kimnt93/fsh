@@ -127,24 +127,33 @@ def without_a_reason(db: sqlite3.Connection, records: dict[str, evidence.Person]
         there = {(r["content_id"], r["source_id"]) for r in db.execute("SELECT * FROM person_appearances WHERE match_status = 'confirmed' AND role IN ('owner', 'author')") if now(r["person_id"]) == pid}
         wrong += [f"author of {r['id']}: {pid}" for r in db.execute("SELECT id, person_id FROM contents WHERE person_id IS NOT NULL") if now(r["person_id"]) == pid and r["id"] not in {c for c, _ in there}]
         wrong += [f"owner of {r['id']}: {pid}" for r in db.execute("SELECT id, person_id FROM sources WHERE person_id IS NOT NULL") if now(r["person_id"]) == pid and r["id"] not in {s for _, s in there}]
-        ids = {k: v for r in db.execute("SELECT external_ids FROM persons WHERE id = ?", (pid,)) for k, v in persons._registry(r[0]).items() if k in evidence.PROVES}
-        if records[pid] and ids != {k: sorted(v)[0] for k, v in records[pid].registry.items() if k in evidence.PROVES}:
-            wrong.append(f"ids of {pid}: {ids}")
+        # An id in the record: those that it had stay, and any other is one that a text or an answer of the owner explains, as with an account.
+        ids = {(k, i) for r in db.execute("SELECT external_ids FROM persons WHERE id = ?", (pid,)) for k, found in evidence.registry_of(persons._registry(r[0])).items() if k in evidence.PROVES for i in found}
+        had, explained_ids = ({(k, i) for p in some for k in evidence.PROVES for i in p.registry.get(k, ())} for some in ([records[pid]], facts))
+        if not had <= ids <= explained_ids:
+            wrong.append(f"ids of {pid}: {sorted(ids)}, it had {sorted(had)}, and {sorted(explained_ids)} are explained")
     return wrong
 
 
 def may_be_alone(db: sqlite3.Connection, r: sqlite3.Row) -> bool:
-    """PPL-R6 without the search for people worth a look, and without the keys of a question: everybody and every answer is looked at."""
-    said, known = json.loads(r["said_json"]), persons._Known(db)
-    s, refused = persons._Subject(said, r["source"]), {who for who, about, place in holds(db, "owner", ("not_same",)) if evidence.same_subject(said, r["source"], about, place)}
+    """PPL-R6 without the search for people worth a look, and without the keys of a question: everybody and every answer is looked at, for the question and for each
+    text of the same subject that has no person yet (specs/03 section 5.2, 10)."""
+    if r["kind"] != "mention":
+        return False
+    said, known, not_same = json.loads(r["said_json"]), persons._Known(db), holds(db, "owner", ("not_same",))
+    texts = [(json.loads(m["said_json"]), persons._place(db, m["content_id"])) for m in db.execute("SELECT * FROM mentions WHERE person_id IS NULL")]
+    about = [(said, r["source"]), *((m, place) for m, place in texts if evidence.same_subject(said, r["source"], m, place))]
     for p in db.execute("SELECT id FROM persons WHERE status = 'active'").fetchall():
         person = known.person(p["id"])
-        own, links, ids = evidence.account(said), {evidence.page_key(u) for u in said.get("links", [])}, evidence.registry_of(said.get("registry"))
-        page = any(evidence.page_key(x.url) in links or any(evidence.same_account(own, a) for a in x.accounts) for x in person.pages)
-        if p["id"] not in refused and (page or any(evidence.same_account(own, a) for a in person.accounts) or any(ids[k] & person.registry.get(k, frozenset()) for k in ids)):
-            return False
+        for one, place in about:
+            if any(who == p["id"] and (evidence.same_subject(one, place, s, at) or evidence.same_subject(said, r["source"], s, at)) for who, s, at in not_same):
+                continue
+            own, links, ids = evidence.account(one), {evidence.page_key(u) for u in one.get("links", [])}, evidence.registry_of(one.get("registry"))
+            page = any(evidence.page_key(x.url) in links or any(evidence.same_account(own, a) for a in x.accounts) for x in person.pages)
+            if page or any(evidence.same_account(own, a) for a in person.accounts) or any(ids[k] & person.registry.get(k, frozenset()) for k in ids):
+                return False
     answered = [x for by in ("agent", "owner") for x in holds(db, by, ("same", "new", "no_person"))]
-    return r["kind"] == "mention" and not any(evidence.same_subject(said, r["source"], about, place) for _, about, place in answered) and s is not None
+    return not any(evidence.same_subject(said, r["source"], about, place) for _, about, place in answered)
 
 
 # --- any calls of agents and of the owner ------------------------------------------------------------------------------------------------
@@ -230,7 +239,12 @@ def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
         [ACCOUNT, ("agent", 1, ("new", "")), ("owner", 1, ("same", "ben-sample")), ("owner", 1, ("same", "ada-example")), ("owner", 1, ("no-person", ""))],
         [("by hand", "not their link", "ada-example"), ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada"}), ("agent", 1, ("new", ""))],
         [("by hand", "source", "ada-example"), ("owner", 1, ("same", "ada-example")), ("by hand", "alias", "ada-example"), ("owner", 1, ("reopen", ""))],
-        [("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": ORCID}}), ("agent", 1, ("new", "ada-example"))]]
+        [("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": ORCID}}), ("agent", 1, ("new", "ada-example"))],
+        # The owner's answer explains the iD that an agent then writes into the record, and with the answer it goes.
+        [("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}), ("owner", 1, ("same", "ada-example-2")), ("by hand", "update", "ada-example-2"), ("owner", 1, ("reopen", ""))],
+        # A text that waits names her page and the account of the question, so the question is not free.
+        [("text", TEXTS[0], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}),
+         ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}), ("agent", 1, ("new", "")), ("agent", 2, ("new", ""))]]
 
     def history(steps: list[tuple]) -> None:
         play(empty, steps)
