@@ -3,7 +3,9 @@ malicious one gives one clear error, in bounded time and memory."""
 
 from __future__ import annotations
 
+import io
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -215,6 +217,30 @@ def test_a_file_is_never_called_broken_when_only_the_memory_ran_out(tmp_path, mo
         assert len(read(tmp_path, pdf(LINE * 1000), ".pdf")[0]) == 1000
     except CliError as e:
         assert e.code == "LIMIT_REACHED", e.message
+
+
+LIBRARY = "/usr/lib/python3.12/lib-dynload/_contextvars.cpython-312-x86_64-linux-gnu.so"
+
+
+@pytest.mark.parametrize("message,code", [
+    (f"{LIBRARY}: failed to map segment from shared object", "LIMIT_REACHED"),  # as CI has said it, without a reason
+    (f"{LIBRARY}: cannot map zero-fill pages: Cannot allocate memory", "LIMIT_REACHED"),
+    (f"{LIBRARY}: cannot open shared object file: No such file or directory", "VALIDATION_ERROR"),
+    ("No module named 'pypdf'", "VALIDATION_ERROR")])
+def test_only_an_import_that_found_no_memory_counts_as_the_limit(monkeypatch, message, code):
+    """What the process that reads the file answers when a library cannot be loaded: nothing at the limit, which `_apart` then names, or that the file cannot be read."""
+    def load(path):
+        raise ImportError(message)
+    monkeypatch.setitem(document._READ, "pdf", load)
+    monkeypatch.setattr(document.sys, "argv", ["-c", json.dumps(["file.pdf", "pdf", {}])])
+    monkeypatch.setattr("resource.setrlimit", lambda *_: None)  # not for the process of the tests
+    monkeypatch.setattr(document.sys, "stdout", out := io.StringIO())
+    level = logging.root.manager.disable
+    try:
+        document.child()
+    finally:
+        logging.disable(level)
+    assert (json.loads(out.getvalue())["error"][0] if out.getvalue() else "LIMIT_REACHED") == code
 
 
 def test_a_page_that_cannot_be_read_keeps_its_number(tmp_path, monkeypatch):

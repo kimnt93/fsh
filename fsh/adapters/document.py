@@ -95,7 +95,7 @@ def _no_memory(e: BaseException | None) -> bool:
     """Python says it in several ways, by where the memory ran out: also in a system call, in an import, and inside itself (`SystemError`). A library may
     have made an error of its own of it."""
     while e:
-        if isinstance(e, (MemoryError, SystemError)) or getattr(e, "errno", None) == errno.ENOMEM or isinstance(e, ImportError) and os.strerror(errno.ENOMEM) in str(e):
+        if isinstance(e, (MemoryError, SystemError)) or getattr(e, "errno", None) == errno.ENOMEM or isinstance(e, ImportError) and any(m in str(e) for m in (os.strerror(errno.ENOMEM), "failed to map segment from shared object")):
             return True
         e = e.__cause__ or e.__context__
     return False
