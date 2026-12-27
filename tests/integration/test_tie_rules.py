@@ -165,6 +165,29 @@ def test_ppl_r10_each_way_to_overwrite_a_tie(world, way):
     play(world, [WAYS[way]])
 
 
+HERS = "https://mastodon.example/@ada_m"  # an address whose account no row names yet
+
+
+@pytest.mark.parametrize("last", ["rejected", "needs_review", "confirmed"])
+@pytest.mark.parametrize("first", ["rejected", "needs_review", "confirmed"])
+def test_ppl_r10_a_link_that_gets_her_account_after_its_question_was_asked(db, first, last):
+    """A question on a link takes the weight from its account, but not from one that was hers before. Who doubts it asks the owner about what the link names now."""
+    asked = persons.link_add(db, {"person_id": "ada-example", "url": HERS, "kind": "website", "match_status": first, "evidence": "so it says"}, 1)["review_id"]
+    persons.link_add(db, {"person_id": "ada-example", "url": HERS, "kind": "website", "platform": "x", "handle": "ada", "match_status": last, "evidence": "so it says"}, 1)
+    assert missing(db) == [], "PPL-R10"
+    if last == "rejected":
+        assert json.loads(db.execute("SELECT said_json FROM person_reviews WHERE id = ?", (asked,)).fetchone()[0])["handle"] == "ada"
+    assert persons.match(db, 1, given=[{"content_id": TEXTS[1], "role": "author", "name": "Ada", "platform": "x", "handle": "ada"}])[0]["person_id"] == "ada-example"  # and it proves as before
+
+
+def test_ppl_r10_a_question_about_somebody_who_is_merged_into_her_unties_nothing(db):
+    """Two records of her, and an agent may merge them, for the ORCID iD proves it. The other one brings a question about an account that is hers."""
+    db.execute("UPDATE persons SET external_ids = ? WHERE id = 'zoe-other'", (json.dumps({"orcid": ORCID}),))
+    persons.link_add(db, {"person_id": "zoe-other", "url": HERS, "kind": "social", "platform": "x", "handle": "ada", "match_status": "rejected"}, 1)
+    assert person_merge.merge(db, "zoe-other", "ada-example", 1)["status"] == "merged"
+    assert missing(db) == [], "PPL-R10"
+
+
 def test_ppl_r10_a_thousand_texts_push_out_no_account(db):
     """What a person's texts state was read up to a thousand of them."""
     db.executemany("INSERT INTO contents (id, platform, content_type, process_status) VALUES (?, 'web', 'article', 'new')", [(f"web:many-{i}",) for i in range(1100)])
