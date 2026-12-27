@@ -43,7 +43,7 @@ export function SearchView({ state, helperRuns, dispatch }: SearchViewProps) {
           placeholder="A question or a few words"
           value={text}
           onChange={(typed) => dispatch({ type: "typed", text: typed })}
-          onSubmit={() => dispatch({ type: "again" })}
+          onEnter={() => dispatch({ type: "again" })}
           start
           slash
         />

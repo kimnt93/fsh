@@ -43,7 +43,7 @@ export function OverviewView({ load, onRetry, text, onText, onSearch }: Overview
     <Screen title="Overview" quietTitle>
       <Stack gap={2}>
         <Stack direction="row" gap={2} align="end">
-          <SearchField label="What do you want to know?" size="large" placeholder="Selling a breakout" value={text} onChange={onText} onSubmit={onSearch} slash />
+          <SearchField label="What do you want to know?" size="large" placeholder="Selling a breakout" value={text} onChange={onText} onEnter={onSearch} slash />
           <Button label="Search" size="large" onPress={onSearch} />
         </Stack>
       </Stack>
@@ -188,7 +188,7 @@ function FirstStart() {
         </ListRow>
         <ListRow title="Name somebody whose rules you want to know">
           <Text tone="muted">Any page of theirs is enough; the agent looks for the other ones and asks you when it is not sure.</Text>
-          <Command>{"fsh explore add <address of a profile> --person"}</Command>
+          <Command>{"fsh explore add <url of a profile> --person"}</Command>
         </ListRow>
         <ListRow title="See which sites may be read">
           <Text tone="muted">Open sources work at once. The others stay off until you turn them on.</Text>
