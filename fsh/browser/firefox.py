@@ -425,6 +425,8 @@ class Browser:
         self.pid = 0
         self._driver: Any = None
         self._closed = False
+        # `fsh.cli` leaves SIGPIPE to the system. A driver that dies would then end fsh at the next word to it, without an answer and with nothing put back.
+        self._pipe = signal.signal(signal.SIGPIPE, signal.SIG_IGN) if threading.current_thread() is threading.main_thread() else None
 
     def check(self, seconds: float = 10) -> None:
         """SES-R4, on what really runs. Asked after the start and after every step: a page of another host gets a process of its own."""
@@ -463,6 +465,8 @@ class Browser:
         finally:
             _end(self.folder)
             shutil.rmtree(self.folder / "tmp", ignore_errors=True)
+            if self._pipe is not None:
+                signal.signal(signal.SIGPIPE, self._pipe)
 
 
 def _failed(why: str) -> CliError:

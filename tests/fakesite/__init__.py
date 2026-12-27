@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import re
+import signal
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable, NamedTuple
@@ -42,6 +43,7 @@ class Site:
     """`pages` maps a path to what stands there; a test puts its own there."""
 
     def __init__(self) -> None:
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)  # as Python has it; `fsh.cli` leaves it to the system, and a browser that hangs up would end the tests
         self.hits: list[Hit] = []
         self.changes: list[Hit] = []
         self.connections = 0
