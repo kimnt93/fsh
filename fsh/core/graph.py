@@ -150,7 +150,8 @@ class Store:
 class Edges:
     def __init__(self) -> None:
         self.found: dict[Edge, tuple[int, str | None]] = {}
-        self.beyond: list[Iterator[set[Node]]] = []  # nodes at the other ends whose edge is too weak to be shown: read only as far as they are counted
+        self.beyond: list[Iterator[set[Node]]] = []  # nodes at the other ends whose edge is too weak to show them: read only as far as they are counted
+        self.short: set[str] = set()  # the terms with cards among these
 
     def add(self, kind: str, a: Node, b: Node, day: str | None, n: int = 1) -> None:
         edge = kind, a, b
@@ -162,6 +163,7 @@ class Edges:
         """An edge that is found from both of its ends is one edge: each function gives it whole."""
         self.found.update(other.found)
         self.beyond += other.beyond
+        self.short |= other.short
 
     def ends(self) -> set[Node]:
         return {node for _, a, b in self.found for node in (a, b)}
@@ -228,7 +230,8 @@ def _beside_contents(store: Store, contents: set[str]) -> Iterator[set[Node]]:
 
 
 def _of_terms(store: Store, terms: set[str]) -> Edges:
-    """The edges to the cards with the most quotes, `MOST` of each term: no edge of a card is stronger than this one, so no other card of the term can be shown."""
+    """The edges to the cards with the most quotes, `MOST` of each term. This edge alone shows no other card: `MOST` cards go before it. Another edge can: a link in both
+    directions counts 2, also when the card has one quote. It is there with its strength, so the choice of the nodes is right, and `_left_out` gives a card that it shows its edge to the term."""
     out = Edges()
     for term in sorted(terms):
         cards: list[int] = []
@@ -240,6 +243,17 @@ def _of_terms(store: Store, terms: set[str]) -> Edges:
         for card, (day, n) in store.spoken(cards[:MOST]).items():
             out.add("about", ("card", card), ("term", term), day, n)
         out.beyond.append({("card", card) for card in some} for some in chain([cards[MOST:]], rest))
+        if len(cards) >= MOST:
+            out.short.add(term)
+    return out
+
+
+def _left_out(store: Store, edges: Edges, nodes: Iterable[Node]) -> Edges:
+    """The edges that `_of_terms` has left out between its terms and the cards among these nodes."""
+    out, cards = Edges(), sorted(i for type_, i in nodes if type_ == "card")
+    for term in sorted(edges.short):
+        for card, (day, n) in store.spoken(store.with_term(term, [c for c in cards if ("about", ("card", c), ("term", term)) not in edges.found])).items():
+            out.add("about", ("card", card), ("term", term), day, n)
     return out
 
 
@@ -445,6 +459,7 @@ def graph(conn: sqlite3.Connection, name: str, depth: int, limit: int, when: Per
     if depth == 2 and len(there) <= limit:
         edges.join(edges_of(store, near))
         nodes, there = [*nodes, *_next(edges, there)][:limit], there | edges.ends()
+        edges.join(_left_out(store, edges, nodes))
     total = count(there, chain.from_iterable(edges.beyond))
     if depth == 2 and 1 + len(near) > limit:  # nothing behind the neighbours is shown, but it counts
         edges.join(edges_among(store, set(nodes) - ({root} if root[0] == "person" else set())))  # what leads to the root is there

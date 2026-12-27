@@ -55,4 +55,4 @@ The target is 100 ms (median) for two steps from any card, person or term at ful
 
 `bench/scale.py --size L --check graph` measures these three and three usual ones ([Search](search.md#speed)), says how busy the computer was before and after, and exits with 1 when one of them misses the target. A computer that other work keeps busy takes two or three times as long.
 
-Two things make it fast, and neither is stored: what is cut away is counted only up to 5,000, and of a term with thousands of cards only the 500 with the most quotes get their edges. All of its cards are looked at to find these, so the nodes shown are the same as if every edge had been worked out.
+Two things make it fast, and neither is stored: what is cut away is counted only up to 5,000, and of a term with thousands of cards only the 500 with the most quotes, and any other card that a link brings into the graph, get their edges. All of its cards are looked at to find these, so the nodes and edges shown are the same as if every edge had been worked out.
