@@ -22,7 +22,7 @@ def _query(call: Call) -> Result:
     if not re.match(r"(?is)^(select|with)\b", sql):
         raise CliError("VALIDATION_ERROR", "only SELECT queries are allowed", "writes go through the typed kb commands (docs/agent-guide.md)")
     limit = max(1, min(call.args.limit, MAX_ROWS))
-    with closing(outside.opened_to_read(call.db, call.ctx.caller, "ro")) as conn:
+    with closing(outside.opened_to_ask(call.db, call.ctx.caller)) as conn:
         try:
             cur = outside.ask(conn, sql, _ALLOWED_ACTIONS)
             rows = cur.fetchmany(limit + 1)

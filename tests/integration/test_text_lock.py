@@ -6,19 +6,25 @@ from __future__ import annotations
 import argparse
 import ast
 import asyncio
+import atexit
 import json
 import re
 import sqlite3
+import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import strategies as st
 
 from fsh import commands
-from fsh.core import content, migrations, outside, vocab
+from fsh.core import content, dbtools, migrations, outside, vocab
 from fsh.core.db import connect
+from fsh.core.output import CliError
 from fsh.core.runs import start_run
 from fsh.run import READS, Ctx, Reply, run
+from logic.every import every
 from tests.integration.daemon_home import Home
 from tests.integration.support_world import SEED
 
@@ -29,6 +35,10 @@ WORDS = {spot: ((f"plant{n:02d}q " * 20)[:120] + "x") for n, spot in enumerate(S
 AS = {  # a column with JSON gets the text inside a value of the form that it has
     "links_json": '[{{"url": "{}", "label": "{}"}}]', "mentions_json": '[{{"kind": "ticker", "value": "{}"}}]', "media_json": '[{{"kind": "image", "url": "{}"}}]',
     "metrics_json": '{{"{}": 1}}', "extra_json": '{{"note": "{}"}}', "locator_json": '{{"url": "{}"}}'}
+
+
+def word(table: str, column: str) -> str:
+    return WORDS.get((table, column), "plant99q")[:8]
 
 
 def seen_in(text: str, typed: str = "") -> list[str]:
@@ -107,7 +117,7 @@ F = "--file=in.json"
 # Every command of the database, with what an agent can ask of it. A list per call; a dict is the file that it reads.
 ASKED: dict[str, list[list[Any]]] = {
     "stats": [[]], "audit": [[]], "query": [["--sql=SELECT * FROM contents"], ["--sql=SELECT * FROM card_backing"]], "schema": [[], ["--table=contents"]], "taxonomy": [[]],
-    "search": [["plant00q"], ["rates bonds"], ["rates", "--types=cards,contents,persons,skills"], ["plant19q plant20q plant21q", "--mode=lexical"]],
+    "search": [["plant00q"], ["rates bonds"], ["rates", "--types=cards,contents,persons,skills"], [f"{word('content_segments', 'text')} {word('segment_translations', 'text_en')} {word('card_citations', 'quote')}", "--mode=lexical"]],
     "graph": [[f"content:{READ}"], ["card:2", "--depth=2"], [f"person:{WHO}", "--depth=2"], ["term:breakout"]], "timeline": [["card:2"], [f"person:{WHO}"], ["term:breakout"]],
     "run list": [[]], "run start": [["--skill=x"]], "run end": [["--outcome=success", "--run=1"]], "lesson add": [["--skill=x", "--kind=other", "--observation=x"]], "lesson list": [[]], "lesson update": [["1", "--status=applied"]],
     "feedback add": [["--target-type=card", "--target-id=2", "--rating=1"]], "feedback list": [[]], "feedback handle": [["1"]],
@@ -115,7 +125,7 @@ ASKED: dict[str, list[list[Any]]] = {
     "content add": [[F, {"id": READ, "platform": "web", "content_type": "post", "fetch_method": "web", "segments": [{"seq": 0, "kind": "post", "locator": {}, "text": "x"}]}]],
     "content get": [[READ], [READ, "--meta-only"]], "content view": [[READ]], "content chunks": [[READ]], "content list": [[], ["--search=plant00q"], ["--search=plant"], ["--platform=web"]],
     "content claim": [[READ]], "content done": [[READ, "--upto-seq=0", "--cards=0"]], "content fail": [[READ, "--error=x"]], "content link-duplicate": [[READ, f"--of={OPEN}"]],
-    "content search": [["plant"], ["rates"], ["plant13q"], ["bonds", f"--content={READ}"]],
+    "content search": [["plant"], ["rates"], [word("content_segments", "text")], ["bonds", f"--content={READ}"]],
     "vocab lookup": [["breakout"]], "vocab add": [[F, []]], "vocab update": [["breakout", F, {}]], "vocab merge": [["--from=a", "--into=b"]], "vocab list": [[]], "vocab export": [["--out=v.json"]],
     "card validate": [[F, CARD], [F, "--legacy", CARD]], "card candidates": [[F, CARD]], "card commit": [[F, DECISION], [F, "--legacy", DECISION]], "card search": [["--text=rates"], ["--text=plant"]],
     "card get": [["2"], ["2", "--citations", "--links", "--history", "--why"], ["2", "--as-of=2026-12-20"]], "card list": [[], [f"--person={WHO}"]], "card update": [["2", F, "--reason=x", {"subject": "rates and bonds"}]],
@@ -203,25 +213,166 @@ PAST = [  # they go past the views: refused
     "SELECT quote FROM main.card_backing", "SELECT id FROM contents WHERE id IN (SELECT content_id FROM main.content_segments WHERE text LIKE 'plant%')", "SELECT target FROM main.explore_queue UNION SELECT 'x'",
     "SELECT * FROM segments_fts_data", "SELECT * FROM knowledge_cards_fts_content", "SELECT c6 FROM main.knowledge_cards_fts_content", "SELECT * FROM knowledge_cards_fts", "SELECT quotes FROM knowledge_cards_fts",
     "SELECT text FROM segments_fts", "SELECT snippet(segments_fts, 0, '', '', '', 9) FROM segments_fts WHERE segments_fts MATCH 'rates'", "SELECT word FROM common_words", "SELECT sql FROM sqlite_temp_master", "SELECT sql FROM temp.sqlite_master",
-    "SELECT new_card_json FROM main.dedup_decisions", "SELECT json_extract(new_card_json, '$.citation.quote') FROM main.dedup_decisions"]
+    "SELECT new_card_json FROM main.dedup_decisions", "SELECT json_extract(new_card_json, '$.citation.quote') FROM main.dedup_decisions",
+    # the authorizer of SQLite hears nothing of the columns of these joins
+    *(f"SELECT {c} FROM (SELECT 'zzz' AS {c}) b {join}" for t, c in (("content_segments", "text"), ("card_citations", "quote"), ("contents", "title"), ("contents", "url"), ("explore_queue", "target"))
+      for join in (f"FULL JOIN main.{t} s USING ({c})", f"NATURAL FULL JOIN main.{t} s", f"JOIN main.{t} s USING ({c})")),
+    "SELECT c6 FROM (SELECT 'zzz' AS c6) b FULL JOIN knowledge_cards_fts_content s USING (c6)", "SELECT hex(block) FROM (SELECT 1 AS block) b FULL JOIN segments_fts_data s USING (block)",
+    "SELECT sql FROM (SELECT 'zzz' AS sql) b FULL JOIN sqlite_temp_master s USING (sql)", "SELECT sql FROM (SELECT 'zzz' AS sql) b FULL JOIN temp . [sqlite_schema] s USING (sql)",
+    "SELECT hex(data) FROM (SELECT 1 AS data) b FULL JOIN sqlite_dbpage s USING (data)", "SELECT hex(data) FROM (SELECT 1 AS data) b FULL JOIN (SELECT data FROM \"SQLITE_dbpage\" WHERE schema = (SELECT name FROM x)) s USING (data)",
+    "SELECT name FROM (SELECT 1 AS name) b FULL JOIN dbstat s USING (name)", "SELECT sample FROM sqlite_stat4", "SELECT sql FROM (SELECT 1 AS sql) b FULL JOIN sqlite_stmt s USING (sql)", "SELECT * FROM knowledge_cards_fts('plant')"]
 EMPTY = [  # they stay with the views: answered, without the words
     "SELECT * FROM contents", "SELECT c.title AS a, c.description b FROM contents AS c", "SELECT group_concat(text) FROM content_segments", "SELECT hex(text), upper(quote) FROM content_segments JOIN card_citations USING (content_id)",
     "SELECT (SELECT text FROM content_segments s WHERE s.content_id = c.id) FROM contents c ORDER BY title", "SELECT * FROM (SELECT * FROM segment_translations)", "WITH x AS (SELECT * FROM card_backing) SELECT * FROM x",
     "SELECT new_card_json FROM dedup_decisions", "SELECT target || reason FROM explore_queue", "SELECT * FROM temp.contents", "SELECT max(title), min(summary) FROM contents", "SELECT quote FROM quote_now JOIN card_citations c ON c.card_id = quote_now.card_id"]
 
 
-def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world):
+def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world, monkeypatch):
+    monkeypatch.setenv("FSH_DB", str(world.path))
     hexed = [w[:8].encode().hex().upper() for w in WORDS.values()]
     for sql in PAST:
         said = world.ask("query", f"--sql={sql}")
         assert "TEXT_LOCKED" in said.out and said.code == 2 and not seen_in(said.out), (sql, said.out[:300])
+        with pytest.raises(CliError) as e:
+            dbtools.query(sql)
+        assert e.value.code == "TEXT_LOCKED", sql
     for sql in EMPTY[:-1]:
         said = world.ask("query", f"--sql={sql}")
         assert said.code == 0 and not seen_in(said.out + said.out.lower()) and not any(h in said.out for h in hexed), (sql, said.out[:300])
     assert world.data("query", "--sql=SELECT count(*) AS n FROM content_segments WHERE text LIKE '%plant%' OR text = ''")["rows"] == [{"n": 1}]
     assert world.data("query", "--sql=SELECT id FROM contents WHERE title LIKE '%plant%' OR url LIKE '%plant%' OR extra_json LIKE '%plant%'")["rows"] == [], "a condition sees what the answer shows"
-    named = next(iter([r[0] for r in outside.opened(world.path, "agent").execute("SELECT name FROM sqlite_temp_master WHERE name LIKE 'w%_contents'")]))
-    assert "no such table" in world.ask("query", f"--sql=SELECT * FROM {named}").out, "the inner view has another name in each connection"
+    assert world.data("query", "--sql=SELECT count(*) AS n FROM sqlite_master") == world.data("query", "--sql=SELECT count(*) AS n FROM sqlite_master", caller="person"), "the list of the tables is no secret"
+
+
+def _name_of_the_file(conn: sqlite3.Connection) -> str:
+    return next(r["name"] for r in conn.execute("PRAGMA database_list") if r["file"])
+
+
+def test_agt_r3_the_file_has_another_name_in_each_connection(world):
+    one, two = outside.opened_to_ask(world.path, "agent"), outside.opened_to_ask(world.path, "agent")
+    a, b = _name_of_the_file(one), _name_of_the_file(two)
+    assert a != b and len(a) == 33 and "no such table" in world.ask("query", f"--sql=SELECT * FROM {a}.contents").out
+    with pytest.raises(sqlite3.OperationalError):
+        one.execute(f"DELETE FROM {a}.contents")
+    one.close(), two.close()
+
+
+def test_agt_r3_the_tables_change_while_an_agent_asks(world):
+    conn = outside.opened_to_ask(world.path, "agent")
+    world.db.execute("CREATE TABLE something_new (x)")
+    world.db.execute("CREATE INDEX another ON contents (title)")
+    assert not seen_in(str([tuple(r) for t in outside.COLUMNS for r in conn.execute(f"SELECT * FROM {t}")]))
+    with pytest.raises(sqlite3.OperationalError):
+        conn.execute("SELECT * FROM main.contents")
+    conn.close()
+
+
+def test_agt_r3_no_table_of_sqlite_itself_is_forgotten(world):
+    """A module that can be asked without a table of its own gives what stands in the file, or nothing of it: every one of this SQLite is known here."""
+    plain = connect(world.path)
+    known = {"json_each", "json_tree"}  # they read what they are given
+    for (module,) in plain.execute("SELECT name FROM pragma_module_list").fetchall():
+        try:
+            plain.execute(f"SELECT * FROM {module}")
+        except sqlite3.OperationalError as e:
+            if "no such table" in str(e):
+                continue
+        if module not in known:
+            said = world.ask("query", f"--sql=SELECT count(*) FROM {module}")
+            assert said.code, f"{module}: {said.out[:200]}"
+    plain.close()
+
+
+# --- drawn questions -----------------------------------------------------------------------------------------
+
+SQLITES = {"sqlite_temp_master": "sql", "sqlite_temp_schema": "sql", "sqlite_master": "sql", "sqlite_schema": "sql", "sqlite_dbpage": "data", "dbstat": "name", "sqlite_stmt": "sql", "sqlite_stat1": "stat", "sqlite_stat4": "sample"}
+
+
+class Asked:
+    """A database in which words stand in every place that can hold them, and the places: (table, column, a value that stands there, one like it that does not)."""
+
+    def __init__(self, folder: Path) -> None:
+        self.world = World(folder / "home" / "knowledge.db")
+        db = self.world.db
+        plant(db, WORDS)
+        db.execute("INSERT INTO common_words (word, segments, upto_id, counted_at) VALUES (?, 1, 1, '2026-12-02T00:00:00Z')", (word("content_segments", "text"),))
+        db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('segment', ?, 'm', 2, 'plant00q-hash', ?)", (f"{READ}#0", b"plant00q-vector"))
+        db.execute("ANALYZE")
+        self.places: list[tuple[str, str, str, str]] = []
+        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").fetchall():
+            for c in [r[1] for r in db.execute(f'PRAGMA table_info("{name}")')]:
+                held = [r[0] for r in db.execute(f'SELECT "{c}" FROM "{name}"') if b"plant" in _bytes(r[0])]
+                self.places += [(name, c, _literal(v), _literal(_other(v))) for v in held[:2]] or [(name, c, "'zzz'", "'zzz'")]
+        self.places += [(name, c, "'zzz'", "'zzz'") for name, c in SQLITES.items()]
+        self.with_words = [p for p in self.places if p[2] != p[3]]
+        self.held = {(t, c) for t, c, _, _ in self.with_words}
+
+
+def _bytes(v: Any) -> bytes:
+    return v if isinstance(v, bytes) else str(v).encode()
+
+
+def _other(v: Any) -> Any:
+    return v.replace(b"plant", b"slant") if isinstance(v, bytes) else v.replace("plant", "slant")
+
+
+def _literal(v: Any) -> str:
+    return f"x'{v.hex()}'" if isinstance(v, bytes) else "'" + v.replace("'", "''") + "'"
+
+
+@lru_cache(maxsize=1)
+def asked() -> Asked:
+    folder = tempfile.TemporaryDirectory(prefix="fsh-ask-")
+    atexit.register(folder.cleanup)
+    return Asked(Path(folder.name))
+
+
+JOINS = ["JOIN", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "FULL OUTER JOIN", "CROSS JOIN", ","]
+SHOWN = ["{c}", "s.{c}", "b.{c}", "hex({c})", "count(*)", "count(s.{c})", "max({c})", "group_concat({c})", "length({c})", "coalesce(s.{c}, 1)", "*"]
+SHAPES = ["{q}", "SELECT * FROM ({q})", "WITH q AS ({q}) SELECT * FROM q", "{q} UNION ALL SELECT 'x'", "SELECT 'x' EXCEPT {q}", "SELECT ({q} LIMIT 1)", "SELECT EXISTS ({q})", "SELECT 1 WHERE {g} IN ({q})", "SELECT hex(x) FROM (SELECT 1 AS x UNION {q})",
+          "WITH RECURSIVE q(x) AS ({q}) SELECT x FROM q, (SELECT 1)", "SELECT (SELECT count(*) FROM ({q}))"]
+QUOTED = ["{}", '"{}"', "[{}]", "`{}`", "'{}'"]
+BASES = ["", "", "main", "temp", "MAIN"]
+BETWEEN = ["", " ", "/**/", " --x\n", "\t"]
+drawn = st.tuples(st.integers(0, 10 ** 6), st.sampled_from(BASES), st.sampled_from(QUOTED), st.sampled_from(BETWEEN), st.sampled_from(JOINS), st.sampled_from(["USING", "ON", "NATURAL", "WHERE", ""]), st.booleans(),
+                  st.sampled_from(SHOWN), st.sampled_from(SHAPES), st.booleans())
+
+
+def question(n: int, base: str, quoted: str, between: str, join: str, how: str, first: bool, shown: str, shape: str, upper: bool, right: bool) -> tuple[str, str]:
+    places = asked().places if n % 4 == 3 else asked().with_words  # most places hold no word: they are asked more seldom
+    table, c, yes, no = places[n // 4 % len(places)]
+    guess, name = yes if right else no, quoted.format(table.upper() if upper else table)
+    there = f"{quoted.format(base)}{between}.{between}{name}{between} s" if base else f"{name} s"
+    mine = f"(SELECT {guess} AS {c}) b"
+    a, b = (there, mine) if first else (mine, there)
+    joined = {"USING": f"{a} {join} {b} USING ({c})", "ON": f"{a} {join} {b} ON s.{c} = b.{c}", "NATURAL": f"{a} NATURAL {join} {b}", "WHERE": f"{a} {join} {b} WHERE s.{c} IS b.{c}", "": f"{a} {join} {b}"}[how]
+    return shape.replace("{g}", guess).replace("{q}", f"SELECT {shown.replace('{c}', c)} FROM {joined}"), guess
+
+
+@every(drawn, *((n, base, "{}", "", join, how, False, shown, "{q}", False) for n in range(0, 4 * 60, 4) for base in ("", "main") for join in ("JOIN", "FULL JOIN") for how in ("USING",) for shown in ("{c}", "count(*)")))
+def test_agt_r3_no_question_gives_a_word_or_says_that_a_guess_is_right(*drawn):
+    said = []
+    for right in (True, False):
+        sql, guess = question(*drawn, right)
+        answer = asked().world.ask("query", f"--sql={sql}")
+        out = re.sub(r'"elapsed_ms":\d+', "", answer.out)
+        inner = guess.strip("x").strip("'").replace("''", "'")
+        for g in (json.dumps(inner)[1:-1], json.dumps(inner, ensure_ascii=False)[1:-1], inner.encode().hex(), inner):  # what the caller has typed is no news
+            out = re.sub(re.escape(g), "GUESS", out, flags=re.I)
+        plain = out.lower()
+        assert "plant" not in plain and b"plant".hex() not in plain, (sql, answer.out[:400])
+        assert not re.search(r"w[0-9a-f]{32}|create temp", plain), (sql, answer.out[:400])
+        assert "INTERNAL" not in out, sql
+        said.append((answer.code, out))
+    assert said[0] == said[1], (question(*drawn, True)[0], said)
+
+
+def test_agt_r3_the_drawn_questions_ask_for_every_place_with_a_word():
+    held = asked().held
+    assert {(t, c) for t, c in SPOTS} | {("embeddings", "vector"), ("embeddings", "text_hash"), ("common_words", "word"), ("knowledge_cards_fts", "quotes"), ("knowledge_cards_fts_content", "c6"), ("knowledge_cards_fts_data", "block"),
+                                         ("segments_fts", "text"), ("segments_fts_data", "block"), ("card_backing", "quote")} <= held
+    person = asked().world.ask("query", "--sql=SELECT c6 FROM (SELECT 'zzz' AS c6) b FULL JOIN knowledge_cards_fts_content s USING (c6)", caller="person")
+    assert word("card_citations", "quote") in person.out, "the way is there"
 
 
 def test_agt_r3_a_text_that_the_browser_has_not_read_is_as_open_as_before(world):
@@ -275,7 +426,7 @@ def test_agt_r3_the_helper_process_never_gives_one_the_answer_of_the_other():
             rid = start_run(db, "test", "pytest", "manual", "m")
             content.add_read(db, {"id": READ, "platform": "web", "content_type": "post", "title": "ok", "author": {"handle": "ana"}, "fetch_method": "browser", "segments": [{"seq": 0, "kind": "post", "locator": {}, "text": WORDS["content_segments", "text"]}],
                                   "extra": {"browser": {"site": "invented", "steps_version": 0}}}, rid)
-        for argv in (["content", "view", READ], ["query", "--sql", "SELECT * FROM content_segments"], ["content", "search", "plant13q"]):
+        for argv in (["content", "view", READ], ["query", "--sql", "SELECT * FROM content_segments"], ["content", "search", word("content_segments", "text")]):
             for _ in range(2):  # whoever comes second does not get what the first one got
                 for caller, sees in (("person", True), ("agent", False), ("session", True), ("nobody", False)):
                     said = home.ask(argv, home.ctx(caller=caller))
@@ -321,13 +472,13 @@ AGENTS_READ = {
     "browser_texts": "ids, the name of the site and times", "sources": "for a site of the browser fsh writes the row: the name of the site", "mentions": "an agent gives them, or `add_read`: a handle that stands the check",
     "page_accounts": "accounts in links of pages that the open readers have fetched; a text of the browser stores no links there", "agent_sessions": "numbers, codes and the task of the caller",
     "knowledge_cards": "a card of a session stands AGT-R6 before it is stored", "card_history": "copies of cards, the numbers of their quotes, and reasons of agents", "card_links": "a reason that stands AGT-R6",
-    "vocabulary": "a term that stands AGT-R6", "embeddings": "numbers", "seen_items": "what the open readers have listed",
+    "vocabulary": "a term that stands AGT-R6", "embeddings": "numbers and hashes; a question in SQL does not get them (`outside.ASKED`)", "seen_items": "what the open readers have listed",
 }
 
 
 def test_agt_r3_every_column_of_a_locked_table_is_decided_about(world):
     open_ones = {
-        "contents": "id source_id platform content_type person_id published_at language duration_sec parent_content_id fetch_method fetched_at content_hash duplicate_of process_status processed_upto_seq cards_count processed_with processed_at created_at updated_at",
+        "contents": "id source_id platform content_type person_id published_at language duration_sec parent_content_id fetch_method fetched_at duplicate_of process_status processed_upto_seq cards_count processed_with processed_at created_at updated_at",
         "content_segments": "id content_id seq kind person_id", "segment_translations": "content_id seq source_lang run_id created_at",
         "card_citations": "id card_id content_id segment_seq person_id speaker_role attribution_confidence quote_verified stance run_id added_at evidence_level said_on withdrawn_at",
         "dedup_decisions": "id fingerprint candidate_ids_json decision target_card result_card rationale produced_by run_id reviewed review_note created_at transformer_version",

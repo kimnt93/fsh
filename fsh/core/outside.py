@@ -92,12 +92,15 @@ EMPTY, NOTHING, LIST, OBJECT = "''", "NULL", "'[]'", "'{}'"
 COLUMNS: dict[str, Locked] = {
     "contents": Locked(f"{{}}.id IN ({READ})", {
         "title": NAMED, "author_handle": NAMED, "description": NOTHING, "url": NOTHING, "author_platform_user_id": NOTHING, "metrics_json": OBJECT, "links_json": LIST, "mentions_json": LIST, "media_json": LIST,
-        "extra_json": OBJECT, "raw_path": NOTHING, "summary": NOTHING, "process_error": NOTHING}),
+        "extra_json": OBJECT, "raw_path": NOTHING, "summary": NOTHING, "process_error": NOTHING, "content_hash": NOTHING}),
     "content_segments": Locked(f"{{}}.content_id IN ({READ})", {"text": EMPTY, "author_handle": NAMED, "speaker_hint": NAMED, "locator_json": OBJECT}),
     "segment_translations": Locked(f"{{}}.content_id IN ({READ})", {"text_en": EMPTY}),
     "card_citations": Locked(f"{{}}.content_id IN ({READ})", {"quote": EMPTY, "author_handle": NAMED, "locator_json": OBJECT}),
     "dedup_decisions": Locked(f"json_extract({{}}.new_card_json, '$.citation.content_id') IN ({READ})", {"new_card_json": "json_set({}.new_card_json, '$.citation.quote', '', '$.citation.speaker.handle', NULL)"}),
     "explore_queue": Locked("{}.origin_ref LIKE 'session:%'", {"target": EMPTY, "reason": NOTHING, "last_error": NOTHING}),
+}
+ASKED = {  # and for a question in SQL: whoever guesses a text could compare its hash, and a vector says what a text is about
+    "embeddings": Locked(f"{{}}.kind = 'segment' AND substr({{}}.ref, 1, instr({{}}.ref, '#') - 1) IN ({READ})", {"vector": "x''", "text_hash": EMPTY}),
 }
 WRITES = {  # what an agent cannot store: it has read an empty text, and would write that back
     "contents": "UPDATE OF title, description, url, author_handle, links_json, mentions_json, media_json, extra_json, summary, content_hash", "content_segments": "UPDATE OF text, seq, locator_json",
@@ -123,7 +126,6 @@ class Connection(sqlite3.Connection):
     """The connection of an agent. The names of the tables with words from outside mean views that leave these words out, whoever writes the SQL."""
 
     locked = False
-    word = ""  # the name of the views that may read the tables; no question can know it
 
     def execute(self, sql: str, *args: Any) -> sqlite3.Cursor:
         return self._told(super().execute, sql, args)
@@ -142,21 +144,21 @@ class Connection(sqlite3.Connection):
             raise
 
 
-def _views(conn: sqlite3.Connection, word: str) -> Iterator[str]:
-    """For each table two views: the first, with a name that nobody can guess, reads the table; the second has the name of the table."""
-    for table, (row, columns) in COLUMNS.items():
-        there = [r[1] for r in conn.execute(f"PRAGMA main.table_info({table})")]
+def _views(conn: sqlite3.Connection, locked: Mapping[str, Locked], base: str = "main") -> Iterator[str]:
+    """For each table with words from outside a view that has its name: SQLite takes a bare name from TEMP first. `base` is the name of the file."""
+    for table, (row, columns) in locked.items():
+        there = [r[1] for r in conn.execute(f"PRAGMA {base}.table_info({table})")]
         if not there:
             continue
-        read = row.format("t")
+        read = row.replace("{}", "t").replace("main.", f"{base}.")
         shown = [f"CASE WHEN {read} THEN {_instead(c, how)} ELSE t.{c} END AS {c}" if (how := columns.get(c)) else f"t.{c}" for c in there]
-        yield f"CREATE TEMP VIEW {word}_{table} AS SELECT {', '.join(shown)} FROM main.{table} t"
-        yield f"CREATE TEMP VIEW {table} AS SELECT * FROM {word}_{table}"
-    yield f"CREATE TEMP VIEW {word}_segments_fts AS SELECT f.rowid AS rowid, f.text AS text, f.segments_fts AS segments_fts, f.rank AS rank FROM main.segments_fts f " \
-          f"WHERE NOT EXISTS (SELECT 1 FROM main.content_segments s JOIN main.browser_texts b ON b.content_id = s.content_id WHERE s.id = f.rowid)"
-    yield f"CREATE TEMP VIEW segments_fts AS SELECT * FROM {word}_segments_fts"
-    for (sql,) in conn.execute("SELECT sql FROM main.sqlite_master WHERE type = 'view'").fetchall():  # the same questions, asked of the views above
+        yield f"CREATE TEMP VIEW {table} AS SELECT {', '.join(shown)} FROM {base}.{table} t"
+    for (sql,) in conn.execute(f"SELECT sql FROM {base}.sqlite_master WHERE type = 'view'").fetchall():  # the same questions, asked of the views above
         yield re.sub(r"CREATE\s+VIEW", "CREATE TEMP VIEW", sql, count=1)
+
+
+SEGMENTS = "CREATE TEMP VIEW segments_fts AS SELECT f.rowid AS rowid, f.text AS text, f.segments_fts AS segments_fts, f.rank AS rank FROM main.segments_fts f " \
+           "WHERE NOT EXISTS (SELECT 1 FROM main.content_segments s JOIN main.browser_texts b ON b.content_id = s.content_id WHERE s.id = f.rowid)"
 
 
 def _instead(column: str, how: str) -> str:
@@ -176,13 +178,20 @@ def _triggers() -> Iterator[str]:
 
 def lock(conn: Connection, writes: bool = True) -> None:
     """From now on this connection reads no word from outside. A database from before migration 016 has none."""
-    if conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'browser_texts'").fetchone() is None:
+    if not _has_words(conn):
         return
-    conn.create_function("fsh_name", 1, lambda text: isinstance(text, str) and why_not(text, NAME) is None, deterministic=True)
-    word = f"w{os.urandom(16).hex()}"
-    for sql in [*_views(conn, word), *(_triggers() if writes else ())]:
+    _names(conn)
+    for sql in [*_views(conn, COLUMNS), SEGMENTS, *(_triggers() if writes else ())]:
         conn.execute(sql)
-    conn.word, conn.locked = word, True
+    conn.locked = True
+
+
+def _has_words(conn: sqlite3.Connection) -> bool:
+    return conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'browser_texts'").fetchone() is not None
+
+
+def _names(conn: sqlite3.Connection) -> None:
+    conn.create_function("fsh_name", 1, lambda text: isinstance(text, str) and why_not(text, NAME) is None, deterministic=True)
 
 
 def is_locked(conn: sqlite3.Connection) -> bool:
@@ -238,37 +247,53 @@ def _agents(path: str | Path, mode: str) -> Connection:
 
 
 # --- a question that somebody writes in SQL ---------------------------------------------------------------
+# What a question reads cannot be asked of SQLite: its authorizer hears nothing of the columns of `USING` and of a natural join. So the names themselves
+# lead nowhere. The file of the database has a name that is new in every connection, `main` is empty, and a bare name means a view of TEMP: the table
+# without the words, or for an index, which is made of words, a view of a table that is not there. What SQLite brings along itself cannot be covered by
+# a view; such a name is found in the question, where every name stands in one piece, however it is quoted.
 
-PARTS = r"\w+_fts(?:_\w+)?|sqlite_temp_(?:master|schema)|sqlite_stat\w*|sqlite_dbpage|dbstat|common_words", re.I  # an index, its parts, and what counts words
+CLOSED = r"\w+_fts(?:_\w+)?|common_words", re.I  # an index and its parts, and what counts words
+NOWHERE = "main.closed"
+OWN = r"sqlite_(?!(?:master|schema|sequence|version|source_id)(?![\w$]))|dbstat|bytecode|tables_used", re.I  # sizes, samples and pages of the file, statements, TEMP
+TEMPS = r"temp.*sqlite_(?:master|schema)|sqlite_(?:master|schema).*temp", re.I | re.S  # how the views are made
+
+
+def opened_to_ask(path: str | Path, caller: str) -> sqlite3.Connection:
+    """The connection for a question that the caller has written in SQL."""
+    conn = opened_to_read(path, caller, "ro")
+    if not is_locked(conn):
+        return conn
+    conn.close()
+    return _apart(path)
+
+
+def _apart(path: str | Path) -> Connection:
+    conn, base = _agents(":memory:", "memory"), f"w{os.urandom(16).hex()}"
+    conn.execute(f"ATTACH ? AS {base}", (_uri(path, "ro"),))
+    conn.execute("BEGIN")  # one state of the file: were its tables changed now, SQLite would make the views anew
+    _names(conn)
+    for sql in _views(conn, {**COLUMNS, **ASKED}, base):
+        conn.execute(sql)
+    for (name,) in conn.execute(f"SELECT name FROM {base}.sqlite_master WHERE type = 'table'").fetchall():
+        if _found(*CLOSED).fullmatch(name):
+            conn.execute(f'CREATE TEMP VIEW "{name}" AS SELECT * FROM {NOWHERE}')
+    conn.execute("PRAGMA writable_schema = ON")  # the list of the tables is no secret: only the list, `main` has none of them
+    conn.execute(f"INSERT INTO main.sqlite_master SELECT * FROM {base}.sqlite_master")
+    conn.execute("PRAGMA writable_schema = OFF")
+    conn.execute("PRAGMA query_only = ON")
+    conn.locked = True
+    return conn
 
 
 def ask(conn: sqlite3.Connection, sql: str, actions: Collection[int]) -> sqlite3.Cursor:
-    """Runs one SELECT with nothing but `actions`. For an agent it is looked at first: whoever goes past the views, to a table by its full name or to an
-    index, gets `TEXT_LOCKED`."""
-    past = False
-
-    def first(action: int, table: str | None, column: str | None, base: str | None, view: str | None) -> int:
-        nonlocal past
-        if action not in actions:
-            return sqlite3.SQLITE_DENY
-        if action == sqlite3.SQLITE_READ and table and not (view or "").startswith(conn.word):  # type: ignore[attr-defined]
-            past |= bool(_found(*PARTS).fullmatch(table)) or base == "main" and column in COLUMNS.get(table, _NONE).columns
-        return sqlite3.SQLITE_OK
-
-    if is_locked(conn):
-        conn.set_authorizer(first)
-        try:
-            conn.execute(f"EXPLAIN {sql}").close()
-        except sqlite3.DatabaseError as e:
-            if not str(e).startswith("vtable constructor failed"):  # an older SQLite (3.46) asks for more here than a SELECT may do, before it names the table
-                raise
-            past = True
-        finally:
-            conn.set_authorizer(None)
-        if past:
-            raise error("this question goes past the lock on texts: ask the tables by their names alone, and use `fsh search` for words")
+    """Runs one SELECT with nothing but `actions`, on a connection of `opened_to_ask`. An agent that names what is closed to it gets `TEXT_LOCKED`."""
+    past = "this question goes past the lock on texts: ask the tables by their names alone, and use `fsh search` for words"
+    if is_locked(conn) and (_found(*OWN).search(sql) or _found(*TEMPS).search(sql)):
+        raise error(past)
     conn.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in actions else sqlite3.SQLITE_DENY)
-    return conn.execute(sql)
-
-
-_NONE = Locked("", {})
+    try:
+        return conn.execute(sql)
+    except sqlite3.Error as e:
+        if is_locked(conn) and (str(e).lower().startswith("no such table: main.") or _found(*CLOSED).search(sql)):
+            raise error(past) from None
+        raise
