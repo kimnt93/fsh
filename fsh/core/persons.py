@@ -263,6 +263,7 @@ def link_add(conn: sqlite3.Connection, link: dict[str, Any], run_id: int) -> dic
         if held:  # which account it names was decided, and a call that leaves it out does not take it away (PPL-R10)
             platform, handle = conn.execute("SELECT platform, handle FROM person_links WHERE id = ?", (row["id"],)).fetchone()
         vals = (link["kind"], platform, handle, link.get("label"), conf, "confirmed" if held else "needs_review", link.get("evidence"), link.get("source_id"), run_id, utc_now())
+        before = _Known(conn).person(pid) if row and not held else None
         if row:
             lid, res = row["id"], {"link_id": row["id"], "status": "updated"}
             conn.execute("UPDATE person_links SET kind = ?, platform = ?, handle = COALESCE(?, handle), label = COALESCE(?, label), confidence = ?, match_status = ?, "
@@ -271,6 +272,9 @@ def link_add(conn: sqlite3.Connection, link: dict[str, Any], run_id: int) -> dic
             lid = conn.execute("INSERT INTO person_links (person_id, url, kind, platform, handle, label, confidence, match_status, evidence, source_id, run_id, updated_at) "
                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (pid, url, *vals)).lastrowid
             res = {"link_id": lid, "status": "created"}
+        asked, own = _question(conn, "link", lid), _link_account(conn.execute("SELECT * FROM person_links WHERE id = ?", (lid,)).fetchone())
+        if asked and before and any(evidence.same_account(own, a) for a in before.accounts):  # the open question is about this account from now on, and was not when it was asked
+            conn.execute("INSERT OR IGNORE INTO person_review_keys (key, review_id) VALUES (?, ?)", (COUNTED, asked))
         if page := conn.execute("SELECT id, links_json FROM contents WHERE id = ?", (web_content_id(url),)).fetchone():  # stored before migration 011, perhaps
             _index_page(conn, page["id"], loads(page["links_json"], []))
         if status == "rejected":
@@ -744,7 +748,7 @@ class _Known:
             f"AND NOT EXISTS (SELECT 1 FROM person_review_keys k WHERE k.review_id = r.id AND k.key = '{COUNTED}')", (family,))]
         aliases = self.conn.execute(f"SELECT alias, platform FROM person_aliases WHERE person_id {AMONG} ORDER BY platform, alias", (family,)).fetchall()
         accounts = [a for r in aliases if r["platform"] and (a := {"platform": r["platform"], "handle": r["alias"]}) and not any(evidence.same_account(evidence.account(a), d) for d in doubted)]
-        stored = [a for r in aliases if r["platform"] and (a := evidence.account({"platform": r["platform"], "handle": r["alias"]})) and evidence.account(a._asdict()) in {evidence.account(x) for x in accounts}]
+        stored = [a for r in aliases if r["platform"] and (a := evidence.account({"platform": r["platform"], "handle": r["alias"]}))]  # also one in doubt: a question is no proof, but it unties nobody (PPL-R10)
         accounts += [a._asdict() for r in links if (a := _link_account(r))] + [m for m in said if evidence.account(m)] + self._renamed(family)
         accounts += [a._asdict() for r in self.conn.execute(
             f"SELECT s.id, s.platform, s.kind FROM person_appearances a JOIN sources s ON s.id = a.source_id WHERE a.person_id {AMONG} AND a.role = 'owner' AND a.match_status = 'confirmed' AND TRIM(COALESCE(a.evidence, '')) <> '' "
@@ -1812,7 +1816,7 @@ def _doubt(known: _Known, kind: str, row_id: int, s: _Subject, pid: str, reason:
     rid = _question(conn, kind, row_id)
     if rid is not None and conn.execute("SELECT 1 FROM person_reviews r JOIN person_decisions d ON d.review_id = r.id AND d.removed_at IS NULL AND d.answer <> 'owner' WHERE r.id = ? AND r.status = 'settled'", (rid,)).fetchone():
         raise CliError("CONFLICT", f"review {rid} is settled", "only the user takes that back, in a terminal")
-    if rid is None or conn.execute("SELECT 1 FROM person_reviews WHERE id = ? AND status = 'settled'", (rid,)).fetchone():
+    if rid is None or conn.execute("SELECT 1 FROM person_reviews WHERE id = ? AND (status = 'settled' OR ? AND said_json <> ?)", (rid, now != "confirmed", dumps(s.said))).fetchone():
         rid = _ask_row(conn, kind, row_id, s, DOUBTED if now == "confirmed" else f"marked as not theirs: {(reason or '').strip() or 'no reason was given'}", 0, run_id)
     if _complete(reason, quote, ground):
         _decide(conn, rid, "not-same", str(reason), str(quote), person=pid, within=within, ground=ground, run_id=run_id)
