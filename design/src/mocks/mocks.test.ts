@@ -28,6 +28,18 @@ describe("the sets", () => {
     }
   });
 
+  it("tell one story about a site, wherever it stands", () => {
+    const sites = new Map(store.sites().sites.map((site) => [site.site, site]));
+    for (const { site, since } of store.improve().broken) {
+      expect(sites.get(site)).toMatchObject({ state: "on", steps_used: 0 });
+      const read = store.sessions().sessions.filter((session) => session.site === site && session.started_at >= since);
+      expect(read.map((session) => session.result)).toEqual(["not_readable"]);
+    }
+    // An ended login stops its site.
+    const ended = store.sites().sites.filter((site) => site.login_ends !== null && site.login_ends < "2026-12-01");
+    expect(ended.map((site) => [site.site, site.state])).toEqual([["linkedin", "stopped"]]);
+  });
+
   it("start empty", () => {
     const empty = createStore(emptyWorld());
     expect(empty.people().persons).toEqual([]);
@@ -40,6 +52,11 @@ describe("the sets", () => {
     expect(new Set(graph.nodes.map((node) => node.id)).size).toBe(500);
     const ids = new Set(graph.nodes.map((node) => node.id));
     expect(graph.edges.every((edge) => ids.has(edge.a) && ids.has(edge.b))).toBe(true);
+    // One step around the same term: only what touches it.
+    const near = createStore(largeWorld()).graph({ node: "term:breakout", depth: 1, limit: 500 });
+    expect(near).toMatchObject({ total: 91, cut: false });
+    expect(near.nodes).toHaveLength(91);
+    expect(near.edges.every((edge) => edge.a === "term:breakout" || edge.b === "term:breakout")).toBe(true);
   });
 });
 

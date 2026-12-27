@@ -251,6 +251,8 @@ textarea.input {
 }
 
 .commandNote {
+  /* Also in a cell that keeps its command on one line. */
+  white-space: normal;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }

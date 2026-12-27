@@ -84,10 +84,11 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
   const byId = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const where = useMemo(() => new Map(placed.map((node) => [node.id, node])), [placed]);
 
-  // Room for names beside the outer nodes; on a phone the nodes need it more, and a touch names them.
+  // Room for names beside the outer nodes; on a phone many nodes need it more, and a touch names them.
   const reach = Math.max(...placed.map((node) => Math.hypot(node.x, node.y)), 60);
-  const room = size.width < 500 ? 20 : Math.min(150, size.width * 0.17);
-  const fit = Math.min((size.width / 2 - room) / reach, (size.height / 2 - 28) / reach, 1.4);
+  const alone = placed.every((node) => node.ring < 2);
+  const room = size.width < 500 && !alone ? 20 : Math.min(150, size.width * 0.17);
+  const fit = Math.min((size.width / 2 - room) / reach, (size.height / 2 - (alone ? 48 : 28)) / reach, 1.4);
   const scale = Math.max(fit, 0.05) * view.zoom;
   const unit = 1 / scale;
   const focusOn = hover ?? selected;
@@ -96,13 +97,13 @@ export function GraphPicture({ label, nodes, edges, selected, onSelect, onOpen }
     [edges, focusOn],
   );
   const root = placed[0]?.id ?? "";
+  // In a small picture the nodes shrink less than the ways between them.
+  const grow = Math.min(1.6, Math.max(1, 0.75 * unit));
   const shown = useMemo(() => {
     const [halfX, halfY] = [size.width / 2, size.height / 2];
     const seen = { left: (-halfX - view.x) * unit, right: (halfX - view.x) * unit, top: (-halfY - view.y) * unit, bottom: (halfY - view.y) * unit };
-    return labels(placed, names, [focusOn, root], unit, seen);
-  }, [placed, names, focusOn, root, unit, size, view.x, view.y]);
-  // In a small picture the nodes shrink less than the ways between them.
-  const grow = Math.min(1.6, Math.max(1, 0.75 * unit));
+    return labels(placed, names, [focusOn, root], unit, seen, grow);
+  }, [placed, names, focusOn, root, unit, size, view.x, view.y, grow]);
 
   const zoomTo = (zoom: number) => {
     const to = Math.min(8, Math.max(1, zoom));
