@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import subprocess
 import sys
 from datetime import date, timedelta
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # --- DMN-R5 -----------------------------------------------------------------------------------------------
 
-STARTERS = {"fsh/commands/site.py", "fsh/commands/browser.py", "fsh/commands/agent.py"}  # `fsh/commands/agent.py` comes with FSH-27
+STARTERS = {"fsh/commands/site.py", "fsh/commands/browser.py", "fsh/agent/loop.py"}
 WORDS_ONLY = {"fsh/core/sites.py"}  # `fsh site allow` asks the guard for its words
 REPLAY = """
 import importlib.abc, json, shutil, sys, tempfile, time
@@ -61,6 +62,8 @@ def loads_it(tree: ast.AST) -> bool:
 def test_dmn_r5_only_site_and_browser_load_the_launcher():
     found = {str(p.relative_to(ROOT)) for p in (ROOT / "fsh").rglob("*.py") if "browser" != p.parent.name and loads_it(ast.parse(p.read_text(encoding="utf-8")))}
     assert found == STARTERS | WORDS_ONLY, f"DMN-R5: expected only {sorted(STARTERS | WORDS_ONLY)}, got {sorted(found)}"
+    users = {str(p.relative_to(ROOT)) for p in (ROOT / "fsh").rglob("*.py") if p.parent.name != "agent" and re.search(r"(from|import) fsh\.agent", p.read_text(encoding="utf-8"))}
+    assert users == {"fsh/commands/agent.py"}, f"DMN-R5: a session starts only in the process of `fsh agent`, not from {sorted(users)}"
     assert "import guard" in (ROOT / "fsh/core/sites.py").read_text(encoding="utf-8") and "firefox" not in (ROOT / "fsh/core/sites.py").read_text(encoding="utf-8")
 
 
