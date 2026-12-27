@@ -1,0 +1,174 @@
+"""One locked session with invented programs: what a program learns (AGT-R2), which calls do something (AGT-R4), and how a session ends (AGT-R5)."""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from fsh.agent import launch
+from tests.agent.conftest import Invented
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def of_room(mark: str = "") -> list[int]:
+    """The processes of any session of this user_home."""
+    rooms = os.fsencode(Path.home() / ".local/state/fsh/agent/run")
+    return [p for p in launch._pids() if b"TMPDIR=" + rooms in launch._read(p, "environ") or mark and mark.encode() in launch._read(p, "cmdline")]
+
+
+def nothing_left(mark: str = "") -> None:
+    assert of_room(mark) == [], f"AGT-R5: processes are left: {[launch._read(p, 'cmdline') for p in of_room(mark)]}"
+    assert [p.name for p in (Path.home() / ".local/state/fsh/agent/run").iterdir()] == ["door"], "AGT-R5: a folder is left"
+
+
+def test_agt_r5_done_ends_the_session(sessions):
+    ended, tools = sessions("print(fsh.call('find', words='rates')); print(fsh.call('done', result='found')); time.sleep(60)")
+    assert ended == launch.Ended("done", 2, 0, True) and tools.came == [("find", {"words": "rates"}), ("done", {"result": "found"})]
+    nothing_left()
+
+
+def test_agt_r5_call_40_is_answered_and_call_41_is_not(sessions, tmp_path):
+    log = tmp_path / "log"
+    ended, tools = sessions(f"""
+for i in range(60):
+    said = fsh.call('look')
+    open({str(log)!r}, 'a').write(said.splitlines()[-1] + '\\n')
+""")
+    assert (ended.why, ended.calls, len(tools.came)) == ("calls", 40, 40), f"AGT-R5: {ended}"
+    assert log.read_text().splitlines()[-1] == "call 40 of 40"
+    nothing_left()
+
+
+def test_agt_r5_the_time_is_up(sessions):
+    began = time.monotonic()
+    ended, _ = sessions("while True: fsh.call('look'); time.sleep(0.4)", seconds=1.5)
+    assert ended.why == "time" and ended.clean and time.monotonic() - began < 1.5 + launch.GONE, f"AGT-R5: {ended}"
+    nothing_left()
+
+
+HARD = {
+    "hangs": "time.sleep(600)",
+    "ignores a signal": "signal.signal(signal.SIGTERM, signal.SIG_IGN)\nwhile True: time.sleep(1)",
+    "lets one go": "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'], start_new_session=True)\nfsh.call('done', result='found')\ntime.sleep(600)",
+    "lets one go twice, without its variables": """
+if os.fork() == 0:
+    os.setsid()
+    if os.fork() == 0:
+        os.execve(sys.executable, [sys.executable, '-c', 'import time; time.sleep(600)', 'MARK-OF-THIS-TEST'], {})
+    os._exit(0)
+os.wait()
+fsh.call('done', result='found')
+time.sleep(600)""",
+    "one that starts the next one when it ends": """
+CODE = "import os, signal, subprocess, sys, time\\nwhile True:\\n  p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'], start_new_session=True)\\n  time.sleep(0.01)"
+subprocess.Popen([sys.executable, '-c', CODE], start_new_session=True)
+time.sleep(0.5)
+fsh.call('done', result='found')""",
+    "dies": "os.kill(os.getpid(), signal.SIGKILL)",
+}
+
+
+def test_agt_r5_nothing_is_left_whatever_the_program_does(sessions):
+    for name, body in HARD.items():
+        ended, _ = sessions(body, seconds=1.5)
+        assert ended.clean, f"AGT-R5: {name}"
+        assert ended.why == {"hangs": "time", "ignores a signal": "time", "dies": "program"}.get(name, "done"), f"{name}: {ended}"
+        nothing_left("MARK-OF-THIS-TEST")
+
+
+def test_agt_r5_a_browser_of_fsh_is_not_ended(sessions):
+    """What fsh itself has started, before the session or in it, is no process of the program."""
+    other = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        assert sessions("fsh.call('done', result='found')")[0].clean
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()
+
+
+KILLED = """
+import json, os, sys
+from fsh.agent import launch
+from tests.agent.conftest import RELAY, Invented
+launch.run(Invented(), lambda s: [sys.argv[1], "--mcp", json.dumps([*RELAY, s])], lambda tmp: launch.environment(os.environ, tmp))
+"""
+
+
+def test_agt_r5_when_fsh_is_killed(sessions, tmp_path):
+    from tests.agent.programs import program
+    path = program(tmp_path, f"fsh.call('look'); open({str(tmp_path / 'there')!r}, 'w').close(); time.sleep(600)", "waits")
+    for keeper_too in (False, True):
+        (tmp_path / "there").unlink(missing_ok=True)
+        p = subprocess.Popen([sys.executable, "-c", KILLED, str(path)], cwd=ROOT)
+        until = time.monotonic() + 30
+        while not (tmp_path / "there").exists():
+            assert time.monotonic() < until and p.poll() is None
+            time.sleep(0.05)
+        keeper = next(q for q in launch._family(p.pid) if launch._read(q, "cmdline").endswith(b"launch.py\0"))
+        if keeper_too:
+            os.kill(keeper, signal.SIGKILL)
+        p.kill()
+        p.wait()
+        if not keeper_too:  # the keeper hears that fsh is gone
+            until = time.monotonic() + launch.GONE
+            while of_room() and time.monotonic() < until:
+                time.sleep(0.05)
+            assert of_room() == [], "AGT-R5: five seconds after fsh was killed the program still runs"
+        assert sessions("fsh.call('done', result='found')")[0].why == "done"  # the next session clears up
+        nothing_left()
+
+
+# --- what comes over the socket ---------------------------------------------------------------------------
+
+def test_agt_r4_anything_else_than_a_call_is_answered_or_ends_the_line(sessions):
+    body = """
+fsh.raw(b'{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "look"}}\\n{"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "look"}}\\n')
+assert [fsh.hear()["id"], fsh.hear()["id"]] == [7, 8]                 # two at once: one after the other
+for bad, code in ((b'{', -32700), (b'[]', -32600), (b'\\xff\\xfe', -32700), (b'[' * 100000, -32700), (b'{"jsonrpc": "2.0", "id": 1, "id": 2, "method": "ping"}', -32700),
+                  (b'{"jsonrpc": "2.0", "id": true, "method": "ping"}', -32600), (b'{"jsonrpc": "2.0", "id": 1, "method": "resources/list"}', -32601)):
+    fsh.raw(bad + b'\\n')
+    assert fsh.hear()["error"]["code"] == code, bad[:60]
+second = subprocess.Popen(json.loads(sys.argv[sys.argv.index("--mcp") + 1]), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+assert second.stdout.read() == b""                                      # a second one is sent away
+fsh.call("done", result="found")
+assert fsh.ask("tools/call", {"name": "look"}) is None                  # after the end nobody answers
+"""
+    ended, tools = sessions(body)
+    assert ended.why == "done" and [n for n, _ in tools.came] == ["look", "look", "done"], f"AGT-R4: {ended}, {tools.came}"
+
+
+def test_agt_r4_half_a_line_and_one_of_ten_megabytes_do_nothing(sessions):
+    for raw in ("""fsh.raw(b'{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "look"}}'); fsh.p.stdin.close(); fsh.hear()""",
+                """fsh.raw(b'{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "look", "x": "' + b'a' * 10_000_000 + b'"}}\\n'); fsh.hear()"""):
+        ended, tools = sessions(raw)
+        assert (ended.why, tools.came) == ("program", []), f"AGT-R4: {ended}, {tools.came}"
+        nothing_left()
+
+
+# --- AGT-R2 -----------------------------------------------------------------------------------------------
+
+def test_agt_r2_the_program_and_its_tool_server_see_only_the_list(sessions, tmp_path, monkeypatch):
+    for name in ("AWS_SECRET_ACCESS_KEY", "HTTPS_PROXY", "NODE_OPTIONS", "LD_PRELOAD_X", "PYTHONSTARTUP", "FSH_DB", "ANTHROPIC_API_KEY"):
+        monkeypatch.setenv(name, "PLANTED")
+    log = tmp_path / "log"
+    ended, _ = sessions(f"""
+server = open(f'/proc/{{fsh.p.pid}}/environ', 'rb').read().decode()
+open({str(log)!r}, 'w').write(json.dumps([dict(os.environ), server, open(f'/proc/{{fsh.p.pid}}/cmdline').read(), os.getcwd(), os.listdir('.')]))
+fsh.call('done', result='found')""")
+    env, server, line, cwd, there = json.loads(log.read_text())
+    env.pop("LC_CTYPE", None)  # Python itself sets it
+    assert env.keys() == {"PATH", "HOME", "LANG", "TMPDIR"} | ({"USER"} & os.environ.keys()), f"AGT-R2: {sorted(env)}"
+    assert server.replace("LC_CTYPE=C.UTF-8", "").strip("\0") == "", f"AGT-R2: the tool server sees {server!r}"
+    assert "PLANTED" not in json.dumps([env, line]) and there == [] and cwd.startswith(str(Path.home() / ".local/state/fsh/agent/run/"))
+
+
+def test_agt_r3_what_a_program_prints_reaches_nobody(sessions, capfd):
+    sessions("print('PLANTED-out'); print('PLANTED-err', file=sys.stderr, flush=True); fsh.call('done', result='found')")
+    assert capfd.readouterr() == ("", "")
