@@ -20,3 +20,4 @@ export { GraphPicture, NodeMark, type PictureEdge, type PictureNode, type Shape 
 export { Columns, Frame, Grid, Screen, Section, Split, Stack, Tint, type FrameItem, type ScreenProps, type Space } from "./layout";
 export { NavigationProvider } from "./navigation";
 export { Claim, Heading, Marked, Quote, Text, type ClaimLine } from "./text";
+export { kept, useReturn, useSeen } from "./window";

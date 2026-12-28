@@ -1,6 +1,6 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FshApi, HelperStatus } from "../contract/fsh";
-import { NavigationProvider, Notice, Screen, Text, TextLink } from "../primitives";
+import { NavigationProvider, Notice, Screen, Text, TextLink, useReturn } from "../primitives";
 import { Card } from "../screens/card/Card";
 import { GraphScreen, GraphStart } from "../screens/graph/GraphScreen";
 import { Improvement } from "../screens/improvement/Improvement";
@@ -210,19 +210,7 @@ function useShell(api: FshApi, visit: number) {
   }, [api, asked, visit]);
   const countAgain = useCallback(() => setAsked((old) => old + 1), []);
   // Back from the terminal, or from another window: what waits may be stored now.
-  useEffect(() => {
-    const stored = ({ key }: StorageEvent) => {
-      if (key === null || key.startsWith(ANSWERS)) {
-        countAgain();
-      }
-    };
-    window.addEventListener("focus", countAgain);
-    window.addEventListener("storage", stored);
-    return () => {
-      window.removeEventListener("focus", countAgain);
-      window.removeEventListener("storage", stored);
-    };
-  }, [countAgain]);
+  useReturn(ANSWERS, countAgain);
   return { helper, waiting, countAgain };
 }
 
