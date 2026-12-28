@@ -17,7 +17,7 @@ PLATFORMS = [("github", "#2b3137"), ("ycombinator", "#FF6600"), ("stackexchange"
              ("RSS", "#B45309"), ("arXiv", "#B31B1B"), ("audio", "#6D28D9"), ("PDF", "#0F766E")]
 CHIPS = ["Knowledge Cards with citations", "Agent-judged dedup", "Keyword + semantic search", "Translate to English",
          "Any topic", "Visited-item tracking", "People, rulebooks, avatars", "Your logins stay yours",
-         "CLI: JSON or --ui", "Next.js web UI", "Self-improving"]
+         "CLI: JSON or --ui", "Local dashboard", "Self-improving"]
 
 
 def glyph(name: str) -> str:

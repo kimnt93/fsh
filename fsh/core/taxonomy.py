@@ -1,7 +1,7 @@
 """Static classifications for everything fsh shows and filters by (people, cards, content, sources, skills, vocabulary).
 
 One source of truth. Fixed lists with labels, groups and hints; a value that is not in a list is counted under the dimension's
-`catch_all` (an `other` entry), it never creates a new class. Agents and the web UI read this through `kb taxonomy`; the schemas,
+`catch_all` (an `other` entry), it never creates a new class. Agents read this through `kb taxonomy`; the schemas,
 migrations and skills folder are checked against it by tests, so a new value must be added here on purpose."""
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def build(conn: sqlite3.Connection, entity: str | None = None) -> dict[str, Any]
         catch = d["catch_all"]
         items = [{**i, "count": counts.get(i["id"], 0) + (extra if i["id"] == catch else 0)} for i in d["items"]]
         out[key] = {"entity": d["entity"], "catch_all": catch, "items": items, "unlisted_values": sorted(v for v in counts if v not in known)}
-        if key == "content.medium":  # what the dashboard needs: how much of each medium is only listed, fetched, mined
+        if key == "content.medium":  # how much of each medium is only listed, fetched, mined
             for r in conn.execute(f"SELECT {d['column']} AS f, SUM(fetch_method IS NOT NULL AND process_status != 'metadata_only') AS fetched, SUM(process_status = 'processed') AS mined, "
                                   "SUM(cards_count) AS cards FROM contents GROUP BY 1"):
                 for i in items:

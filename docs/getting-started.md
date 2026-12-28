@@ -2,7 +2,7 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: Node ≥ 22 for the web UI, the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
+`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
 
 ## Install
 
@@ -73,7 +73,7 @@ uv run fsh explore add https://quant.stackexchange.com/questions/tagged/risk-man
 
 ```bash
 uv run fsh kb stats --ui
-make web-install && make web-build && make web-start           # http://localhost:3000  (see Web UI)
+uv run fsh dashboard           # in your browser: open the link that it prints
 ```
 
-Next: [Concepts](concepts.md).
+Next: [Dashboard](dashboard.md), [Concepts](concepts.md).

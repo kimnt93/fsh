@@ -1,7 +1,7 @@
 # fsh Makefile
 # Multi-Platform Financial Intelligence & Strategy Network
 
-.PHONY: help verify install web-install web-build web-dev web-start docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
+.PHONY: help verify install web-build docker-build docker-up docker-down docker-logs docker-restart docker-ps db-init db-stats db-doctor clean
 
 SHELL := /bin/bash
 
@@ -14,17 +14,14 @@ help:
 	@echo "  make verify         - Lock file, all tests (PYTEST_JOBS=3 at a time) and the start time, as CI runs them"
 	@echo ""
 	@echo "Local Installation:"
-	@echo "  make install        - Install Python CLI, register harnesses, and install web deps"
+	@echo "  make install        - Install Python CLI and register harnesses"
 	@echo ""
-	@echo "Web UI (Next.js + TypeScript):"
-	@echo "  make web-install    - Install npm dependencies in web/"
-	@echo "  make web-build      - Build production Next.js application"
-	@echo "  make web-dev        - Start Next.js development server on port 3000"
-	@echo "  make web-start      - Start Next.js production server on port 3000"
+	@echo "Dashboard (fsh dashboard):"
+	@echo "  make web-build      - Build its page again after a change in web/ (needs Node; the built page is committed)"
 	@echo ""
 	@echo "Docker Stack:"
 	@echo "  make docker-build   - Build container image (fsh:latest)"
-	@echo "  make docker-up      - Start the full stack in background via docker compose"
+	@echo "  make docker-up      - Start the container with the CLI in background via docker compose"
 	@echo "  make docker-down    - Stop and remove containers"
 	@echo "  make docker-logs    - Follow container logs"
 	@echo "  make docker-restart - Restart the container stack"
@@ -52,30 +49,17 @@ verify:
 # Local Installation
 # -------------------------------------------------------------
 
-install: web-install
+install:
 	@echo "==> Running fsh installer..."
 	./install.sh
 	@echo "==> Local installation complete."
 
 # -------------------------------------------------------------
-# Web UI
+# Dashboard
 # -------------------------------------------------------------
 
-web-install:
-	@echo "==> Installing Web UI dependencies..."
-	npm --prefix web install
-
 web-build:
-	@echo "==> Building Web UI for production..."
-	npm --prefix web run build
-
-web-dev:
-	@echo "==> Starting Web UI development server on http://localhost:3000..."
-	npm --prefix web run dev
-
-web-start:
-	@echo "==> Starting Web UI production server on http://localhost:3000..."
-	npm --prefix web run start -- -p 3000 -H 0.0.0.0
+	$(MAKE) -C web build
 
 # -------------------------------------------------------------
 # Docker Operations
@@ -88,7 +72,7 @@ docker-build:
 docker-up:
 	@echo "==> Starting fsh stack in detached mode..."
 	docker compose up -d
-	@echo "==> Stack is up! Web terminal available at http://localhost:$${PORT:-3001}"
+	@echo "==> Stack is up: docker compose exec worker uv run fsh stats"
 
 docker-down:
 	@echo "==> Stopping fsh stack..."
@@ -122,7 +106,7 @@ db-doctor:
 
 clean:
 	@echo "==> Cleaning cache directories and build artifacts..."
-	rm -rf web/.next web/out web/node_modules/.cache
+	rm -rf web/.gallery web/test-results web/node_modules/.vite
 	rm -rf __pycache__ fsh/__pycache__
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	@echo "==> Clean complete."

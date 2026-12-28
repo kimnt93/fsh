@@ -6,10 +6,9 @@ __pycache__
 *.log
 .env
 
-# Web artifacts
-web/node_modules
-web/.next
-web/out
+# Of the page only the built one goes along
+web/*
+!web/dist
 
 # Runtime data is a volume, never part of the image
 data

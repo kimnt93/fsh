@@ -1,4 +1,4 @@
-# fsh stack: the web UI and a worker container with the CLI and skills, sharing ./data.
+# A container with the CLI and the skills, on ./data. The dashboard runs outside of it: FSH_HOME="$PWD/data" fsh dashboard
 #
 #   docker compose up -d --build
 #   docker compose exec worker uv run fsh kb stats
@@ -22,18 +22,6 @@ x-fsh: &fsh
   restart: unless-stopped
 
 services:
-  web:
-    <<: *fsh
-    ports:
-      - "${PORT:-3001}:3000"
-    environment:
-      HOME: /tmp
-      FSH_HOME: /app/data # the mounted folder: database, models, pictures, backups
-      FINSOCNET_HOME: /app # the code, for the slash commands
-      FSH_EMBED_PROVIDER: ${FSH_EMBED_PROVIDER:-${FINSOCNET_EMBED_PROVIDER:-fastembed}}
-      PORT: "3000"
-      HOST: 0.0.0.0
-
   # Idle container to run the CLI and platform skills in: docker compose exec worker <command>
   worker:
     <<: *fsh

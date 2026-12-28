@@ -144,7 +144,7 @@ Firefox runs with its sandbox and with an environment that fsh writes itself: no
 - **The same programs can turn a site on.** They can write `sites.db`, imitate a terminal outside every agent program and type the name, or change the code of fsh. The switch binds fsh and an agent that uses its commands. It is no lock against another program.
 - **A copy of a login is a second key to your account.** Some sites bind a login to the browser it came from and end it, or ask you to log in again. When you change your password or choose "log out everywhere", the copy in fsh ends as well.
 - **An agent with a shell can still open the database file itself.** The lock on texts binds the commands of fsh. It keeps the words of a page from reaching an agent that works as it should; it is no wall against one that has already gone wrong.
-- **The dashboard has no password.** It shows these words to whoever opens its address, a program on this computer too. Start it when you use it.
+- **The dashboard shows these words to the browser that has its key.** Its link works once, its address answers nobody else, and another computer cannot reach it. A program under your user name that reads the storage of your browser finds the key ([Dashboard](dashboard.md#who-sees-what)).
 - **A claim can carry an order.** The check of the free texts of a card finds addresses, code and the usual words to a machine. A model understands an order in any wording: nine wordings are known to pass, and a test counts them.
 - **The program in the session can write a wrong card** when a page misleads it. The quote is checked against the text word for word, and nothing but cards, translations and queue items can come out.
 - **A hole in Firefox** is a hole here, too, until a newer one is loaded.

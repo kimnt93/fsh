@@ -6,7 +6,7 @@
 
 **An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file**; and answers by keyword *and* meaning.
 
-[Docs](docs/README.md) · [Getting started](docs/getting-started.md) · [CLI](docs/cli.md) · [Search](docs/search.md) · [Exploring](docs/exploring.md) · [Web UI](docs/web-ui.md) · [Specs](specs/README.md)
+[Docs](docs/README.md) · [Getting started](docs/getting-started.md) · [CLI](docs/cli.md) · [Search](docs/search.md) · [Exploring](docs/exploring.md) · [Dashboard](docs/dashboard.md) · [Specs](specs/README.md)
 
 <img src="docs/assets/demo.gif" alt="Terminal demo: explore a topic, skip what was already seen, search by meaning" width="92%" />
 
@@ -30,13 +30,13 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **Open sources first** | podcasts, RSS and newsletters with a feed, forums, Stack Exchange, Hacker News, Bluesky, GitHub, papers, web pages and documents. Sites that warn against automated reading are closed: their skills say so, and what is stored of them stays readable → [Skills](docs/skills.md) |
 | **Honest data** | every card cites text a skill fetched (`fetch_method`), quotes are verified verbatim, and `fsh kb audit` measures completeness and provenance instead of trusting an agent's summary → [Agent guide](docs/agent-guide.md) |
 | **People first, not channels** | discover the people who publish market and economics knowledge (traders, portfolio managers, executives, economists, professors, authors), then their channels and papers; canonical persons across platforms, roles per citation, rulebooks per person, **avatars stored as files** → [People](docs/persons.md) |
-| **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; no HTTP API in Python → [CLI](docs/cli.md) |
-| **Web UI** | Next.js app that calls the CLI: search with semantic mode, data-type chips and filters, cards, traders with avatars, content, operations → [Web UI](docs/web-ui.md) |
+| **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; the only server is the local page of its owner, and no API for others → [CLI](docs/cli.md) |
+| **Dashboard** | `fsh dashboard`: overview, search while you type, cards with every quote, and people, in your browser; it runs on your computer alone, opens with a link that works once, and saves nothing → [Dashboard](docs/dashboard.md) |
 | **Your logins stay yours** | you log in in your own browser and bring the cookies of one site at a time; they stay in one protected folder of this computer. fsh reads there and changes nothing, with a Firefox of its own that has its sandbox and no open port, and it asks for no password → [Sessions](docs/sessions.md) |
 | **Self-improving** | failed searches become gaps; lessons become reviewed changes on git branches with evaluation results; the self-improver never merges → [Operations](docs/operations.md) |
 
 <div align="center">
-<img src="docs/assets/web-search.png" alt="Web UI: hybrid search results with relevance bars and meaning/keyword rank badges" width="80%" />
+<img src="docs/assets/dashboard-search.png" alt="The dashboard on an invented store: hits for the word breakout, each with its support" width="80%" />
 </div>
 
 ## How it works
@@ -65,7 +65,7 @@ uv run fsh explore add "pairs trading"                                   # any t
 
 uv run fsh kb embed sync                                                 # make cards searchable by meaning
 uv run fsh search "how to size a position after a losing streak" --ui    # terminal view; without --ui: JSON
-make web-install && make web-build && make web-start                           # web UI on :3000
+uv run fsh dashboard                                                     # the same in your browser, on this computer alone
 ```
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
@@ -76,7 +76,7 @@ Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding mod
 
 | | |
 |---|---|
-| [docs/](docs/README.md) | the platform documentation: getting started, concepts, CLI, search, exploring, people, skills, sessions, web UI, configuration, operations, troubleshooting |
+| [docs/](docs/README.md) | the platform documentation: getting started, concepts, CLI, search, exploring, people, skills, sessions, dashboard, configuration, operations, troubleshooting |
 | [specs/](specs/README.md) | design and decisions: database, Knowledge Cards, pipelines, sessions, platform skills, evaluation, harness integration, semantic search, visited items, images, UI; the implementation checklist and what still waits for you |
 | [AGENTS.md](AGENTS.md) | the operating guide and hard rules for agents working in this repository |
 
