@@ -81,7 +81,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh search "<english text>" [--types …] [--mode …] [filters]` (alias of `kb search`), **`--ui` on any command** for a terminal view instead of JSON | remote host |
 | `fsh eval prepare\|score\|run` | remote host |
 | `fsh review list\|decide --type person` | remote host: whom a text means; without proof a link waits here (`docs/persons.md`). Answer the open questions in batches with the page of `person-matcher`: your `new` settles when nobody known is tied, every other answer is a proposal and the user decides. Only the user takes a "not the same person" back |
-| `fsh persons review` | the user alone, in a terminal: answer these questions one by one |
+| `fsh persons review [--answers '…']` | the user alone, in a terminal: answer these questions one by one, or store what they answered on the page Review of `fsh dashboard` |
 | `fsh card get <id> [--as-of D] [--why]`, `fsh card quote <citation> --withdraw\|--restore\|--evidence L\|--stance S`, `fsh review list\|decide --type contradiction` | remote host: the support of a card, a quote taken back or corrected, two cards that say the opposite. You may decide these; what the user decided in a terminal, only the user changes (`docs/support.md`) |
 | `fsh graph <card\|person\|term\|content>:<id> [--depth 1\|2] [--from D] [--to D]`, `fsh timeline <node>` | remote host: who says what, who agrees and disagrees, and the support month by month (`docs/graph.md`) |
 | `fsh explore add`, `fsh feedback` | remote host |
