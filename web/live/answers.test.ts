@@ -5,7 +5,7 @@ import { createClient } from "./client";
 // The list of answers in this browser: what a new reading of the questions makes of it, and that no answer
 // is lost without a word or goes to another question.
 
-const HOME = "/home/x/.local/share/fsh";
+const HOME = "/invented/fsh";
 const mark = (letter: string) => letter.repeat(12);
 const candidate = { who: "ada-example", known: { names: ["Ada Example"] }, speaks_for: ["similar name (10)"], speaks_against: [] };
 const question = (id: number, more: object = {}) => ({ id, about: "mention", mention: { name: `Voice ${id}` }, cards: 1, texts: 1, examples: [], candidates: [candidate], mark: mark("a"), proposal: null, ...more });
