@@ -51,7 +51,7 @@ page: {class: open, hosts: ["*"], per: host, robots: true, steps: 200, fast: {mi
 # --- sites with a warning -----------------------------------------------------------------------------------------------------------------
 # Quotes word for word from the accepted plan, which read the pages on the day of `read_on`. Nobody has tried these sites with fsh.
 #
-# YouTube, Reddit, Substack, X, LinkedIn and Facebook have a page of steps (`.agents/skills/fsh-read/sites/`). Their `session`, `find`, `open`,
+# YouTube, Reddit, Substack, X, LinkedIn and Facebook have a page of steps (`skills/fsh-read/sites/`). Their `session`, `find`, `open`,
 # `controls` and `never` are guesses until a first run: from the public source of yt-dlp (read on 2026-12-27), from second-hand pages (the cookies of
 # Substack and Facebook), and from memory. None of them allows more than the rules of the guard. Lists that load with POST stand in no `reads`: the user
 # sees them in `fsh site steps <site>` and allows them with `fsh site allow`.

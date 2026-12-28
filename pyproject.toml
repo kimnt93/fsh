@@ -54,7 +54,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 # Migrations, settings, commands, skills and the built page of the dashboard stay at their place in the repository; the wheel holds them in fsh/_bundle (fsh/core/config.py).
-only-include = ["fsh", "migrations", "config", "commands", ".agents/skills", "evals", "web/dist"]
+only-include = ["fsh", "migrations", "config", "commands", "skills", "evals", "web/dist"]
 exclude = ["evals/baseline"]
 dev-mode-dirs = ["."]
 
@@ -62,7 +62,7 @@ dev-mode-dirs = ["."]
 "migrations" = "fsh/_bundle/migrations"
 "config" = "fsh/_bundle/config"
 "commands" = "fsh/_bundle/commands"
-".agents/skills" = "fsh/_bundle/.agents/skills"
+"skills" = "fsh/_bundle/skills"
 "evals" = "fsh/_bundle/evals"
 "web/dist" = "fsh/_bundle/web/dist"
 

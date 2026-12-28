@@ -109,7 +109,7 @@ class Web(PlatformAdapter):
         if not item.startswith("http"):
             raise CliError("USAGE", "give an http(s) URL")
         if item.lower().split("?")[0].endswith(".pdf"):
-            raise CliError("UNSUPPORTED", "PDFs are read by document-reader", f"uv run .agents/skills/document-reader/scripts/document.py fetch {item}")
+            raise CliError("UNSUPPORTED", "PDFs are read by document-reader", f"uv run skills/document-reader/scripts/document.py fetch {item}")
         if m := re.match(r"https?://(?:www\.|m\.)?wikidata\.org/(?:wiki|entity)/(Q\d+)", item, re.I):
             # Anybody can add an account to such a page, and the links of a stored page tie accounts to its owner (PPL-R1).
             raise CliError("UNSUPPORTED", "a record of Wikidata has a reader of its own", f"fsh read wikidata fetch {m[1]}")

@@ -492,7 +492,7 @@ def prepare_people() -> dict[str, Any]:
     fetched = fetch_works()
     works = read(_records_file())
     b, missing = cases_b(works)
-    how = (config.repo_root() / ".agents/skills/person-matcher/references/review.md").read_text(encoding="utf-8").rstrip()
+    how = (config.repo_root() / "skills/person-matcher/references/review.md").read_text(encoding="utf-8").rstrip()
     out: dict[str, Any] = {"set": "people", "fetched": fetched}
     asked = {name: questions(name, cases, judged(cases)) for name, cases in (("a", cases_a()), ("b", b), ("c", cases_c()))}
     if given_away(asked["b"], works):

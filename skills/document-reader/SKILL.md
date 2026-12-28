@@ -27,7 +27,7 @@ Every page or paragraph becomes a quotable segment. Big books are fine; the mine
 ## Commands
 
 ```bash
-S=.agents/skills/document-reader/scripts/document.py
+S=skills/document-reader/scripts/document.py
 uv run $S fetch <path-or-url> [--title T] [--author A] [--source-id S] [--ocr auto|force|off] [--ingest]
 uv run $S scan [--dir data/inbox/documents] [--ingest]
 ```

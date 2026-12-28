@@ -27,7 +27,7 @@ Published transcript first, then Whisper. Hosts and guests that the feed names (
 ## Commands
 
 ```bash
-S=.agents/skills/podcast-explorer/scripts/podcast.py
+S=skills/podcast-explorer/scripts/podcast.py
 uv run $S profile <feed url|apple url> [--ingest]
 uv run $S list <feed url|apple url> [--limit 100] [--since D] [--save-cursor] [--enqueue]
 uv run $S fetch "<feed url>#<episode id>" [--ingest]

@@ -44,7 +44,7 @@ Every workflow starts with a **run** (an audit record) and passes it to every wr
 R=$(uv run fsh kb run start --skill market-idea-miner --goal "mine one episode" --harness claude-code --model <model> | jq -r .data.run_id)
 
 # 1. fetch and store (any platform skill; --ingest stores it)
-uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run $R
+uv run skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run $R
 
 # 2. tell the system what language it is (agent: skill translator) and mine it (agent: skill market-idea-miner)
 #    -> Knowledge Cards written as JSON, validated, deduplicated, committed

@@ -50,7 +50,7 @@ MAX_TERMS = 15
 
 def transformer_version() -> str:
     """`metadata.version` of the knowledge-transformer SKILL.md (e.g. `kt-1.0`)."""
-    p = config.repo_root() / ".agents" / "skills" / "knowledge-transformer" / "SKILL.md"
+    p = config.repo_root() / "skills" / "knowledge-transformer" / "SKILL.md"
     try:
         m = re.search(r'^\s+version:\s*"?([^"\n]+)"?', p.read_text(encoding="utf-8"), re.M)
         return m.group(1).strip() if m else "kt-1.0"

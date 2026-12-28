@@ -24,7 +24,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 - `uv run fsh kb init` on an empty path creates the v2 schema; `kb doctor` reports OK.
 - Migration tests in 01 §5.4 pass on the fixture DB.
 - Run migration 003 on a **copy** of the real `data/knowledge.db`; report the summary to the user (do not touch the real DB until the user approves).
-- `grep -rE "chromadb|sentence_transformers|SentenceTransformer|vector_store" finsocnet .agents scripts` → no matches.
+- `grep -rE "chromadb|sentence_transformers|SentenceTransformer|vector_store" skills scripts finsocnet` → no matches.
 - `kb content add` with a fixture ContentRecord → created; re-add with 2 more comments → `updated, segments_added: 2`; same text under another id → `duplicate`.
 - FTS: `kb content search "<word from fixture>"` returns the segment.
 - Every command prints exactly one JSON envelope; write commands without `--run` exit 2 `RUN_REQUIRED`.
@@ -70,7 +70,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 **Acceptance**
 - `kb skill get <person> --render markdown` works for all 9 persons; every rule references active card ids that cite that person; no timestamps in rulebooks.
 - `specs/improvements/legacy-conversion.md` lists 0 lost rules (or each loss is explained and approved).
-- `ls .agents/skills` contains no person folders.
+- `ls skills` contains no person folders.
 - Attribution eval set (≥ 10 cases) created; accuracy ≥ 0.85.
 
 ---
@@ -114,7 +114,7 @@ Implement in order. Each phase lists what to read, the tasks, and the acceptance
 - Fixture tests for every supported subcommand pass; ContentRecords validate.
 - Live smoke test run once with the user's sessions; results noted in `references/platform_notes.md`.
 - `fetch --ingest` → content in DB → `market-idea-miner` processes it end to end.
-- No `chromium.launch(` / `new_context(` in any skill script: `grep -rn "chromium.launch\|new_context(" .agents/skills` → no matches.
+- No `chromium.launch(` / `new_context(` in any skill script: `grep -rn "chromium.launch\|new_context(" skills` → no matches.
 
 ---
 
@@ -190,12 +190,12 @@ Order: `stackexchange-explorer`, `rss-explorer`, `forum-explorer` (Discourse fir
 - [ ] **Agent dedup:** every card insert/merge has a `dedup_decisions` row; eval wrong-merge rate ≤ 3%.
 - [ ] **Nothing ignored:** no code path deletes contents; caps produce warnings; session import includes all domains.
 - [ ] **Person-centric:** citations carry person or handle and role; review queue works.
-- [ ] **No person skill folders** in `.agents/skills/`.
+- [ ] **No person skill folders** in `skills/`.
 - [ ] **Session bridge:** no credentials in `.env`; secret-leak test passes; re-export protocol works.
 - [ ] **Agent browser:** no `chromium.launch`/`new_context` in skills; budgets and checkpoints enforced.
 - [ ] **Explore → gap → fill** loop demonstrated.
 - [ ] **Self-improver** proposals arrive only as branches with eval reports.
 - [ ] **Rulebooks** are timestamp-free; citations keep locators.
 - [ ] **agentskills.io:** every skill has valid frontmatter, description ≤ 1024 chars, procedures that reference existing commands.
-- [ ] **Skill installs:** every folder in `.agents/skills/` is either a core skill or has a `config/skills.lock.json` entry whose file hashes match (or is reported `locally_modified`).
+- [ ] **Skill installs:** every folder in `skills/` is either a core skill or has a `config/skills.lock.json` entry whose file hashes match (or is reported `locally_modified`).
 - [ ] **Docs:** AGENTS.md and README.md describe v2 only.

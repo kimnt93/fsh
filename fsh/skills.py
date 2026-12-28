@@ -1,4 +1,4 @@
-"""Core vs installed skills (specs/07 §5.1): core = every folder in `.agents/skills/` that is not in `config/skills.lock.json`."""
+"""Core vs installed skills (specs/07 §5.1): core = every folder in `skills/` that is not in `config/skills.lock.json`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from fsh.core import config, skill_install
 
-SKILLS_DIR = config.PACKAGE_ROOT / ".agents" / "skills"
+SKILLS_DIR = config.PACKAGE_ROOT / "skills"
 
 
 def parse_skill_md(skill_md_path: Path) -> dict[str, Any]:

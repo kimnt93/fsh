@@ -4,7 +4,7 @@ fsh finds people, communities, channels and threads on **any topic**. Finance is
 
 ## People first
 
-Exploration starts from **who** publishes, not from what an algorithm shows. A seed that is a name, a field or a profession ("famous portfolio managers", "professors of asset pricing", "Jane Professor") goes through [`people-discoverer`](../.agents/skills/people-discoverer/SKILL.md): it finds the people in scope (traders, PMs, executives, economists, professors, authors, regulators), creates them with profession, affiliation and relevance, links their sources everywhere and queues them. A source found by search is attached to its owner with `person-matcher`. See [People](persons.md).
+Exploration starts from **who** publishes, not from what an algorithm shows. A seed that is a name, a field or a profession ("famous portfolio managers", "professors of asset pricing", "Jane Professor") goes through [`people-discoverer`](../skills/people-discoverer/SKILL.md): it finds the people in scope (traders, PMs, executives, economists, professors, authors, regulators), creates them with profession, affiliation and relevance, links their sources everywhere and queues them. A source found by search is attached to its owner with `person-matcher`. See [People](persons.md).
 
 ## The explore queue
 
@@ -55,7 +55,7 @@ Pick communities by activity and distinct authors, enqueue them (`kb queue add â
 Every platform script records the items it shows you (when the call has a run) in `seen_items`, keyed by the canonical item id. So a search or a list can tell you what you already looked at, even if you never stored it.
 
 ```bash
-uv run .agents/skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 25 --new-only --run $R
+uv run skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 25 --new-only --run $R
 ```
 
 Each item has `visited` (`null`, `seen`, `queued`, `fetched`, `skipped`, `failed`), `seen_count` and `known` (true for stored, fetched or skipped items). `--new-only` hides known items (`hidden_known` tells how many). `list --enqueue` queues only unseen items. `list --catalog` stores every unseen listed item as a metadata-only content (title, url, kind, duration, views), which discovers a whole channel or archive in one call. Decisions you make stick:

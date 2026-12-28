@@ -27,7 +27,7 @@ Official API, no browser. Honour `backoff` and stop when `quota_remaining` < 10.
 ## Commands
 
 ```bash
-S=.agents/skills/stackexchange-explorer/scripts/stackexchange.py
+S=skills/stackexchange-explorer/scripts/stackexchange.py
 uv run $S search "<query>" [--site quant|money|stackoverflow|economics|stats|datascience] [--tagged t1;t2] [--accepted] [--limit 50]
 uv run $S profile <user_id> --site S [--ingest]
 uv run $S list <tag|user_id> --site S [--kind questions|answers] [--limit 100] [--save-cursor] [--enqueue]

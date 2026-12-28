@@ -71,7 +71,7 @@ VOCAB_FACET = [_e("indicator", group="Technical"), _e("pattern", group="Technica
                _e("concept", group="Ideas"), _e("psychology", group="Ideas"), _e("process", group="Ideas"), _e("event", group="Markets"), _e("market", group="Markets"),
                _e("instrument", group="Markets"), _e("asset_class", "Asset class", "Markets"), _e("tool", group="Tools")]
 
-# ---- skills: every folder under .agents/skills belongs to exactly one group (a test enforces it) ----
+# ---- skills: every folder under skills/ belongs to exactly one group (a test enforces it) ----
 SKILL_GROUP_ORDER = ["Knowledge core", "People", "Access", "Loop", "Video & audio", "Social", "Writing", "Web", "Research & code", "Unreadable data", "Other"]
 SKILL_GROUP = {
     **{s: "Knowledge core" for s in ("knowledge-db", "knowledge-transformer", "knowledge-dedup", "knowledge-search", "market-idea-miner", "translator")},
@@ -110,7 +110,7 @@ DIMENSIONS: dict[str, dict[str, Any]] = {
 
 
 def skills_on_disk() -> list[str]:
-    root = config.repo_root() / ".agents" / "skills"
+    root = config.repo_root() / "skills"
     return sorted(p.name for p in root.iterdir() if p.is_dir()) if root.exists() else []
 
 

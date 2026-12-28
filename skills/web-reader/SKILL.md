@@ -28,7 +28,7 @@ The fallback reader. Loads the page over plain HTTP, runs none of its scripts, e
 ## Commands
 
 ```bash
-S=.agents/skills/web-reader/scripts/web.py
+S=skills/web-reader/scripts/web.py
 uv run $S fetch <url> [--ingest]
 uv run $S discover <url>
 uv run fsh read page fetch <url> [--ingest]       # the same reader

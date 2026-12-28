@@ -27,7 +27,7 @@ You choose which files to read: `tree` lists them, `fetch <repo>:<path>` reads o
 ## Commands
 
 ```bash
-S=.agents/skills/github-explorer/scripts/github.py
+S=skills/github-explorer/scripts/github.py
 uv run $S search "<query>" [--topic algorithmic-trading] [--language python] [--limit 30]
 uv run $S profile <user> [--ingest]
 uv run $S list <user> [--limit 100] [--save-cursor] [--enqueue]

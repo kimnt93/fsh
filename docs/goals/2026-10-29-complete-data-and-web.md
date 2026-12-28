@@ -28,7 +28,7 @@ Design: a static **medium** classification (`video`, `audio`, `article`, `social
 | 5b | Medium classification replaces platform lists and the dashboard "Platform Discovery" panel | `taxonomy.py` (`content.medium`, `sources.medium`, `links.kind`), `web/src/components/MediumPanel.tsx` | done |
 | 6 | Appearances in content: now opens the stored text inside the profile (internal view) with a separate button for the original page; the old external links pointed at URLs invented by earlier agents, which gave 404 | `PersonModal.tsx` (Sources tab) | done |
 | 7 | Links to every mentioned resource: homepage, identifiers (OpenAlex, ORCID, Scholar, SSRN, RePEc, Wikipedia, Wikidata, …) and platform aliases become links | `web/src/lib/identifiers.ts`, `PersonModal.tsx` | done |
-| 8 | Exploration skill with detailed guidance: `person-explorer` step 6b (knowledge sweep) + `references/knowledge-sources.md` (per content type and per class: articles, newspapers, books, talks, videos, podcasts, papers, letters, social) driven by `kb person coverage` (gaps = to-do) | `.agents/skills/person-explorer/` | done |
+| 8 | Exploration skill with detailed guidance: `person-explorer` step 6b (knowledge sweep) + `references/knowledge-sources.md` (per content type and per class: articles, newspapers, books, talks, videos, podcasts, papers, letters, social) driven by `kb person coverage` (gaps = to-do) | `skills/person-explorer/` | done |
 | 9 | Delegate to oh-my-pi agents to refill the data (fewer at a time: CPU is shared), review every result with `kb audit`, fix what is wrong | see `specs/09-checklist.md` §2.9d and the run log in the final report | in progress |
 
 ## Done means (measurable)

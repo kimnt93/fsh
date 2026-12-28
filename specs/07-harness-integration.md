@@ -1,6 +1,6 @@
 # 07 — Harness Integration, CLI and TUI
 
-fsh is used through AI harnesses. The skills in `.agents/skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, the browser, and installation.
+fsh is used through AI harnesses. The skills in `skills/` are the main interface; the `fsh` CLI is the shared entry point for scripts, the browser, and installation.
 
 ---
 
@@ -32,7 +32,7 @@ Unchanged targets:
 
 | Harness | Path |
 |---|---|
-| Claude Code | `~/.claude/commands/finsocnet.md` (+ optional `~/.claude/skills/` symlinks to `.agents/skills/*`) |
+| Claude Code | `~/.claude/commands/finsocnet.md` (+ optional `~/.claude/skills/` symlinks to `skills/*`) |
 | OMP | `~/.omp/agent/extensions/finsocnet.ts` |
 | Pi Coding Agent | `~/.pi/agent/extensions/finsocnet.ts` |
 | Hermes | `~/.hermes/skills/research/finsocnet/` |
@@ -41,7 +41,7 @@ Unchanged targets:
 
 Installer rules:
 - Generated files reference the repo path (`FINSOCNET_HOME`) and run commands with `uv run --project $FINSOCNET_HOME …`; an installed package without a checkout renders `fsh …` and the path of its own skills instead.
-- For harnesses that support agentskills.io skills, install **symlinks** to `.agents/skills/<skill>` (system skills only); do not copy, so updates apply immediately.
+- For harnesses that support agentskills.io skills, install **symlinks** to `skills/<skill>` (system skills only); do not copy, so updates apply immediately.
 - `fsh install --uninstall <harness>` removes what it created.
 - Persons with `visibility='private_source'` are excluded from anything the installer exports or caches.
 
@@ -83,15 +83,15 @@ Removed: `/finsocnet:rag`, `/finsocnet:view <hypothesis id>` (replaced by `/fins
 
 ## 5. Skill Installer (`skill-installer`)
 
-Lets the user paste a link to any agentskills.io skill and get it installed into `.agents/skills/` after validation, a security review by the agent, and the user's yes. Procedures and review rules for the agent: `.agents/skills/skill-installer/SKILL.md` and its `references/` (`review_checklist.md` §1 is the source of truth for scanner rules; implement every rule in it).
+Lets the user paste a link to any agentskills.io skill and get it installed into `skills/` after validation, a security review by the agent, and the user's yes. Procedures and review rules for the agent: `skills/skill-installer/SKILL.md` and its `references/` (`review_checklist.md` §1 is the source of truth for scanner rules; implement every rule in it).
 
 ### 5.1 Code
 
 | Path | Content |
 |---|---|
 | `fsh/core/skill_install.py` | `resolve(link)`, `fetch(link, skill)`, `safe_extract()`, `scan(staging)`, `validate_frontmatter()`, `verify_review()`, `install()`, `remove()`, lock read/write |
-| `.agents/skills/skill-installer/scripts/skill_installer.py` | thin CLI: `resolve, fetch, check, diff, install, list, outdated, remove, discard` (standard envelope, exit codes 00 §3.3) |
-| `fsh/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `.agents/skills/` not in the lock; installed = lock entries |
+| `skills/skill-installer/scripts/skill_installer.py` | thin CLI: `resolve, fetch, check, diff, install, list, outdated, remove, discard` (standard envelope, exit codes 00 §3.3) |
+| `fsh/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `skills/` not in the lock; installed = lock entries |
 
 ### 5.2 Fetching (never executes anything)
 
@@ -111,7 +111,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 
 ### 5.4 Install
 
-`install` verifies, in order: staging exists and has no block finding → `review.json` validates against `fsh/core/schemas/skill_review.schema.json` → every manifest file is in `files_read` with the same sha256 and the staged file still has that hash → every high finding has `assessment` ∈ {`false_positive`, `accepted`} → `verdict = approve` → `--user-confirmed` present → target name free (or `--replace` and the existing entry is an installed skill from the same source). Then: copy to `.agents/skills/<name>.tmp-<4hex>/`, rename into place (atomic), back up any replaced folder to `data/skill-backups/<name>-<UTC>/`, write the lock, record the run, delete staging. Dependencies are never installed; they are reported.
+`install` verifies, in order: staging exists and has no block finding → `review.json` validates against `fsh/core/schemas/skill_review.schema.json` → every manifest file is in `files_read` with the same sha256 and the staged file still has that hash → every high finding has `assessment` ∈ {`false_positive`, `accepted`} → `verdict = approve` → `--user-confirmed` present → target name free (or `--replace` and the existing entry is an installed skill from the same source). Then: copy to `skills/<name>.tmp-<4hex>/`, rename into place (atomic), back up any replaced folder to `data/skill-backups/<name>-<UTC>/`, write the lock, record the run, delete staging. Dependencies are never installed; they are reported.
 
 ### 5.5 Lock file `config/skills.lock.json` (git-tracked)
 

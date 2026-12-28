@@ -54,7 +54,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 ### 1.4 Directory per skill
 
 ```
-.agents/skills/<skill>/
+skills/<skill>/
   SKILL.md                      # 00 §9 template
   scripts/<platform>.py         # adapter + run_platform_cli
   references/platform_notes.md  # endpoints, selectors, known breakages (updated by self-improver)
@@ -436,7 +436,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 ## 6. Adding a New Platform (checklist for implementing agents)
 
 1. Add the platform key to 00 §4 and its entry to `config/sources.yaml`: hosts, gap, daily limit, the page of its terms and the day it was read. Only a source that may be read by a program is `open` (ADR-007). Every request goes through `fsh/core/http.py` (04 §7).
-2. Create `.agents/skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
+2. Create `skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
 3. Implement the adapter: at least `fetch`; `list`/`search`/`profile` when the platform supports them.
 4. Record fixtures and write tests (§1.3).
 5. Add the skill to specs/README.md §5.2 and to this document.

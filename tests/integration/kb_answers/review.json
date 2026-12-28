@@ -269,7 +269,7 @@
    "Fabrikam"
   ],
   "code": 6,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`.agents/skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {
@@ -291,7 +291,7 @@
    "Fabrikam"
   ],
   "code": 6,
-  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`.agents/skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.review.decide\",\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"`same` needs a ground: page, link, detail, id\",\"hint\":\"`skills/person-matcher/references/review.md` says what each one means\",\"retry_after_sec\":null,\"details\":[{\"path\":\"/ground\",\"problem\":\"must be page, link, detail, id\"}]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

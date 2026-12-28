@@ -38,7 +38,7 @@ Bottom line: **all eight phases are implemented on `main`**, 45 skills, 181 offl
 - [x] `specs/00`–`08`: conventions, database DDL + migration 003 mapping + `kb` CLI, Knowledge Cards, pipelines, sessions and browser, platform skills, explore/improve/eval, harness integration + skill installer, phases.
 - [x] Spec self-checks: claim-grammar regex fixed (non-greedy `THEN`) and verified on all examples; example cards validate against grammar and vocabulary.
 
-### 1.2 Skills (`.agents/skills/`, 45 folders, every SKILL.md has valid frontmatter, name = folder, description ≤ 1024 chars, all referenced files exist)
+### 1.2 Skills (`skills/`, 45 folders, every SKILL.md has valid frontmatter, name = folder, description ≤ 1024 chars, all referenced files exist)
 - [x] Core: `knowledge-db`, `knowledge-transformer`, `knowledge-dedup`, `knowledge-search`, `market-idea-miner`, `person-matcher`, `person-skill-synthesizer`, `person-skills-explorer`, `session-bridge`, `agent-browser`, `source-explorer`, `self-improver`, `skill-installer`, `finsocnet`.
 - [x] Platform P1 (15): `youtube-extractor`, `audio-transcriber`, `podcast-explorer`, `x-explorer`, `reddit-explorer`, `medium-explorer`, `substack-explorer`, `web-searcher`, `google-searcher`, `web-reader`, `document-reader`, `annas-archive-explorer`, `paper-code-explorer` (+ v1 skills rewritten with a *Legacy commands* section).
 - [x] Platform P2 (11): `discord-explorer`, `telegram-explorer`, `stackexchange-explorer`, `forum-explorer`, `tradingview-explorer`, `facebook-explorer`, `rss-explorer`, `sec-edgar-explorer`, `research-explorer`, `github-explorer`, `bluesky-explorer`.
@@ -122,7 +122,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 ### 2.5 Phase 4 — P1 platform skills
 - [x] `fsh/core/platform.py` (adapter contract, standard CLI: `--ingest`, `--enqueue`, `--save-cursor`, `known`, session guard), `http.py` (budgeted client), `segments.py`, `legacy.py`.
 - [x] Adapters in `fsh/adapters/` (the skill scripts are thin wrappers; deviation from the spec's "adapter inside the script"): `youtube, web_search, web, google, document, annas, papers, reddit, x, medium, substack, podcast` and `core/transcribe.py`.
-- [x] Old script names kept as wrappers (`core/legacy.py`); the password-login scripts `login_x/reddit/medium.py` and `session_manager.py` are deleted (ADR-005). `grep -rn "chromium.launch\|new_context(\|launch_persistent_context" .agents finsocnet` -> 0 matches outside `core/browser*`.
+- [x] Old script names kept as wrappers (`core/legacy.py`); the password-login scripts `login_x/reddit/medium.py` and `session_manager.py` are deleted (ADR-005). `grep -rn "chromium.launch\|new_context(\|launch_persistent_context" skills finsocnet` -> 0 matches outside `core/browser*`.
 - [x] Fixture tests for every supported subcommand; ContentRecords validate. Real recordings for hackernews, stackexchange, bluesky, github, openalex, itunes + podcast feed, rss, telegram preview, substack, sec; hand-written fixtures (documented shape, not recorded) for reddit, x, google, medium, annas, and every session-gated platform.
 - [~] **Not done:** the "live smoke test with your sessions" and `fetch --ingest -> market-idea-miner` end-to-end per skill. Plain HTTP to reddit.com, stocktwits.com and medium.com feeds was refused from this network, so those adapters rely on the agent browser and were not run against the real sites.
 
@@ -178,7 +178,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 | Every card insert/merge has a `dedup_decisions` row | [x] 58 decisions |
 | Nothing ignored (no code path deletes contents; caps warn; all session domains imported) | [x] |
 | Person-centric (citations carry person/handle and role; review queue works) | [x] |
-| No person skill folders in `.agents/skills/` | [x] test |
+| No person skill folders in `skills/` | [x] test |
 | Session bridge: no credentials in `.env`, secret-leak test, re-export protocol | [x]; real export/import with your browser pending |
 | Agent browser: no launch in skills, budgets and checkpoints enforced | [x] |
 | Explore -> gap -> fill loop demonstrated | [x] gap 1, runs 28-30 |

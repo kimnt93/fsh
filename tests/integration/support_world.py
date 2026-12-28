@@ -13,7 +13,7 @@ from fsh.core import cards, content, contradictions, embed, forget, migrations, 
 from fsh.core.db import connect
 from tests.conftest import make_card
 
-SEED = Path(__file__).resolve().parents[2] / ".agents/skills/knowledge-transformer/references/vocabulary_seed.json"
+SEED = Path(__file__).resolve().parents[2] / "skills/knowledge-transformer/references/vocabulary_seed.json"
 PEOPLE = ("ada", "ben", "cleo", "dora", "ed", "flo", "gus")
 SAID = "Gaps close fast in calm markets"
 

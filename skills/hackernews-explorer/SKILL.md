@@ -27,7 +27,7 @@ Keyless API, full comment tree in one request.
 ## Commands
 
 ```bash
-S=.agents/skills/hackernews-explorer/scripts/hackernews.py
+S=skills/hackernews-explorer/scripts/hackernews.py
 uv run $S search "<query>" [--comments] [--limit 50]
 uv run $S list <user> [--limit 100] [--save-cursor] [--enqueue]
 uv run $S fetch <item id|url> [--ingest]

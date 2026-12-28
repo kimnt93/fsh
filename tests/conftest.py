@@ -152,7 +152,7 @@ def reddit():
 def seeded(conn, run_id):
     """DB with the vocabulary seed, a person, and a transcript content to cite."""
     from fsh.core import content, vocab
-    seed = json.loads((Path(__file__).resolve().parents[1] / ".agents/skills/knowledge-transformer/references/vocabulary_seed.json").read_text())
+    seed = json.loads((Path(__file__).resolve().parents[1] / "skills/knowledge-transformer/references/vocabulary_seed.json").read_text())
     vocab.add(conn, seed, run_id)
     conn.execute("INSERT INTO persons (id, canonical_name) VALUES ('example-swing-trader', 'Example Swing Trader')")
     segs = [

@@ -123,5 +123,5 @@ class Research(PlatformAdapter):
             url = rec["extra"].get("open_access_pdf")
             if not url:
                 raise CliError("NOT_FOUND", "no open-access PDF known for this work", "metadata only: use fetch without --pdf")
-            rec["extra"]["pdf_download_hint"] = f"uv run .agents/skills/document-reader/scripts/document.py fetch {url} --source-id {rec['id']}"
+            rec["extra"]["pdf_download_hint"] = f"uv run skills/document-reader/scripts/document.py fetch {url} --source-id {rec['id']}"
         return rec

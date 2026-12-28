@@ -50,7 +50,7 @@ fsh/                              # Python package (installed by `uv run`, edita
       skill_review.schema.json
     kb_cli.py                           # `fsh kb …` (01 §6)
     eval_cli.py                         # `fsh eval …` (06)
-.agents/skills/<skill>/
+skills/<skill>/
   SKILL.md
   scripts/<name>.py                     # thin: parse args, call fsh.core, emit envelope
   references/*.md|json                  # instructions, few-shot examples, seeds
@@ -92,7 +92,7 @@ Rules:
 ### 3.1 Invocation
 
 ```
-uv run .agents/skills/<skill>/scripts/<name>.py <subcommand> [args] [--format json|text] [--run <run_id>]
+uv run skills/<skill>/scripts/<name>.py <subcommand> [args] [--format json|text] [--run <run_id>]
 uv run fsh kb <group> <command> [args]
 ```
 
@@ -322,7 +322,7 @@ metadata:
 ## Commands
 | Command | What it returns |
 |---|---|
-| `uv run .agents/skills/<skill>/scripts/<name>.py search "<q>" --limit 20` | ItemRef[] |
+| `uv run skills/<skill>/scripts/<name>.py search "<q>" --limit 20` | ItemRef[] |
 
 ## Procedure
 1. numbered steps the agent follows, including which kb commands to call and when to stop

@@ -14,7 +14,7 @@ A file `config/sites/<name>.yaml` makes `<name>` a known platform for: content i
 
 ## 3. Recipe
 
-See `.agents/skills/platform-skill-builder/references/recipe.md`. Required: `name`, `base_url`, `mode` (`http` | `browser` | `api` | `feed`) and at least one operation. Validation reports every problem at once with JSON paths (`VALIDATION_ERROR`).
+See `skills/platform-skill-builder/references/recipe.md`. Required: `name`, `base_url`, `mode` (`http` | `browser` | `api` | `feed`) and at least one operation. Validation reports every problem at once with JSON paths (`VALIDATION_ERROR`).
 
 ## 4. Probe (plain HTTP, never logs in)
 
@@ -22,7 +22,7 @@ Reports reachability, bot wall, server, generator, text size, login form, JS-ren
 
 ## 5. Check and scaffold
 
-`site.py check <name> [--query Q] [--source S] [--item U] [--target T]` runs each defined operation against the live site and reports per operation: items found, with title / author / date, a sample, and `problems` (no items, no titles, little text from `fetch.body`, no title). `site.py scaffold <name> [--force]` writes `.agents/skills/<name>-explorer/{SKILL.md, scripts/<name>.py, references/platform_notes.md}` and appends `config/platforms.yaml` / `config/budgets.yaml` blocks; it refuses to overwrite (`CONFLICT`) without `--force` and never touches other files.
+`site.py check <name> [--query Q] [--source S] [--item U] [--target T]` runs each defined operation against the live site and reports per operation: items found, with title / author / date, a sample, and `problems` (no items, no titles, little text from `fetch.body`, no title). `site.py scaffold <name> [--force]` writes `skills/<name>-explorer/{SKILL.md, scripts/<name>.py, references/platform_notes.md}` and appends `config/platforms.yaml` / `config/budgets.yaml` blocks; it refuses to overwrite (`CONFLICT`) without `--force` and never touches other files.
 
 ## 6. Acceptance
 

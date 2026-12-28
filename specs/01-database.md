@@ -698,7 +698,7 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 
 ## 6. `kb` CLI Reference
 
-`uv run fsh kb <group> <command> …` (wrapper: `.agents/skills/knowledge-db/scripts/kb.py`). All output uses the envelope. `W` = write command, requires `--run`.
+`uv run fsh kb <group> <command> …` (wrapper: `skills/knowledge-db/scripts/kb.py`). All output uses the envelope. `W` = write command, requires `--run`.
 
 ### 6.1 Admin
 | Command | Data returned |

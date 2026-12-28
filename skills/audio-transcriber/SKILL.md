@@ -29,7 +29,7 @@ The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning
 ## Commands
 
 ```bash
-S=.agents/skills/audio-transcriber/scripts/transcribe.py
+S=skills/audio-transcriber/scripts/transcribe.py
 uv run $S transcribe <path-or-audio-url> [--language auto|en|vi|…] [--content-id ID]
 ```
 
