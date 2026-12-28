@@ -115,7 +115,7 @@ def questions():
     run = world(db)
     asked = [*three(db, run), ask(db, run, 3, name="Ada C. Example", platform="x", handle="ada_two"),
              persons.add_appearance(db, {"person_id": "ada-other", "content_id": TEXTS[4], "role": "host", "evidence": "says so", "quote": "Quagga House", "ground": "detail"}, run)["review_id"],
-             persons.link_add(db, {"person_id": "ben-sample", "url": "https://x.com/ben_two", "kind": "social", "quote_in": TEXTS[0], "evidence": "says so", "quote": "Quagga House", "ground": "detail"}, run)["review_id"]]
+             persons.link_add(db, {"person_id": "ben-sample", "url": "https://ben-two.example/", "kind": "website", "quote_in": TEXTS[0], "evidence": "says so", "quote": "Quagga House", "ground": "detail"}, run)["review_id"]]
     db.execute("UPDATE person_reviews SET status = 'owner'")
     assert len(waiting(db)) == len(asked) == 6
     yield db
@@ -292,7 +292,7 @@ def unanswered(db: sqlite3.Connection) -> None:
     for i, said in enumerate(({"name": "Ada Example", "affiliation": "Northwind"}, {"name": "Example, Ada B."}, {"name": "Fabrikam Capital"}, {"name": "Ada C. Example", "platform": "x", "handle": "ada_two"})):
         ask(db, run, i, **said)
     persons.add_appearance(db, {"person_id": "ada-other", "content_id": TEXTS[4], "role": "host", "match_status": "needs_review"}, run)
-    persons.link_add(db, {"person_id": "ben-sample", "url": "https://x.com/ben_two", "kind": "social", "match_status": "needs_review", "evidence": "a page"}, run)
+    persons.link_add(db, {"person_id": "ben-sample", "url": "https://ben-two.example/", "kind": "website", "match_status": "needs_review", "evidence": "a page"}, run)
     assert db.execute("SELECT COUNT(*) FROM person_reviews WHERE status = 'open'").fetchone()[0] == 6
 
 
@@ -319,7 +319,7 @@ def proposed(db: sqlite3.Connection, answers: list[tuple[str, str | None]], clai
         if kind == "appearance":
             persons.add_appearance(db, {"person_id": "ada-other", "content_id": TEXTS[4], "role": "host", "match_status": "needs_review", "match_confidence": sure, "evidence": reason}, 1)
         if kind == "link":
-            persons.link_add(db, {"person_id": "ben-sample", "url": "https://x.com/ben_two", "kind": "social", "match_status": "needs_review", "confidence": sure, "evidence": reason}, 1)
+            persons.link_add(db, {"person_id": "ben-sample", "url": "https://ben-two.example/", "kind": "website", "match_status": "needs_review", "confidence": sure, "evidence": reason}, 1)
         if rid == 4 and account:
             alias(account, "ADA_two")
             continue
@@ -353,7 +353,7 @@ def test_dsh_r11_a_question_reads_the_same_whatever_was_proposed(before_any):
 def test_dsh_r11_not_their_link_reads_like_their_link(home):
     """An agent takes a link for theirs, or says of a confirmed one that it is not. The owner reads the same, on the page of the person, too."""
     _, conn, run = home
-    link = {"person_id": "ada-other", "url": "https://x.com/ada_two", "kind": "social", "quote_in": TEXTS[0], "quote": "Quagga House"}
+    link = {"person_id": "ada-other", "url": "https://ada-two.example/", "kind": "website", "quote_in": TEXTS[0], "quote": "Quagga House"}
     first = persons.link_add(conn, {**link, "evidence": "a page"}, run)
     other = copy_of(conn)
     persons.decide(other, first["review_id"], "same", "I know", person="ada-other", by="owner")
