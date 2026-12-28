@@ -64,6 +64,9 @@ function State({ site, broken }: { site: Row; broken: BrokenSteps | undefined })
 }
 
 function loginLine(site: Row, today: string): string {
+  if (site.login_over) {
+    return "Has ended";
+  }
   if (site.login_ends === null) {
     return LOGINS[site.login];
   }

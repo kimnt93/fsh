@@ -106,6 +106,9 @@ def build(path: Path) -> dict[str, Any]:
     group = int(persons.match(db, run, given=[{"content_id": OPEN, "role": "guest", "name": "Example Research"}])[0]["review_id"])  # with a reason why it is asked
     persons.decide(db, group, "owner", "a firm or a person", "", run_id=run)
 
+    # and one about a page, which an agent takes for theirs
+    persons.link_add(db, {"person_id": BARE, "url": "https://ben.example/about", "kind": "website", "match_status": "confirmed", "evidence": bad("evidence"), "quote": "Ben Example", "quote_in": OPEN, "ground": "detail"}, run)
+
     # what the agents do
     row(db, "agent_runs", skill="bare")
     row(db, "agent_runs", skill="test", goal="it failed", harness="manual", model="m", finished_at="2026-12-01T10:00:00Z", outcome="failed", stats_json={"cards": 3}, errors_json=[bad("error")])

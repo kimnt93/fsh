@@ -9,6 +9,7 @@ interface Asked {
   path: string;
   init: RequestInit;
 }
+const place = { storage: () => window.localStorage };
 type Said = object | { status: number; error: object };
 
 function client(answers: Record<string, Said | ((path: URL) => Said)>, key: string | null = "k") {
@@ -19,6 +20,7 @@ function client(answers: Record<string, Said | ((path: URL) => Said)>, key: stri
     key: () => Promise.resolve(key),
     onLocked: locked,
     onAsksAs: asksAs,
+    place,
     fetch: (path, init) => {
       asked.push({ path, init });
       const url = new URL(path, "http://x");
@@ -52,7 +54,7 @@ describe("a question", () => {
     expect(asked[0]?.init.headers).toEqual({});
   });
   it("names the command that helps when there is no server, and no word of the question", async () => {
-    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), fetch: () => Promise.reject(new TypeError("Failed to fetch /api/person?id=ada")) });
+    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), place, fetch: () => Promise.reject(new TypeError("Failed to fetch /api/person?id=ada")) });
     await expect(api.person("ada")).rejects.toMatchObject({ code: "NO_SERVER", message: "the dashboard does not answer" });
   });
   it("does not wait forever, and is cancelled when the screen closes", async () => {
@@ -63,7 +65,7 @@ describe("a question", () => {
       return control.signal;
     });
     const never = (_path: string, { signal }: RequestInit) => new Promise<Response>((_done, fail) => signal?.addEventListener("abort", () => fail(signal.reason as Error)));
-    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), fetch: never });
+    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), place, fetch: never });
     const late = expect(api.runs()).rejects.toMatchObject({ code: "TIMEOUT" });
     await vi.advanceTimersByTimeAsync(61_000);
     await late;
@@ -76,7 +78,7 @@ describe("a question", () => {
     vi.useRealTimers();
   });
   it("says so when an answer cannot be read", async () => {
-    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), fetch: () => Promise.resolve(new Response("<html>")) });
+    const api = createClient({ key: () => Promise.resolve("k"), onLocked: vi.fn(), onAsksAs: vi.fn(), place, fetch: () => Promise.resolve(new Response("<html>")) });
     await expect(api.runs()).rejects.toMatchObject({ code: "INTERNAL", message: "the answer could not be read" });
   });
 });
@@ -124,11 +126,12 @@ describe("what the commands answer in another form", () => {
   it("what waits comes from the lists, one row each", async () => {
     const { api, asked } = client({ questions: { waiting: { open: 5, owner: 3 }, reviews: [] }, contradictions: { contradictions: [], counts: { open: 2, explained: 1, withdrawn: 4 } } });
     expect((await api.waiting()).data).toEqual({ for_the_owner: { person: 3, contradiction: 2, sample: 0 }, for_an_agent: 5, contradictions: { open: 2, explained: 1, withdrawn: 4 } });
-    expect(paths(asked)).toEqual(["/api/questions?status=owner&limit=1", "/api/contradictions?limit=1"]);
+    expect(paths(asked)).toEqual(["/api/helper", "/api/questions?status=owner&blind=yes&limit=1", "/api/contradictions?limit=1"]);
   });
   it("the contradictions of a card are without the withdrawn ones", async () => {
-    const { api } = client({ contradictions: { counts: {}, contradictions: [{ id: 1, state: "open" }, { id: 2, state: "withdrawn" }, { id: 3, state: "explained", when_a: "a", when_b: "b" }] } });
-    expect((await api.contradictions(1)).data).toEqual([{ id: 1, state: "open", when_a: null, when_b: null }, { id: 3, state: "explained", when_a: "a", when_b: "b" }]);
+    const [a, b] = [{ id: 1 }, { id: 2 }];
+    const { api } = client({ contradictions: { counts: {}, contradictions: [{ id: 1, state: "open", a, b }, { id: 2, state: "withdrawn", a, b }, { id: 3, state: "explained", when_a: "a", when_b: "b", a, b }] } });
+    expect((await api.contradictions(1)).data).toMatchObject([{ id: 1, state: "open", when_a: null, when_b: null }, { id: 3, state: "explained", when_a: "a", when_b: "b" }]);
   });
   it("nobody without work, and no rulebook without an error", async () => {
     const { api } = client({ people: { persons: [{ id: "a", profession: null }] }, person: { id: "a", profession: null }, rulebook: { status: 404, error: { code: "NOT_FOUND", message: "none" } } });
@@ -142,7 +145,39 @@ describe("what the commands answer in another form", () => {
     expect((await api.timeline("card:5")).data.months).toEqual([]);
     await expect(api.rulebook("a")).rejects.toMatchObject({ code: "INTERNAL" });
   });
-  it("saves nothing", async () => {
+  it("a question about one appearance or one page in the form of the others", async () => {
+    const candidates = [{ who: "ada", known: { names: ["Ada"] } }];
+    const reviews = [
+      { id: 1, about: "appearance", mention: {}, cards: 2, candidates, appearance: { content_id: "web:1", role: "guest", title: "A talk", url: "https://a.example/" }, text: { around: "with Ada" }, mark: "a", proposal: null },
+      { id: 2, about: "link", mention: { platform: "x", handle: "ada" }, cards: 0, candidates, link: { url: "https://ada.example/" }, mark: "b", proposal: null },
+    ];
+    const { data } = await client({ questions: { waiting: { open: 0, owner: 2 }, reviews } }).api.questionsAbout("ada");
+    expect(data[0]).toMatchObject({ status: "owner", mention: { role: "guest" }, texts: 1, passage: "with Ada", page: null, examples: [{ title: "A talk" }], candidates: [{ speaks_for: [], speaks_against: [] }], decisions: [] });
+    expect(data[1]).toMatchObject({ mention: { handle: "ada" }, texts: 0, passage: null, page: "https://ada.example/", examples: [] });
+  });
+  it("a graph without the sources, their lines, and them in its number", async () => {
+    const node = (id: string) => ({ id, type: id.split(":")[0], label: id, value: null });
+    const [nodes, edges] = [["person:a", "source:s", "card:1"].map(node), [{ a: "person:a", b: "source:s", kind: "owns", n: 1 }, { a: "person:a", b: "card:1", kind: "said", n: 1 }]];
+    const graph = (more: object) => client({ graph: { nodes, edges, cut: false, total: 3, ...more } }).api.graph({ node: "person:a", depth: 1, limit: 500 });
+    expect((await graph({})).data).toEqual({ nodes: [nodes[0], nodes[2]], edges: [edges[1]], cut: false, total: 2 });
+    expect((await graph({ total: 5000, more: true })).data.total).toBe(5000);
+  });
+  it("a login that has ended is another thing than none", async () => {
+    const sites = [{ site: "a" }, { site: "b", login_ends: null, why: "its login has ended: ask the user: log in there" }, { site: "c", login_ends: "2027-01-14" }, { site: "d", login_ends: null, why: "a check" }];
+    const { data } = await client({ sites: { sites, open: [] } }).api.sites();
+    expect(data.sites).toEqual([
+      { site: "a", login_ends: null, login_over: false },
+      { site: "b", login_ends: null, login_over: true, why: "its login has ended" },
+      { site: "c", login_ends: "2027-01-14", login_over: false },
+      { site: "d", login_ends: null, login_over: true, why: "a check" },
+    ]);
+  });
+  it("asks nothing for what is not measured yet", async () => {
+    const { api, asked } = client({});
+    expect((await api.improve()).data).toMatchObject({ periods: [], broken: [] });
+    expect(asked).toEqual([]);
+  });
+  it("stores no judged card: there is no command for it yet", async () => {
     const { api, asked } = client({});
     await expect(api.decide({ type: "sample", id: 1, as: "right", cause: null })).rejects.toMatchObject({ code: "UNSUPPORTED" });
     expect(asked).toEqual([]);

@@ -1,4 +1,5 @@
 import type { FshApi } from "../../src/contract/fsh";
+import { ANSWERS } from "../../src/screens/review/watch";
 import { createClient } from "../client";
 import { answers, Walk } from "../types";
 import { at, expect, live, terminal, test, type Board } from "./live";
@@ -10,12 +11,14 @@ const shapes = answers("src/contract/fsh.ts");
 const { rows } = live;
 
 /** Fields that no command can fill yet: they wait for the packages that bring the command. */
-const NOT_YET = [/^improve\./, /^reviews\.samples\[\]\./, /^decide\./];
+const NOT_YET = [/^improve\./, /^reviews\.samples\[\]\./];
 /** Fields that this store cannot show, and why. */
 const NOT_HERE = [
   /^card\.merged_into$/, // a merged card is not shown under its own number
   /^stats\.support_estimate\./, // only a store of more than 4,000 cards; bench/dashboard.py has one
   /^graph\.more$/, // only more than 5,000 nodes
+  /^reviews\.held\.\w+\[\]\.question\./, // the rows of `persons` and `contradictions`, beside an answer
+  /^questionsAbout\[\]\.decisions\[\]/, // these wait; what is settled has decisions, in `reviews`
   /^reviews\.contradictions\[\]\.when_[ab]$/, // the queue shows open ones, which have none; `contradictions` has both
 ];
 /** An answer has a field for each category, and this store has cards in one: a form is unseen when it is so in all of them. */
@@ -54,8 +57,15 @@ async function everything(api: FshApi, look: (call: keyof FshApi, answer: Promis
   }
 }
 
-const clientOf = (board: Board, asksAs: Set<string>) =>
+/** The storage of one browser. */
+const storage = () => {
+  const kept = new Map<string, string>();
+  return { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => void kept.set(name, value), kept };
+};
+
+const clientOf = (board: Board, asksAs: Set<string>, own = storage()) =>
   createClient({
+    place: { storage: () => own as unknown as Storage },
     fetch: (path, init) => fetch(`${at(board)}${path}`, init),
     key: () => Promise.resolve(board.key),
     onLocked: () => {
@@ -76,6 +86,19 @@ test("every answer is as the contract says, for the owner and for a program", as
     });
     expect([...asksAs]).toEqual([who]);
   }
+  // An answer on the list, one that has left it, and an answer of the owner in the store.
+  const own = storage();
+  const api = clientOf(live.person, new Set(), own);
+  const look = async (call: keyof FshApi, answer: Promise<{ data: unknown }>) => both.look(call, (await answer).data);
+  const { persons, contradictions } = (await api.reviews()).data;
+  const [first, second] = persons.filter((row) => row.status === "owner");
+  const [pair] = contradictions;
+  await look("decide", api.decide({ type: "person", id: first?.id ?? 0, mark: first?.mark ?? "", as: "same", person: rows.person, seconds: 3 }));
+  await look("decide", api.decide({ type: "person", id: second?.id ?? 0, mark: "0".repeat(12), as: "new", person: null, seconds: null }));
+  await look("decide", api.decide({ type: "contradiction", id: pair?.id ?? 0, mark: pair?.mark ?? "", as: "explained", reason: "two moments", when_a: "before", when_b: "after" }));
+  expect([...own.kept.keys()].every((name) => name.startsWith(ANSWERS))).toBe(true);
+  await look("reviews", api.reviews());
+  await look("takeBack", api.takeBack({ type: "person", id: second?.id ?? 0 }));
   const alone = await terminal<Board>("key", { who: "new" }); // where no helper runs, whatever the other tests do
   both.look("helper", (await clientOf(alone, new Set()).helper()).data);
   await terminal("stop", { port: alone.port });

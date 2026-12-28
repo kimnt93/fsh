@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { HelperStatus, SearchQuery } from "../contract/fsh";
+import type { HelperStatus, ReviewQueue, SearchQuery } from "../contract/fsh";
 import { broken } from "../mocks/scenarios";
 import { emptyWorld, largeWorld, readyWorld } from "../mocks/sets";
 import { createStore, type Store, type World } from "../mocks/store";
@@ -168,8 +168,42 @@ const START = "card:40";
 // --- review -----------------------------------------------------------------------------------------------
 
 function judged(store: Store, tab: Tab, ...events: ReviewEvent[]): Load<ReviewState> {
-  return loaded(events.reduce(reviewReducer, startReview(store.reviews(), tab)));
+  return judgedIn(store.reviews(), tab, ...events);
 }
+const judgedIn = (queue: ReviewQueue, tab: Tab, ...events: ReviewEvent[]) => loaded(events.reduce(reviewReducer, startReview(queue, tab)));
+const same: ReviewEvent = { type: "answered", as: "same", seconds: 34 };
+const apart: ReviewEvent = {
+  type: "sent",
+  decision: { type: "contradiction", id: 7, mark: "000000000007", as: "explained", reason: "They speak of two moments.", when_a: "the stock is far above its average", when_b: "it hasn't left its base yet" },
+};
+const first = (queue: ReviewQueue) => queue.persons.slice(0, 1);
+/** As many answers as one command takes. */
+const fullList = (): ReviewQueue => {
+  const queue = ready().reviews();
+  const persons = first(queue).flatMap((question) =>
+    Array.from({ length: 20 }, (_, at) => {
+      const id = question.id + at;
+      return { question: { ...question, id, mention: { ...question.mention, name: `${question.mention.name} ${at + 1}` } }, decision: { type: "person" as const, id, mark: question.mark ?? "", as: "same" as const, person: "ilse-verhoorn", seconds: 5 + at } };
+    }),
+  );
+  return { ...queue, held: { ...queue.held, persons } };
+};
+const changed = (): ReviewQueue => ({ ...ready().reviews(), dropped: [{ about: { type: "person", id: 112 }, why: "changed" }, { about: { type: "person", id: 101 }, why: "settled" }] });
+/** A question about a page: one that nothing but a word of an agent ties to the person. */
+const aboutPage = (): ReviewQueue => {
+  const queue = ready().reviews();
+  const page = first(queue).map((row) => ({
+    ...row,
+    about: "link" as const,
+    mention: { platform: "x", handle: "i_verhoorn" },
+    page: "https://verhoorn.example/",
+    passage: null,
+    examples: [],
+    texts: 0,
+    candidates: row.candidates.map(({ points, ...one }) => ({ ...one, speaks_for: [] })),
+  }));
+  return { ...queue, persons: page };
+};
 const review = (load: Load<ReviewState>, options: Parameters<typeof inShell>[2] = {}) =>
   inShell("review", <ReviewView load={load} onRetry={nothing} dispatch={nothing} onTab={nothing} />, options);
 const conflict = problemOf(new CommandError("CONFLICT", "you have already settled this question in a terminal"));
@@ -180,6 +214,12 @@ const skipFirst: ReviewEvent = { type: "skipped" };
 
 const sources = (load: Load<ReturnType<typeof sourcesData>>) => <SourcesView load={load} onRetry={nothing} onRefresh={nothing} today={TODAY} />;
 const sourcesData = (store: Store) => ({ sites: store.sites(), queue: store.queue(), sessions: store.sessions().sessions, broken: store.improve().broken });
+
+/** As the command tells it: the day is not known any more, and the site can still be on. */
+const endedLogin = (data: ReturnType<typeof sourcesData>) => ({
+  ...data,
+  sites: { ...data.sites, sites: data.sites.sites.map((site) => (site.site === "x" ? { ...site, state: "on" as const, login_ends: null, login_over: true, why: "its login has ended" } : site)) },
+});
 
 export const gallery: Record<string, States> = {
   overview: {
@@ -261,6 +301,7 @@ export const gallery: Record<string, States> = {
     ready: { render: () => inShell("sources", sources(loaded(sourcesData(ready())))), prototype: "/sources" },
     empty: { render: () => inShell("sources", sources(loaded(sourcesData(empty()))), { store: empty }), prototype: "/sources?scenario=empty" },
     large: { render: () => inShell("sources", sources(loaded(sourcesData(large()))), { store: large }), prototype: "/sources?scenario=large" },
+    "login-ended": { render: () => inShell("sources", sources(loaded(endedLogin(sourcesData(ready()))))), prototype: "/sources" },
     ...common("sources", "/sources", (load) => sources(load ?? loaded(sourcesData(ready())))),
   },
   review: {
@@ -271,14 +312,21 @@ export const gallery: Record<string, States> = {
     slow: { render: () => review(slow), prototype: "/review?scenario=slow" },
     large: { render: () => review(judged(large(), "people"), { store: large }), prototype: "/review?scenario=large" },
     proposal: { render: () => review(judged(ready(), "people", { type: "asked_for_proposal" })), prototype: "/review" },
-    compare: { render: () => review(judged(ready(), "people", skipFirst, { type: "answered", as: "same" })), prototype: "/review/people/109" },
-    saving: { render: () => review(judged(ready(), "people", { type: "answered", as: "same" })), prototype: "/review?scenario=slow" },
-    saved: { render: () => review(judged(ready(), "people", { type: "answered", as: "same" }, { type: "saved" })), prototype: "/review" },
-    failed: { render: () => review(judged(ready(), "people", { type: "answered", as: "same" }, { type: "failed", problem: conflict })), prototype: "/review?scenario=save-fails" },
+    compare: { render: () => review(judged(ready(), "people", skipFirst, same)), prototype: "/review/people/109" },
+    saving: { render: () => review(judged(ready(), "people", same)), prototype: "/review?scenario=slow" },
+    saved: { render: () => review(judged(ready(), "people", same, { type: "saved" })), prototype: "/review" },
+    several: { render: () => review(judged(ready(), "people", same, { type: "saved" }, same, { type: "took_proposal" }, { type: "saved" })), prototype: "/review" },
+    full: { render: () => review(judgedIn(fullList(), "people")), prototype: "/review" },
+    dropped: { render: () => review(judgedIn(changed(), "people")), prototype: "/review" },
+    page: { render: () => review(judgedIn(aboutPage(), "people")), prototype: "/review" },
+    "by-a-program": { render: () => review(judgedIn({ ...ready().reviews(), can_answer: false }, "people"), { byProgram: true }), prototype: "/review" },
+    failed: { render: () => review(judged(ready(), "people", same, { type: "failed", problem: conflict })), prototype: "/review?scenario=save-fails" },
     contradiction: { render: () => review(judged(ready(), "contradictions", { type: "drafted", draft: { whenA: "the stock is far above its average" } })), prototype: "/review/contradictions" },
+    "contradiction-waits": { render: () => review(judged(ready(), "contradictions", apart, { type: "saved" })), prototype: "/review/contradictions" },
     sample: { render: () => review(judged(ready(), "samples")), prototype: "/review/samples" },
     wrong: { render: () => review(judged(ready(), "samples", { type: "drafted", draft: { cause: "asked" } })), prototype: "/review/samples" },
     settled: { render: () => review(judged(ready(), "settled")), prototype: "/review/settled" },
+    reopening: { render: () => review(judged(ready(), "settled", { type: "reopening", id: 97 })), prototype: "/review/settled" },
     "helper-off": { render: () => review(judged(ready(), "people"), { helper: OFF }), prototype: "/review?scenario=helper-off" },
   },
   improvement: {

@@ -48,7 +48,7 @@ these three always mean the same. Red is only for what failed or was stopped.
 | `src/mocks` | the invented store, worked out as `docs/support.md` says, and its scenarios |
 | `src/gallery` | every state of `design.json`, drawn by the screens' own reducers |
 | `src/app` | the frame around the screens: addresses, colors, the prototype |
-| `live` | what only the page has: `client.ts` asks the server, `door.ts` keeps the key, `clean.ts` takes invisible and turning characters out of all answers, `types.ts` reads the contract |
+| `live` | what only the page has: `client.ts` asks the server, `answers.ts` keeps the answers that wait for the terminal, `door.ts` keeps the key, `clean.ts` takes invisible and turning characters out of all answers, `types.ts` reads the contract |
 | `live/browsers` | the page in Chromium and Firefox on the real commands, on a hostile store (`tests/dashboard/store.py`) |
 | `look.json` | the picture of every state at every width, as a sum. A change of the look is a change here |
 
@@ -70,4 +70,6 @@ The browsers run in the pinned Playwright image (Docker), so the pictures are th
 part of the pictures: `make -C web shots SHOTS="e2e/shots.spec.ts --project=mobile -g review"`. After a change of the
 look that the owner has accepted: `make -C web look`, look at the pictures it names, then `node e2e/look.mjs --write`.
 
-No screen has a button that turns a site on, logs in or forgets a person. It shows the command, and the owner types it.
+No screen has a button that turns a site on, logs in, forgets a person or stores an answer. It shows the command, and the owner types it.
+`src/screens/review/commands.ts` writes the commands of Review; `live/commands.test.ts` reads them back with bash, dash and
+fish, and `live/answers.examples.json` holds lists that the page and the terminal must read alike.

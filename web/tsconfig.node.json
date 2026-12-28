@@ -24,6 +24,7 @@
     "build",
     "playwright.config.ts",
     "e2e",
+    "live/commands.test.ts",
     "live/playwright.config.ts",
     "live/browsers"
   ]

@@ -20,7 +20,7 @@ import {
   TextLink,
   Tint,
 } from "../../primitives";
-import { capital, count, day, monthName, plain, some } from "../format";
+import { capital, count, day, monthName, plain, some, word } from "../format";
 import type { Load } from "../load";
 import { paths } from "../paths";
 import { Loaded } from "../shared";
@@ -197,7 +197,7 @@ function PersonDetail({ id, load, onRetry }: { id: string; load: Load<PersonData
             <Disclosure label="Delete this person for good">
               <Stack gap={2}>
                 <Text variant="small">It deletes the person, the quotes and what follows from them. It cannot be undone, so it is not a button: only you can type it.</Text>
-                <Command>{`fsh forget person:${id}`}</Command>
+                <Command>{`fsh forget ${word(`person:${id}`)}`}</Command>
               </Stack>
             </Disclosure>
           </>
@@ -215,9 +215,9 @@ function Questions({ id, questions }: { id: string; questions: PersonData["quest
         const { mention } = question;
         return (
           <Tint key={question.id} tone="mark">
-            <Text weight="bold">{`Is “${mention.name ?? mention.handle ?? "this voice"}” the same person?`}</Text>
-            <Text variant="small">{`${capital(mention.role ?? "voice")} in “${question.examples[0]?.title ?? "a text"}”`}</Text>
-            {candidate ? <Text variant="small">{`For it: ${candidate.speaks_for.join(", ")}`}</Text> : null}
+            <Text weight="bold">{question.about === "link" ? "Is this page theirs?" : `Is “${mention.name ?? mention.handle ?? "this voice"}” the same person?`}</Text>
+            <Text variant="small">{question.about === "link" ? (question.page ?? "A page without an address") : `${capital(mention.role ?? "voice")} in “${question.examples[0]?.title ?? "a text"}”`}</Text>
+            {candidate && candidate.speaks_for.length > 0 ? <Text variant="small">{`For it: ${candidate.speaks_for.join(", ")}`}</Text> : null}
             {candidate && candidate.speaks_against.length > 0 ? <Text variant="small">{`Against it: ${candidate.speaks_against.join(", ")}`}</Text> : null}
             <TextLink to={paths.review("people", question.id)} label="Judge it with the proof beside it" weight="bold" />
           </Tint>

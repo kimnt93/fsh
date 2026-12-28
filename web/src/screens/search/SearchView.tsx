@@ -207,7 +207,7 @@ function NoHits({ query, narrowed, onClear }: { query: string; narrowed: boolean
   return (
     <Notice title={`Nothing in the store answers “${query}”`} action={narrowed ? { label: "Search everything", onPress: onClear } : undefined}>
       <Text>{narrowed ? "A filter is on; without it there may be an answer." : "Try other words. If the question matters, store it: the agents then look for texts that answer it."}</Text>
-      {narrowed ? null : <Command>{`fsh gap add --verdict no_answer --query ${shellWord(query)}`}</Command>}
+      {narrowed ? null : <Command>{`fsh gap add --verdict no_answer --query${query.trimStart().startsWith("-") ? "=" : " "}${shellWord(query)}`}</Command>}
     </Notice>
   );
 }

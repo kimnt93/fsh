@@ -10,6 +10,7 @@ import { paths } from "../screens/paths";
 import { People } from "../screens/people/People";
 import { Review } from "../screens/review/Review";
 import type { Tab } from "../screens/review/state";
+import { ANSWERS } from "../screens/review/watch";
 import { Search } from "../screens/search/Search";
 import { readSearch } from "../screens/search/state";
 import { ProblemNotice } from "../screens/shared";
@@ -207,7 +208,22 @@ function useShell(api: FshApi, visit: number) {
     );
     return () => control.abort();
   }, [api, asked, visit]);
-  return { helper, waiting, countAgain: useCallback(() => setAsked((old) => old + 1), []) };
+  const countAgain = useCallback(() => setAsked((old) => old + 1), []);
+  // Back from the terminal, or from another window: what waits may be stored now.
+  useEffect(() => {
+    const stored = ({ key }: StorageEvent) => {
+      if (key === null || key.startsWith(ANSWERS)) {
+        countAgain();
+      }
+    };
+    window.addEventListener("focus", countAgain);
+    window.addEventListener("storage", stored);
+    return () => {
+      window.removeEventListener("focus", countAgain);
+      window.removeEventListener("storage", stored);
+    };
+  }, [countAgain]);
+  return { helper, waiting, countAgain };
 }
 
 /** After a navigation the focus goes to the new screen, unless a field in it has taken it. */

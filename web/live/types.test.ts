@@ -31,7 +31,7 @@ function everything(store: Store): [string, unknown][] {
 
 describe("the walk over the types", () => {
   it("knows every call of the contract", () => {
-    expect(Object.keys(shapes)).toHaveLength(21);
+    expect(Object.keys(shapes)).toHaveLength(22);
   });
   it.each([
     ["ready", readyWorld],

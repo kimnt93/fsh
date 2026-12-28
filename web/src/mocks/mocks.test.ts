@@ -102,14 +102,14 @@ describe("search", () => {
 });
 
 describe("a decision", () => {
-  const same = { type: "person", id: 112, as: "same", person: "ilse-verhoorn", saw_proposal: false } as const;
-  it("settles the question, holds against a second one, and can be taken back", () => {
+  const same = { type: "person", id: 112, mark: "0".repeat(12), as: "same", person: "ilse-verhoorn", seconds: 9 } as const;
+  it("waits on the list, holds against a second one, and can be taken back", () => {
     const own = createStore(readyWorld());
     own.decide(same);
-    expect(own.reviews().waiting.person).toBe(2);
-    expect(own.person("ilse-verhoorn").settled.map((one) => one.review_id)).toEqual([112]);
+    expect(own.reviews()).toMatchObject({ waiting: { person: 2 }, held: { persons: [{ decision: same, question: { id: 112 } }] } });
     expect(() => own.decide(same)).toThrow(CommandError);
-    own.decide({ ...same, as: "reopen" });
+    expect(() => own.decide({ ...same, id: 5 })).toThrow("not found");
+    own.takeBack({ type: "person", id: 112 });
     expect(own.reviews()).toEqual(createStore(readyWorld()).reviews());
   });
 });

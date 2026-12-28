@@ -6,12 +6,23 @@ export interface Board {
   port: number;
   link: string;
   key: string;
+  /** Of a dashboard with a store of its own. */
+  rows?: Rows | null;
+}
+interface Rows {
+  card: number;
+  suspended: number;
+  contradictions: number[];
+  question: number;
+  person: string;
+  bare: string;
+  read: string;
 }
 interface Told {
   control: string;
   person: Board[];
   agent: Board[];
-  rows: { card: number; suspended: number; contradictions: number[]; question: number; person: string; bare: string; read: string };
+  rows: Rows;
   hidden: string;
   ran: string;
 }
@@ -22,7 +33,7 @@ const own = <T,>(boards: T[]) => boards[Number(process.env["TEST_PARALLEL_INDEX"
 export const live = { ...told, person: own(told.person), agent: own(told.agent) };
 export const at = ({ port }: { port: number }) => `http://127.0.0.1:${port}`;
 
-/** Does something in the terminal of a dashboard: `start`, `key`, `link`, `stop`. */
+/** Does something in the terminal of a dashboard: `start`, `key`, `link`, `stop`; `paste`s a line into another one; `read_list` reads answers as the command does. */
 export async function terminal<T = { port: number; link: string }>(what: string, values: Record<string, string | number> = {}): Promise<T> {
   const answer = await fetch(`${live.control}/${what}?${new URLSearchParams(Object.entries(values).map(([name, value]) => [name, String(value)]))}`);
   expect(answer.status).toBe(200);
