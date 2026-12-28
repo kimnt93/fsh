@@ -19,7 +19,9 @@ def test_the_list_of_this_package():
     e = sources.entries()
     assert (e["arxiv"].fast.min_gap_ms, e["arxiv"].fast.per_day) == (15000, 1000) and (e["page"].fast.min_gap_ms, e["page"].fast.per_day, e["page"].per_host) == (5000, 200, True)
     assert e["stackexchange"].fast.per_day == 300 and e["github"].fast.per_hour == 60
-    assert all(not x.open and not x.controls and not x.reads and x.steps in (20, 60) for x in e.values() if x.own and x.name != "invented")
+    assert all(not x.reads and x.steps in (20, 60) for x in e.values() if x.own and x.name != "invented")
+    with_steps = {"youtube", "reddit", "substack", "x", "linkedin", "facebook"}  # `test_steps_pages.py` looks at these
+    assert all(not x.open and not x.controls and not x.find and not x.never and not x.session for x in e.values() if x.own and x.name not in with_steps | {"invented"})
     assert all(x.terms.startswith("https://") and x.read_on for x in e.values() if x.quote and x.name != "invented")
 
 

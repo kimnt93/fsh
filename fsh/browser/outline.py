@@ -3,18 +3,23 @@
 `look` walks through the page inside Firefox and brings back plain data; `Look` turns it into the answer for the agent. Page text stands between two marks
 with a random number that is made after the page was read, so no page can write the closing mark. Left out is what nobody could see: hidden, transparent,
 of size 0, off the page, cut off, comments, the title of the page, and the parts under `never`. White letters on white are shown, because a person can
-mark them."""
+mark them.
+
+A post is an `article`, or, on a site with steps (`steps.py`), whatever the marks of this kind of page name. Marks only say where to look: the same
+functions decide what of it a person could see, so no mark shows or stores a hidden word."""
 
 from __future__ import annotations
 
 import json
 import re
 import secrets
-from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence
 from urllib.parse import unquote
 
 if TYPE_CHECKING:
     from playwright.sync_api import JSHandle, Page
+
+    from fsh.browser.steps import Kind
 
 SCREEN, WHOLE = 2_500, 9_000  # tokens
 LONG = 700  # letters of one paragraph that are shown; stored is all of it
@@ -107,63 +112,99 @@ const describe = el => {
 };
 """
 
-WALK = "([never, most]) => { " + DESCRIBE + r"""
+# `marks`: null, or those of this kind of page. `learn`: every text and every post gets a number, too, so that an agent can point at it.
+WALKER = r"""
+let marks = null, learn = false, never = [], most = 0, under = 0;
 const nodes = [], out = [], posts = [];
-const isPost = e => e.matches('article, [role="article"]');
+let sink = out;  // where `say` puts its pieces: those of a marked text go into a list of their own
+const isPost = e => e.matches(marks ? marks.item : 'article, [role="article"]');
+const left = e => never.some(s => { try { return e.matches(s); } catch (x) { return false; } });
 const isControl = e => e.matches('a[href], area[href], button, summary, input:not([type="hidden"]), select, textarea, [role="button"], [role="tab"], [role="link"], [role="switch"], [role="checkbox"], [role="menuitem"], [contenteditable=""], [contenteditable="true"]');
 const block = e => { const d = getComputedStyle(e).display; return !/^(inline|contents|ruby)/.test(d) || e.tagName === 'BR'; };
 const onScreen = b => b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth;
 let post = -1, line = 0, count = 0;
 const say = (kind, text, box, node) => {
-  if (count++ > most) return;
-  out.push({kind, text: String(text).slice(0, 20000), line, post, screen: !!box && onScreen(box), node: node === undefined ? -1 : nodes.push(node) - 1});
+  if (sink === out ? count++ > most : sink.length > most) return;
+  sink.push({kind, text: String(text).slice(0, 20000), line, post, screen: !!box && onScreen(box), node: node === undefined ? -1 : nodes.push(node) - 1});
 };
+// What a mark finds in an item, in the order of the page. Not what belongs to a post inside this post: another item, a quotation, a card that leads to
+// another post. And nothing under `never`, nor what a person cannot see.
+const QUOTED = 'blockquote, [role="link"]:not(a)';
+const find = (item, mark) => (mark.selector ? [...item.querySelectorAll(mark.selector)] : [item]).filter(e => {
+  for (let a = e; a && a !== item; a = up(a)) if (a.matches(marks.item) || a.matches(QUOTED) || left(a)) return false;
+  return !!seenBox(e, e.getBoundingClientRect());
+});
+const taken = (item, mark) => find(item, mark).slice(0, 12).map(e => {
+  if (!mark.attribute) return words(e);
+  if (mark.attribute === 'href' && e.href !== undefined) return String(e.href.baseVal ?? e.href);
+  return e.getAttribute(mark.attribute) || '';
+}).filter(Boolean);
+const absolute = a => { try { return a && new URL(a, document.baseURI).href; } catch (e) { return ''; } };
+const textAt = all => {
+  const was = [sink, line, post];
+  sink = [];
+  for (const e of all) if (!all.some(o => o !== e && o.contains(e))) { line++; go({childNodes: [e]}, false); line++; }
+  const got = sink;
+  [sink, line, post] = was;
+  return got;
+};
+const textOf = (item, mark) => textAt(find(item, mark));
+const marked = c => ({text: textOf(c, marks.text), author: taken(c, marks.author), time: taken(c, marks.time),
+  address: marks.link.selector === 'page' ? '' : absolute(taken(c, marks.link)[0] || '') });
 const go = (n, inside) => {
   for (const c of n.childNodes) {
-    if (count > most) return;
+    if ((sink === out ? count : sink.length) > most) return;
     if (c.nodeType === 3) {
       if (!c.data.trim()) { if (c.data) say('space', ' ', null); continue; }
       const b = textBox(c);
-      if (b) say('text', c.data, b);
+      if (b) say('text', c.data, b, learn ? c.parentElement || c.getRootNode().host : undefined);
       continue;
     }
     if (c.nodeType !== 1) continue;
     const tag = c.tagName.toUpperCase();
     if (/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|HEAD|IFRAME|OBJECT|EMBED|CANVAS|VIDEO|AUDIO|TITLE)$/.test(tag)) continue;
-    if (never.some(s => { try { return c.matches(s); } catch (e) { return false; } })) continue;
+    if (left(c)) { if (marks) under += isPost(c) + c.querySelectorAll(marks.item).length; continue; }
+    if (sink !== out && isPost(c)) continue;  // a post inside the text of another one is not its text
     const wasPost = post, breaks = block(c);
     if (breaks) line++;
     if (isPost(c) && seenBox(c, c.getBoundingClientRect())) {
+      if (marks) posts.push({...marked(c), outer: post});
+      else {
       const time = [...c.querySelectorAll('time')].find(t => { const p = t.closest('article, [role="article"]'); return p === c; });
       const by = [...c.querySelectorAll('[rel~="author"], [itemprop="author"], [data-author]')].find(t => t.closest('article, [role="article"]') === c);
       const own = time && time.closest('a[href]') || [...c.querySelectorAll('a[rel~="bookmark"]')].find(t => t.closest('article, [role="article"]') === c);
       posts.push({time: time ? time.getAttribute('datetime') || time.textContent : '', author: by && seenBox(by, by.getBoundingClientRect()) ? words(by) : '', address: own ? own.href : '', outer: post});
+      }
       post = posts.length - 1;
-      say('post', '', seenBox(c, c.getBoundingClientRect()));
+      say('post', '', seenBox(c, c.getBoundingClientRect()), learn ? c : undefined);
       line++;
     }
     if (tag === 'IMG' || c.getAttribute('role') === 'img') {
       const b = seenBox(c, c.getBoundingClientRect()), alt = c.getAttribute('alt') || c.getAttribute('aria-label') || '';
       if (b && alt.trim() && !inside) say('picture', alt, b);
-    } else if (!inside && isControl(c)) {
+    } else if (!inside && isControl(c) && !(marks && isPost(c))) {  // a marked item can be a link as a whole; what stands in it is shown all the same
       const b = seenBox(c, c.getBoundingClientRect()) || (words(c) ? c.getBoundingClientRect() : null);
       if (b) {
         const d = describe(c);
         const label = words(c) || d.names[0] || '';
         say('control', label, b, c);
-        out[out.length - 1].said = JSON.stringify(d);
+        sink[sink.length - 1].said = JSON.stringify(d);
         if (c.shadowRoot) go(c.shadowRoot, true);
-        else if (post >= 0 && c.querySelector('article, [role="article"]')) go(c, false);
+        else if (marks ? c.querySelector(marks.item) : post >= 0 && c.querySelector('article, [role="article"]')) go(c, false);
       }
     } else go(c.shadowRoot || (tag === 'SLOT' && c.assignedNodes().length ? {childNodes: c.assignedNodes()} : c), inside);
     post = wasPost;
     if (breaks) line++;
   }
 };
+"""
+
+WALK = "([n, m, k, l]) => { " + DESCRIBE + WALKER + r"""
+[never, most, marks, learn] = [n, m, k, l];
 go(document.body || document.documentElement, false);
 const see = e => !!seenBox(e, e.getBoundingClientRect());
 const captcha = [...document.querySelectorAll('iframe[src*="captcha" i], iframe[src*="challenge" i], iframe[title*="captcha" i], [class*="captcha" i], [id*="captcha" i]')].some(see);
-return {nodes, data: {out, posts, more: count > most, address: location.href, down: Math.round((document.documentElement.scrollHeight - innerHeight - scrollY) / innerHeight * 10) / 10,
+return {nodes, data: {out, posts, under, more: count > most, address: location.href, down: Math.round((document.documentElement.scrollHeight - innerHeight - scrollY) / innerHeight * 10) / 10,
   password: [...document.querySelectorAll('input[type="password"], input[autocomplete="current-password"], input[autocomplete="one-time-code"]')].some(see), captcha}};
 }"""
 
@@ -187,6 +228,7 @@ class Post(NamedTuple):
     author: str
     time: str
     address: str
+    missing: tuple[str, ...] = ()  # on a site with steps: the fields that it does not have
 
 
 def tokens(text: str) -> int:
@@ -204,34 +246,63 @@ def _clean(text: str) -> str:
 class Look:
     """One look at the page. Its numbers hold until the next step or look."""
 
-    def __init__(self, page: Page, never: Sequence[str], first: int, account: str = "") -> None:
-        self.handle: JSHandle = page.evaluate_handle(WALK, [[n for n in never if not n.startswith("/")], MOST])
+    def __init__(self, page: Page, never: Sequence[str], first: int, account: str = "", kind: Kind | None = None, opens: Callable[[str], bool] = lambda address: True, learn: bool = False) -> None:
+        """`kind`: the marks of this kind of page. `opens`: may fsh open this address? `learn`: every text has a number, too."""
+        self.kind = kind
+        marks = {"item": kind.item, **{f: getattr(kind, f)._asdict() for f in ("text", "author", "time", "link")}} if kind else None
+        self.handle: JSHandle = page.evaluate_handle(WALK, [[n for n in never if not n.startswith("/")], MOST, marks, learn])
         data = self.handle.evaluate("seen => seen.data")
         self.address = str(data["address"])
         self.down, self.more = data["down"] if isinstance(data["down"], (int, float)) else 0, bool(data["more"])
         self.password, self.captcha = bool(data["password"]), bool(data["captcha"])
+        self.under = int(data["under"])  # items that stand in a part under `never`
         self._cut = cut = _cut(account)
-        self.pieces = [Piece(str(p["kind"]), cut(_clean(str(p["text"]))), int(p["line"]), int(p["post"]), bool(p["screen"]), int(p["node"]),
-                             {**json.loads(p["said"]), "_said": p["said"]} if p.get("said") else None) for p in data["out"]]
+        self.pieces = self._pieces(data["out"])
         self.number: dict[int, Piece] = {}  # the numbers of the controls, the posts and the page itself
         self.first = first
         self.posts: list[Post] = []
         for i, p in enumerate(data["posts"]):
-            text = self._text(lambda q, i=i: q.post == i)
+            if kind:
+                self.posts.append(self._marked(p, kind, len(data["posts"]) == 1, opens))
+                continue
+            text = self._text(q for q in self.pieces if q.post == i)
             self.posts.append(Post(text, cut(_clean(str(p["author"]))).strip()[:200], cut(_clean(str(p["time"]))).strip()[:60], str(p["address"])[:2000]))
         self.whole = first
         n = first
         for piece in self.pieces:
-            if piece.kind in ("control", "post"):
+            if piece.kind in ("control", "post") or learn and piece.kind == "text" and re.search(r"\w", piece.text):
                 n += 1
                 self.number[n] = piece
         self.last = n
 
-    def _text(self, mine: Callable[[Piece], bool]) -> str:
+    def _pieces(self, raw: Iterable[Any]) -> list[Piece]:
+        return [Piece(str(p["kind"]), self._cut(_clean(str(p["text"]))), int(p["line"]), int(p["post"]), bool(p["screen"]), int(p["node"]),
+                      {**json.loads(p["said"]), "_said": p["said"]} if p.get("said") else None) for p in raw]
+
+    def _marked(self, p: Mapping[str, Any], kind: Kind, alone: bool, opens: Callable[[str], bool]) -> Post:
+        """A post that was found by marks. A time counts only when it is one, and of an address only the name in it."""
+        from fsh.browser import steps
+        author, time = self.author(p["author"], bool(kind.author.attribute)), self.time(p["time"])
+        address = (self.address.partition("#")[0] if alone else "") if kind.link.selector == steps.PAGE else str(p["address"])[:2000]
+        text = self._text(self._pieces(p["text"]))
+        return Post(text, author, time, address, steps.missing(text, author, time, address, opens))
+
+    def author(self, found: Iterable[Any], addresses: bool) -> str:
+        """The first name in what a mark has found: in an address the name of its owner, else the words."""
+        from fsh.browser import steps
+        said = (steps.name_in(str(a)) if addresses else _clean(str(a)).strip() for a in found)
+        return self._cut(next(filter(None, said), ""))[:200]
+
+    def time(self, found: Iterable[Any]) -> str:
+        """The first of them that is a time."""
+        from fsh.browser import steps
+        return next((w.said for t in found if (w := steps.when(_clean(str(t))[:200]))), "")
+
+    def _text(self, pieces: Iterable[Piece]) -> str:
         """What is stored of a post or of the page: its words as they stand there, one line for each paragraph. No button, but the words of links."""
         lines: dict[int, list[str]] = {}
-        for p in self.pieces:
-            if mine(p) and (p.kind in ("text", "space") or p.kind == "control" and p.el and p.el["href"] is not None):
+        for p in pieces:
+            if p.kind in ("text", "space") or p.kind == "control" and p.el and p.el["href"] is not None:
                 lines.setdefault(p.line, []).append(p.text)
         return "\n".join(t for line in lines.values() if (t := re.sub(r"\s+", " ", "".join(line)).strip()))
 
@@ -241,7 +312,7 @@ class Look:
         return self._cut(there) != there
 
     def page_text(self) -> str:
-        return self._text(lambda p: True)
+        return self._text(self.pieces)
 
     def _lines(self, whole: bool) -> Iterator[str]:
         line, parts, shown = -1, [], []
@@ -258,7 +329,7 @@ class Look:
                 line = p.line
             if p.kind == "post":
                 post = self.posts[p.post]
-                parts = [f"[{numbers[id(p)]} post" + (f" by {post.author[:NAME]}" if post.author else "") + (f", {post.time}" if post.time else "") + "]"]
+                parts = [f"[{numbers[id(p)]} post" + (f" by {post.author[:NAME]}" if post.author else "") + (f", {post.time}" if post.time else "") + (f"; incomplete: no {', no '.join(post.missing)}" if post.missing else "") + "]"]
                 line = -1
             elif p.kind == "control" and p.el:
                 kind = "link" if p.el["href"] is not None else p.el["role"] if p.el["role"] in ("tab", "switch", "checkbox", "menuitem") else {"summary": "fold", "button": "button"}.get(p.el["tag"], "field" if p.el["tag"] in ("input", "select", "textarea") else "button")
@@ -266,6 +337,8 @@ class Look:
             elif p.kind == "picture":
                 parts.append(f" [picture: {p.text.strip()[:NAME]}] ")
             else:
+                if id(p) in numbers:  # only while marks are learned
+                    parts.append(f" [{numbers[id(p)]} text] ")
                 parts.append(p.text[:LONG] + (" […]" if len(p.text) > LONG else ""))
 
     def render(self, whole: bool) -> str:

@@ -39,6 +39,47 @@ def post(n: int, by: str = "ana", more: str = "") -> str:
             f"<p>Post {n}: rates and what they do to bonds, part {n}.</p>{more}<button>Like</button><button>Reply</button></article>")
 
 
+# A page of steps for this site, as `.agents/skills/fsh-read/sites/<site>.md` has it. No `article` in it: the general rule finds nothing on these pages.
+STEPS = """---
+version: 1
+state: draft
+open: ["/{name}", "/{name}/status/{id}"]
+find: "https://invented.localhost/search?q={words}"
+controls: ["More from Ana"]
+timeline:
+  address: ["https://invented.localhost/{name}", "https://invented.localhost/search?q={words}"]
+  item: "div.entry"
+  text: "div.words"
+  author: "a:has(time)@href"
+  time: "time@datetime"
+  link: "a:has(time)@href"
+  min: 5
+single:
+  address: "https://invented.localhost/{name}/status/{id}"
+  item: "main"
+  text: "div.words"
+  author: "a[rel~='author']"
+  time: "time@datetime"
+  link: page
+  min: 1
+---
+A post stands in a box with the day above it."""
+
+
+def entry(n: int, by: str = "ana", more: str = "", text: str = "", time: str = "", without: str = "", box: str = "entry") -> str:
+    """One post as the marks of `STEPS` expect it, or `without` one of its four fields. `box`: another name for its element, as after a new layout."""
+    stamp = time or f"2026-12-{n % 28 + 1:02d}T10:00:00Z"
+    inner = f"<time>day {n}</time>" if without == "time" else f'<time datetime="{stamp}">day {n}</time>'
+    link = "" if without == "link" else f'<a href="/{by}/status/{n}">{inner}</a>' if without != "author" else f'<a href="/i/status/{n}">{inner}</a>'
+    words = "" if without == "text" else f'<div class="words">{text or f"Entry {n}: rates and what they do to bonds, part {n}."}</div>'
+    return f'<div class="{box}">{link}{words}{more}<button>Like</button></div>'
+
+
+def entries(many: int, bad: int = 0, without: str = "time", first: int = 1, **how: str) -> str:
+    """`many` posts, the last `bad` of them without one field."""
+    return "<h1>Entries</h1>" + "".join(entry(n, without=without if n > first + many - 1 - bad else "", **how) for n in range(first, first + many))
+
+
 class Site:
     """`pages` maps a path to what stands there; a test puts its own there."""
 
