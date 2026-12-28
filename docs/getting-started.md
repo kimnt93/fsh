@@ -2,7 +2,7 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.11, SQLite ≥ 3.38. Optional: the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
+`uv`, Python ≥ 3.12, SQLite ≥ 3.38. Optional: the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
 
 ## Install
 
@@ -32,7 +32,7 @@ Everything else works without them. `./install.sh` and the Docker image come wit
 
 **What they bring besides Python code**, as read in the packages on 2026-12-27. It matters to whoever passes on an environment or an image that holds them; fsh gives no legal advice.
 
-- `audio` installs `av` (BSD-3-Clause; 19.0.2, for Python 3.11 18.1.1). The ready-made package of both versions holds FFmpeg (LGPL 3 or later) with `libx264` and `libx265`, which are under the GPL, version 2 or later.
+- `audio` installs `av` (BSD-3-Clause; 19.0.2). Its ready-made package holds FFmpeg (LGPL 3 or later) with `libx264` and `libx265`, which are under the GPL, version 2 or later.
 - `ocr` installs `ocrmypdf` and `pikepdf` (MPL 2.0), `fpdf2` and `img2pdf` (LGPL 3). It calls programs that fsh does not install and you bring yourself: Tesseract (Apache 2.0) and Ghostscript (AGPL), and, where you have them, `unpaper`, `pngquant`, `jbig2enc` and veraPDF.
 - An install without extras holds no package under the AGPL, and none that comes under the GPL alone: `tld` lets you choose between MPL 1.1, GPL 2 and LGPL 2.1; `certifi` and `tqdm` are under the MPL 2.0. `numpy` holds a part of the GCC runtime, under the GPL with the exception for programs that use it.
 

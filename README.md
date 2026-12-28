@@ -70,7 +70,7 @@ uv run fsh dashboard                                                     # the s
 
 Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. Install, upgrade and remove step by step, with a text to give to your agent: [INSTALL.md](INSTALL.md). The old command `finsocnet` starts the same program until 2027-06-30.
 
-Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Speech to text and scanned pages are extras (`uv sync --extra audio`, `--extra ocr`). Logging in to a site, and the agent that reads it for you: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
+Needs `uv`, Python ≥ 3.12, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Speech to text and scanned pages are extras (`uv sync --extra audio`, `--extra ocr`). Logging in to a site, and the agent that reads it for you: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
 ## Documentation
 
