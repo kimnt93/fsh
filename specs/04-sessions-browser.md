@@ -169,8 +169,8 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 
 **What the rules do not cover**
 
-- A program with a shell under the user's name can open the file of the database, or say `FSH_ASKS=person` after it has taken every mark away and left the agent program above it (ADR-007). The dashboard says it for the person who looks at it; it stands for the terminal alone.
-- The dashboard has no password. An agent on the same computer that asks its address gets what a person gets.
+- A program with a shell under the user's name can open the file of the database (ADR-007).
+- The dashboard shows what whoever started it may see, and it answers only with the key of its page (ADR-016). A program under the user's name that reads the memory or the profile of their browser finds that key.
 - An order in wordings that `why_not` does not know. Nine are counted by name in `tests/unit/test_outside.py`; a tenth is an error of the test.
 - A search tells that a card has a word in its quote, because the quote is part of the index of cards. Whoever searches has typed that word.
 - `embed query --kinds segment` tells how near a text is to the words that somebody has typed, also for such a text, once the user has embedded it. It gives a number and no word, but it confirms a right guess.
