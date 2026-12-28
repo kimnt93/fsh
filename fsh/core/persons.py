@@ -1736,7 +1736,7 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
     if answer in ("same", "new") and pid:
         if not any(d["answer"] in ("same", "new") and known.real(d["person_id"]) == pid for d in held):
             _mark(conn, review_id, s, pid, made_now)
-        waiting += _is(conn, s, pid, r, row, f"{DECIDED}{by}: {reason.strip()}", run_id)
+        _is(conn, s, pid, r, row, f"{DECIDED}{by}: {reason.strip()}", run_id, waiting)
         if any(d["removed_at"] is None and d["answer"] in ("same", "new") for d in held):  # said once more: what only the earlier answer explains waits, since the question says something else by now
             waiting += _go_with(conn, pid, _without_a_reason(conn, review_id, _keys_of(conn, review_id), pid), run_id)
     elif answer == "not-same" and pid:
@@ -2169,8 +2169,8 @@ def _mentions_of(conn: sqlite3.Connection, s: _Subject) -> list[sqlite3.Row]:
     return [m for m in rows if evidence.same_subject(s.said, s.place, loads(m["said_json"], {}), _place(conn, m["content_id"]))]
 
 
-def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: dict[str, Any] | None, why: str, run_id: int | None) -> list[int]:
-    """Everything that a "same person" changes. The answer of an agent takes no text away from somebody. Answers the texts to look at again."""
+def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: dict[str, Any] | None, why: str, run_id: int | None, waiting: list[int]) -> None:
+    """Everything that a "same person" changes. The answer of an agent takes no text away from somebody. `waiting` gets the texts to look at again."""
     owner, away = why.startswith(f"{DECIDED}owner: "), []
     for m in _mentions_of(conn, s):
         if m["person_id"] and resolve_id(conn, m["person_id"]) == pid:
@@ -2183,7 +2183,7 @@ def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: di
             _give_up(conn, m, pid, pid)
         if owner or not m["person_id"]:
             _link(conn, m["id"], pid, why, run_id, r["id"])
-    waiting = _lost(conn, away, run_id)
+    waiting += _lost(conn, away, run_id)
     if r["kind"] == "appearance" and row:
         if resolve_id(conn, row["person_id"]) != pid:
             _reject_appearance(conn, row["id"], pid)
@@ -2196,7 +2196,6 @@ def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: di
     if (a := evidence.account(s.said)) and a.handle and a.platform != "web":
         if add_alias(conn, pid, s.said["handle"], a.platform, quiet=True):
             _key(conn, r["id"], _gave(a.platform, alias_key(s.said["handle"])))
-    return waiting
 
 
 def _lost(conn: sqlite3.Connection, texts: Iterable[sqlite3.Row], run_id: int | None) -> list[int]:
