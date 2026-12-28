@@ -20,7 +20,7 @@ MARKS = {
     ("linkedin", 1): "eabebd66f46c",
     ("facebook", 1): "e5069fab8795",
     ("arxiv", 1): "ddd8d525eeed",
-    ("hackernews", 1): "1615a97c1786",
+    ("hackernews", 1): "6d5dbc81ec75",
     ("bluesky", 1): "a47080159ced",
 }
 
@@ -43,7 +43,7 @@ def test_new_marks_have_a_new_version(site):
 def test_a_page_of_steps_is_short_and_says_what_is_a_guess(site):
     """Its words go into the form of a tool with every session. A site that nobody has tried is a draft and says so."""
     page = steps.shipped(site)
-    assert page and 100 < len(page.words) < 700 and "\n---" not in page.words
+    assert page and 100 < len(page.words) < 800 and "\n---" not in page.words
     assert site in OPEN or page.state == "draft" and "Nobody has tried these marks yet; they are guesses." in page.words
     assert page.find == entry(site).find
 

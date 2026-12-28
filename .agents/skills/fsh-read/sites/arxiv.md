@@ -1,6 +1,7 @@
 ---
 version: 1
-state: draft
+state: tested
+tested_on: 2026-12-28
 paper:
   address: "https://arxiv.org/abs/{id}"
   item: "main"

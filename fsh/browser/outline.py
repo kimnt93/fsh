@@ -131,7 +131,7 @@ const say = (kind, text, box, node) => {
 // another post. And nothing under `never`, nor what a person cannot see.
 const QUOTED = 'blockquote, [role="link"]:not(a)';
 const find = (item, mark) => (mark.selector ? [...item.querySelectorAll(mark.selector)] : [item]).filter(e => {
-  for (let a = e; a && a !== item; a = up(a)) if (a.matches(marks.item) || a.matches(QUOTED) || left(a)) return false;
+  for (let a = e; a && a !== item; a = up(a)) if (a.matches(marks.item) || a !== e && a.matches(QUOTED) || left(a)) return false;
   return !!seenBox(e, e.getBoundingClientRect());
 });
 const taken = (item, mark) => find(item, mark).slice(0, 12).map(e => {

@@ -147,7 +147,7 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 5 | `NOT_FOUND`, `GONE` | item deleted/private | mark item failed with reason |
 | 6 | `VALIDATION_ERROR`, `VOCAB_UNKNOWN`, `QUOTE_NOT_FOUND`, `GRAMMAR_ERROR`, `REVIEW_INCOMPLETE` | agent JSON failed validation | fix the JSON and retry |
 | 6 | `SKILL_INVALID`, `BLOCKED` | staged skill fails the agentskills.io format or a block rule (07 §5) | report; not installable |
-| 6 | `LAYOUT_CHANGED`, `SESSION_VALUE` | the steps of a site no longer fit its page / a session value was about to leave the browser | report |
+| 6 | `LAYOUT_CHANGED`, `SESSION_VALUE` | the marks of a site no longer fit its pages, and nothing was stored (04 §10) / a session value was about to leave the browser | `fsh site learn <site>` / report |
 | 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE`, `GUARD_OFF` | no Firefox loaded / it did not start as the rules say / the check of the requests did not stop a planted one (04) | `fsh browser doctor` names what is missing |
 | 8 | `CONFLICT` | target card merged/retired since candidates were fetched; or skill name already taken | re-run candidates; or install under another name |
 

@@ -53,7 +53,7 @@ Old bytes on the disk, the clipboard and copies that another program keeps in st
 Some sites warn against programs, or nobody knows what they want: X, Reddit, YouTube, LinkedIn and others. `fsh site list` shows them. **Every one is off until you turn it on:**
 
 ```bash
-fsh site list                # on, off or stopped, and the steps used
+fsh site list                # on, off or stopped, the steps used, and whether fsh still knows how to read it
 fsh site warning x           # what the site says, with link and day; what can happen to your account; the limits
 fsh site steps x             # the steps of 24 hours, and the requests of its pages that were stopped
 fsh site on x                # shows the warning; you type the name of the site
@@ -64,6 +64,7 @@ fsh site off x               # anybody may do this, at any time
 fsh site resume x            # go on after a stop, when you have looked into the site
 fsh site allow x POST <address> <operation>   # one more list that a page of the site may load
 fsh site add <address>       # another site; it is off, and nobody has read its terms
+fsh site learn x             # the site looks different now: an agent program points at posts, and fsh finds them again
 ```
 
 - `on`, `import`, `logout`, `resume`, `allow` and `add` are for you alone. They run only in a terminal of your own, and you type the name of the site. There is no option, setting or file instead.
@@ -71,6 +72,80 @@ fsh site add <address>       # another site; it is off, and nobody has read its 
 - The limits: at most 60 steps (20 on some sites) in any 24 hours, with five seconds from step to step. A step is counted before it is taken. A page belongs to one run until that run closes it or takes no step for ten minutes, and at most three pages are open.
 - No plain request goes to any of these sites, on or off: only the browser may open them.
 - **A site can still object.** A login gives no permission to read a site with a program. The small limits lower the risk for your account; they do not remove it. fsh hides nothing: it uses no proxy, no false user agent and no way around a check.
+
+## The first run of a site
+
+fsh has a **page of steps** for nine sites: YouTube, Reddit, Substack, X, LinkedIn, Facebook, and the open sources arXiv, Hacker News and Bluesky. It says where on a page a post, its text, its author, its time and its link stand. The three open ones have been tried. **The six others are guesses: nobody has read these sites with fsh before you.** So the first run is a trial, and `fsh site list` says how it went, under `layout`:
+
+| `state` | What it means |
+|---|---|
+| `draft` | nobody has tried it here |
+| `tested` | a session has stored enough complete posts and has ended without a stop sign |
+| `broken` | the site looks different, or the guess was wrong; nothing is stored until `fsh site learn` has found the posts again |
+
+First choose the program that reads (`fsh agent use claude`), once for all sites. Then, for each site, in this order. Where a command wants your terminal, type the name of the site when it asks.
+
+**YouTube, Reddit and Substack** need no login:
+
+```bash
+fsh site on reddit                              # "state": "on"
+fsh agent read reddit "new posts about bonds"   # "items": 14, "result": "found", "stopped": null
+fsh site list                                   # reddit: "layout": {"state": "tested", "check_on": "…"}
+```
+
+**X, LinkedIn and Facebook** show nothing without one. [Bring it](#bring-your-login) first; this turns the site on, too:
+
+```bash
+fsh site import x cookies.txt                   # "signed_in": true, "file_deleted": true
+fsh agent read x "new posts of ana_rates"       # "items": 12, "result": "found", "stopped": null
+fsh site list                                   # x: "layout": {"state": "tested", "check_on": "…"}
+```
+
+What is special about each:
+
+- **YouTube** loads more of a list with requests of the kind `POST`, and fsh stops these. Look at them after the first run, and allow the three only when `fsh site steps youtube` shows exactly these addresses under `stopped`:
+
+  ```bash
+  fsh site steps youtube
+  fsh site allow youtube POST https://www.youtube.com/youtubei/v1/browse
+  fsh site allow youtube POST https://www.youtube.com/youtubei/v1/next
+  fsh site allow youtube POST https://www.youtube.com/youtubei/v1/search
+  ```
+
+  In some countries YouTube asks about cookies before it shows anything. fsh answers no such question: the session ends with `LOGIN_REQUIRED` and says so.
+- **Reddit** may ask for a login all the same (`LOGIN_REQUIRED`). Then import yours as for X.
+- **Substack** shows only the free part of a paid text without your login. Only hosts below `substack.com` are read, not a writer's own domain.
+- **LinkedIn** tells a person who has looked at their profile, and that can be you. The program is told to open no profile only to look around. The site has 20 steps in 24 hours.
+- **Facebook** reads and changes through one address, `https://www.facebook.com/api/graphql/`. **Do not allow it.** That would be safe only if each request named what it does, such as `fb_api_req_friendly_name=…Query`, under `operation` in `fsh site steps facebook`. When you see only a number there, or nothing, its lists stay closed: fsh reads the first posts of a page and no more.
+
+### When a guess was wrong
+
+| What you see | What it means | What shows or repairs it |
+|---|---|---|
+| the import ends with ``the cookie `auth_token` is missing`` | the export was made without a login, or the site calls its login otherwise now | log in and export again. When it stays, compare the names in your export and report it; the older login still works, and the file is still there |
+| `"stopped": "LOGIN_REQUIRED"` right after a good import | the site has shown its sign-in page | log in again in your browser and import once more |
+| `"result": "not_readable"`, `"items": 0`, `blocked` is high | the lists come by requests that fsh stops | `fsh site steps <site>`: `stopped` names each one and why. Allow a `POST` that only reads |
+| `stopped` shows `GET https://x.com/i/api/graphql/…` with `` `tweet` in it acts `` | X names its lists with a word that fsh takes for an action | no command: report it. This may well happen, see the pull request of this work |
+| `"stopped": "LAYOUT_CHANGED"`, `layout` is `broken`, and `why` counts fields, such as `9 have no time` | the marks do not fit the page | `fsh site learn <site>` |
+| `why` says that posts stand in a part that `never` leaves out | a part of the page is kept out by mistake | no command: report it, `config/sources.yaml` has to change |
+| `why` says that a list may be missing | the page came without its posts | `fsh site steps <site>`, then `fsh site allow …`. This also gives a broken site another try |
+| the program finds no page by its search, or hears `it is none of the pages that are read here` | the address of the search, or the list of pages, is wrong | `fsh site steps <site>` shows both (`find`, `how_to_read`); report it |
+
+## When a site looks different
+
+A site changes its pages without a word. fsh notices it by counting: `read` stores posts only when the page shows at least the usual number of them, and at least 80 % have a text, an author, a time and a link. A post that lacks one of these is never stored. When a page fails, nothing of it is stored. When two different pages fail one after the other, the marks are `broken`: no session begins on that site, its items wait in the queue, and the other sites go on.
+
+```bash
+fsh site learn x      # {"outcome": "learned", "posts": 15, "right": 15, "pages": 3, "layout": {"state": "draft", …}}
+```
+
+This starts one locked session, as `fsh agent read` does, on a site that is on. The program points at posts on three pages, by number, and fsh works out by which marks each field is found. New marks count when they give the same as the program has pointed at for at least 14 of 15 posts. Nothing is stored meanwhile. The marks are kept beside `sites.db`, hold no word of a page, and are shown to you in `fsh site steps x`. They count as a `draft` until the next `fsh agent read` has stored something by them. A newer version of fsh with a newer page of steps replaces them.
+
+A page can mislead the program. Then the marks are wrong, `read` finds too few complete posts, and they break again. Marks say where to look, never what may be opened, loaded or pressed.
+
+**Every 30 days** somebody should look again, because a page can also change so that wrong things look complete. `fsh site list` shows the day (`check_on`) and says when it has come (`check_due`). **Nothing does it by itself:** type `fsh site learn <site>`. On a site that is `tested` the program points at five posts. When fsh reads all five the same, the next 30 days begin; one wrong post breaks the marks, and the session goes on to find new ones.
+
+A time is stored as the page says it. A day only when the page names one with its year; "3 days ago" is kept as these words, without a day.
 
 ## Read only
 

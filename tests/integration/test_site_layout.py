@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -29,16 +30,15 @@ def fsh(home: Path, *argv: str) -> dict:
 
 
 def test_the_list_says_for_nine_sites_whether_their_marks_fit(user_home):  # noqa: F811
-    """Off, never tried: a draft each, and looking writes nothing. The others are read by the general rule and have no marks."""
+    """Six are off and drafts, three open ones were tested before they came, and looking writes nothing. The others are read by the general rule and have no marks."""
     data = fsh(user_home, "site", "list")["data"]
     here = {s["site"]: (s["state"], s["layout"]) for s in data["sites"] if "layout" in s}
     assert {n: s for n, (s, _) in here.items()} == dict.fromkeys(("youtube", "reddit", "substack", "x", "linkedin", "facebook"), "off")
     assert all(layout == {"state": "draft", "version": steps.shipped(n).version} for n, (_, layout) in here.items())
-    assert {s["source"] for s in data["open"] if "layout" in s} == {"arxiv", "hackernews", "bluesky"} and not steps.steps_file().exists()
+    assert {s["source"]: s["layout"]["state"] for s in data["open"] if "layout" in s} == dict.fromkeys(("arxiv", "hackernews", "bluesky"), "tested") and not steps.steps_file().exists()
 
 
 def test_the_list_names_the_day_of_the_next_check_and_what_is_broken(user_home, clock):  # noqa: F811
-    steps.tried(steps.of("arxiv"))
     x = steps.of("x")
     steps.failed(x, "a", "2 of 9 posts are complete")
     steps.failed(x, "b", "2 of 9 posts are complete")
@@ -99,3 +99,15 @@ def test_a_site_with_broken_steps_is_left_out_and_its_items_wait(user_home, monk
     assert [rows[n]["status"] for n in (*waits, read)] == ["pending", "pending", "done"] and rows[waits[0]]["last_error"] == "LAYOUT_CHANGED" and rows[waits[0]]["not_before"]
     with sites.opened(make=False) as db:
         assert sites.used(db, mine) == 0 and os.path.isdir(sites.browser_folder())
+
+
+def test_the_commands_for_the_lists_of_youtube_are_ones_that_fsh_takes(user_home):  # noqa: F811
+    """The page of steps and the guide name the same three. None of the other sites gets such a command: nobody has seen a list there that only reads."""
+    docs = (steps.config.PACKAGE_ROOT / "docs" / "sessions.md").read_text(encoding="utf-8")
+    said = re.findall(r"^ *fsh site allow (\w+) POST (https://\S+)$", docs, re.M)
+    assert [n for n, _ in said] == ["youtube"] * 3 and all(f"fsh site allow youtube POST {a}" in steps.shipped("youtube").words for _, a in said)
+    assert not any("site allow" in steps.shipped(n).words for n in ("reddit", "substack", "x", "linkedin", "facebook"))
+    with sites.opened() as db:
+        for name, address in said:
+            sites.allow(db, sites.find(name, {}), "POST", address)
+        assert sorted(r.address for r in sites.allowed_reads(db, sites.find("youtube", {}))) == sorted(a for _, a in said)
