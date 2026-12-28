@@ -243,7 +243,12 @@ def histories(draw: st.DrawFn) -> list[tuple]:
     said = st.sampled_from(draw(st.lists(some, min_size=2, max_size=4, unique_by=json.dumps)))
     where = st.sampled_from(draw(st.lists(st.sampled_from(TEXTS), min_size=1, max_size=4, unique=True)))
     who, text = draw(st.sampled_from(RECORDS)), st.tuples(st.just("text"), where, said)
-    first = [draw(text), ("owner", 1, ("same", who))]
+    if draw(st.integers(0, 3)) == 0:  # a text that says only the name, and later an account, and then the account with another name
+        where = st.sampled_from(draw(st.lists(st.sampled_from(TEXTS[:2]), min_size=1, max_size=2, unique=True)))
+        text = st.tuples(st.just("text"), where, st.sampled_from([m for m in SAID if m.get("handle") == "ada_two" and set(m) <= {"name", "platform", "handle"}]))
+        first = [("text", draw(where), {"name": "Ada Example"}), ("owner", 1, ("same", who))]
+    else:
+        first = [draw(text), ("owner", 1, ("same", who))]
     later = draw(st.lists(st.one_of(text, text, text, text, st.tuples(st.just("source"), st.sampled_from(TEXTS[2:])), st.tuples(st.just("forget"), where),
                                     st.tuples(st.just("by hand"), HAND, st.just(who)), st.tuples(st.just("owner"), st.integers(1, 3), st.just(("same", who)))), min_size=1, max_size=5))
     return [*first, *later, ("owner", draw(st.integers(1, 2)), draw(st.sampled_from([("reopen", ""), ("not-same", who)])))]
@@ -348,7 +353,11 @@ CHANGED = {
                                              ("text", TEXTS[1], {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7", "registry": {"orcid": OTHER_ORCID}})],
     "another name in a linked text": [("text", TEXTS[0], {"name": "Ada Example"}), SAYS_YES, ("text", TEXTS[0], TWO), ("text", TEXTS[0], {**TWO, "name": "A. Example"})],
     "a source for a text that had none": [("text", TEXTS[2], {"name": "Ada Example"}), SAYS_YES, ("source", TEXTS[2])],
-    "another text was forgotten": [("text", TEXTS[0], TWO), SAYS_YES, ("text", TEXTS[1], {"name": "Ada Example"}), ("text", TEXTS[3], {**TWO, "name": "A. Example"}), ("forget", TEXTS[0])]}
+    "another text was forgotten": [("text", TEXTS[0], TWO), SAYS_YES, ("text", TEXTS[1], {"name": "Ada Example"}), ("text", TEXTS[3], {**TWO, "name": "A. Example"}), ("forget", TEXTS[0])],
+    "a record got the new handle of the account": [("text", TEXTS[2], {**TWO, "account_id": "7"}), SAYS_YES, ("text", TEXTS[1], {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7"}),
+                                                   ("by hand", "new alias", "ada-example")],
+    "an agent gave another reason for its appearance": [("text", TEXTS[0], TWO), SAYS_YES, ("by hand", "appearance", "ada-example")],
+    "an agent has doubted its appearance": [("text", TEXTS[0], TWO), SAYS_YES, ("by hand", "not their appearance", "ada-example")]}
 
 
 def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
@@ -377,6 +386,52 @@ def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
 @pytest.mark.parametrize("way", CHANGED)
 def test_ppl_r4_what_the_owner_takes_back_is_gone_whole(empty, way, answer):
     play(empty, [*CHANGED[way], ("owner", 1, answer)])
+
+
+@pytest.mark.parametrize("answer", TAKEN_BACK, ids=lambda a: a[0])
+@pytest.mark.parametrize("doubted", [False, True])
+def test_ppl_r4_a_link_that_follows_an_answer_goes_with_it(db, doubted, answer):
+    """The answer confirms the page of its account. An agent may doubt that page since, and the question is then why it was asked, no longer what it rests on."""
+    rid = tell(db, TEXTS[2], **TWO)["review_id"]
+    owner(db, rid, "same", "ada-example")
+    page = {"person_id": "ada-example", "url": "https://x.com/ada_two", "kind": "social", "evidence": "they say so", "quote": "ada_two"}
+    assert persons.link_add(db, {**page, "match_status": "confirmed", "ground": "page"}, 1)["match_status"] == "confirmed", "the owner has said whose account it is"
+    if doubted:
+        persons.link_add(db, {**page, "match_status": "rejected", "ground": "name"}, 1)
+        assert db.execute("SELECT match_status FROM person_links WHERE url = ?", (page["url"],)).fetchone()[0] == "confirmed", "a doubt changes nothing by itself"
+    owner(db, rid, answer[0], answer[1] or None)
+    assert db.execute("SELECT match_status FROM person_links WHERE url = ?", (page["url"],)).fetchone()[0] != "confirmed", "PPL-R4: nothing speaks for it any more"
+    assert db.execute("SELECT 1 FROM person_aliases WHERE alias_key = 'ada_two'").fetchone() is None
+
+
+# What holds without the answer that is taken back: `who` is still linked to the texts named here.
+STAYS = {
+    "the text proves it itself": ([("text", TEXTS[0], TWO), SAYS_YES, ("text", TEXTS[1], {**TWO, "registry": {"orcid": ORCID}})], TEXTS[1]),
+    "it states the account of her page": ([("text", TEXTS[0], {"name": "Ada Example"}), SAYS_YES, ("text", TEXTS[1], {"name": "Ada Example", "platform": "x", "handle": "ada", "links": ["https://ada.example"]})], TEXTS[1]),
+    "another answer about its account holds": ([("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[2], TWO), SAYS_YES, ("owner", 2, ("same", "ada-example"))], TEXTS[2]),
+    "another answer has linked it, and its handle is another one by now": ([("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[2], {**TWO, "account_id": "7"}), SAYS_YES, ("owner", 2, ("same", "ada-example")),
+                                                                          ("text", TEXTS[2], {"name": "A. Example", "platform": "x", "handle": "ada_new", "account_id": "7"})], TEXTS[2]),
+    "another answer has linked it, and its name is another one by now": ([("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[1], {"name": "A. Example"}), SAYS_YES, ("owner", 2, ("same", "ada-example")),
+                                                                        ("text", TEXTS[1], {**TWO, "name": "A. Example"}), ("text", TEXTS[1], TWO)], TEXTS[1])}
+
+
+@pytest.mark.parametrize("why", STAYS)
+def test_ppl_r4_what_does_not_rest_on_the_answer_stays(empty, why):
+    steps, content_id = STAYS[why]
+    db = copy_of(empty)
+    try:
+        for what, *how in steps:
+            tell(db, how[0], **how[1]) if what == "text" else owner(db, how[0] + 1, *how[1])
+        whose = lambda: [r[0] for r in db.execute("SELECT person_id FROM mentions WHERE content_id = ?", (content_id,))]  # noqa: E731
+        linked = whose()
+        assert linked and set(linked) == {"ada-example"}
+        assert not isinstance(owner(db, 2, "reopen"), CliError) and whose() == linked, f"PPL-R4: it still holds: {why}"
+        said = json.loads(db.execute("SELECT said_json FROM mentions WHERE content_id = ?", (content_id,)).fetchone()[0])
+        account = persons._Subject(evidence.mention(**{k: said[k] for k in ("platform", "handle", "account_id") if k in said}), None)
+        assert persons._Known(db).tied(account) == ["ada-example"], "and its account is still hers"
+        assert db.execute("SELECT COUNT(*) FROM person_aliases WHERE alias_key = 'ben_s'").fetchone()[0] == 1
+    finally:
+        db.close()
 
 
 @pytest.mark.parametrize("answer,who", TAKEN_BACK)
