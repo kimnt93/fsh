@@ -9,8 +9,8 @@ written by
 and are never written again from newer code: a difference is a bug or a wanted change that the test names. The scenario `review` is newer (FSH-08):
 its answers were read one by one when they were recorded. So were those of the commands that merge people (FSH-09), and the answers that changed
 when an agent's answer became a proposal (FSH-23), when an agent could remove no tie any more (FSH-25), and the help since an agent makes no
-second record for somebody known (FSH-26). The dashboard (FSH-17) added fields to `card get`, `person get`, `person list`,
-`review list --type contradiction` and the hits of `search`, and the flags at the end of `support` and `review`: without these fields each old
+second record for somebody known (FSH-26). The dashboard (FSH-17, FSH-18) added fields to `card get`, `person get`, `person list`,
+`review list --type contradiction` and the hits of `search`, the flags at the end of `support` and `review`, and `--blind` and `--by owner`: without these fields each old
 answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else."""
 
 from __future__ import annotations

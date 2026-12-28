@@ -11,7 +11,7 @@ from itertools import chain, count
 from typing import Any, Collection, Iterable, Iterator, Mapping, NamedTuple
 
 from fsh.core import evidence, forget, fts, runs, support
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import dumps, loads, savepoint, transaction
 from fsh.core.ids import slugify, utc_now, web_content_id
 from fsh.core.normalize import alias_key, quote_in
 from fsh.core.output import CliError
@@ -440,7 +440,9 @@ def add_appearance(conn: sqlite3.Connection, a: dict[str, Any], run_id: int) -> 
     return {**out, **settled}
 
 
-def get(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
+def get(conn: sqlite3.Connection, person_id: str, blind: bool = False) -> dict[str, Any]:
+    """Everything about one person. `blind`: of an appearance or a link that is still in question neither why somebody thinks that it is theirs nor how sure they
+    are: that is the word of an agent, and the owner has not answered yet (DSH-R11)."""
     r = conn.execute("SELECT * FROM persons WHERE id = ?", (person_id,)).fetchone()
     if r is None:
         raise CliError("NOT_FOUND", f"person {person_id} not found")
@@ -464,6 +466,12 @@ def get(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
         "SELECT a.id, a.content_id, a.source_id, a.role, a.match_confidence, a.match_status, c.title, c.url, c.platform FROM person_appearances a "
         "LEFT JOIN contents c ON c.id = a.content_id WHERE a.person_id = ? ORDER BY a.id LIMIT 100", (person_id,))]
     d["settled"] = _settled_by_owner(conn, person_id)
+    if blind:
+        asked = {(r["kind"], r["subject"]) for r in conn.execute("SELECT kind, subject FROM person_reviews WHERE kind <> 'mention' AND status <> 'settled'")} if has_reviews(conn) else set()
+        for kind, rows, said in (("link", d["links"], ("confidence", "evidence")), ("appearance", d["appearances"], ("match_confidence",))):
+            for r in rows:
+                if r["match_status"] == "needs_review" or (kind, str(r["id"])) in asked:
+                    r.update(dict.fromkeys(said), match_status="needs_review")
     return d
 
 
@@ -1357,9 +1365,11 @@ def _asked_about(conn: sqlite3.Connection, status: str) -> dict[str, set[int]]:
     return out
 
 
-def review_list(conn: sqlite3.Connection, status: str = "open", limit: int = 20, after: int = 0, person: str | None = None) -> dict[str, Any]:
+def review_list(conn: sqlite3.Connection, status: str = "open", limit: int = 20, after: int = 0, person: str | None = None, by_owner: bool = False, blind: bool = False) -> dict[str, Any]:
     """The questions, best hints first. The number of a question stays the same until it is settled and after that. `owner`: they wait for the owner, with
-    what an agent has proposed among the `decisions`. `person`: only those that may mean this person, and `waiting` counts these alone."""
+    what an agent has proposed among the `decisions`. `person`: only those that may mean this person, and `waiting` counts these alone. `by_owner`: of the
+    settled ones those that the owner has answered, the last answer first. `blind`: those that wait for the owner as `for_owner` gives them, each with its
+    `mark` and, apart from it, the `proposal`."""
     _must_have_reviews(conn)
     only, args = "" if status == "settled" else f" AND NOT {GONE}", [status]
     if person is not None:
@@ -1368,9 +1378,30 @@ def review_list(conn: sqlite3.Connection, status: str = "open", limit: int = 20,
             raise CliError("NOT_FOUND", f"person {person} not found")
         theirs = {s: _asked_about(conn, s).get(pid, set()) for s in dict.fromkeys(("open", "owner", status))}
         only, args = f"{only} AND r.id {AMONG}", [status, dumps(sorted(theirs[status]))]
-    rows = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.status = ?{only} ORDER BY r.points DESC, r.id LIMIT ? OFFSET ?", (*args, limit, after)).fetchall()
+    order = "r.points DESC, r.id"
+    if by_owner:
+        last = "(SELECT MAX(d.id) FROM person_decisions d WHERE d.review_id = r.id AND d.by = 'owner' AND d.answer <> 'owner' AND d.removed_at IS NULL)"
+        only, order = f"{only} AND {last} IS NOT NULL", f"{last} DESC"
     waiting = {s: len(theirs[s]) if person is not None else conn.execute(f"SELECT COUNT(*) FROM person_reviews r WHERE r.status = ? AND NOT {GONE}", (s,)).fetchone()[0] for s in ("open", "owner")}
-    return {"type": "person", "status": status, "waiting": waiting, "reviews": [_review(conn, r) for r in rows]}
+    if blind:
+        reviews = [_with_mark(conn, r) for r in _in_their_order(conn, only.removeprefix(" AND "), args[1:])[after:after + limit]]
+    else:
+        reviews = [_review(conn, r) for r in conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.status = ?{only} ORDER BY {order} LIMIT ? OFFSET ?", (*args, limit, after))]
+    return {"type": "person", "status": status, "waiting": waiting, "reviews": reviews}
+
+
+def _with_mark(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
+    """A question as `for_owner` gives it, with its mark. Beside it stand the points of those whom it names as candidates of a text, and what an agent has
+    proposed. The points of a question about a row are left out: with them one sees whether an agent said yes or no."""
+    q = _for_owner(conn, r)
+    points = {c["who"]: c["points"] for c in _as_they_are_now(conn, loads(r["candidates_json"], []))} if r["kind"] == "mention" else {}
+    return {**q, "candidates": [{**c, **({"points": points[c["who"]]} if c["who"] in points else {})} for c in q["candidates"]], "mark": mark(q), "proposal": proposal(conn, r["id"])}
+
+
+def mark(question: Mapping[str, Any]) -> str:
+    """What tells a question from the same one with anything else in it (contract C15): worked out from what `for_owner` gives this caller, so it says nothing
+    about words that they may not read."""
+    return sha256(json.dumps(question, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:12]
 
 
 def _review(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
@@ -1410,10 +1441,16 @@ def name_of(conn: sqlite3.Connection, person_id: str) -> str:
 def for_owner(conn: sqlite3.Connection, skip: Iterable[int] = (), limit: int = 1) -> dict[str, Any]:
     """What waits for the owner, how many and the first of them, in their order: what they left open before comes last, then what most cards rest on, then mention, appearance, link."""
     _must_have_proposals(conn)
-    rows = conn.execute(f"SELECT r.*, EXISTS (SELECT 1 FROM person_decisions d WHERE d.review_id = r.id AND d.by = 'owner' AND d.answer = 'owner' AND d.removed_at IS NULL) AS left_open "
-                        f"FROM person_reviews r WHERE r.status = 'owner' AND r.id NOT {AMONG} AND NOT {GONE}", (dumps(sorted(skip)),)).fetchall()
-    rows.sort(key=lambda r: (r["left_open"], -_cards(conn, r, _row_of(conn, r)), ("mention", "appearance", "link").index(r["kind"]), r["id"]))
+    rows = _in_their_order(conn, f"r.id NOT {AMONG} AND NOT {GONE}", [dumps(sorted(skip))])
     return {"waiting": len(rows), "reviews": [_for_owner(conn, r) for r in rows[:limit]]}
+
+
+def _in_their_order(conn: sqlite3.Connection, only: str, args: Iterable[Any]) -> list[sqlite3.Row]:
+    """The questions that wait for the owner. Nothing of an agent counts for their order."""
+    _must_have_proposals(conn)
+    rows = conn.execute(f"SELECT r.*, EXISTS (SELECT 1 FROM person_decisions d WHERE d.review_id = r.id AND d.by = 'owner' AND d.answer = 'owner' AND d.removed_at IS NULL) AS left_open "
+                        f"FROM person_reviews r WHERE r.status = 'owner' AND {only}", list(args)).fetchall()
+    return sorted(rows, key=lambda r: (r["left_open"], -_cards(conn, r, _row_of(conn, r)), ("mention", "appearance", "link").index(r["kind"]), r["id"]))
 
 
 def _for_owner(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
@@ -1518,9 +1555,84 @@ def decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, q
     return out
 
 
+class Answer(NamedTuple):
+    """What the owner has answered on the page of the dashboard (contract C15)."""
+
+    review_id: int
+    mark: str  # of the question as they saw it
+    answer: str
+    person: str | None = None
+    seconds: int | None = None  # None: they had seen the answer of the agent before
+
+
+def as_it_was(conn: sqlite3.Connection, a: Answer) -> dict[str, Any]:
+    """The question of an answer, when it still waits and reads as the owner saw it (DSH-R9), and the answer can be given to it. Else a `CONFLICT` that says why."""
+    _must_have_proposals(conn)
+    r = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.id = ? AND r.status = 'owner' AND NOT {GONE}", (a.review_id,)).fetchone()
+    if r is None:
+        raise CliError("CONFLICT", "no such question waits for you")
+    q = _for_owner(conn, r)
+    if mark(q) != a.mark:
+        raise CliError("CONFLICT", "the question has changed since you saw it")
+    if a.person:
+        if (them := _Known(conn).person(a.person)) is None:
+            raise CliError("CONFLICT", "there is no such person any more")
+        if a.answer == "not-same" and them.id not in [c["who"] for c in q["candidates"]]:
+            raise CliError("CONFLICT", "the question does not name this person")
+    return q
+
+
+def decide_all(conn: sqlite3.Connection, answers: Iterable[Answer], reason: str, run_id: int) -> dict[str, Any]:
+    """The owner's answers in one step. First every question is compared with what they saw, because the first answer often changes or settles a second question;
+    then each is stored, whole or not at all. An answer that says the opposite of an earlier one of this list is not stored, and one that says the same again
+    about a question that is settled by now is no failure."""
+    done: list[int] = []
+    failed: list[dict[str, Any]] = []
+    took: dict[int, int] = {}  # decision: its question
+    with transaction(conn):
+        there = []
+        for a in answers:
+            try:
+                as_it_was(conn, a)
+                there.append(a)
+            except CliError as e:
+                failed.append({"id": a.review_id, "code": e.code, "message": e.message})
+        for a in there:
+            try:
+                with savepoint(conn, "answer"):
+                    if out := _after_the_others(conn, a, reason, run_id, took):
+                        took[out["decision_id"]] = a.review_id
+                done.append(a.review_id)
+            except CliError as e:
+                failed.append({"id": a.review_id, "code": e.code, "message": e.message})
+        runs.renew(conn, run_id)
+    return {"answered": len(done), "failed": failed}
+
+
+def _after_the_others(conn: sqlite3.Connection, a: Answer, reason: str, run_id: int, took: Mapping[int, int]) -> dict[str, Any] | None:
+    """Stores one answer of a list. `took`: the decisions of this list so far. None: they have settled this question, too, and as this answer says."""
+    r = conn.execute("SELECT * FROM person_reviews WHERE id = ?", (a.review_id,)).fetchone()
+    known, made = _Known(conn), None
+    pid = known.real(a.person) if a.person else None
+    row = _row_of(conn, r)
+    if r["kind"] == "mention" or row:
+        for d in known.decisions(_subject_of(conn, r, row)):
+            if d["id"] not in took:
+                continue
+            them, one = known.real(d["person_id"]) if d["person_id"] else None, d["answer"] in ("same", "new")
+            if (a.answer == "same" and (them != pid if one else d["answer"] == "no_person" or them == pid) or a.answer == "new" and d["answer"] in ("same", "no_person")
+                    or a.answer == "not-same" and one and them == pid or a.answer == "no-person" and one):
+                raise CliError("CONFLICT", f"it says something else than your answer to question {took[d['id']]}")
+            made = them if d["answer"] == "new" else made
+    if conn.execute(f"SELECT 1 FROM person_reviews r WHERE r.id = ? AND r.status = 'owner' AND NOT {GONE}", (a.review_id,)).fetchone() is None:
+        return None
+    return _decide(conn, a.review_id, a.answer, reason, person=a.person, by="owner", run_id=run_id, seconds=a.seconds, made=made)
+
+
 def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, quote: str = "", *, person: str | None = None, record: dict[str, Any] | None = None, within: str | None = None,
-            ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None) -> dict[str, Any]:
-    """Every answer to a question goes through here, whichever command it came with."""
+            ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, made: str | None = None) -> dict[str, Any]:
+    """Every answer to a question goes through here, whichever command it came with. `made`: the record of this very person, when the owner has just said `new` to
+    another question about them."""
     _must_have_proposals(conn)
     if answer not in ANSWERS:
         raise CliError("USAGE", f"the answer must be one of {', '.join(ANSWERS)}")
@@ -1564,7 +1676,7 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
                            "answer without `--record`, or leave the question to the user with `--as owner`")
     waiting: list[int] = []
     if by == "owner":
-        if answer == "new" and (made := next((d["person_id"] for d in reversed(held) if d["answer"] == "new" and known.person(d["person_id"])), None)):
+        if answer == "new" and (made := made or next((d["person_id"] for d in reversed(held) if d["answer"] == "new" and known.person(d["person_id"])), None)):
             if record:
                 raise CliError("CONFLICT", f"the record is there already: {known.real(made)}", "answer without `--record`; `fsh person upsert --update` completes the record")
             pid = known.real(made)  # an agent has made it (PPL-R7)

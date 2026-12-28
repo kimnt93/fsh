@@ -1,4 +1,4 @@
-"""The rules DSH-R1 to DSH-R5 and DSH-R7 on the real server, asked over a real connection. The store is invented, and every word that the browser has read is a
+"""The rules DSH-R1 to DSH-R5, DSH-R7 and DSH-R11 on the real server, asked over a real connection. The store is invented, and every word that the browser has read is a
 planted one."""
 
 from __future__ import annotations
@@ -19,11 +19,13 @@ from hypothesis import strategies as st
 from fsh import commands, daemon
 from fsh.commands import daemon as server
 from fsh.commands import dashboard
+from fsh.core.db import connect
 from fsh.core.output import CliError
 from fsh.run import READS, Ctx, run
 from tests.dashboard.serving import SMALL_PAGE, Client, Served, free_port, page, without_time
 from tests.integration.daemon_home import Home
 from tests.integration.terminal import Terminal
+from tests.integration.test_answer_rules import LEFT_OPEN, PEOPLE, proposed, unanswered
 from tests.integration.test_kb_answers import state
 from tests.integration.test_text_lock import OPEN, READ, WHO, WORDS, Asked, World, plant
 
@@ -36,7 +38,7 @@ ASKED: dict[str, list[dict[str, str]]] = {
     "card": [{"id": "1"}, {"id": "2"}], "timeline": [{"node": "card:2"}, {"node": f"person:{WHO}"}, {"node": f"content:{READ}"}],
     "graph": [{"node": "card:2", "depth": "2"}, {"node": f"person:{WHO}", "depth": "1", "limit": "500"}, {"node": "term:breakout", "from": "2020-01-01", "to": "2026-12-20"}, {"node": f"content:{READ}"}],
     "person": [{"id": WHO}], "cards-of": [{"id": WHO}], "rulebook": [{"id": WHO}],
-    "questions": [{}, {"status": "owner", "person": WHO, "limit": "1"}, {"status": "settled"}], "contradictions": [{}, {"status": "any", "card": "2", "limit": "20"}],
+    "questions": [{}, {"status": "owner", "person": WHO, "limit": "1"}, {"status": "settled"}, {"status": "owner", "blind": "yes"}, {"status": "owner", "blind": "yes", "person": WHO, "limit": "200"}, {"status": "settled", "by": "owner", "limit": "200"}], "contradictions": [{}, {"status": "any", "card": "2", "limit": "20"}],
     "helper": [{}], "sites": [{}], "sessions": [{}],
 }
 NAMES = [*dashboard.QUESTIONS, *dashboard.OWN]
@@ -311,6 +313,42 @@ def test_dsh_r7_two_stores_that_differ_in_the_hidden_words_alone_say_the_same(tm
         with Served(ctx(w.home, "agent"), tmp_path / "page") as s:
             said.append({(name, urlencode(v)): (a.status, without_time(a.body).replace(str(w.home).encode(), b"")) for name, qs in ASKED.items() for v in [*qs, *extra.get(name, [])] if name != "helper" for a in [s.ask(name, **v)]})
     assert said[0] == said[1]
+
+
+def without_proposals(body: bytes) -> object:
+    said = json.loads(re.sub(rb"20\d\d-\d\d-\d\d[T ]\d\d:\d\d:\d\d", b"now", without_time(body)))  # the two stores are made one after the other
+    for q in (said.get("data") or {}).get("reviews", []) if isinstance(said.get("data"), dict) else []:
+        q.pop("proposal", None)
+    return said
+
+
+@pytest.mark.parametrize("caller", ["person", "agent"])
+@pytest.mark.parametrize("answers, claim, account, sure", [
+    ([("same", "ada-other")] * 5 + [("same", "ben-sample")], "ben-sample", "ben-sample", 0.9),
+    ([("no-person", None)] * 4 + [("not-same", None)] * 2, "ada-example", None, 0.1),
+    ([("same", "ada-example"), ("same", "ben-sample"), ("no-person", None), ("same", "ada-other"), ("new", None), ("no-person", None)], "ada-other", "ada-example", 0.5)])
+def test_dsh_r11_no_question_of_the_page_tells_what_was_proposed(tmp_path, monkeypatch, caller, answers, claim, account, sure):
+    """Two stores that differ in what an agent has proposed, and nothing else: every answer that the page gets is the same, but for `proposal`. The page asks for waiting
+    questions with `blind` alone (`web/live/client.test.ts`)."""
+    monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
+    page(tmp_path / "page")
+    said = []
+    for i, told in enumerate(((LEFT_OPEN, "ada-example", None, "I leave it to the owner", 0.5), (answers, claim, account, "zebra crossing reason", sure))):
+        folder = tmp_path / str(i)
+        folder.mkdir()
+        db = connect(folder / "knowledge.db")
+        unanswered(db)
+        proposed(db, *told, backwards=False)
+        db.close()
+        blind = [{"status": "owner", "blind": "yes", "limit": "200"}, {"status": "settled", "by": "owner", "limit": "200"}]
+        questions = {**{name: [{}] for name in ("stats", "gaps", "queue", "people", "contradictions")}, "questions": [*blind, *({**blind[0], "person": who} for who in PEOPLE)], "card": [{"id": "1"}], "timeline": [{"node": "card:1"}, *({"node": f"person:{who}"} for who in PEOPLE)],
+                     "graph": [{"node": f"person:{who}", "depth": "2"} for who in PEOPLE], "search": [{"q": "Ada Example"}, {"q": "ada_two"}, {"q": "zebra"}, {"q": "breakout"}], **{name: [{"id": who} for who in PEOPLE] for name in ("person", "cards-of", "rulebook")}, "runs": [{}]}
+        assert set(questions) == set(dashboard.QUESTIONS)
+        with Served(ctx(folder, caller), tmp_path / "page") as s:
+            said.append({(name, urlencode(v)): (a.status, without_proposals(a.body)) for name, qs in questions.items() for v in qs for a in [s.ask(name, **v)]})
+    assert said[0] == said[1]
+    waits = said[0]["questions", "status=owner&blind=yes&limit=200"]
+    assert waits[0] == 200 and len(waits[1]["data"]["reviews"]) == 7
 
 
 @pytest.mark.parametrize("helper", [False, True])

@@ -25,6 +25,8 @@ def list_(call: Call) -> Result:
     if a.limit < 1 or a.after < 0:
         raise CliError("USAGE", "--limit starts at 1 and --after at 0")
     if a.type == "contradiction":
+        if a.blind or a.by:
+            raise CliError("USAGE", "--blind and --by belong to the type person")
         if a.person is not None:
             raise CliError("USAGE", "--person belongs to the type person; a contradiction is between two cards: --card")
         if a.status not in STATES:
@@ -34,7 +36,11 @@ def list_(call: Call) -> Result:
         raise CliError("USAGE", "--card belongs to the type contradiction")
     if a.status not in QUESTIONS:
         raise CliError("USAGE", f"--status is {', '.join(QUESTIONS)} for the type person")
-    return Result(persons.review_list(call.conn(), a.status, a.limit, a.after, a.person))
+    if a.blind and a.status != "owner":
+        raise CliError("USAGE", "--blind belongs to --status owner: the questions as the user sees them before they answer")
+    if a.by and a.status != "settled":
+        raise CliError("USAGE", "--by owner belongs to --status settled")
+    return Result(persons.review_list(call.conn(), a.status, a.limit, a.after, a.person, bool(a.by), a.blind))
 
 
 def _by_owner(call: Call, answers: list[dict[str, Any]]) -> bool:
@@ -104,6 +110,8 @@ def add(g: Leaves) -> None:
     p.add_argument("--status", choices=list(dict.fromkeys((*QUESTIONS, *STATES))), default="open",
                    help="person: open, owner (they wait for the user, with what an agent has proposed) or settled (with the decisions); contradiction: open, explained, withdrawn or any")
     p.add_argument("--person", help="person: only the questions that may mean this person; `waiting` counts these alone")
+    p.add_argument("--blind", action="store_true", help="person, with --status owner: as `fsh persons review` asks them, in its order and without a word of an agent; what one has proposed stands apart, in `proposal`")
+    p.add_argument("--by", choices=["owner"], help="person, with --status settled: only those that the user has answered, the last first")
     p.add_argument("--card", type=int, help="contradiction: only those of this card; `counts` counts these alone")
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--after", type=int, default=0, help="skip this many")

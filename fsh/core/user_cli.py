@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 import time
 from statistics import median
@@ -188,6 +189,98 @@ def _ask_owner(conn: Any) -> dict[str, Any]:
     return out
 
 
+# --- the owner confirms what they have answered on the page of the dashboard (contract C15, issue 43) ----------------------------------------------
+
+MOST_ANSWERS = 20
+ONE_ANSWER = re.compile("([1-9][0-9]{0,17})[.]([0-9a-f]{12})=(?:(same|not-same):([a-z0-9]+(?:-[a-z0-9]+)*)|(new|no-person))(?:/(0|[1-9][0-9]{0,2}))?")
+
+
+def answers_of(text: str) -> list[persons.Answer]:
+    """A list as the page writes it: `12.31af580e307d=same:ada-example/34 13.d8d19246a395=new/9`. With one part in another form, a question twice or more than 20
+    nothing of it counts (DSH-R10)."""
+    parts, out, wrong = text.split(" "), [], []
+    for i, part in enumerate(parts[:MOST_ANSWERS + 1]):
+        m = ONE_ANSWER.fullmatch(part)
+        if not m or m[6] and int(m[6]) > persons.MOST_SECONDS:
+            wrong.append({"path": f"/{i}", "problem": "not in the form <number>.<mark>=<answer>[/<seconds>], with one space between two answers"})
+        elif int(m[1]) in {a.review_id for a in out}:
+            wrong.append({"path": f"/{i}", "problem": f"question {m[1]} stands there twice"})
+        else:
+            out.append(persons.Answer(int(m[1]), m[2], m[3] or m[5], m[4], int(m[6]) if m[6] else None))
+    if len(parts) > MOST_ANSWERS:
+        wrong.append({"path": "/", "problem": f"more than {MOST_ANSWERS} answers"})
+    if wrong:
+        raise CliError("VALIDATION_ERROR", f"this is no list of answers, and nothing of it was stored: {wrong[0]['problem']}", "copy the whole command from the page Review of `fsh dashboard`", details=wrong)
+    return out
+
+
+def _words(text: Any, most: int = 60) -> str:
+    """Words of a stranger in a line of answers: one flat piece. Brackets and two spaces side by side are left to what fsh says itself, so a name cannot look like the end of
+    its line or like another answer."""
+    flat = " ".join("".join(c if c.isprintable() and c not in "()[]" else " " for c in str(text)).split())
+    return flat if len(flat) <= most else flat[:most - 1].rstrip() + "…"
+
+
+def _in_words(conn: Any, a: persons.Answer, q: dict[str, Any]) -> str:
+    """One answer in one line, from the store as it is now."""
+    m, row = q["mention"], q.get(q["about"]) or {}
+    called = next(filter(None, map(_words, (m.get("name") or "", m.get("handle") or "", m.get("account_id") or "", *(m.get("links") or []), row.get("url") or ""))), f"the {q['about']}")
+    text = ", ".join(filter(None, (called, _words(m.get("affiliation") or ""))))
+    who = persons.resolve_id(conn, a.person) if a.person else ""
+    says = {"same": "is", "not-same": "is not"}.get(a.answer)
+    said = f"{says} {f"{_words(persons.name_of(conn, who))} ({_words(who)})".lstrip()}" if says else {"new": "is somebody new", "no-person": "is a firm or a channel, no person"}[a.answer]
+    return f"{a.review_id}  {text}  {said}   [{q['cards']} card{'' if q['cards'] == 1 else 's'}]"
+
+
+def _forget_what_was_typed() -> None:
+    """The word counts only when it is typed after the list was read. What was pasted with the command, a line end and the word behind it, waits in the terminal by now;
+    a slow terminal may still be handing it over, so this waits until it is quiet."""
+    import select
+    import termios
+    for _ in range(20):
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+        if not select.select([sys.stdin], [], [], 0.2)[0]:
+            return
+
+
+def _store_answers(text: str) -> dict[str, Any]:
+    """The order is what protects the owner: the form first, then who sits there, and only then a word of the store (DSH-R8, DSH-R10)."""
+    from fsh.commands.site import person_only, typed
+    answers = answers_of(text)
+    person_only()
+    conn = _conn()
+    try:
+        there, failed = [], []
+        _show()
+        for a in answers:
+            try:
+                q = persons.as_it_was(conn, a)
+                _show(_in_words(conn, a, q))
+                there.append(a)
+            except CliError as e:
+                if e.code != "CONFLICT" or not persons.has_proposals(conn):
+                    raise
+                _show(f"{a.review_id}  is not stored: {e.message}")
+                failed.append({"id": a.review_id, "code": e.code, "message": e.message})
+        if not there:
+            raise CliError("CONFLICT", "none of these answers can be stored", "the page Review of `fsh dashboard` shows these questions as they are now", details=failed)
+        _forget_what_was_typed()
+        typed("people", f"You decide as the owner: {len(there)} answer{'' if len(there) == 1 else 's'} about people. {'It holds' if len(there) == 1 else 'They hold'} until you take {'it' if len(there) == 1 else 'them'} back.")
+        rid = _user_run(conn, "finsocnet-cli", "persons review --answers")
+        try:
+            out = persons.decide_all(conn, there, "answered on the page of fsh dashboard", rid)
+        except BaseException:
+            runs.end_run(conn, rid, "failed")
+            raise
+        runs.end_run(conn, rid, "success" if out["answered"] else "failed", {"answered": out["answered"]})
+        failed += out["failed"]
+        if not out["answered"]:
+            raise CliError("CONFLICT", f"nothing was stored: {failed[0]['message']}", "the page Review of `fsh dashboard` shows these questions as they are now", details=failed)
+        return {"answered": out["answered"], "failed": failed, "left": persons.review_list(conn, limit=0)["waiting"]["owner"]}
+    finally:
+        conn.close()
+
+
 def persons_main(argv: list[str] | None = None) -> None:
     p = _Parser(prog="fsh persons")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
@@ -198,9 +291,14 @@ def persons_main(argv: list[str] | None = None) -> None:
     r.add_argument("--reject", type=int, metavar="APPEARANCE")
     r.add_argument("--reassign", type=int, metavar="APPEARANCE")
     r.add_argument("--to", metavar="PERSON")
+    r.add_argument("--answers", metavar="LIST", help="store what you have answered on the page Review of `fsh dashboard`: the page writes this command, up to 20 answers at once")
     r.add_argument("--format", choices=["json", "text"], default="json")
 
     def handler(args) -> Result:
+        if args.answers is not None:
+            if args.list or args.to is not None or any(n is not None for n in (args.confirm, args.reject, args.reassign)):
+                raise CliError("USAGE", "--answers stands alone")
+            return Result(_store_answers(args.answers))
         by_hand = next(((a, n) for a in ("confirm", "reject", "reassign") if (n := getattr(args, a)) is not None), None)
         terminal = bool(sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty())
         if by_hand and not terminal:
