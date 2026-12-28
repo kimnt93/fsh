@@ -41,7 +41,10 @@ Unchanged targets:
 
 Installer rules:
 - Generated files reference the repo path (`FINSOCNET_HOME`) and run commands with `uv run --project $FINSOCNET_HOME …`; an installed package without a checkout renders `fsh …` and the path of its own skills instead.
-- For harnesses that support agentskills.io skills, install **symlinks** to `skills/<skill>` (system skills only); do not copy, so updates apply immediately.
+- For harnesses that support agentskills.io skills, install **symlinks** to `skills/<skill>` (system skills only); do not copy, so updates apply immediately. A skill for developing fsh (`.agents/skills/fsh-*`) is never linked, and the package does not hold it (`SKL-3`).
+- `~/.config/finsocnet/installed.json` lists what was made for each harness, also after an install that broke off. Something is fsh's own when the list names it and it is still what fsh makes: a link into the skills of the fsh that the list names, or a rendered file. Only that is replaced, repaired or removed. Everything else with the same name stays, and a line says so (`SKL-7`).
+- An older fsh had its skills in `.agents/skills/`. `fsh install` leads its own links from there to `skills/`, and removes one whose skill is gone. A second run changes nothing. A skill that `config/skills.lock.json` names and that still lies there is used there; its next update moves it.
+- Nothing is written into the skill folders of fsh itself, when a folder of a harness is a link to them.
 - `fsh install --uninstall <harness>` removes what it created.
 - Persons with `visibility='private_source'` are excluded from anything the installer exports or caches.
 
@@ -91,7 +94,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 |---|---|
 | `fsh/core/skill_install.py` | `resolve(link)`, `fetch(link, skill)`, `safe_extract()`, `scan(staging)`, `validate_frontmatter()`, `verify_review()`, `install()`, `remove()`, lock read/write |
 | `skills/skill-installer/scripts/skill_installer.py` | thin CLI: `resolve, fetch, check, diff, install, list, outdated, remove, discard` (standard envelope, exit codes 00 §3.3) |
-| `fsh/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `skills/` not in the lock; installed = lock entries |
+| `fsh/skills.py` | replace `SYSTEM_SKILL_NAMES` with: core = every folder in `skills/` not in the lock; installed = lock entries, also one that still lies at the old place `.agents/skills/<name>` |
 
 ### 5.2 Fetching (never executes anything)
 
@@ -104,7 +107,7 @@ Lets the user paste a link to any agentskills.io skill and get it installed into
 
 ### 5.3 Check
 
-1. Block rules B1–B6, then high H1–H8, medium M1–M4, info. Each finding: `{id: "F<n>", rule, severity, file, line, excerpt}`; excerpts ≤ 200 chars with anything that looks like a secret masked.
+1. Block rules B1–B6, then high H1–H8, medium M1–M4, info. B6 and H6 know the skills of fsh in `skills/` and in `.agents/skills/`; a folder `skills/` counts only with a name of fsh before or behind it, because many a skill has one (`SKL-6`). Each finding: `{id: "F<n>", rule, severity, file, line, excerpt}`; excerpts ≤ 200 chars with anything that looks like a secret masked.
 2. `files_to_read`: every text file with its sha256; on updates, unchanged files (same hash as the lock) are marked `unchanged: true`.
 3. Output also has `frontmatter`, `dependencies` (PEP 723 blocks, imports not in `pyproject.toml`, other manifests), `hosts`, and `conflict`.
 4. `--as <new-name>`: validation runs as if the folder and frontmatter `name` were renamed; `install --as` rewrites only the frontmatter `name` line and records `renamed_from` in the lock.

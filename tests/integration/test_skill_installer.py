@@ -326,3 +326,42 @@ def test_finsocnet_skills_listing_splits_core_and_installed(home, tmp_path):
     rows = {r["name"]: r for r in skills.list_all_skills(home / "skills")}
     assert rows["web-reader"]["type"] == "core" and rows["pdf-tools"]["type"] == "installed" and rows["pdf-tools"]["version"] == "1.0.0"
     assert [r["name"] for r in skills.list_all_skills(home / "skills", "installed")] == ["pdf-tools"]
+
+
+def at_the_old_place(home: Path, tmp_path: Path) -> Path:
+    """A skill that the user installed when every skill still stood in `.agents/skills`: the update of the checkout leaves it there."""
+    sid, chk = stage(home, tmp_path)
+    si.install(sid, review_for(sid, chk), True, None, False, 1)
+    old = home / ".agents/skills/pdf-tools"
+    old.parent.mkdir(parents=True)
+    shutil.move(str(home / "skills/pdf-tools"), str(old))
+    return old
+
+
+def test_skl_7_a_skill_at_the_old_place_is_still_an_installed_one(home, tmp_path):
+    old = at_the_old_place(home, tmp_path)
+    [row] = si.list_skills(installed_only=True)
+    assert row["name"] == "pdf-tools" and row["type"] == "installed" and not row["locally_modified"] and "the old place" in row["note"]
+    assert "pdf-tools" not in si.core_skill_names() | si.development_skill_names() and si.outdated("pdf-tools")[0]["locally_modified"] is False
+    from fsh import skills
+    assert [r["path"] for r in skills.list_all_skills(skill_type="installed")] == [str(old)]
+
+
+def test_skl_7_its_update_moves_it_to_the_place_of_today(home, tmp_path):
+    old = at_the_old_place(home, tmp_path)
+    make_skill(tmp_path / "src", md=GOOD_MD + "\nv2\n")
+    sid = si.fetch(str(tmp_path / "src/pdf-tools"))["staging_id"]
+    chk = si.check(sid)
+    assert si.diff(sid, "pdf-tools")["changed"] == ["SKILL.md"] and chk["conflict"] == {"with": "installed", "name": "pdf-tools"}
+    with pytest.raises(CliError) as e:
+        si.install(sid, review_for(sid, chk), True, None, False, 2)
+    assert e.value.code == "CONFLICT" and old.is_dir()
+    out = si.install(sid, review_for(sid, chk), True, None, True, 2)
+    assert not old.exists() and "v2" in (home / "skills/pdf-tools/SKILL.md").read_text() and "v2" not in (Path(config.repo_root()) / out["backup"] / "SKILL.md").read_text()
+    assert "note" not in si.list_skills(installed_only=True)[0]
+
+
+def test_skl_7_it_can_be_removed_there_and_a_backup_stays(home, tmp_path):
+    old = at_the_old_place(home, tmp_path)
+    out = si.remove("pdf-tools", True)
+    assert not old.exists() and (Path(config.repo_root()) / out["backup"] / "SKILL.md").is_file() and si.list_skills(installed_only=True) == []

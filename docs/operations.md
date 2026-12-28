@@ -40,11 +40,11 @@ Skill `self-improver` (`/finsocnet:improve`): collects signals (failed runs, les
 
 ## Installing third-party skills
 
-Only through skill `skill-installer` and only when you ask: fetch into quarantine, validate the format, scan for unsafe code and hidden instructions, read every file, show you a report, install after your "yes" into `skills/<name>/`, record source commit and hashes in `config/skills.lock.json`. Nothing staged is executed; installed third-party skills are never edited in place. `fsh install all` then links skills for harnesses that need it.
+Only through skill `skill-installer` and only when you ask: fetch into quarantine, validate the format, scan for unsafe code and hidden instructions, read every file, show you a report, install after your "yes" into `skills/<name>/`, record source commit and hashes in `config/skills.lock.json`. Nothing staged is executed; installed third-party skills are never edited in place. `fsh install all` then links skills for harnesses that need it. One that you installed into a checkout before the skills moved to `skills/` stays where it was; `fsh install` and `skill_installer.py list` name its folder, and its next update moves it.
 
 ## Harnesses
 
-`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` registers the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`) rendered per harness from `commands/*.md`, and links the skills. Some harnesses load skills only at session start.
+`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` registers the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`) rendered per harness from `commands/*.md`, and links the skills. Some harnesses load skills only at session start. `fsh install` keeps a list of what it made (`~/.config/finsocnet/installed.json`) and changes only that: links of an older version are led to the skills of today, a link to a skill that is gone is removed, and a file or a link of yours with the same name stays, with a line that says so.
 
 ## Backups and the legacy data
 
