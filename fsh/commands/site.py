@@ -1,6 +1,6 @@
 """`fsh site …`: the sites with a warning, the switch that only the user turns on, and the login that only the user brings.
 
-`list`, `steps`, `warning` and `off` are for everybody. The others are for the user alone: standard input and output must be a terminal that no agent
+`list`, `steps`, `warning`, `off` and `learn` are for everybody; `learn` needs a site that is on, like every reading. The others are for the user alone: standard input and output must be a terminal that no agent
 program has opened, and the user types the name of the site. No option, setting or file takes the place of that (SIT-R1, IMP-R2). A program can imitate
 a terminal; ADR-007 says what that means. The group answers in a process of its own, never in the helper process."""
 
@@ -32,7 +32,17 @@ def _shown(db: Any, site: Site, login: str) -> dict[str, Any]:
     now, why = sites.state(sites._row(db, site.name), site)
     known = sites.login(db, site)
     ends = {} if known is None else {"login_ends": None, "why": f"its login has ended: {sites.import_hint(site)}"} if known.over(sites._now()) else {"login_ends": sites.day_of(known.until)}
-    return {"site": site.name, "state": now, **({"why": why} if why else {}), "hosts": list(site.hosts), "login": login, **({k: v for k, v in ends.items() if k != "why" or not why}), "steps_used": sites.used(db, site), "steps_limit": site.steps}
+    return {"site": site.name, "state": now, **({"why": why} if why else {}), "hosts": list(site.hosts), "login": login, **({k: v for k, v in ends.items() if k != "why" or not why}), "steps_used": sites.used(db, site), "steps_limit": site.steps, **_layout(site.name)}
+
+
+def _layout(name: str) -> dict[str, Any]:
+    """Do its marks fit? Nothing for a site that is read by the general rule for every page."""
+    from fsh.browser import steps
+    try:
+        now = steps.of(name)
+    except CliError as e:
+        return {"layout": {"state": "broken", "why": e.message}}
+    return {"layout": dict(steps.shown(now))} if now else {}
 
 
 def show_list() -> Result:
@@ -46,7 +56,7 @@ def show_list() -> Result:
     except CliError as e:
         warnings.append(f"every site counts as off: {e.message}")
         rows = [_shown(None, s, entries[s.name].login) for s in sites.every({})]
-    return Result({"sites": rows, "open": [{"source": e.name, "hosts": list(e.all_hosts), "seconds_between": e.fast.min_gap_ms / 1000, "per_day": e.fast.per_day, **({"per_hour": e.fast.per_hour} if e.fast.per_hour else {})}
+    return Result({"sites": rows, "open": [{"source": e.name, "hosts": list(e.all_hosts), "seconds_between": e.fast.min_gap_ms / 1000, "per_day": e.fast.per_day, **({"per_hour": e.fast.per_hour} if e.fast.per_hour else {}), **_layout(e.name)}
                                            for e in entries.values() if e.fast]}, warnings)
 
 
@@ -64,7 +74,62 @@ def show_steps(name: str) -> Result:
         allowed = [{"method": r.method, "address": r.address, "operation": f"{r.field}={r.is_}".replace("\\", "") if r.field else ""} for r in (*site.reads, *sites.allowed_reads(db, site))]
         return Result({"site": name, "state": now, **({"why": why} if why else {}), "steps_used": sites.used(db, site), "steps_limit": site.steps, "seconds_between": sites.GAP // 1000,
                        "allowed": allowed, "stopped": stopped if caller() == "person" else len(stopped),
+                       **_marks(name),
                        "how_to_read": f"only {', '.join(site.open)}" if site.open else "every page on its hosts whose address neither acts nor is private"})
+
+
+def _marks(name: str) -> dict[str, Any]:
+    """For the user who asks why nothing is stored: by which marks the posts are read, and how often they did not fit since the last good read. Marks that
+    were learned here come from a page, so only a person sees them."""
+    from fsh.browser import steps
+    from fsh.core.caller import caller
+    now = steps.of(name)
+    if now is None:
+        return {}
+    marks = {k.name: {"address": list(k.addresses), **k.marks(), "min": k.least} for k in now.kinds} if not now.learned or caller() == "person" else sorted(k.name for k in now.kinds)
+    return {"layout": {**steps.shown(now), "failures_in_a_row": steps.failures(name), "marks": marks, "find": now.find or None}}
+
+
+def learn(name: str, run: int | None) -> Result:
+    """New marks from an agent that points at posts, in the locked session as it is. The caller gets numbers, a state and codes."""
+    from fsh.agent import loop
+    from fsh.agent.launch import SECONDS
+    from fsh.browser import steps
+    from fsh.browser.learn import Learner
+    from fsh.commands import agent as sessions
+    from fsh.core.caller import caller
+    site = _site(name)
+    if steps.of(name) is None:
+        raise CliError("UNSUPPORTED", f"{name} has no page of steps: its posts are read by the general rule for every page, and there is nothing to learn")
+    conn = sessions._conn()
+
+    def work(rid: int) -> dict[str, Any]:
+        prompt, version = loop._prompt("learn", site=name)
+        tools, ended, stopped, row = Learner(site, rid), None, "INTERRUPTED", None
+        try:
+            row = loop._Row(conn, rid, "read", agent, version, site=name, task="learn the marks of its posts; nothing is stored")
+            try:
+                with tools._browser.within(SECONDS + 1):
+                    ended = loop._start(agent, tools, prompt, SECONDS)
+                stopped = loop._stopped(tools.report(), ended)
+            finally:
+                row.end(tools.report(), ended, stopped)
+        finally:
+            tools.close()
+        report, now = tools.report(), steps.of(name)
+        assert now
+        return {"session": row.id, "site": name, "items": 0, **report["learned"], "layout": dict(steps.shown(now)), "stopped": stopped, "calls": ended.calls if ended else 0, "blocked": report["blocked"],
+                **({"marks": {k.name: k.marks() for k in now.kinds}} if caller() == "person" else {})}
+    try:
+        agent = loop.chosen()
+        done = sessions._with_run(conn, f"learn the marks of {name}", agent.program, agent.model, run, work)
+    finally:
+        conn.close()
+    if done.data["outcome"] == "not enough":
+        done.warnings.append(f"nothing has changed: `fsh site learn {name}` can be tried again")
+    elif done.data["outcome"] == "learned":
+        done.warnings.append(f"the new marks are a draft until a session has stored something by them: `fsh agent read {name} \"new posts\"`")
+    return done
 
 
 def show_warning(name: str) -> Result:
@@ -352,7 +417,9 @@ def allow(name: str, method: str, address: str, operation: str) -> Result:
     with sites.opened() as db:
         assert db
         read = sites.allow(db, site, method, address, operation)
-        return Result({"site": name, "allowed": {"method": read.method, "address": read.address, "operation": operation}})
+    from fsh.browser import steps
+    steps.again(name)  # its pages show more than before, so marks that did not fit get another try
+    return Result({"site": name, "allowed": {"method": read.method, "address": read.address, "operation": operation}})
 
 
 def add(address: str) -> Result:
@@ -368,8 +435,8 @@ def add(address: str) -> Result:
 def main(argv: list[str] | None = None) -> None:
     p = _Parser(prog="fsh site", description="The sites with a warning. They are off until you turn them on, in a terminal.")
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
-    say = {"list": "every site: on, off or stopped, its hosts and the steps it has left; and the open sources", "steps": "how many steps of 24 hours are used, and how the site is read",
-           "warning": "what the site says about programs, what can happen to your account, and the limits", "off": "turn a site off; anybody can",
+    say = {"list": "every site: on, off or stopped, its hosts and the steps it has left; and the open sources", "steps": "how many steps of 24 hours are used, how the site is read, and which requests of its pages were stopped",
+           "warning": "what the site says about programs, what can happen to your account, and the limits", "off": "turn a site off; anybody can", "learn": "work out by which marks the posts of a site are found, when its layout has changed: an agent program points at posts, and nothing is stored",
            "on": "only you: shows the warning and wants the name of the site", "import": "only you: bring your login from a cookies.txt or a paste, and turn the site on", "logout": "only you: delete the login of the site on this computer",
            "resume": "only you: go on after a stop", "allow": "only you: one more list that a page may load, as `fsh site steps` shows it", "add": "only you: another site, with a warning that nobody has read its terms"}
     for cmd, text in say.items():
@@ -384,6 +451,8 @@ def main(argv: list[str] | None = None) -> None:
             c.add_argument("method", help="POST")
             c.add_argument("address")
             c.add_argument("operation", nargs="?", default="", help="such as operationName=HomeQuery")
+        if cmd == "learn":
+            c.add_argument("--run", type=int, help="work under this run; without it the session gets one of its own")
         if cmd == "logout":
             c.add_argument("--all", action="store_true", help="delete every login, and the browser profile of the earlier version")
         c.add_argument("--format", choices=["json", "text"], default="json")
@@ -391,7 +460,7 @@ def main(argv: list[str] | None = None) -> None:
     def answer(a: argparse.Namespace) -> Result:
         if a.cmd == "logout" and bool(a.site) == a.all:
             raise CliError("USAGE", "give the name of a site, or --all")
-        return {"list": show_list, "steps": lambda: show_steps(a.site), "warning": lambda: show_warning(a.site), "off": lambda: off(a.site), "on": lambda: on(a.site), "import": lambda: import_(a.site, a.file),
+        return {"list": show_list, "steps": lambda: show_steps(a.site), "warning": lambda: show_warning(a.site), "off": lambda: off(a.site), "learn": lambda: learn(a.site, a.run), "on": lambda: on(a.site), "import": lambda: import_(a.site, a.file),
                 "logout": lambda: logout_all() if a.all else logout(a.site), "resume": lambda: resume(a.site), "allow": lambda: allow(a.site, a.method, a.address, a.operation), "add": lambda: add(a.address)}[a.cmd]()
 
     _run("site", p, list(sys.argv[1:] if argv is None else argv), answer)
