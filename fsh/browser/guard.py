@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import socket
 import time
 import unicodedata
 from typing import TYPE_CHECKING, Any, Callable, Iterable, NamedTuple, Sequence
@@ -31,6 +32,7 @@ WEB: tuple[str, int | None] = ("https", None)  # the only way to a site; the tes
 BODY = 64 * 1024  # a listed read with more than this is not looked through, so it is stopped
 QUIET = 0.6  # seconds in which no request starts or ends; then a page counts as loaded
 LATE = 6  # seconds; an answer that takes longer is not waited for: it may be a line that the site keeps open
+PROOF = 45  # seconds in which Firefox has to ask about the planted request; one that asks sooner is not kept waiting
 HOPS = 3  # so many times one step is led on
 TRIES = 3  # so many times fsh asks for one address, when Firefox has ended the page before too late for it
 FILES = frozenset("7z apk avi bin bz2 csv dmg doc docx epub exe gz ics iso jar mkv mov mp3 mp4 msi odt pdf pkg ppt pptx ps rar rtf tar tgz torrent wav webm xls xlsx xpi xz zip".split())
@@ -308,6 +310,20 @@ class Stopped(NamedTuple):
     why: str
 
 
+def too_slow(what: str) -> CliError:
+    """No fault of the browser and none of the guard: the work beside it took the time."""
+    return CliError("BROWSER_UNAVAILABLE", f"this computer was too slow for the browser, so nothing is opened: {what}", "wait until other work has ended, then try it again: `fsh browser doctor` starts the browser once", retry_after_sec=60)
+
+
+def _knocked(door: socket.socket) -> bool:
+    """Whether somebody has come to this port."""
+    try:
+        door.accept()[0].close()
+        return True
+    except BlockingIOError:
+        return False
+
+
 class Guard:
     """Stands between one browser and the network, from its first moment to its last."""
 
@@ -336,20 +352,34 @@ class Guard:
     # --- the proof
 
     def prove(self) -> None:
-        """BRW-R6: a POST that must not leave. When Firefox does not ask about it, this browser opens nothing; the name stands for this computer itself, so
-        even then it goes nowhere else."""
-        address = f"https://fsh-{secrets.token_hex(8)}.localhost/planted"
+        """BRW-R6: a POST that must not leave. When Firefox does not ask about it, this browser opens nothing. The name stands for this computer itself, and
+        fsh holds the port: a request that leaves unasked goes nowhere else, and it is seen there, whenever it comes (BRW-R7)."""
         page = self._context.new_page()
-        try:
-            self._planted[address] = False
-            page.evaluate("a => Promise.race([fetch(a, {method: 'POST', body: 'x', mode: 'no-cors'}).then(() => 0, () => 0), new Promise(r => setTimeout(r, 5000))])", address)
-            if not self._planted.pop(address):
-                raise CliError("GUARD_OFF", "the browser sends requests without asking fsh first, so nothing is opened", "`fsh browser doctor` tries it again; report this when it stays")
-            if left := page.evaluate(LEFT):
-                raise CliError("GUARD_OFF", f"pages can send what the guard does not see ({', '.join(map(str, left))[:100]}), so nothing is opened", "report this")
-        finally:
-            page.close()
-            self._planted.clear()
+        with socket.create_server(("127.0.0.1", 0)) as nobody:  # it answers nothing
+            nobody.setblocking(False)
+            address = f"https://fsh-{secrets.token_hex(8)}.localhost:{nobody.getsockname()[1]}/planted"
+            ended: list[str] = []
+            self._context.on("requestfailed", lambda request: ended.append(request.url))
+
+            def unasked() -> bool:
+                return address in ended or _knocked(nobody)
+            try:
+                self._planted[address] = False
+                page.evaluate("a => { fetch(a, {method: 'POST', body: 'x', mode: 'no-cors'}).catch(() => 0) }", address)
+                until = time.monotonic() + PROOF
+                while not self._planted[address] and not unasked() and time.monotonic() < until:
+                    page.wait_for_timeout(20)
+                if not self._planted[address]:
+                    page.close()  # from here on it cannot leave any more; so what is seen now is the last word
+                    if unasked():
+                        raise CliError("GUARD_OFF", "the browser sends requests without asking fsh first, so nothing is opened", "`fsh browser doctor` tries it again; report this when it stays")
+                    raise too_slow(f"Firefox did not ask about a request within {PROOF} seconds")
+                if left := page.evaluate(LEFT):
+                    raise CliError("GUARD_OFF", f"pages can send what the guard does not see ({', '.join(map(str, left))[:100]}), so nothing is opened", "report this")
+            finally:
+                if not page.is_closed():
+                    page.close()
+                self._planted.clear()
         self.page = self._context.pages[0] if self._context.pages else self._context.new_page()
 
     # --- every request

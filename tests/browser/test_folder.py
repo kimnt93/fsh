@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from fsh.browser import firefox
+from fsh.browser import firefox, guard
 from fsh.core import sites
 from fsh.core.output import CliError
 from tests.browser.conftest import BUILD, invented
@@ -93,6 +93,44 @@ def test_a_hanging_page_ends_its_browser_and_the_call(reader, net_site, monkeypa
     r.close()
     wait_until_gone(firefox.site_folder(invented()))
     reader(run=2).call("open", {"address": "/"})
+
+
+# --- a Firefox that does not start: the true reason, and nothing stays behind ------------------------------------
+
+def refusal(home: Path) -> CliError:
+    with firefox.held(invented()) as place:
+        with pytest.raises(CliError) as e:
+            firefox.start(place.path, invented())
+        assert firefox.users(place.path) == []
+    assert e.value.code == "BROWSER_UNAVAILABLE"
+    return e.value
+
+
+def test_brw_r7_a_firefox_that_needs_too_long_to_start_is_named_so(home, monkeypatch):
+    monkeypatch.setattr(firefox, "START", 0.3)
+    e = refusal(home)
+    assert "too slow" in e.message and "0.3 seconds" in e.message and "fsh browser doctor" in e.hint
+
+
+@pytest.mark.parametrize("says, reason", [("exit 1", "ended while it started"), ("echo 'error while loading shared libraries: libgtk-3.so.0' >&2; exit 127", "libraries of the system are missing"),
+                                          ("exec sleep 60", "too slow")])
+def test_brw_r7_a_firefox_that_ends_is_not_called_slow(home, tmp_path, monkeypatch, says, reason):
+    """Also one that lives and says nothing: it has the whole time, and then it is ended."""
+    program = tmp_path / "firefox"
+    program.write_text(f"#!/bin/sh\n{says}\n")
+    program.chmod(0o755)
+    monkeypatch.setattr(firefox, "installed", lambda: program)
+    monkeypatch.setattr(firefox, "START", 2 if "sleep" in says else 60)
+    e = refusal(home)
+    assert reason in e.message and ("too slow" in e.message) == (reason == "too slow")
+
+
+def test_brw_r7_a_firefox_that_hangs_in_the_proof_is_ended(home, net_site, monkeypatch):
+    """Nothing comes back from it any more. fsh ends it, and says that it was too slow."""
+    monkeypatch.setattr(guard, "START", guard.START + "for (;;) {}")
+    monkeypatch.setattr(guard, "PROOF", -43)  # 2 seconds until fsh ends it
+    e = refusal(home)
+    assert "too slow" in e.message and "did not answer" in e.message and net_site.hits == []
 
 
 # --- an import that is cut off ----------------------------------------------------------------------------
