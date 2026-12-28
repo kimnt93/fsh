@@ -25,6 +25,8 @@ NEW_NAMES = ((r"\bfinsocnet (?=kb|explore|session)", "fsh "), (r"FINSOCNET(?= KN
              (r"'person', (?='skill')", "'person', 'review', "),  # the group of FSH-08
              (r"'search', (?='seen')", "'search', 'graph', 'timeline', "))  # the commands of FSH-13
 
+NEW_FIELDS = ((["kb", "person", "get"], '},"warnings":', ',"settled":[]},"warnings":'),  # the fields of FSH-17; this database has no questions yet
+              (["kb", "person", "list"], ',"cards_count":1}', ',"cards_count":1,"questions":0}'))
 NEED_013 = (["kb", "audit"], ["kb", "card", "get", "1", "--citations", "--links", "--history"], ["kb", "card", "list"],
             ["search", "sell a third", "--mode", "lexical"])  # they show the support, or only live quotes
 
@@ -75,6 +77,10 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
             for a, b in NEW_NAMES:
                 want = re.sub(a, b, want)
             want = in_words_of_this_python(want)
+            for argv, old_end, new_end in NEW_FIELDS:
+                if case["argv"][:len(argv)] == argv and case["code"] == 0:
+                    assert old_end in want, argv
+                    want = want.replace(old_end, new_end)
             assert new[0] == case["code"], case["argv"]
             if case["argv"] == ["kb", "doctor"]:  # counts the pages of this file
                 assert json.loads(new[1])["data"]["integrity"] == json.loads(want)["data"]["integrity"] == "ok"
