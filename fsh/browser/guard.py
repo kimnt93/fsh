@@ -32,6 +32,7 @@ BODY = 64 * 1024  # a listed read with more than this is not looked through, so 
 QUIET = 0.6  # seconds in which no request starts or ends; then a page counts as loaded
 LATE = 6  # seconds; an answer that takes longer is not waited for: it may be a line that the site keeps open
 HOPS = 3  # so many times one step is led on
+TRIES = 3  # so many times fsh asks for one address, when Firefox has ended the page before too late for it
 FILES = frozenset("7z apk avi bin bz2 csv dmg doc docx epub exe gz ics iso jar mkv mov mp3 mp4 msi odt pdf pkg ppt pptx ps rar rtf tar tgz torrent wav webm xls xlsx xpi xz zip".split())
 KINDS = frozenset("document stylesheet image media font script texttrack xhr fetch eventsource manifest other".split())
 
@@ -444,17 +445,29 @@ class Guard:
         """Opens an address in the page, and what it leads on to. Why not, or None. Every address is judged before its request, then `before` is asked."""
         assert self.page
         for _ in range(HOPS + 1):
-            if why := self.rules.page(address):
-                self._stop(Ask("GET", address), why)
-                return why
-            before(address)
-            self._go(address)
-            self.settle()
-            to, self.wanted = self.wanted, None
-            if to is None:
-                return None
+            for turn in range(TRIES):
+                if why := self.rules.page(address):
+                    self._stop(Ask("GET", address), why)
+                    return why
+                if not turn:
+                    before(address)
+                sent = self.sent
+                self._go(address)
+                self.settle()
+                to, self.wanted = self.wanted, None
+                if to is None:
+                    return None
+                if not self._held_back(address, to, sent):
+                    break
+            else:
+                return "the browser did not open it in time; try it once more"
             address = to
         return "it leads on again and again"
+
+    def _held_back(self, address: str, to: str, sent: int) -> bool:
+        """The page before has ended late, and with it the waiting for this one: Firefox asked for the address only after that, and the guard has stopped it as a wish of the
+        page. True only when nothing at all has gone out since and no answer has come; else it counts as a hop, as every other address that a page leads to."""
+        return to.partition("#")[0] == address.partition("#")[0] and self.sent == sent and self.status is None
 
     def follow(self, before: Callable[[str], None] = lambda address: None) -> str | None:
         """After a click: opens the page that the click wanted, when it is allowed."""
