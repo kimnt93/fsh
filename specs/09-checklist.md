@@ -241,7 +241,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 
 - [x] Migration `013`; `support` on every card, `card get --as-of|--why`, `card quote`, decision `disputes`, `fsh review --type contradiction` (ADR-013, 01 §3.7, 03 §3.6).
 - [x] `CNF-R1` to `CNF-R6` in `logic.json`; Lean proofs of `CNF-R1` to `CNF-R3` with shared cases; all nine moves of a contradiction, and two processes at once.
-- [x] The search over everything (`fsh search`) and the dashboard show the support (2.9j).
+- [x] The search over everything (`fsh search`) and the dashboard show the support (2.9k).
 
 ### 2.9i Graph and timeline (issue 24)
 
@@ -250,7 +250,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] Two steps in 100 ms at size L, the busiest card, person and term too (`bench/scale.py --size L --check graph`); `total` is exact up to 5,000 (issue 27).
 - [ ] The web pages do not show them yet.
 
-### 2.9j Dashboard (issues 42 and 43)
+### 2.9k Dashboard (issues 42 and 43)
 
 - [x] `fsh dashboard`: the server, the link and the key, Overview, Search, Card and People on the real store; the old web app is gone (ADR-016, 15 §2).
 - [x] `DSH-R1` to `DSH-R7` in `logic.json`, each with its check on the real code and a planted fault.
