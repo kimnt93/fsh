@@ -10,6 +10,7 @@ DSH-R5). No request is written anywhere, errors included: an address holds what 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import hmac
 import json
@@ -23,7 +24,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterator, NamedTuple
 from urllib.parse import unquote_to_bytes
 
 from fsh import daemon
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
     from fsh.run import Ctx, Reply
 
 HOST, PORT = "127.0.0.1", 9878
-CONNECTIONS = 32  # a browser opens six; what comes on top is closed at once, without an answer
+CONNECTIONS = 32  # a browser opens six to twelve; when none of them rests, one more is closed at once, without an answer
 SILENT_SEC = 30.0  # for a whole request to arrive, and for an answer to be taken
 MAX_LINE, MAX_HEAD, MAX_HEADERS = 8192, 65536, 100
 METHODS = ("GET", "POST", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "CONNECT")
@@ -188,33 +189,41 @@ class Reader:
     def __init__(self, sock: socket.socket, clock: Callable[[], float] = time.monotonic) -> None:
         self.sock, self.clock, self.kept, self.until = sock, clock, b"", 0.0
 
-    def start(self) -> None:
+    def start(self, rests: contextlib.AbstractContextManager[Any]) -> None:
+        """Waits for the first bytes of a request, in `rests`."""
         self.until = self.clock() + SILENT_SEC
+        if not self.kept:
+            with rests:
+                self._more()
+
+    def _more(self) -> None:
+        left = self.until - self.clock()
+        if left <= 0:
+            raise TimeoutError
+        self.sock.settimeout(left)
+        part = self.sock.recv(65536)
+        if not part:
+            raise EOFError
+        self.kept += part
 
     def line(self, limit: int) -> bytes | None:
         """Without its end; None: longer than `limit`. Raises EOFError at the end of the connection and TimeoutError when the time is over."""
         while (at := self.kept.find(b"\n")) < 0:
             if len(self.kept) > limit:
                 return None
-            left = self.until - self.clock()
-            if left <= 0:
-                raise TimeoutError
-            self.sock.settimeout(left)
-            part = self.sock.recv(65536)
-            if not part:
-                raise EOFError
-            self.kept += part
+            self._more()
         line, self.kept = self.kept[:at], self.kept[at + 1:]
         return line.removesuffix(b"\r") if len(line) <= limit else None
 
 
+NO_REST = contextlib.nullcontext()
 FIRST = re.compile(rb"([A-Za-z]{1,20}) (/[!-~]*) HTTP/1\.([01])")
 HEADER = re.compile(rb"([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*(.*?)[ \t]*", re.S)
 
 
-def read_request(reader: Reader) -> Request:
+def read_request(reader: Reader, rests: contextlib.AbstractContextManager[Any] = NO_REST) -> Request:
     """Stricter than `http.server`: that one answers half a first line without any headers, reads a folded header, and sends its own errors without the policy."""
-    reader.start()
+    reader.start(rests)
     first = reader.line(MAX_LINE)
     if first is None:
         raise Refused(414, "USAGE", "the address is too long")
@@ -258,6 +267,7 @@ class Dashboard(socketserver.ThreadingTCPServer):
         self._code: str | None = None
         self._lock = threading.Lock()
         self._places = threading.Semaphore(CONNECTIONS)
+        self._resting: dict[Any, None] = {}  # connections that have had an answer and wait for the next request, the longest first
         try:
             super().__init__((HOST, port), Visit)
         except OSError as e:
@@ -282,8 +292,31 @@ class Dashboard(socketserver.ThreadingTCPServer):
 
     # --- connections ---
 
+    @contextlib.contextmanager
+    def rests(self, connection: Any) -> Iterator[None]:
+        with self._lock:
+            self._resting[connection] = None
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._resting.pop(connection, None)
+
+    def _place(self) -> bool:
+        """A browser keeps its connections open, Firefox twelve of them in a window. So one that rests gives way to a new one: a browser asks again by
+        itself when an old connection has ended, and not when a new one has."""
+        if self._places.acquire(blocking=False):
+            return True
+        with self._lock:
+            if (longest := next(iter(self._resting), None)) is None:
+                return False
+            del self._resting[longest]
+            with contextlib.suppress(OSError):
+                longest.shutdown(socket.SHUT_RDWR)
+        return self._places.acquire(timeout=1)
+
     def process_request(self, request: Any, client_address: Any) -> None:
-        if not self._places.acquire(blocking=False):
+        if not self._place():
             self.shutdown_request(request)
             return
         try:
@@ -332,8 +365,9 @@ class Visit(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         reader = Reader(self.request)
         try:
-            while self._one(reader):
-                pass
+            rests: contextlib.AbstractContextManager[None] = NO_REST  # until its first request it does not give way
+            while self._one(reader, rests):
+                rests = self.server.rests(self.request)
             self._let_go()
         except (OSError, EOFError, daemon.Gone):  # it has gone, or it was silent for too long
             pass
@@ -349,11 +383,11 @@ class Visit(socketserver.BaseRequestHandler):
                 return
             left -= len(part)
 
-    def _one(self, reader: Reader) -> bool:
+    def _one(self, reader: Reader, rests: contextlib.AbstractContextManager[None]) -> bool:
         """Answers one request. False: the connection ends."""
         asked = None
         try:
-            asked = read_request(reader)
+            asked = read_request(reader, rests)
             status, kind, body, more, stays = self._answer(asked)
         except Refused as e:
             status, kind, body, more, stays = e.status, "application/json", output.failure("dashboard", e.error, Look(), 0).encode(), {}, False
