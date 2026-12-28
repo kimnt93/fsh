@@ -44,7 +44,7 @@ def test_only_the_browser_package_starts_a_browser():
 
 def test_every_skill_has_valid_agentskills_frontmatter():
     for d in sorted([*SKILLS.iterdir(), *DEVELOPING.iterdir()]):
-        if not d.is_dir() or d.name == PAGES:
+        if not d.is_dir() or d.name == PAGES or not any(p.is_file() and "__pycache__" not in p.parts for p in d.rglob("*")):  # git leaves an emptied folder behind
             continue
         fm = frontmatter(d / "SKILL.md")
         assert fm["name"] == d.name and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", d.name) and len(d.name) <= 64, d.name

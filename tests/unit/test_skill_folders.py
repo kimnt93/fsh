@@ -26,7 +26,8 @@ OLD = re.compile(r"""\.agents(?:[/\\]+|["']\s*[/,]\s*["'])skills""")
 
 
 def names(folder: Path) -> set[str]:
-    return {p.name for p in folder.iterdir() if p.is_dir()}
+    """Every folder in it that holds a file. Git leaves an empty one behind, or one with `__pycache__`, where a skill has been moved away."""
+    return {p.name for p in folder.iterdir() if p.is_dir() and (p.is_symlink() or any(f.is_file() and "__pycache__" not in f.parts for f in p.rglob("*")))}
 
 
 def installed_by_the_user() -> set[str]:
@@ -61,6 +62,15 @@ def test_skl_1_each_folder_holds_only_its_kind_of_skill():
         assert d.name == STEPS or (d / "SKILL.md").is_file(), d.name
     said = {n: yaml.safe_load((DEVELOPING / n / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1])["description"] for n in FOUR}
     assert [n for n, text in said.items() if not text.endswith("For developing fsh, not for using it.")] == []
+
+
+def test_skl_1_a_folder_counts_when_it_holds_a_file(tmp_path):
+    for left in ("moved", "moved-too/scripts/__pycache__", "with-a-script/scripts", "with-a-page"):
+        (tmp_path / left).mkdir(parents=True)
+    for file in ("moved-too/scripts/__pycache__/x.pyc", "with-a-script/scripts/x.py", "with-a-page/SKILL.md"):
+        (tmp_path / file).write_text("x")
+    (tmp_path / "linked").symlink_to(tmp_path / "moved")
+    assert names(tmp_path) == {"with-a-script", "with-a-page", "linked"}
 
 
 def test_skl_1_no_skill_stands_in_both_and_no_link_leads_from_one_to_the_other():
