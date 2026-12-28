@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# The design of the fsh dashboard
 
-## Getting Started
-
-First, run the development server:
+Eight screens in every state, as a web app on invented data. It is the design that the owner judges, and what the
+real screens are built from. It calls no command, reads no store and loads nothing from another server.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm --prefix design ci && npm --prefix design run dev    # http://127.0.0.1:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Address | Shows |
+|---|---|
+| `/` | the clickable prototype, from the overview on |
+| `/?scenario=<name>` | the same with another store or another behaviour: `empty`, `loading`, `slow`, `error`, `large`, `helper-off`, `save-fails` |
+| `/?theme=dark` | dark from the start; else the system decides, and the switch in the frame |
+| `/gallery` | every state of every screen beside each other, at a width you pick |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Everything in it is invented:** people, firms, shows, texts, quotes and numbers. The addresses of the sources end in
+`.example` and lead nowhere.
 
-The page uses the fonts of the system. It loads none from the network, neither in the browser nor in the build.
+## The look
 
-## Learn More
+The interface is ink on paper, and **color is evidence**: blue is for a claim, orange against it, the yellow marker
+says "look here" (a match, or something that waits for the owner). Buttons, links and navigation have no color, so
+these three always mean the same. Red is only for what failed or was stopped.
 
-To learn more about Next.js, take a look at the following resources:
+- **The scale** is what people know the app by: a line with its middle at 50. The same mark stands beside every claim,
+  large on its card with one piece for each person, and as the shape of the whole store on the overview.
+- **Two voices:** the sans is fsh speaking, the serif is somebody else's words. A quote is always plain text.
+- **A ledger, not boxes:** parts are separated by an ink rule; a box holds only one thing among others (a side of a
+  question).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Where things are
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Folder | Holds |
+|---|---|
+| `design.json` | the screens, their states in one line each, the widths, the clock |
+| `src/tokens` | every color, size and font; the only place with raw values |
+| `src/primitives` | the parts of the screens; the only place with HTML and CSS |
+| `src/contract/fsh.ts` | what the `fsh` commands answer. Types that end in `Gap` are fields that no command returns yet |
+| `src/screens` | the screens: a view that draws a state, a reducer that moves it, a hook that asks |
+| `src/mocks` | the invented store, worked out as `docs/support.md` says, and its scenarios |
+| `src/gallery` | every state of `design.json`, drawn by the screens' own reducers |
+| `src/app` | the prototype: addresses, colors, the frame around the screens |
 
-## Deploy on Vercel
+A screen moves to the real app as it is; the app gives it its router, the real calls of the contract and the theme.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Checks
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm --prefix design test       # unit tests: the store adds up, the reducers, one title in every state
+make -C design shots           # every state at three widths, light and dark, with the axe audit, and the flows
+make -C design verify          # all of it, the handoff check, and a clean tree
+```
+
+`make shots` needs Docker: the pictures are taken in the pinned Playwright image, so that they are the same everywhere.
+They go to `shots/<width>/<screen>/<state>.png`. On a computer that others use: `make -C design shots
+DOCKER_ARGS="--cpus 4"`. For a part of it: `SHOTS="e2e/shots.spec.ts --project=mobile -g review"`.
+
+No screen has a button that turns a site on, logs in or forgets a person. It shows the command, and the owner types it.
