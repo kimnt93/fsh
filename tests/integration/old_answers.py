@@ -14,5 +14,5 @@ def by_an_agent(db: sqlite3.Connection, review_id: int, answer: str, person: str
     db.execute("UPDATE person_decisions SET by = 'agent' WHERE id = ?", (done["decision_id"],))
     db.execute("UPDATE mentions SET proof = REPLACE(proof, 'decided by the owner: ', 'decided by the agent: ') WHERE person_id = ?", (person,))
     db.execute("UPDATE person_appearances SET evidence = REPLACE(evidence, 'decided by the owner: ', 'decided by the agent: ') WHERE person_id = ?", (person,))
-    db.execute("DELETE FROM person_review_keys WHERE review_id = ? AND (key = 'marked' OR key GLOB 'gave *' OR key GLOB 'had *')", (review_id,))
+    db.execute("DELETE FROM person_review_keys WHERE review_id = ? AND (key IN ('marked', 'gives') OR key GLOB 'gave *' OR key GLOB 'had *' OR key GLOB 'linked *' OR key GLOB 'confirmed *')", (review_id,))  # no answer of then left a mark
     return {**done, "by": "agent"}
