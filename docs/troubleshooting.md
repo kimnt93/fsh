@@ -27,12 +27,12 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 8 "this database cannot say yet who works on what" | database not migrated | `fsh kb migrate` (backup is taken first) |
 | search finds nothing by meaning | no embeddings yet, or the content has no language | `kb embed status`; `kb embed sync`; `kb translate detect-pending --by-source` |
 | warning "no card embeddings for model …" | model changed or never synced | `kb embed sync` (the old model's vectors stay) |
-| first semantic query is slow | the model is loaded, which takes under a second | expected; the [helper process](cli.md#the-helper-process) then keeps it in memory for the command line and the web UI, until 30 minutes without a question |
+| first semantic query is slow | the model is loaded, which takes under a second | expected; the [helper process](cli.md#the-helper-process) then keeps it in memory for the command line and the dashboard, until 30 minutes without a question |
 | model download fails | no network or disk | free ~0.1 GB, set `FSH_EMBED_PROVIDER=hashing` meanwhile (keyword-like, offline) |
 | `no such table: seen_items` / `no such column: avatar_url` | database not migrated | `fsh kb migrate` (backup is taken first) |
 | `kb card commit` item `error` | e.g. a `related` decision without `links` | read every `results[].status`, fix, commit again; only then `kb content done` |
 | platform returns empty lists after a site change | the site changed its pages | record it as a `platform_change` lesson |
 | avatars missing for someone | no own profile was ingested | `profile <handle> --ingest`, link the source to the person, `kb person avatar fetch` |
-| web UI shows "Failed to execute CLI command" | no `fsh` in `.venv/bin` of the checkout or on the server's `PATH`, or no database | `uv sync` in the checkout; `fsh kb doctor` |
+| the dashboard says "This page has no key", "This link was used already" or "does not answer" | the key of the page is gone, or the command was ended | [Dashboard → When something is wrong](dashboard.md#when-something-is-wrong) |
 
 Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/browser/` start the Firefox of fsh on an invented site of this computer. `TEST_FIREFOX` names the folder in which it lies, as `fsh browser install` fills it; without one they are skipped, and the last line says so.

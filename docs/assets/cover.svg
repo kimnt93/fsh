@@ -87,7 +87,7 @@ text{font-family:Inter,"Segoe UI","Helvetica Neue",Arial,sans-serif}
 <g><rect x="369" y="762" width="340" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="539.0" y="792" text-anchor="middle" class="chip">People, rulebooks, avatars</text></g>
 <g><rect x="725" y="762" width="294" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="872.0" y="792" text-anchor="middle" class="chip">Your logins stay yours</text></g>
 <g><rect x="1035" y="762" width="237" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="1153.5" y="792" text-anchor="middle" class="chip">CLI: JSON or --ui</text></g>
-<g><rect x="1288" y="762" width="203" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="1389.5" y="792" text-anchor="middle" class="chip">Next.js web UI</text></g>
+<g><rect x="1288" y="762" width="203" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="1389.5" y="792" text-anchor="middle" class="chip">Local dashboard</text></g>
 <g><rect x="1507" y="762" width="203" height="46" rx="23" fill="#ffffff" fill-opacity="0.06" stroke="#6ee7c8" stroke-opacity="0.45"/><text x="1608.5" y="792" text-anchor="middle" class="chip">Self-improving</text></g>
 <text x="1740" y="890" text-anchor="end" class="cs">Claude Code · Codex · Hermes · Pi · OMP · OpenClaw</text>
 </svg>

@@ -30,7 +30,7 @@
 | [`12-person-images.md`](12-person-images.md) | Avatars and images stored as files, fields, rules, commands |
 | [`13-reverse-anything.md`](13-reverse-anything.md) | *Removed.* REA bridge for binaries, apps, databases, captures |
 | [`14-platform-skill-builder.md`](14-platform-skill-builder.md) | *Removed.* Recipes for new sites; what is left of them |
-| [`15-cli-ui-and-web.md`](15-cli-ui-and-web.md) | `--ui` terminal view and the Next.js UI that calls the CLI |
+| [`15-cli-ui-and-web.md`](15-cli-ui-and-web.md) | `--ui` terminal view and `fsh dashboard`, the local page of the owner |
 | [`16-people-first-discovery.md`](16-people-first-discovery.md) | people first: traders, PMs, executives, economists, professors, authors; profession fields; scholar databases as the next step |
 
 ---
@@ -186,6 +186,17 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Why a question in SQL has a connection of its own.** SQLite can be asked what a question reads, and forgets some of it: the columns of `USING` and of natural joins. A check that has to know every way to ask is broken by the next one. So the names of the tables lead to nothing but the views, and the file has a name that nobody knows.
 **What it cannot do.** It stops no program that opens the file by itself (ADR-007), and no order in a wording that nobody has thought of. That is why a card has a fixed form, a quote that is compared with the text, and short free texts.
 **Revisit when** texts of the open readers are locked, too (`FSH-14`), or a program offers a mode without tools that can be proved from outside.
+
+### ADR-016 — The dashboard is a local page of the command line, and it only shows. *(accepted plan of issue #42; owner, 2026-12-27: the look, "saves nothing", the old web app goes)*
+
+**Decision.** `fsh dashboard` serves one built page and the answers of a fixed list of reading commands at `127.0.0.1`, until Ctrl-C, with Python's own socket server. The page is written in `web/`, built with Vite, and committed as `web/dist`; the wheel holds it. The app that ran on Node and listened to the whole network is gone, and with it `FSH_ASKS`: who asks is what the terminal says (`fsh/core/caller.py`), found out once at the start.
+**Why a key on a local address.** Every program and every web page in the browser of the user can send a request to `127.0.0.1`. So a request names the exact address of the server (else a foreign name that leads here would pass), and a question carries a key that only the browser has that opened the link. The code in the link is good once and stands behind `#`, where no server and no log sees it. No cookie: a browser would send one along for a foreign page.
+**Why it saves nothing.** A page that decides for the owner would need the proof that the owner sits before it, and only the terminal gives that (ADR-007). So a decision is one command that the page shows and the owner pastes.
+**Why its own reader of requests.** `http.server` answers a first line without headers, reads folded headers, prints errors with the address in them and answers without our policy. What is left is small: GET without a body, one POST for the code, and a whole request within 30 s.
+**Why the built page is committed.** An installation has no Node. CI builds it again and is red when one byte differs.
+**What it cannot do.** It stops no program that runs under the user's name: that one can read the storage of the browser, imitate a terminal or open the database file (ADR-007).
+**Choices the plan left open.** (1) At most 32 connections. Firefox alone keeps twelve open for one window, so one that rests gives way to a new one; when none rests, the new one is closed without an answer. (2) A page whose server has started anew keeps its old key until a link brings another. (3) Without the helper process a search finds keywords only: the model is never loaded in this process.
+**Revisit when** somebody but the owner should see the page, or it should save something.
 
 ### ADR-008 — Self-changes to instructions go through git review.
 

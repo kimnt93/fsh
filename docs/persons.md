@@ -143,7 +143,7 @@ fsh kb person avatar add --person kristjan-qullamaggie --url https://example.org
 fsh kb person avatar list --person kristjan-qullamaggie
 ```
 
-Rules: only real images (checked by bytes, 200 B – 8 MB, png/jpeg/gif/webp); the first avatar becomes primary; only pictures the person publishes themselves; nothing is attached when the match between a handle and the person is uncertain (a company channel is not its founder). Profile pictures are returned by the profiles of Bluesky, GitHub, Stack Exchange, podcasts and RSS. The web UI shows them ([Web UI](web-ui.md)). Details: [`specs/12-person-images.md`](../specs/12-person-images.md).
+Rules: only real images (checked by bytes, 200 B – 8 MB, png/jpeg/gif/webp); the first avatar becomes primary; only pictures the person publishes themselves; nothing is attached when the match between a handle and the person is uncertain (a company channel is not its founder). Profile pictures are returned by the profiles of Bluesky, GitHub, Stack Exchange, podcasts and RSS. Details: [`specs/12-person-images.md`](../specs/12-person-images.md).
 
 
 ## Static classification

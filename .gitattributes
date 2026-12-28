@@ -1,0 +1,2 @@
+# The built page is committed, so that an installation needs no Node; nobody reads its changes.
+web/dist/** linguist-generated -diff

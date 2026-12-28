@@ -15,7 +15,7 @@ fsh is an agent-operated knowledge network: scripts fetch, store, validate, sear
 | [People and pictures](persons.md) | persons, appearances, rulebooks, avatars and other images |
 | [Skills and platforms](skills.md) | the catalogue of the skills, and which ones are closed |
 | [Your login and the browser](sessions.md) | bring the login of a site to fsh, load its browser, turn sites on and off, and what this does not protect against |
-| [Web UI](web-ui.md) | run the Next.js UI: search with filters, cards, traders, content, operations |
+| [Dashboard](dashboard.md) | `fsh dashboard`: your knowledge in the browser, who sees what, a tunnel from another computer |
 | [Configuration](configuration.md) | `.env`, `config/*.yaml`, budgets, the embedding model |
 | [Operations](operations.md) | backups, migrations, health checks, evaluation, self-improvement, installing skills |
 | [Troubleshooting](troubleshooting.md) | exit codes in practice, common failures and what to do |

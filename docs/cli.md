@@ -1,6 +1,6 @@
 # CLI reference
 
-Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: there is no Python HTTP API; the [web UI](web-ui.md) calls the CLI. A [helper process](#the-helper-process) makes reading commands fast.
+Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: `fsh dashboard` serves one [local page](dashboard.md) to its owner, which asks these commands, and there is no API for others. A [helper process](#the-helper-process) makes reading commands fast.
 
 ## Output
 
@@ -105,6 +105,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
 | `fsh persons review`, `fsh feedback` | server | you decide whom a text means, question after question, in a terminal (`--list` only shows them; [People](persons.md#the-review-list)); rate an answer or card |
 | `fsh forget content:<id>|person:<id>` | the user, in a terminal | delete a text or a person for good, and never read them again ([Forgetting](forget.md)) |
+| `fsh dashboard [--port N]` | the computer of the user | your knowledge in the browser, on this computer alone; it prints a link that works once and runs until Ctrl-C ([Dashboard](dashboard.md)) |
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
 | `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
 | `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |

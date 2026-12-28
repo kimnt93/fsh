@@ -5,7 +5,7 @@ Three ways to look things up, from precise to broad.
 | Want | Use |
 |---|---|
 | a cited answer to a question | skill `knowledge-search` (the agent) → `kb card search` |
-| the best matches across everything stored, ranked, with filters | `fsh search` / `kb search` / the [web UI](web-ui.md#search) |
+| the best matches across everything stored, ranked, with filters | `fsh search` / `kb search` / the [dashboard](dashboard.md) |
 | one exact thing by id | `kb card get`, `kb content view`, `kb person get` |
 
 ## How matching works
@@ -91,7 +91,7 @@ All embedded text is English. Cards already are. For other content:
 2. For non-English contents the agent translates segments and stores them: `kb translate pending`, `kb translate put --file translations.json --run R`.
 3. `kb embed sync --kinds segment` embeds the English text. Original text and quotes are never replaced.
 
-Queries typed into the web UI or `fsh search` are matched as typed: write them in English (or let the agent translate).
+Queries typed into the dashboard or `fsh search` are matched as typed: write them in English (or let the agent translate).
 
 ## Speed
 

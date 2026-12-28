@@ -1,58 +1,69 @@
-# Web UI
+# Dashboard
 
-A Next.js app in [`web/`](../web/) for people who prefer a browser. It contains **no Python API**: every page calls `fsh` through Next route handlers (`execFile`, argument vectors, never a shell string), so it shows exactly what the CLI returns.
-
-## Run
+What you know, in your browser. One command starts it, and it runs on this computer alone:
 
 ```bash
-make web-install && make web-build && make web-start      # http://localhost:3000
-# development: make web-dev
-# Docker: make docker-build && make docker-up              # web on http://localhost:3001; CLI: docker compose exec worker uv run fsh ...
+fsh dashboard
 ```
 
-It runs from the repository root (it finds `pyproject.toml`) and uses the database that `fsh home` names; restart it after a change of the home folder. `uv sync` puts the `fsh` command it starts into `.venv`; without a checkout `fsh` must be on `PATH`.
+```
+The dashboard runs on this computer. Open this link in your browser:
 
-It is made for you, so it shows the words that the browser has read, which `fsh` keeps from agents ([Sessions](sessions.md#an-agent-reads-for-you)). Started by an agent program, it does not. It has no password: whoever can open its address reads what it shows, a program on this computer too.
+  http://127.0.0.1:9878/#code=…
 
-## Pages
+The link opens the page in one browser, once. Enter shows a new one. Ctrl-C ends the dashboard.
+```
 
-| Page | What |
+The browser keeps a key, so you can close the page and open `http://127.0.0.1:9878/` again as long as the command runs. Another browser needs another link: press Enter in the terminal. A new start of the command has a new key. `--port` takes another port. fsh does not open a browser by itself.
+
+The page is part of fsh: no Node, no package and no other server. It loads nothing from the internet, and **it saves nothing**. Where something has to be decided, it shows the command, and you type it.
+
+## The screens
+
+| Screen | Shows |
 |---|---|
-| **Search** (`/search`) | everything in one box, see below |
-| Dashboard | counts, health (`kb doctor`), contents by status, recent runs |
-| Cards | filter and read Knowledge Cards, citations, links, history |
-| Traders | persons with avatars; rulebooks, cards, profile and appearances in a modal |
-| Content, Sources | stored items with a viewer for segments; sources and their crawl state |
-| Skills | the catalogue and each SKILL.md |
-| Vocabulary | the controlled terms |
-| Operations | runs, dedup decisions, gaps, the explore queue |
+| **Overview** | what waits for you, how the support of all cards is spread, questions without a good answer, the last runs |
+| **Search** | cards, texts, people and rulebooks while you type; filters for the type, the kind, the category, the evidence and the number of people |
+| **Card** | the claim, its support month by month, every quote with who said it, when and where, the quotes that were taken back and why, contradictions, related cards |
+| **People** | everybody in the store; for one person their cards, rulebooks, links, questions, and whom they agree or disagree with |
 
-## Search
+Graph, Sources, Review and Improvement show a first version; their data follows.
 
-One query over **cards, content text, traders and rulebooks**, ranked in one list.
+- **Search** finds by keyword at once, and by meaning as well when the [helper process](cli.md#the-helper-process) runs. Words are matched as typed: use English ([Search → Languages](search.md#languages)). Each hit says why it is there. The address holds the words and the filters.
+- **Support** is the number of [Support](support.md). With more than 4,000 cards the overview works out its columns from 2,000 of them, spread over the whole store, and says so. The number of one card is always exact.
 
-- **Mode:** Auto (hybrid when vectors exist), Hybrid, Semantic (meaning only: finds paraphrases that share no words), Keyword (FTS5 only). A status line shows whether the semantic index is ready, the model and the number of vectors.
-- **Data types:** toggle cards / content / traders / rulebooks; each chip shows how many hits that type produced. Search all, then read the merged ranking.
-- **Filters** (by the types selected): cards — kind, category, evidence at least, horizon, minimum persons; content — platform, published since, language; rulebooks — section; any — trader ids.
-- Each hit shows a relevance bar, `meaning #n` / `keyword #n` badges (where it ranked in each index), a highlighted snippet and metadata; click to open the card, the content viewer or the trader.
-- The URL holds the query, mode and types, so searches can be shared.
+## Who sees what
 
-The first semantic query after a pause loads the model (about a second); later ones are answered from memory. Queries are matched as typed: use English ([Search → Languages](search.md#languages)). Run `fsh kb embed sync` after new content so it shows up by meaning.
+The page shows what the one who has started it may see. You see everything in a terminal of your own. Started by an agent program, the page says so and shows what that program sees: the words that the browser has read stay hidden ([Sessions](sessions.md#an-agent-reads-for-you)). This is found out once, at the start, and nothing in the page can change it.
 
-## API routes (all call the CLI)
+**What stands before it** (ADR-016):
 
-`GET /api/search?q=…&mode=…&types=…&kind=…&category=…&evidence_min=…&horizon=…&min_persons=…&person=…&platform=…&content_type=…&since=…&language=…&limit=…` · `GET /api/embed` · `GET /api/media/<path>` (only images under `media/` in the home folder) · plus the page data routes (`/api/cards`, `/api/persons`, `/api/content`, `/api/stats`, …). Bad `mode`, `types` or an empty `q` return 400.
+- The server listens at `127.0.0.1` only, and answers only to that name. Another computer cannot reach it, and a web page in your browser cannot either.
+- Each question needs the key. The link carries a code that is good for one use, behind the `#`, which no browser sends to a server; the page takes it out of the address before it asks anything.
+- A question is one of a fixed list with checked values. None of them changes anything, and no request is written to a log.
+- The page runs no script and loads no picture that a text contains. A link opens only when it is an `http` or `https` address, in a new tab, without a word about where it comes from.
 
-Design and acceptance: [`specs/15-cli-ui-and-web.md`](../specs/15-cli-ui-and-web.md). The UI needs the Node version of your Next.js install; `web/AGENTS.md` notes that this Next.js differs from older versions, so read `web/node_modules/next/dist/docs/` before changing it.
+**What it cannot do:** a program that runs under your user name can read the storage of your browser, imitate a terminal, or open the database file itself, as before (ADR-007).
 
-## Speed
+## From another computer
 
-The web UI starts the `fsh` command for every request (`.venv/bin/fsh` of the checkout, else the one on `PATH`); the [helper process](cli.md#the-helper-process) of the CLI keeps the model and the vectors in memory and gives the answer. Read results are also cached while the database and its WAL are unchanged (an agent's write shows on the next request). No route takes a command: what comes from a request reaches `fsh` only as the value of a fixed option or as a word behind `--`.
+The server never listens to the network. When you are logged in with `ssh`, `fsh dashboard` shows the line for a tunnel; type it on your own computer, then open the link there:
 
-The page loads nothing from other hosts: fonts are those of the system, and the telemetry of Next.js is off. `npm install` and `npm run build` ask registry.npmjs.org only.
+```bash
+ssh -L 9878:127.0.0.1:9878 <server>
+```
 
-## What the pages show
+In a container the page cannot be reached from outside. Run `fsh dashboard` on the computer itself, with `FSH_HOME` set to the folder that the container uses.
 
-- **Cards** show who said it (pictures and names) and a link to the source; the card detail lists every citation with the person, the verified quote and a link that opens the place (YouTube at the second, PDF at the page).
-- **People** (formerly "Traders") lists everyone in scope with profession, affiliation, card and source counts; the profile has Overview (bio, facts, links grouped by kind with evidence on hover, identifiers), Cards, Sources (listed / fetched / mined per source) and Rulebook. Markdown renders like GitHub (tables, task lists, code).
-- Every request shows a progress bar under the header; lists show skeletons while they load.
+## When something is wrong
+
+| You see | Do |
+|---|---|
+| "This page has no key" | press Enter in the terminal of `fsh dashboard` and open the new link in this browser |
+| "This link was used already" | the same: a link opens one browser, once, and a new one ends the one before |
+| "The dashboard does not answer" | it was ended: `fsh dashboard` starts it again |
+| "fsh has changed: start the dashboard again" | Ctrl-C in its terminal, then `fsh dashboard` |
+| `CONFLICT`, the port cannot be used | another one runs already, or `--port 9879` |
+| "The helper process is not running" | nothing is missing; answers take about a second longer, and the search finds keywords only |
+
+Design and rules: [`specs/15-cli-ui-and-web.md`](../specs/15-cli-ui-and-web.md). The page itself is in [`web/`](../web/README.md); `make web-build` builds it again after a change.
