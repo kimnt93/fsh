@@ -43,7 +43,7 @@ def test_only_the_browser_package_starts_a_browser():
 
 
 def test_every_skill_has_valid_agentskills_frontmatter():
-    for d in sorted(SKILLS.iterdir()):
+    for d in sorted([*SKILLS.iterdir(), *DEVELOPING.iterdir()]):
         if not d.is_dir() or d.name == PAGES:
             continue
         fm = frontmatter(d / "SKILL.md")
@@ -55,12 +55,12 @@ def test_every_skill_has_valid_agentskills_frontmatter():
 def living_texts() -> dict[str, str]:
     """What users and agents read today. `specs/` and `docs/goals/` keep the record of what was built before."""
     found = [*(ROOT / "skills").rglob("*.md"), *(ROOT / ".agents").rglob("*.md"), *(ROOT / "commands").glob("*.md"), *(ROOT / "docs").glob("*.md"), *(ROOT / "config").glob("*.yaml"),
-             *(ROOT / n for n in ("README.md", "AGENTS.md", ".env.example", "install.sh", "Makefile", "Dockerfile", "docker-compose.yaml", "docker-entrypoint.sh"))]
+             *(ROOT / n for n in ("README.md", "AGENTS.md", "INSTALL.md", ".env.example", "install.sh", "Makefile", "Dockerfile", "docker-compose.yaml", "docker-entrypoint.sh"))]
     return {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8") for p in found}
 
 
 def test_texts_only_name_scripts_that_exist():
-    there = {p.name for p in PY} | {p.name for d in ("bench", "docs", "scripts") for p in (ROOT / d).rglob("*.py")}
+    there = {p.name for p in PY} | {p.name for d in ("bench", "docs", "scripts", "logic", "tests") for p in (ROOT / d).rglob("*.py")}
     texts = living_texts()
     assert len(texts) > 80
     assert {f"{name}: {m}" for name, t in texts.items() for m in re.findall(r"\b[\w-]+\.py\b", t) if m not in there | {"extract.py"}} == set()  # an example in the review checklist
@@ -101,7 +101,7 @@ def test_no_person_skill_folders_and_every_folder_is_core_or_locked():
     people = {p.stem for p in (ROOT / "data" / "persons").glob("*.json")} if (ROOT / "data" / "persons").exists() else set()
     person_like = re.compile(r"(minervini|qullamaggie|breitstein|lewis-kelly|humbled|bellafiore|smb-capital|trader-dante|peter-brandt|chat-with-traders|furey)")
     names = [d.name for d in SKILLS.iterdir() if d.is_dir()]
-    assert [n for n in names if person_like.search(n) or n in people] == []
+    assert [n for n in [*names, *(d.name for d in DEVELOPING.iterdir())] if person_like.search(n) or n in people] == []
     core = {n for n in names if n not in lock}
     assert {"knowledge-db", "knowledge-transformer", "knowledge-dedup", "knowledge-search", "market-idea-miner", "person-matcher", "source-explorer", "self-improver", "skill-installer"} <= core
     for n in lock:
