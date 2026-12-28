@@ -1,5 +1,5 @@
-"""The real Firefox of fsh and an invented site on 127.0.0.1. `TEST_FIREFOX` names the folder into which `fsh browser install` has loaded the browser;
-without it these tests are left out, and with `BROWSER_TESTS=must` (as in CI) that is an error."""
+"""The real Firefox of fsh and an invented site on 127.0.0.1. The browser lies where `fsh browser install` has loaded it, or in the folder that
+`TEST_FIREFOX` names. Without one these tests are left out, and with `BROWSER_TESTS=must` (as in CI) that is an error."""
 
 from __future__ import annotations
 
@@ -13,19 +13,48 @@ from fsh.browser import firefox, guard
 from fsh.browser import reader as reader_module
 from fsh.browser.reader import Reader
 from fsh.core import sites, sources
+from fsh.core.output import CliError
 from fsh.core.sites import Site as Entry
 from tests import fakesite
 
-BUILD = os.environ.get("TEST_FIREFOX", "")
+def home_of_the_user() -> Path | None:
+    """The home folder with which this run was started. `tests/conftest.py` has set an invented one by now, and a worker of `-n` was started
+    with that one, so its parent is asked."""
+    pid = os.getpid()
+    while pid > 1:
+        env = dict(e.split(b"=", 1) for e in firefox._read(pid, "environ").split(b"\0") if b"=" in e)
+        home = Path(os.fsdecode(env.get(b"HOME", b"")))
+        if not home.name.startswith("fsh-test-home-"):
+            return home if home.is_absolute() else None
+        pid = int(firefox._status(pid, "PPid") or 0)
+    return None
+
+
+def folder_of_the_browser() -> str:
+    """What `TEST_FIREFOX` says, right or wrong; else the usual folder, when this version of the Firefox lies there whole. Empty: there is none."""
+    if "TEST_FIREFOX" in os.environ:
+        return os.environ["TEST_FIREFOX"]
+    if (home := home_of_the_user()) is None:
+        return ""
+    with pytest.MonkeyPatch.context() as m:
+        m.setenv("HOME", str(home))
+        try:
+            return str(firefox.installed().parents[2])
+        except CliError:  # none, half of one, or that of another version
+            return ""
+
+
+BUILD = folder_of_the_browser()
+MISSING = "TEST_FIREFOX names no folder" if "TEST_FIREFOX" in os.environ else "the Firefox of fsh is not in its usual folder: `fsh browser install` loads it, or TEST_FIREFOX names another folder"
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     here = [i for i in items if Path(str(i.fspath)).is_relative_to(Path(__file__).parent)]
     if here and not (BUILD and Path(BUILD).is_dir()):
         if os.environ.get("BROWSER_TESTS") == "must":
-            raise pytest.UsageError("TEST_FIREFOX names no folder with the Firefox of fsh")
+            raise pytest.UsageError(MISSING)
         for i in here:
-            i.add_marker(pytest.mark.skip(reason="TEST_FIREFOX names no folder with the Firefox of fsh"))
+            i.add_marker(pytest.mark.skip(reason=MISSING))
 
 
 def link_browser(home: Path) -> None:

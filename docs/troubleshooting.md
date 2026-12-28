@@ -36,4 +36,4 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | avatars missing for someone | no own profile was ingested | `profile <handle> --ingest`, link the source to the person, `kb person avatar fetch` |
 | the dashboard says "This page has no key", "This link was used already" or "does not answer" | the key of the page is gone, or the command was ended | [Dashboard → When something is wrong](dashboard.md#when-something-is-wrong) |
 
-Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/browser/` start the Firefox of fsh on an invented site of this computer. `TEST_FIREFOX` names the folder in which it lies, as `fsh browser install` fills it; without one they are skipped, and the last line says so.
+Tests: `uv run pytest` (offline; `-m live` for real sites). The tests in `tests/browser/` start the Firefox of fsh on an invented site of this computer. They find it where `fsh browser install` has loaded it; `TEST_FIREFOX`, when it is set, names another folder that this command has filled. Without the browser they are skipped, and the last line says so; `BROWSER_TESTS=must` makes that an error.
