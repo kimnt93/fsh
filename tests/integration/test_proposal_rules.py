@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import content, evidence, migrations, person_merge, persons
+from fsh.core import content, evidence, forget, migrations, person_merge, persons
+from fsh.core.db import transaction
 from fsh.core.output import CliError
 from logic.every import every
 
@@ -93,21 +94,61 @@ def holds(db: sqlite3.Connection, by: str, answers: tuple[str, ...] = ("same", "
     return out
 
 
-def without_a_reason(db: sqlite3.Connection, records: dict[str, evidence.Person]) -> list[str]:
+class Log:
+    """What each question and each text has said, and since which step an answer holds. A handle, a name and a source change, and a question then says something
+    else than what its answer was given to; so an answer explains a text when the two were about one subject at any time since it was given."""
+
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self.db, self.step = db, 0
+        self.said: dict[tuple[str, int], dict[str, tuple[dict[str, Any], str | None, int]]] = {}
+        self.since: dict[int, int] = {}
+        self.forgotten: list[tuple[str, int, list[tuple[dict[str, Any], str | None]]]] = []
+        self.gone: list[dict[str, Any]] = []
+        self.look()
+
+    def look(self) -> None:
+        """After each step."""
+        self.step += 1
+        for what, sql in (("question", "SELECT id, said_json, source AS place FROM person_reviews"), ("text", "SELECT m.id, m.said_json, m.content_id FROM mentions m")):
+            for r in self.db.execute(sql).fetchall():
+                place = r["place"] if what == "question" else persons._place(self.db, r["content_id"])
+                self.said.setdefault((what, r["id"]), {})[json.dumps([r["said_json"], place])] = (json.loads(r["said_json"]), place, self.step)
+        for d in self.db.execute("SELECT id FROM person_decisions"):
+            self.since.setdefault(d["id"], self.step - 1)
+
+    def forms(self, what: str, of: int, since: int = 0) -> list[tuple[dict[str, Any], str | None]]:
+        return [(said, place) for said, place, last in self.said.get((what, of), {}).values() if last >= since]
+
+    def forget(self, content_id: str) -> None:
+        """`fsh forget` takes a question away with its last text, and with a text what it has proven. Nobody has taken back that answer or that proof."""
+        there, texts = self.answers(), [dict(r) for r in self.db.execute("SELECT * FROM mentions WHERE content_id = ? AND person_id IS NOT NULL", (content_id,))]
+        forgotten(self.db, content_id)
+        self.forgotten += [a for a in there if a not in self.answers()]
+        self.gone += texts
+
+    def answers(self) -> list[tuple[str, int, list[tuple[dict[str, Any], str | None]]]]:
+        """Whom each answer of the owner that holds names, since when, and all that its question has said since."""
+        return self.forgotten + [(persons.resolve_id(self.db, d["person_id"]), self.since[d["id"]], self.forms("question", d["review_id"], self.since[d["id"]]))
+                for d in self.db.execute("SELECT * FROM person_decisions WHERE by = 'owner' AND removed_at IS NULL AND answer IN ('same', 'new')")]
+
+
+def without_a_reason(db: sqlite3.Connection, records: dict[str, evidence.Person], log: Log) -> list[str]:
     """Every link to a person who had a record that neither the data nor an answer of the owner explains. What a text states counts from the moment that the
     text itself is explained, so a circle of texts that prove each other counts for nothing."""
     now = lambda pid: persons.resolve_id(db, pid)
-    by_owner, wrong = holds(db, "owner"), []
+    answers, wrong = log.answers(), []
+    by_owner = [(who, said, place) for who, _, forms in answers for said, place in forms]
     for pid in sorted({now(p) for p in records}):
         mine = [records[p] for p in records if now(p) == pid]
         facts = [*mine, *(evidence.person({"id": pid, "names": [], "accounts": [said], "registry": said.get("registry")}) for who, said, _ in by_owner if who == pid)]
         meant = lambda said, place: any(who == pid and evidence.same_subject(said, place, s, p) for who, s, p in by_owner)
         proven = lambda said, place: meant(said, place) or any(c.proof for c in evidence.judge(said, facts).candidates)
-        left = [r for r in db.execute("SELECT * FROM mentions WHERE person_id IS NOT NULL ORDER BY id") if now(r["person_id"]) == pid]
-        while found := [r for r in left if proven(json.loads(r["said_json"]), persons._place(db, r["content_id"]))]:
+        left = [r for r in [*log.gone, *map(dict, db.execute("SELECT * FROM mentions WHERE person_id IS NOT NULL ORDER BY id"))] if now(r["person_id"]) == pid]
+        answered = lambda r: any(who == pid and evidence.same_subject(said, place, s, p) for who, since, forms in answers for said, place in log.forms("text", r["id"], since) for s, p in forms)
+        while found := [r for r in left if answered(r) or any(proven(said, place) for said, place in log.forms("text", r["id"]))]:
             left = [r for r in left if r not in found]
-            facts += [evidence.person({"id": pid, "names": [], "accounts": [json.loads(r["said_json"])], "registry": json.loads(r["said_json"]).get("registry")}) for r in found]
-        wrong += [f"text {r['content_id']} to {pid}: {r['proof']}" for r in left]
+            facts += [evidence.person({"id": pid, "names": [], "accounts": [said], "registry": said.get("registry")}) for r in found for said, _ in log.forms("text", r["id"])]
+        wrong += [f"text {r['content_id']} to {pid}: {r['proof']}" for r in left if r not in log.gone]
         accounts = [a for p in facts for a in p.accounts]
         for r in db.execute("SELECT * FROM person_aliases WHERE platform <> ''"):
             if now(r["person_id"]) == pid and not any(evidence.same_account(evidence.account({"platform": r["platform"], "handle": r["alias"]}), a) for a in accounts):
@@ -135,6 +176,23 @@ def without_a_reason(db: sqlite3.Connection, records: dict[str, evidence.Person]
     return wrong
 
 
+def taken_too_much(db: sqlite3.Connection, linked: dict[int, str], records: dict[str, evidence.Person]) -> list[str]:
+    """After `reopen`: the texts that lost their person although an answer of the owner still says it, or the record of the person itself proves it."""
+    now, answers, wrong = lambda pid: persons.resolve_id(db, pid), holds(db, "owner"), []
+    not_same = [(who, said, place) for by in ("owner", "agent") for who, said, place in holds(db, by, ("not_same", "no_person"))]
+    for r in db.execute("SELECT * FROM mentions WHERE person_id IS NULL").fetchall():
+        if (pid := linked.get(r["id"])) is None:
+            continue
+        said, place, pid = json.loads(r["said_json"]), persons._place(db, r["content_id"]), now(pid)
+        about = lambda some: {who for who, s, at in some if evidence.same_subject(said, place, s, at)}
+        proof = {now(p): c for p, them in records.items() for c in evidence.judge(said, [them]).candidates if c.proof}
+        if about(not_same) or len(about(answers) | set(proof)) != 1 or any(c.against for c in proof.values()):
+            continue  # somebody has refused it, or two people are named: a question
+        if about(answers) == {pid} and not any(evidence.registry_of(said.get("registry")).values()) or set(proof) == {pid} and "openalex" not in said.get("registry", {}):
+            wrong.append(f"text {r['content_id']} of {pid}: {said}")
+    return wrong
+
+
 def may_be_alone(db: sqlite3.Connection, r: sqlite3.Row) -> bool:
     """PPL-R6 without the search for people worth a look, and without the keys of a question: everybody and every answer is looked at, for the question and for each
     text of the same subject that has no person yet (specs/03 section 5.2, 10)."""
@@ -158,22 +216,60 @@ def may_be_alone(db: sqlite3.Connection, r: sqlite3.Row) -> bool:
 
 # --- any calls of agents and of the owner ------------------------------------------------------------------------------------------------
 
-SAID = st.sampled_from([
+SAID = [
     {"name": "Ada Example"}, {"name": "Ada Example", "affiliation": "Fabrikam"}, {"name": "Ada Example", "platform": "x", "handle": "ada"}, {"platform": "x", "handle": "ada_two", "name": "Ada Example"},
     {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}, {"name": "Ada Example", "registry": {"openalex": "A1"}},
     {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}, {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}, {"name": "Ben Sample", "platform": "bluesky", "handle": "ben"},
-    {"name": "Ada Example", "registry": {"orcid": ORCID}}, {"name": "Ben Sample"}])
+    {"name": "Ada Example", "registry": {"orcid": ORCID}}, {"name": "Ben Sample"},
+    # What changes after an answer: the handle under one number, the name of an account.
+    {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7", "registry": {"orcid": OTHER_ORCID}}, {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7"},
+    {"name": "A. Example", "platform": "x", "handle": "ada_two"}, {"name": "Ada Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": ORCID}},
+    {"name": "Ben Sample", "platform": "x", "handle": "ben_old", "account_id": "9"}, {"name": "Ben Sample", "platform": "x", "handle": "ben_s", "account_id": "9"}]
 ANSWER = st.tuples(st.sampled_from(["same", "same", "new", "new", "not-same", "no-person", "owner"]), st.sampled_from(RECORDS))
-HAND = st.sampled_from(["alias", "link", "not their link", "appearance", "not their appearance", "owner", "source", "update", "citation"])
-STEP = st.one_of(st.tuples(st.just("text"), st.sampled_from(TEXTS), SAID), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER),
-                 st.tuples(st.just("owner"), st.integers(0, 5), ANSWER | st.just(("reopen", ""))), st.tuples(st.just("by hand"), HAND, st.sampled_from(RECORDS)),
-                 st.sampled_from([("merge", "ada-example-2", "ada-example"), ("merge", "ada-example", "ben-sample")]))
+HAND = st.sampled_from(["alias", "link", "not their link", "appearance", "not their appearance", "owner", "source", "update", "citation", "new alias", "new link"])
+ANY = (st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("owner"), st.integers(0, 5), ANSWER | st.just(("reopen", ""))),
+       st.tuples(st.just("by hand"), HAND, st.sampled_from(RECORDS)), st.sampled_from([("merge", "ada-example-2", "ada-example"), ("merge", "ada-example", "ben-sample")]),
+       st.tuples(st.just("source"), st.sampled_from(TEXTS[2:])), st.tuples(st.just("forget"), st.sampled_from(TEXTS)))
+
+
+@st.composite
+def histories(draw: st.DrawFn) -> list[tuple]:
+    """Half of them stay with a few texts and one person, so that the owner's answer, what changes after it and what takes it back often meet."""
+    some = st.sampled_from(SAID)
+    if draw(st.booleans()):  # one account and the name beside it
+        some = st.sampled_from([m for m in SAID if m.get("handle") in ("ada_two", "ada_new") or m == {"name": "Ada Example"}])
+    if draw(st.booleans()):
+        return draw(st.lists(st.one_of(st.tuples(st.just("text"), st.sampled_from(TEXTS), some), *ANY), min_size=2, max_size=8))
+    said = st.sampled_from(draw(st.lists(some, min_size=2, max_size=4, unique_by=json.dumps)))
+    where = st.sampled_from(draw(st.lists(st.sampled_from(TEXTS), min_size=1, max_size=4, unique=True)))
+    who, text = draw(st.sampled_from(RECORDS)), st.tuples(st.just("text"), where, said)
+    first = [draw(text), ("owner", 1, ("same", who))]
+    later = draw(st.lists(st.one_of(text, text, text, text, st.tuples(st.just("source"), st.sampled_from(TEXTS[2:])), st.tuples(st.just("forget"), where),
+                                    st.tuples(st.just("by hand"), HAND, st.just(who)), st.tuples(st.just("owner"), st.integers(1, 3), st.just(("same", who)))), min_size=1, max_size=5))
+    return [*first, *later, ("owner", draw(st.integers(1, 2)), draw(st.sampled_from([("reopen", ""), ("not-same", who)])))]
+
+
+def with_a_source(db: sqlite3.Connection, content_id: str) -> Any:
+    """The same text, stored again by a reader that knows whose it is."""
+    r = db.execute("SELECT * FROM contents WHERE id = ?", (content_id,)).fetchone()
+    if r is None:
+        return None
+    return content.add_content(db, {**{k: r[k] for k in ("id", "platform", "content_type", "url", "title")}, "fetch_method": "test", "source": {"id": SHOW, "platform": "podcast", "kind": "show"}, "segments": []}, 1)
+
+
+def forgotten(db: sqlite3.Connection, content_id: str) -> None:
+    """The step of `fsh forget` that changes the tables. What follows writes the file anew and touches no row."""
+    if db.execute("SELECT 1 FROM contents WHERE id = ?", (content_id,)).fetchone():
+        with transaction(db):
+            forget._take_out(db, forget.reach(db, forget.item(f"content:{content_id}")), "2026-12-28T00:00:00Z")
 
 
 def by_hand(db: sqlite3.Connection, way: str, who: str) -> Any:
     """The other ways on which an agent can say whom something means, each with a reason, a quote and a ground."""
     said = {"evidence": "they say so", "quote": "ada_two", "ground": "page"}
     return {"alias": lambda: persons.alias_add(db, who, "ada_two", "x", run_id=1, reason="they say so", quote="ada_two", ground="page"),
+            "new alias": lambda: persons.alias_add(db, who, "ada_new", "x", run_id=1),
+            "new link": lambda: persons.link_add(db, {"person_id": who, "url": "https://x.com/ada_new", "kind": "social", "evidence": "they say so"}, 1),
             "link": lambda: persons.link_add(db, {"person_id": who, "url": "https://x.com/ada_two", "kind": "social", "match_status": "confirmed", **said}, 1),
             "not their link": lambda: persons.link_add(db, {"person_id": who, "url": "https://ada.example" if who == "ada-example" else "https://x.com/ada_two", "kind": "website", "match_status": "rejected", **said, "quote": "ada", "ground": "name"}, 1),
             "appearance": lambda: persons.add_appearance(db, {"person_id": who, "content_id": TEXTS[0], "role": "guest", **said, "quote": "One"}, 1),
@@ -181,20 +277,24 @@ def by_hand(db: sqlite3.Connection, way: str, who: str) -> Any:
             "owner": lambda: persons.add_appearance(db, {"person_id": who, "source_id": "x:user:ada", "role": "owner", **said, "quote": "ada"}, 1),
             "source": lambda: content.upsert_source(db, {"id": "x:user:ada", "platform": "x", "kind": "user", "person_id": who}),
             "update": lambda: persons.upsert(db, {"id": who, "canonical_name": "Ada Example", "aliases": [{"platform": "x", "alias": "ada_two"}], "external_ids": {"orcid": OTHER_ORCID}}, 1, update=True),
-            "citation": lambda: persons.cited(db, who, TEXTS[0], "guest", 1.0, 1)}[way]()
+            "citation": lambda: db.execute("SELECT 1 FROM contents WHERE id = ?", (TEXTS[0],)).fetchone() is not None and persons.cited(db, who, TEXTS[0], "guest", 1.0, 1)}[way]()
 
 
 def play(empty: sqlite3.Connection, steps: list[tuple]) -> None:
     db = copy_of(empty)
     try:
         known = persons._Known(db)
-        records = {p: known.person(p) for p in RECORDS}
+        records, log, refused = {p: known.person(p) for p in RECORDS}, Log(db), False
         for n, (what, *how) in enumerate(steps):
             so_far, before = steps[:n + 1], stored(db)
             if what == "text":
                 tried(tell, db, how[0], **how[1])
             elif what == "merge":
                 tried(person_merge.merge, db, *how, None, "owner")
+            elif what == "source":
+                with_a_source(db, *how)
+            elif what == "forget":
+                log.forget(*how)
             elif what == "by hand":
                 got = tried(by_hand, db, *how)
                 assert isinstance(got, (CliError, bool)) or "proposed" not in got, f"PPL-R5: {got}"
@@ -204,10 +304,12 @@ def play(empty: sqlite3.Connection, steps: list[tuple]) -> None:
                     continue
                 r, (answer, who) = asked[how[0] % len(asked)], how[1]
                 about = json.loads(r["said_json"])
+                linked = {m["id"]: m["person_id"] for m in db.execute("SELECT id, person_id FROM mentions WHERE person_id IS NOT NULL")}
                 before_answers = db.execute("SELECT COUNT(*) FROM person_decisions").fetchone()[0]
                 alone = what == "agent" and answer == "new" and r["status"] == "open" and may_be_alone(db, r)
                 got = tried(agent if what == "agent" else owner, db, r["id"], answer, who if answer in ("same", "not-same") else None)
                 now = db.execute("SELECT * FROM person_reviews WHERE id = ?", (r["id"],)).fetchone()
+                refused = refused or answer == "not-same" and not isinstance(got, CliError)
                 rows = db.execute("SELECT * FROM person_decisions ORDER BY id").fetchall()
                 if isinstance(got, CliError):
                     assert len(rows) == before_answers and stored(db) == before, f"PPL-R5: refused, and yet something is stored: {so_far}"
@@ -217,10 +319,14 @@ def play(empty: sqlite3.Connection, steps: list[tuple]) -> None:
                     if got["answer"] == "owner":
                         assert stored(db) == before and now["status"] == "owner", f"PPL-R5: a proposal changes nothing, and waits: {so_far}"
                 else:
-                    if answer != "reopen":
+                    if answer == "reopen":
+                        assert (lost := taken_too_much(db, linked, records)) == [], f"PPL-R4: it still holds, and yet it is gone: {lost}; {so_far}"
+                    else:
                         assert (got["by"], got["answer"]) == ("owner", answer) and rows[-1]["by"] == "owner" or len(rows) == before_answers, f"PPL-R7: {got}; {so_far}"
                         assert db.execute("SELECT 1 FROM person_decisions WHERE review_id = ? AND by = 'owner' AND answer = ? AND removed_at IS NULL", (r["id"], answer.replace("-", "_"))).fetchone(), f"PPL-R7: {so_far}"
-            assert (wrong := without_a_reason(db, records)) == [], f"PPL-R4: {wrong}; {so_far}"
+            log.look()
+            assert (wrong := without_a_reason(db, records, log)) == [], f"PPL-R4: {wrong}; {so_far}"
+            assert refused or db.execute("SELECT 1 FROM person_aliases WHERE platform = 'x' AND alias_key = 'ben_s'").fetchone(), f"PPL-R4: the account of a record is gone: {so_far}"
             waiting = db.execute("SELECT r.id, r.status, COUNT(*) AS n FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE d.proposed IS NOT NULL AND d.removed_at IS NULL GROUP BY r.id").fetchall()
             assert all(w["n"] == 1 and w["status"] != "open" for w in waiting), f"PPL-R5: {[tuple(w) for w in waiting]}; {so_far}"
     finally:
@@ -235,6 +341,14 @@ ACCOUNT = ("text", TEXTS[2], TWO)
 RENAMED = [("text", TEXTS[0], {"name": "Ada Example"}), ("text", TEXTS[0], TWO), ("owner", 1, ("same", "ada-example")),
            ("text", TEXTS[0], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}})]
 TAKEN_BACK = ("reopen", ""), ("not-same", "ada-example")
+SAYS_YES = ("owner", 1, ("same", "ada-example"))
+# What changes after the owner's answer, so that the question and a text that was linked by it do not say the same any more.
+CHANGED = {
+    "another handle under the same number": [("text", TEXTS[2], {**TWO, "account_id": "7"}), SAYS_YES, ("text", TEXTS[0], TWO),
+                                             ("text", TEXTS[1], {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7", "registry": {"orcid": OTHER_ORCID}})],
+    "another name in a linked text": [("text", TEXTS[0], {"name": "Ada Example"}), SAYS_YES, ("text", TEXTS[0], TWO), ("text", TEXTS[0], {**TWO, "name": "A. Example"})],
+    "a source for a text that had none": [("text", TEXTS[2], {"name": "Ada Example"}), SAYS_YES, ("source", TEXTS[2])],
+    "another text was forgotten": [("text", TEXTS[0], TWO), SAYS_YES, ("text", TEXTS[1], {"name": "Ada Example"}), ("text", TEXTS[3], {**TWO, "name": "A. Example"}), ("forget", TEXTS[0])]}
 
 
 def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
@@ -251,12 +365,18 @@ def test_ppl_r4_to_r7_any_calls_of_agents_and_of_the_owner(empty):
         # A text that waits names her page and the account of the question, so the question is not free.
         [("text", TEXTS[0], {"name": "A. Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": OTHER_ORCID}}),
          ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "handle": "ada_two", "account_id": "7", "links": ["https://ada.example/"]}), ("agent", 1, ("new", "")), ("agent", 2, ("new", ""))],
-        *([*RENAMED, ("owner", 1, answer)] for answer in TAKEN_BACK)]
+        *([*steps, ("owner", 1, answer)] for steps in (RENAMED, *CHANGED.values()) for answer in TAKEN_BACK)]
 
     def history(steps: list[tuple]) -> None:
         play(empty, steps)
 
-    every(st.tuples(st.lists(STEP, min_size=2, max_size=8)), *((steps,) for steps in fixed), at_once=1)(history)()
+    every(st.tuples(histories()), *((steps,) for steps in fixed), at_once=1)(history)()
+
+
+@pytest.mark.parametrize("answer", TAKEN_BACK, ids=lambda a: a[0])
+@pytest.mark.parametrize("way", CHANGED)
+def test_ppl_r4_what_the_owner_takes_back_is_gone_whole(empty, way, answer):
+    play(empty, [*CHANGED[way], ("owner", 1, answer)])
 
 
 @pytest.mark.parametrize("answer,who", TAKEN_BACK)
