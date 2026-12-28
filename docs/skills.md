@@ -1,6 +1,6 @@
 # Skills and platforms
 
-Every capability is a skill in [`skills/`](../skills/) (the open [Agent Skills](https://agentskills.io) format). Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`, `--enqueue`, `--save-cursor`, `--new-only`; see [Exploring](exploring.md)); their code is in `fsh/adapters/`. This page was generated from the skills' own descriptions on 2026-10-28; the SKILL.md of a skill is always the source of truth.
+Every capability is a skill in [`skills/`](../skills/) (the open [Agent Skills](https://agentskills.io) format). `fsh install` links them into your agent program ([INSTALL.md](../INSTALL.md)). The skills for changing fsh itself are not among them; [`AGENTS.md`](../AGENTS.md#developing-fsh) lists those. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`, `--enqueue`, `--save-cursor`, `--new-only`; see [Exploring](exploring.md)); their code is in `fsh/adapters/`. This page was generated from the skills' own descriptions on 2026-10-28; the SKILL.md of a skill is always the source of truth.
 
 ## Knowledge core
 

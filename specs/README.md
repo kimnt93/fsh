@@ -58,7 +58,7 @@
 | P4 | **Nothing ignored** | Every fetched item is stored. Items without knowledge are kept as `processed` with zero cards. Every open source of finance knowledge is in scope (§5). |
 | P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / disputes / new`, with a stored rationale. |
 | P6 | **Person-centric** | Knowledge belongs to people, not channels. Every citation records who said it and in which role. |
-| P7 | **No person skill folders on disk** | `skills/` holds system skills only. Person rulebooks live in `person_skills`. |
+| P7 | **No person skill folders on disk** | `skills/` holds the skills for using fsh, `.agents/skills/` those for developing it. Person rulebooks live in `person_skills`. |
 | P8 | **The user logs in, nobody else** | The user logs in in their own browser and brings the cookies of one site at a time, in a terminal that no agent program has started. They stay in one protected folder. No program takes a login from anywhere; no credentials in `.env`. |
 | P9 | **Search → explore → improve** | Weak searches become gaps; gaps drive exploration; runs produce lessons; lessons become reviewed improvements. |
 | P10 | **Traceability** | Every card traces to citations, every citation to a content segment, every write to an agent run. |
@@ -214,7 +214,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Post, follow, like, send, save or change anything at a site, or fill in a form there (ADR-011).
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
 - Add login by username/password, or credentials in `.env`; take a login out of a browser; ask the user for a cookie or their export (ADR-010).
-- Create per-person folders under `skills/`.
+- Create per-person folders under `skills/` or `.agents/skills/`.
 - Delete rows from `contents`, `content_segments`, `card_citations` or `dedup_decisions`. Use status columns; a quote is taken back with `kb card quote --withdraw`. Only `fsh forget`, given by the user, deletes (ADR-012).
 - Store the support of a card, or call it anything but how well this store backs the claim (ADR-013).
 - Change the schema without a numbered migration (`migrations/NNN_*.sql|py`) and a backup.
@@ -234,7 +234,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 ## 5. Skill Inventory
 
-All skills live in `skills/<name>/` and follow the [Agent Skills Specification](https://agentskills.io/specification.md). **P** = priority tier (implementation order, see `08-phases.md`).
+The skills with which an agent uses fsh live in `skills/<name>/`; the four for developing fsh (`fsh-architecture`, `fsh-coding`, `fsh-testing`, `fsh-contributing`) live in `.agents/skills/<name>/`, are listed in `AGENTS.md` and are never installed. No name stands in both. All of them follow the [Agent Skills Specification](https://agentskills.io/specification.md). **P** = priority tier (implementation order, see `08-phases.md`).
 
 ### 5.1 Core skills (system meta-skills)
 

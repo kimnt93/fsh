@@ -68,7 +68,7 @@ uv run fsh search "how to size a position after a losing streak" --ui    # termi
 uv run fsh dashboard                                                     # the same in your browser, on this computer alone
 ```
 
-Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. The old command `finsocnet` starts the same program until 2027-06-30.
+Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. Install, upgrade and remove step by step, with a text to give to your agent: [INSTALL.md](INSTALL.md). The old command `finsocnet` starts the same program until 2027-06-30.
 
 Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Speech to text and scanned pages are extras (`uv sync --extra audio`, `--extra ocr`). Logging in to a site, and the agent that reads it for you: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
@@ -78,7 +78,9 @@ Needs `uv`, Python ≥ 3.11, SQLite ≥ 3.38 (about 0.1 GB for the embedding mod
 |---|---|
 | [docs/](docs/README.md) | the platform documentation: getting started, concepts, CLI, search, exploring, people, skills, sessions, dashboard, configuration, operations, troubleshooting |
 | [specs/](specs/README.md) | design and decisions: database, Knowledge Cards, pipelines, sessions, platform skills, evaluation, harness integration, semantic search, visited items, images, UI; the implementation checklist and what still waits for you |
-| [AGENTS.md](AGENTS.md) | the operating guide and hard rules for agents working in this repository |
+| [INSTALL.md](INSTALL.md) | install, check, upgrade and remove fsh and its skills, by you or by your agent |
+| [`skills/`](docs/skills.md) | the skills with which an agent uses fsh |
+| [AGENTS.md](AGENTS.md) | the operating guide and hard rules for agents working in this repository, and which skill to open before you change fsh |
 
 ## Status
 

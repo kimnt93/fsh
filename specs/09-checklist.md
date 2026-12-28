@@ -261,6 +261,13 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `DSH-R8` to `DSH-R11` in `logic.json`, each with its check on the real code and a planted fault.
 - [ ] Improvement, "Cards to check" and the line about right cards on the Overview show their empty state until a command gives their numbers (`FSH-16`).
 
+### 2.9l Skills for using and for developing (issue 47)
+
+- [x] `skills/` holds the skills for using fsh; the four for developing it stand apart and are listed in `AGENTS.md`; the package and `fsh install` take the first folder only (`SKL-1` to `SKL-3`, `SKL-5`).
+- [x] `INSTALL.md`: install, check, upgrade, remove, and a text for an agent; a test runs its commands of fsh in an empty home (`SKL-4`).
+- [x] The scan of a skill of somebody else finds the skills of fsh in both places (`SKL-6`). `fsh install` repairs its own links of an older version and changes nothing that it did not make (`SKL-7`).
+- [ ] `fsh install` with a real agent program (the tests look at the folders, no program was started).
+
 ### 2.9c People first (specs/16)
 
 - [x] Migration 006: `persons.profession`, `affiliation`, `domains`, `homepage`, `relevance`, `external_ids`; `person.schema.json`, `kb person upsert|get|list --profession`; web persons page shows and filters by profession; test.
