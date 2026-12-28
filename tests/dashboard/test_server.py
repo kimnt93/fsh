@@ -146,6 +146,34 @@ def test_the_33rd_connection_is_closed_and_the_places_come_back(served):  # noqa
     assert served.ask("stats").status == 200
 
 
+def test_a_connection_that_rests_gives_its_place_to_a_new_one(served):  # noqa: F811
+    """Firefox keeps twelve connections of one window open, so three windows would take every place and use none."""
+    held = []
+    for n in range(dashboard.CONNECTIONS):
+        held.append(served.connect())
+        if n != 1:  # the second has never asked: it keeps its place
+            held[n].sendall(served.raw("/api/stats", stays=True))
+            seen = b""
+            while b'"meta"' not in seen:
+                seen += held[n].recv(65536)
+    Home.until(lambda: len(served.server._resting) == dashboard.CONNECTIONS - 1, "they do not rest")
+    for given in (0, 2):  # who rests the longest goes first
+        with served.connect() as new:
+            new.sendall(served.raw("/api/stats", stays=True))
+            assert parse(new.recv(65536))[0].status == 200
+            assert held[given].recv(100) == b""
+            new.sendall(served.raw("/api/stats", stays=True))  # and the new one stays
+            assert parse(new.recv(65536))[0].status == 200
+            held[given].close()
+            held[given] = served.connect()  # takes the place again that `new` leaves, or the next one's
+    held[1].sendall(served.raw("/api/stats"))
+    assert parse(held[1].recv(65536))[0].status == 200
+    for s in held:
+        s.close()
+    Home.until(lambda: served.server._places._value == dashboard.CONNECTIONS, "a place is lost")
+    assert not served.server._resting
+
+
 def test_eight_questions_at_once_without_a_helper_get_each_its_own_answer(served):  # noqa: F811
     questions = [(n, v) for n, vs in ASKED.items() for v in vs if n != "helper"]
     alone = {i: without_time(served.ask(n, **v).body) for i, (n, v) in enumerate(questions)}
