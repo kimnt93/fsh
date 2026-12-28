@@ -121,7 +121,7 @@ def test_an_answer_has_its_size(reader, net_site):
     """At most 2,500 tokens for the screen and 9,000 for the page, in any letters."""
     r = reader(open=())
     for word in ("rates ", "利率上升。", "é€ß→", "🙂"):
-        net_site.pages["/page"] = "".join(f"<p>{word * 200}</p>" for _ in range(400))
+        net_site.pages["/page"] = "<style>p{font-size:8px}</style>" + "".join(f"<p>{word * 200}</p>" for _ in range(400))  # with any font a screen is more than full
         for answer, most in ((r.call("open", {"address": "/page"}), 2_500), (r.call("look", {"all": True}), 9_000)):
             assert outline.tokens(answer) <= most and ("is cut here" in answer or most == 2_500 and word == "rates ")
             assert len(re.findall(r"\w+|[^\w\s]", answer)) <= most * 1.4
