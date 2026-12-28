@@ -35,7 +35,28 @@ TEXT_EXT = {".md", ".py", ".txt", ".json", ".yaml", ".yml", ".toml", ".sh", ".js
 # --- paths and lock --------------------------------------------------------------------------------------
 
 def skills_dir() -> Path:
+    """The skills with which an agent uses fsh, and those that the user installed. `.agents/skills/` holds the ones for developing fsh."""
     return config.repo_root() / "skills"
+
+
+def skill_dir(name: str, root: Path | None = None) -> Path:
+    """The folder of one skill. One that the user installed before FSH-32 still lies in `.agents/skills/`, the old place of every skill, and works there."""
+    root = root or config.repo_root()
+    new, old = root / "skills" / name, root / ".agents" / "skills" / name
+    return old if name in read_lock(root)["skills"] and not new.exists() and (old / "SKILL.md").is_file() else new
+
+
+def skill_dirs(root: Path | None = None) -> list[Path]:
+    """The folder of every skill for using fsh, by name. A skill for developing fsh is never among them."""
+    root = root or config.repo_root()
+    here = {d.name for d in (root / "skills").iterdir()} if (root / "skills").is_dir() else set()
+    return [d for d in (skill_dir(n, root) for n in sorted(here | set(read_lock(root)["skills"]))) if (d / "SKILL.md").is_file()]
+
+
+def development_skill_names() -> set[str]:
+    """The skills of a checkout for changing fsh itself. An installed package has none."""
+    old = config.repo_root() / ".agents" / "skills"
+    return {d.name for d in old.iterdir() if (d / "SKILL.md").is_file()} - set(read_lock()["skills"]) if old.is_dir() else set()
 
 
 def staging_root() -> Path:
@@ -46,12 +67,12 @@ def backups_root() -> Path:
     return config.data_dir() / "skill-backups"
 
 
-def lock_path() -> Path:
-    return config.repo_root() / "config" / "skills.lock.json"
+def lock_path(root: Path | None = None) -> Path:
+    return (root or config.repo_root()) / "config" / "skills.lock.json"
 
 
-def read_lock() -> dict[str, Any]:
-    p = lock_path()
+def read_lock(root: Path | None = None) -> dict[str, Any]:
+    p = lock_path(root)
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"version": 1, "skills": {}}
 
 
@@ -396,6 +417,13 @@ HOST_RE = re.compile(r"https?://([A-Za-z0-9.-]+\.[a-z]{2,})")
 IMPORT_RE = re.compile(r"^\s*(?:import|from)\s+([A-Za-z_][\w]*)", re.M)
 
 
+def _with_skills_of_fsh(rx: re.Pattern[str], names: set[str]) -> re.Pattern[str]:
+    """H6 with the skills of fsh in `skills/`. Many a skill has a folder of that name, so it counts only behind a folder of fsh, or before the name of one of its skills."""
+    between = r"""(?:[/\\]+|["']\s*[/,]\s*["'])"""
+    known = "|".join(sorted(map(re.escape, names))) or r"(?!)"
+    return re.compile(rf"""{rx.pattern}|(?:\$\{{?(?:FSH|FINSOCNET)_\w+\}}?|\b(?:fsh|finsocnet|_bundle)){between}skills(?![-.\w]|{between}<)|(?<![\w-])skills{between}(?:{known})(?![\w-])""", rx.flags)
+
+
 def _excerpt(line: str) -> str:
     return SECRET_RE.sub(lambda m: m.group(1) + "=***", line.strip())[:200]
 
@@ -462,14 +490,17 @@ def check(sid: str, as_name: str | None = None, validate_only: bool = False) -> 
                 add("INFO", "info", "SKILL.md", 1, "no license in frontmatter")
         if len(text.splitlines()) > 500:
             add("INFO", "info", "SKILL.md", None, "SKILL.md is longer than 500 lines")
-    if name and name in core_skill_names() and not as_name:
+    taken = core_skill_names() | development_skill_names()
+    if name and name in taken and not as_name:
         add("B6", "block", "SKILL.md", None, f"name {name!r} belongs to an fsh skill; install with --as <new-name>")
-    elif name and name in core_skill_names():
+    elif name and name in taken:
         add("B6", "block", "SKILL.md", None, f"--as {name!r} still collides with an fsh skill")
 
     hosts: set[str] = set()
     imports: set[str] = set()
     deps: list[str] = []
+    others = (core_skill_names() | set(lock["skills"])) - ({name} if name in lock["skills"] else set())
+    rules = [(rule, _with_skills_of_fsh(rx, others) if rule == "H6" else rx, exts) for rule, rx, exts in RULES]
     for p in files:
         rel = p.relative_to(skill).as_posix()
         data = p.read_bytes()
@@ -502,7 +533,7 @@ def check(sid: str, as_name: str | None = None, validate_only: bool = False) -> 
             add("H4", "high", rel, None, "base64-like string of 200+ characters")
         if any(len(l) > 1000 for l in lines) and ext in {".py", ".js", ".ts"}:
             add("H4", "high", rel, None, "a code line longer than 1000 characters")
-        for rule, rx, exts in RULES:
+        for rule, rx, exts in rules:
             if ext in exts:
                 for i, l in enumerate(lines, 1):
                     if rx.search(l):
@@ -533,14 +564,14 @@ def check(sid: str, as_name: str | None = None, validate_only: bool = False) -> 
            for rel, sha in hash_dir(skill).items()]
     counts = {s: sum(1 for f in findings if f["severity"] == s) for s in ("block", "high", "medium", "info")}
     result = {"staging_id": sid, "name": name, "frontmatter": fm, "findings": findings, "counts": counts, "files_to_read": ftr, "dependencies": deps, "hosts": sorted(hosts),
-              "conflict": ({"with": "core", "name": name} if name in core_skill_names() else {"with": "installed", "name": name} if name in lock["skills"] else None), "installable": counts["block"] == 0}
+              "conflict": ({"with": "core", "name": name} if name in taken else {"with": "installed", "name": name} if name in lock["skills"] else None), "installable": counts["block"] == 0}
     (root / "check.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     return result
 
 
 def diff(sid: str, against: str) -> dict[str, Any]:
     import difflib
-    cur = skills_dir() / against
+    cur = skill_dir(against)
     if not cur.exists():
         raise CliError("NOT_FOUND", f"{against} is not installed")
     new = staging_dir(sid) / "skill"
@@ -603,8 +634,8 @@ def install(sid: str, review: dict[str, Any], user_confirmed: bool, as_name: str
     manifest = json.loads((root / "manifest.json").read_text())
     name = as_name or chk["name"]
     lock = read_lock()
-    target = skills_dir() / name
-    if target.exists():
+    target, now = skills_dir() / name, skill_dir(name)  # an update of a skill at the old place puts the new one into `skills/`
+    if now.exists():
         entry = lock["skills"].get(name)
         src_old, src_new = (entry or {}).get("source", {}), manifest["source"]
         same_source = entry is not None and ((src_old.get("repo") and src_old.get("repo") == src_new.get("repo")) or (src_old.get("url") and src_old.get("url") == src_new.get("url")))
@@ -616,10 +647,10 @@ def install(sid: str, review: dict[str, Any], user_confirmed: bool, as_name: str
         md = tmp / "SKILL.md"
         md.write_text(re.sub(r"(?m)^name:\s*.+$", f"name: {as_name}", md.read_text("utf-8"), count=1), encoding="utf-8")
     backup = None
-    if target.exists():
+    if now.exists():
         backup = backups_root() / f"{name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
         backup.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(target), str(backup))
+        shutil.move(str(now), str(backup))
     os.rename(tmp, target)
     lock["skills"][name] = {"source": manifest["source"], "installed_at": ids.utc_now(), "run_id": run_id, "renamed_from": chk["frontmatter"]["name"] if as_name and chk["frontmatter"] and chk["frontmatter"].get("name") != as_name else None,
                             "files": hash_dir(target), "review": {"verdict": review["verdict"], "high_accepted": [f"{f['rule']}: {f['note']}" for f in review["findings"] if f["assessment"] == "accepted"],
@@ -636,7 +667,7 @@ def remove(name: str, user_confirmed: bool) -> dict[str, Any]:
     lock = read_lock()
     if name in core_skill_names() or name not in lock["skills"]:
         raise CliError("CONFLICT", f"{name!r} is not an installed third-party skill", "core fsh skills cannot be removed with skill-installer")
-    target = skills_dir() / name
+    target = skill_dir(name)
     backup = backups_root() / f"{name}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     backup.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -649,14 +680,14 @@ def remove(name: str, user_confirmed: bool) -> dict[str, Any]:
 def list_skills(installed_only: bool = False) -> list[dict[str, Any]]:
     lock = read_lock()["skills"]
     out = []
-    for d in sorted(skills_dir().iterdir()) if skills_dir().exists() else []:
-        if not d.is_dir() or not (d / "SKILL.md").exists():
-            continue
+    for d in skill_dirs():
         fm = frontmatter_of((d / "SKILL.md").read_text("utf-8", "replace")) or {}
         entry = lock.get(d.name)
         row = {"name": d.name, "type": "installed" if entry else "core", "version": str((fm.get("metadata") or {}).get("version", "")), "description": str(fm.get("description", ""))[:120]}
         if entry:
             row.update({"source": entry["source"].get("url"), "commit": (entry["source"].get("commit") or "")[:7], "locally_modified": hash_dir(d) != entry["files"]})
+            if d.parent != skills_dir():
+                row["note"] = f"lies in {config.shown_path(d)}, the old place, and works there; its next update moves it to {config.shown_path(skills_dir() / d.name)}"
         if entry or not installed_only:
             out.append(row)
     return out
@@ -667,7 +698,7 @@ def outdated(name: str | None = None) -> list[dict[str, Any]]:
     for n, e in read_lock()["skills"].items():
         if name and n != name:
             continue
-        d = skills_dir() / n
+        d = skill_dir(n)
         row: dict[str, Any] = {"name": n, "locally_modified": d.exists() and hash_dir(d) != e["files"], "upstream_changed": None}
         src = e["source"]
         if src.get("kind") == "github":

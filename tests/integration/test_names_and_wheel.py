@@ -183,6 +183,73 @@ def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp
     assert code == 0 and "skill_installer.py" in out
 
 
+LINKED = {"claude": ".claude/skills", "hermes": ".hermes/skills/research", "codex": ".codex/skills", "openclaw": ".openclaw/skills", "shared": ".agents/skills"}
+
+
+def every_skill_is_found_and_starts(installed: Path, home: Path) -> None:
+    """Behind each link stands the skill of this package, and each script answers `--help` through it."""
+    names = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle")).resolve()
+    for folder in LINKED.values():
+        links = {p.name: p for p in (home / folder).iterdir() if p.is_symlink()}
+        assert set(links) == names and {p.resolve() for p in links.values()} == {bundle / "skills" / n for n in names}, folder
+        assert [n for n, p in links.items() if (p / "SKILL.md").read_bytes() != (ROOT / "skills" / n / "SKILL.md").read_bytes()] == []
+    scripts = sorted((home / ".claude/skills").glob("*/scripts/*.py"))
+    assert len(scripts) == len(list((ROOT / "skills").glob("*/scripts/*.py"))) > 10
+    with ThreadPoolExecutor(4) as pool:
+        for script, (code, out) in zip(scripts, pool.map(lambda s: run([str(installed / "python"), str(s), "--help"], home), scripts)):
+            assert code == 0 and out.startswith("usage: "), script
+
+
+def what_stands(home: Path) -> dict[str, tuple]:
+    return {str(p.relative_to(home)): (p.lstat().st_mtime_ns, p.readlink() if p.is_symlink() else p.read_bytes()) for p in home.rglob("*") if (p.is_symlink() or p.is_file()) and ".local" not in p.parts}
+
+
+@one_worker
+def test_skl_5_installed_into_an_empty_home_every_skill_is_found_and_its_scripts_start(installed, tmp_path):
+    code, _ = run([str(installed / "fsh"), "install", "all"], tmp_path)
+    assert code == 0
+    every_skill_is_found_and_starts(installed, tmp_path)
+    before = what_stands(tmp_path)
+    assert run([str(installed / "fsh"), "install", "all"], tmp_path)[0] == 0 and what_stands(tmp_path) == before
+    assert run([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0 and set(what_stands(tmp_path)) == {".config/finsocnet/installed.json"}
+
+
+@one_worker
+@pytest.mark.parametrize("old_place", ["the same package", "a checkout that is gone"])
+def test_skl_7_installed_over_an_older_fsh_every_skill_is_found_again_and_the_user_loses_nothing(installed, tmp_path, old_place):
+    """The older one had linked to `.agents/skills`, and a new package leaves nothing there."""
+    root = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle")).resolve() if old_place == "the same package" else tmp_path / "gone/fsh"
+    made = {}
+    for harness, folder in LINKED.items():
+        (tmp_path / folder).mkdir(parents=True)
+        made[harness] = {"files": [], "repo": str(root)}
+        for name in [*sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")), "retired"]:
+            (tmp_path / folder / name).symlink_to(root / ".agents/skills" / name)
+            made[harness]["files"].append(str(tmp_path / folder / name))
+    (tmp_path / ".config/finsocnet").mkdir(parents=True)
+    (tmp_path / ".config/finsocnet/installed.json").write_text(json.dumps(made))
+    (tmp_path / "dotfiles/mine").mkdir(parents=True)
+    (tmp_path / ".claude/skills/mine").symlink_to(tmp_path / "dotfiles/mine")  # leads nowhere of fsh
+    (tmp_path / ".codex/skills/notes").mkdir()
+    (tmp_path / ".codex/skills/notes/SKILL.md").write_text("mine")
+    code, out = run([str(installed / "fsh"), "install", "all"], tmp_path)
+    assert code == 0 and out.count("fsh has no skill of this name any more") == len(LINKED)
+    assert (tmp_path / ".claude/skills/mine").readlink() == tmp_path / "dotfiles/mine" and (tmp_path / ".codex/skills/notes/SKILL.md").read_text() == "mine"
+    (tmp_path / ".claude/skills/mine").unlink()
+    every_skill_is_found_and_starts(installed, tmp_path)
+    assert run([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0
+    assert set(what_stands(tmp_path)) == {".config/finsocnet/installed.json", ".codex/skills/notes/SKILL.md"}
+
+
+@one_worker
+def test_skl_3_the_package_holds_no_skill_for_developing_fsh(installed):
+    bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle"))
+    developing = {p.parent.name for p in (ROOT / ".agents/skills").glob("*/SKILL.md")}
+    assert developing and [p for p in installed.parent.rglob("*") if p.name in developing or p.name == ".agents"] == []
+    assert {p.name for p in (bundle / "skills").iterdir()} == {p.name for p in (ROOT / "skills").iterdir()}
+
+
 @one_worker
 def test_installed_wheel_uses_the_data_of_an_old_checkout(installed, tmp_path):
     """`FINSOCNET_ROOT` names the old folder; its own, older migrations are not used."""

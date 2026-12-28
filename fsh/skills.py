@@ -5,9 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional
 
-from fsh.core import config, skill_install
-
-SKILLS_DIR = config.PACKAGE_ROOT / "skills"
+from fsh.core import skill_install
 
 
 def parse_skill_md(skill_md_path: Path) -> dict[str, Any]:
@@ -19,13 +17,13 @@ def parse_skill_md(skill_md_path: Path) -> dict[str, Any]:
             "path": str(skill_md_path.parent)}
 
 
-def list_all_skills(skills_dir: Path = SKILLS_DIR, skill_type: Optional[str] = None) -> list[dict[str, Any]]:
+def list_all_skills(skills_dir: Optional[Path] = None, skill_type: Optional[str] = None) -> list[dict[str, Any]]:
     """Rows with `type` in {core, installed}; `skill_type` filters ('system' is accepted as an alias of 'core')."""
     wanted = {"system": "core", "improved": "installed"}.get(skill_type or "", skill_type)
     out = []
     for row in skill_install.list_skills():
         if wanted and row["type"] != wanted:
             continue
-        info = parse_skill_md(skills_dir / row["name"] / "SKILL.md")
+        info = parse_skill_md((skills_dir / row["name"] if skills_dir else skill_install.skill_dir(row["name"])) / "SKILL.md")
         out.append({**info, **row})
     return out
