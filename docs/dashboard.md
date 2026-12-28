@@ -16,6 +16,8 @@ The link opens the page in one browser, once. Enter shows a new one. Ctrl-C ends
 
 The browser keeps a key, so you can close the page and open `http://127.0.0.1:9878/` again as long as the command runs. Another browser needs another link: press Enter in the terminal. A new start of the command has a new key. `--port` takes another port. fsh does not open a browser by itself.
 
+<img src="assets/dashboard-overview.png" alt="The overview on an invented store: one contradiction waits, the support of seven cards, two questions without a good answer" width="80%" />
+
 The page is part of fsh: no Node, no package and no other server. It loads nothing from the internet, and **it saves nothing**. Where something has to be decided, it shows the command, and you type it.
 
 ## The screens
@@ -26,6 +28,8 @@ The page is part of fsh: no Node, no package and no other server. It loads nothi
 | **Search** | cards, texts, people and rulebooks while you type; filters for the type, the kind, the category, the evidence and the number of people |
 | **Card** | the claim, its support month by month, every quote with who said it, when and where, the quotes that were taken back and why, contradictions, related cards |
 | **People** | everybody in the store; for one person their cards, rulebooks, links, questions, and whom they agree or disagree with |
+
+<img src="assets/dashboard-card.png" alt="A card of the invented store: the claim, three quotes, and the support of 66 with everybody who counts for or against it" width="80%" />
 
 Graph, Sources, Review and Improvement show a first version; their data follows.
 
