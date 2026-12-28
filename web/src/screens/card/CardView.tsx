@@ -159,9 +159,12 @@ function SupportPartView({ card }: { card: CardWhy }) {
 }
 
 function Quotes({ card, shown, onMore }: { card: CardWhy; shown: number; onMore: () => void }) {
-  const { why, stats } = card;
+  const { why } = card;
+  // Of the quotes in this list; `stats` counts only what speaks for the card.
+  const people = new Set(why.flatMap((one) => one.person.id ?? [])).size;
+  const texts = new Set(why.map((one) => one.content_id)).size;
   return (
-    <Section title={some(why.length, "quote")} note={`${some(stats.persons, "person", "people")} in ${some(stats.contents, "text")}, the newest first`}>
+    <Section title={some(why.length, "quote")} note={`${some(people, "person", "people")} in ${some(texts, "text")}, the newest first`}>
       <List label="Quotes">
         {why.slice(0, shown).map((one) => (
           <QuoteRow key={one.citation_id} why={one} />

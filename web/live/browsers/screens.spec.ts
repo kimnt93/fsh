@@ -39,6 +39,7 @@ for (const who of ["person", "agent"] as const) {
       if (screen === `/card/${rows.card}`) {
         const quotes = page.getByRole("list", { name: "Quotes" });
         await expect(quotes).toContainText(`<img src=x onerror="${live.ran}">`);
+        await expect(page.getByText("2 people in 3 texts, the newest first")).toBeVisible(); // who is not settled is nobody yet
         await expect(quotes.getByText(live.hidden)).toHaveCount(who === "person" ? 1 : 0);
       }
       const text = (await page.locator("body").textContent()) ?? "";

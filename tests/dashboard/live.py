@@ -46,10 +46,11 @@ class Dashboards:
         self.env = {"FSH_HOME": str(home / "fsh"), "FSH_EMBED_PROVIDER": "hashing", "SSH_CONNECTION": "", "TERM": "dumb", **{n: str(home / "xdg") for n in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")}}
 
     def start(self, who: str, port: int = 0) -> dict[str, Any]:
-        """The program has no helper process, so both ways of an answer are tried."""
+        """The program has no helper process, so both ways of an answer are tried. `new`: a person who has no store yet, and no helper."""
         port = port or free_port()
         below = self.home / "bin" / "claude" if who == "agent" else None
-        t = Terminal(self.home, "dashboard", "--port", str(port), below=below, FSH_NO_DAEMON="1" if below else "", **self.env)
+        env = {**self.env, "FSH_NO_DAEMON": "" if who == "person" else "1", **({"FSH_HOME": str(self.home / "new")} if who == "new" else {})}
+        t = Terminal(self.home, "dashboard", "--port", str(port), below=below, **env)
         t.wait_for("Ctrl-C ends")
         assert ("A program has started this dashboard" in t.text) == (who == "agent"), t.text
         self.running[port] = t, who
