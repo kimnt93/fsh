@@ -3,10 +3,14 @@ host say what has arrived."""
 
 from __future__ import annotations
 
+import itertools
 import threading
 import time
+from types import SimpleNamespace
+from typing import Callable
 
 import pytest
+from playwright.sync_api import Error
 
 from fsh.browser import firefox, guard
 from fsh.core import sites
@@ -150,12 +154,147 @@ def test_a_site_that_leads_on_for_ever(reader, net_site):
     assert arrived(r, net_site, guard.HOPS + 1) == ["GET /page"] + [f"GET /page?n={i}" for i in range(guard.HOPS)]
 
 
+@pytest.mark.parametrize("how", ["redirect", "script", "meta"])
+def test_a_page_that_leads_to_itself_ends(reader, net_site, monkeypatch, how):
+    """It has been sent each time, so each time is a hop."""
+    net_site.pages["/page"] = {"redirect": (302, {"Location": "/page"}, ""), "script": "<p>text</p><script>location = '/page'</script>", "meta": '<meta http-equiv=refresh content="0;url=/page"><p>text</p>'}[how]
+    r = reader(open=())
+    until_it_leads_on(net_site, monkeypatch)
+    assert "again and again" in r.call("open", {"address": "/page"})
+    assert arrived(r, net_site, guard.HOPS + 1) == ["GET /page"] * (guard.HOPS + 1)
+
+
 def test_a_request_that_comes_late_is_counted(reader, net_site):
     """`arrived` looks for a while whether one more comes than a test expects."""
     net_site.pages["/page"] = "<p>text</p><script>setTimeout(() => { new Image().src = '/late.png' }, 700)</script>"
     r = reader(open=())
     r.call("open", {"address": "/page"})
     assert arrived(r, net_site, 1) == ["GET /page", "GET /late.png"]
+
+
+class Asked(SimpleNamespace):
+    __hash__ = object.__hash__  # type: ignore[assignment]
+
+
+class Moments:
+    """An invented Firefox for `Guard.open`: a table says how it answers each `goto`. `late`: the end of the page before ends the waiting, and Firefox asks
+    for the new address only then. `unanswered`: that request had been sent, no answer came, and Firefox asks once more. The clock moves when fsh waits."""
+
+    def __init__(self, table: list[str], leads: dict[str, str], monkeypatch) -> None:
+        self.table, self.leads, self.now = iter(table), leads, 0.0
+        self.sent: list[str] = []
+        self.soon: list[str] = []
+        self.on: dict[str, Callable] = {}
+        self.pages = [self]
+        self.main_frame = SimpleNamespace(page=self, parent_frame=None)
+        monkeypatch.setattr(guard, "time", SimpleNamespace(monotonic=lambda: self.now))
+        self.guard = guard.Guard(SimpleNamespace(add_init_script=lambda s: None, route=lambda a, f: self.on.update(asked=f), on=self.on.__setitem__), invented(open=()))
+        self.guard.page = self
+
+    def ask(self, url: str) -> bool:
+        """Whether the request goes out."""
+        gone: list[bool] = []
+        request = Asked(url=url, method="GET", resource_type="document", headers={}, frame=self.main_frame, is_navigation_request=lambda: True)
+        self.on["asked"](SimpleNamespace(request=request, abort=lambda why: gone.append(False), continue_=lambda: gone.append(True)))
+        self.sent += [url] if gone[0] else []
+        if gone[0]:
+            self.last = request
+        return gone[0]
+
+    def goto(self, url: str, **how: object) -> None:
+        moment = next(self.table, "at once")
+        if moment == "late":
+            self.soon.append(url)
+            raise Error("interrupted by another navigation")
+        assert self.ask(url)
+        self.on["requestfailed" if moment == "unanswered" else "requestfinished"](self.last)
+        if moment == "unanswered":
+            self.soon.append(url)
+            raise Error("NS_ERROR_NET_RESET")
+        to = self.leads.get(url)
+        self.on["response"](SimpleNamespace(request=self.last, url=url, status=302 if to else 200, headers={"location": to} if to else {}))
+        if to:
+            raise Error("NS_ERROR_REDIRECT_LOOP")
+
+    def wait_for_timeout(self, ms: float) -> None:
+        self.now += ms / 1000
+        while self.soon:
+            self.ask(self.soon.pop())
+
+
+def way(leads_on: int) -> tuple[list[str], dict[str, str]]:
+    there = [f"http://{fakesite.HOST}:81/page?n={i}" for i in range(guard.HOPS + 2)]
+    return there, dict(zip(there[:leads_on], there[1:]))
+
+
+@pytest.mark.parametrize("leads_on", range(guard.HOPS + 2))
+def test_brw_r2_a_page_that_ends_late_takes_no_hop(monkeypatch, leads_on):
+    """Whatever moments are late: the same addresses go out, each once, each asked for in the budget once, and the answer is the same."""
+    monkeypatch.setattr(guard, "WEB", ("http", 81))
+    there, leads = way(leads_on)
+    opens = leads_on <= guard.HOPS
+    for table in itertools.product(["at once", "late"], repeat=5):
+        if "late, late, late" in ", ".join(table):
+            continue
+        browser, budget = Moments(list(table), leads, monkeypatch), []
+        said = browser.guard.open(there[0], budget.append)
+        assert (said is None) == opens and (opens or "again and again" in said), table
+        assert browser.sent == budget == there[:min(leads_on, guard.HOPS) + 1] and browser.guard.there == opens and not browser.guard.stopped, table
+
+
+def test_brw_r2_a_browser_that_never_asks_in_time_ends_with_an_answer(monkeypatch):
+    monkeypatch.setattr(guard, "WEB", ("http", 81))
+    browser, budget = Moments(["late"] * 99, {}, monkeypatch), []
+    said = browser.guard.open(way(0)[0][0], budget.append)
+    assert "did not open it in time" in said and "again and again" not in said and browser.sent == [] and len(budget) == 1
+    assert sum(1 for _ in browser.table) == 99 - guard.TRIES
+
+
+def test_brw_r2_what_was_sent_is_not_tried_again(monkeypatch):
+    """No answer came, so nobody knows whether the site has it: it counts as a hop, as every other address does."""
+    monkeypatch.setattr(guard, "WEB", ("http", 81))
+    browser, budget = Moments(["unanswered"] * 99, {}, monkeypatch), []
+    first = way(0)[0][0]
+    assert "again and again" in browser.guard.open(first, budget.append) and browser.sent == budget == [first] * (guard.HOPS + 1)
+
+
+@pytest.mark.parametrize("to, sent, status, again", [("/page", 0, None, True), ("/page#more", 0, None, True), ("/other", 0, None, False), ("/page", 1, None, False), ("/page", 0, 302, False)])
+def test_brw_r2_only_what_surely_was_not_sent_is_tried_again(monkeypatch, to, sent, status, again):
+    g = Moments([], {}, monkeypatch).guard
+    g.sent, g.status = 7 + sent, status
+    assert g._held_back("http://invented.localhost/page", f"http://invented.localhost{to}", 7) is again
+
+
+def test_brw_r2_each_try_is_judged(monkeypatch):
+    """The rules change between two tries: nothing goes out, and the reason is said."""
+    monkeypatch.setattr(guard, "WEB", ("http", 81))
+    browser, budget = Moments(["late"], {}, monkeypatch), []
+    real = browser.wait_for_timeout
+
+    def wait(ms: float) -> None:
+        real(ms)
+        browser.guard.rules = browser.guard.rules._replace(site=browser.guard.rules.site._replace(never=("/page",)))
+    monkeypatch.setattr(browser, "wait_for_timeout", wait)
+    assert "never read" in browser.guard.open(way(0)[0][0], budget.append) and browser.sent == [] and len(browser.guard.stopped) == 1
+
+
+def test_brw_r2_a_page_that_ends_late_in_firefox(reader, net_site, monkeypatch):
+    """The same in the real browser: the waiting for the second page ends before Firefox has asked for it."""
+    net_site.pages["/page"] = lambda hit: "<p>text</p>" if hit.path.endswith("n=1") else "<script>location = '/page?n=1'</script>"
+    r = reader(open=())
+    until_it_leads_on(net_site, monkeypatch)
+    page, late = r._browser.guard.page, []
+
+    def goto(address: str, **how: object) -> object:
+        if address.endswith("n=1") and not late:
+            late.append(address)
+            page.evaluate("a => { setTimeout(() => { location = a }, 0) }", address)
+            raise Error("interrupted by another navigation")
+        return type(page).goto(page, address, **how)
+    monkeypatch.setattr(page, "goto", goto)
+    monkeypatch.setattr(guard, "HOPS", 1)
+    assert "text" in r.call("open", {"address": "/page"}) and late
+    assert arrived(r, net_site, 2) == ["GET /page", "GET /page?n=1"]
 
 
 def test_a_download_brings_nothing(reader, net_site):
