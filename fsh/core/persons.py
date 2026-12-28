@@ -771,6 +771,7 @@ PROVING = ("id ", "handle ", *(f"{kind} " for kind in evidence.PROVES))  # the k
 ASKED = "CASE WHEN status = 'owner' OR EXISTS (SELECT 1 FROM person_decisions d WHERE d.review_id = person_reviews.id AND d.answer = 'owner' AND d.removed_at IS NULL) THEN 'owner' ELSE 'open' END"
 LINKED = "linked {}"  # among the keys of a question: the link of this text rests on its answer, whatever the two say since: a handle, a name and a source change (PPL-R4)
 FOLLOWED = "confirmed {} {}"  # the same of an appearance or a link
+BROUGHT = "brought "  # among the keys of a text, before one of the marks above: its person has this because the text states it, and no answer is behind it
 NO_LONGER = "the answer on which it rested was taken back"  # why a row waits that somebody had doubted before
 GIVES = "gives"  # among them, too: every account and id that its answer brings is written there as `gave …`, so any other one was the person's before
 MOST_SECONDS = 300  # a question that stood longer before the owner was left standing
@@ -1552,7 +1553,7 @@ def _as_they_are_now(conn: sqlite3.Connection, candidates: list[dict[str, Any]])
     return list(out.values())
 
 
-def _row_of(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any] | None:
+def _row_of(conn: sqlite3.Connection, r: sqlite3.Row | Mapping[str, Any]) -> dict[str, Any] | None:
     if r["kind"] == "mention":
         return None
     sql = {"appearance": "SELECT x.id, x.person_id, p.canonical_name AS name, x.content_id, x.source_id, x.role, x.match_status, x.evidence, c.title, c.url FROM person_appearances x LEFT JOIN contents c ON c.id = x.content_id",
@@ -1735,15 +1736,19 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
     if answer in ("same", "new") and pid:
         if not any(d["answer"] in ("same", "new") and known.real(d["person_id"]) == pid for d in held):
             _mark(conn, review_id, s, pid, made_now)
-        _is(conn, s, pid, r, row, f"{DECIDED}{by}: {reason.strip()}", run_id)
+        waiting += _is(conn, s, pid, r, row, f"{DECIDED}{by}: {reason.strip()}", run_id)
+        if any(d["removed_at"] is None and d["answer"] in ("same", "new") for d in held):  # said once more: what only the earlier answer explains waits, since the question says something else by now
+            waiting += _go_with(conn, pid, _without_a_reason(conn, review_id, _keys_of(conn, review_id), pid), run_id)
     elif answer == "not-same" and pid:
-        _is_not(known, s, pid, r)
+        waiting += _is_not(known, s, pid, r, run_id)
     elif answer == "no-person":
-        for m in _mentions_of(conn, s):
+        texts = _mentions_of(conn, s)
+        for m in texts:
             _give_up(conn, m, None, None)
             conn.execute("UPDATE mentions SET status = 'no_person', person_id = NULL, proof = NULL WHERE id = ?", (m["id"],))
         if row:
-            _is_not(known, s, row["person_id"], r)
+            _is_not(known, s, row["person_id"], r, run_id)
+        waiting += _lost(conn, texts, run_id)
     if answer == "not-same" or waiting:
         _judge_again(conn, s if answer == "not-same" else None, run_id, waiting)
     if by == "owner" and answer != "owner":
@@ -1852,11 +1857,23 @@ def _proving(conn: sqlite3.Connection, mentions: Iterable[int]) -> set[str]:
     return {r[0] for r in conn.execute(f"SELECT DISTINCT key FROM mention_keys WHERE mention_id {AMONG}", (dumps(sorted(mentions)),)) if r[0].startswith(PROVING)}
 
 
+def _write_down(known: _Known, s: _Subject, pid: str, mark: str) -> int | None:
+    """On what it rests that the person has this account or id, or a row that names it: on an answer, else on the linked texts that state it. It goes with them.
+    Answers the question."""
+    if (rid := _rests_on(known, s, pid)) is not None:
+        _key(known.conn, rid, mark)
+        return rid
+    keys = dumps([k for k in s.keys if k.startswith(PROVING)])
+    known.conn.execute(f"INSERT OR IGNORE INTO mention_keys (key, mention_id) SELECT DISTINCT ?, m.id FROM mention_keys k JOIN mentions m ON m.id = k.mention_id WHERE k.key {AMONG} AND m.person_id {AMONG}",
+                       (BROUGHT + mark, keys, dumps(_family(known.conn, known.real(pid)))))
+    return None
+
+
 def _give(known: _Known, s: _Subject, pid: str, alias: str, platform: str) -> bool:
-    """A name or an account that the data or an answer say is the person's. When an answer is behind it, it goes with that answer."""
-    rid = _rests_on(known, s, pid) if platform else None
-    if (new := add_alias(known.conn, pid, alias, platform)) and rid is not None:
-        _key(known.conn, rid, _gave(platform, alias_key(alias)))
+    """A name or an account that the data or an answer say is the person's. It goes with what says so."""
+    if new := add_alias(known.conn, pid, alias, platform):
+        if platform:
+            _write_down(known, s, pid, _gave(platform, alias_key(alias)))
     return new
 
 
@@ -1864,8 +1881,7 @@ def _gave_ids(known: _Known, pid: str, ids: dict[str, Any]) -> None:
     """The same for the ids that a record gets."""
     for kind, found in evidence.registry_of(_registry(json.dumps(ids))).items():
         for i in found if kind in evidence.PROVES else ():
-            if (rid := _rests_on(known, _Subject(evidence.mention(registry={kind: i}), None), pid)) is not None:
-                _key(known.conn, rid, _gave(kind, i))
+            _write_down(known, _Subject(evidence.mention(registry={kind: i}), None), pid, _gave(kind, i))
 
 
 def _waits(conn: sqlite3.Connection, a: sqlite3.Row) -> None:
@@ -1898,27 +1914,51 @@ def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int
             if _decided(a["evidence"]):
                 _waits(conn, a)
 
-    # Its texts, and those that were linked by what these state. The question and its texts are compared by all that they have ever said: a handle, a name or a source
-    # that has changed since takes no text out of it. A text stays when another answer that holds says it, or has linked it.
-    def still(m: sqlite3.Row) -> bool:
-        by = conn.execute(f"SELECT k.review_id FROM person_review_keys k JOIN person_decisions x ON x.review_id = k.review_id AND x.removed_at IS NULL AND x.answer IN ('same', 'new') WHERE k.key = ? AND x.person_id {AMONG}",
-                          (LINKED.format(m["id"]), family)).fetchone()
-        rid = by[0] if by else _answered(known, _Subject(loads(m["said_json"], {}), _place(conn, m["content_id"])), pid)
-        if rid is not None and by is None:
-            _linked_by(conn, m["id"], rid)
-        return rid is not None
-
-    texts: dict[int, sqlite3.Row] = {}
     asks = {*s.keys, *_keys_of(conn, r["id"])}
+    texts = _go_with(conn, pid, _without_a_reason(conn, r["id"], asks, pid), run_id, r, s, asks)
+    if d["answer"] == "new" and not keep:
+        _drop_unused(conn, pid)
+    return texts
+
+
+def _still(known: _Known, m: sqlite3.Row, pid: str, but: int | None = None) -> bool:
+    """Whether an answer that holds says of this text that it means the person, or has linked it. `but`: this question counts for what it says today."""
+    by = known.conn.execute(f"SELECT k.review_id FROM person_review_keys k JOIN person_decisions x ON x.review_id = k.review_id AND x.removed_at IS NULL AND x.answer IN ('same', 'new') "
+                            f"WHERE k.key = ? AND x.person_id {AMONG} AND k.review_id IS NOT ?", (LINKED.format(m["id"]), dumps(_family(known.conn, pid)), but)).fetchone()
+    rid = by[0] if by else _answered(known, _Subject(loads(m["said_json"], {}), _place(known.conn, m["content_id"])), pid)
+    if rid is not None and by is None:
+        _linked_by(known.conn, m["id"], rid)
+    return rid is not None
+
+
+def _without_a_reason(conn: sqlite3.Connection, review_id: int, asks: Collection[str], pid: str) -> list[sqlite3.Row]:
+    """The texts that an answer to this question has linked and that no answer explains now. The question and its texts are compared by all that they have ever said: a
+    handle, a name or a source that has changed since takes no text out of it."""
+    known, family = _Known(conn), dumps(_family(conn, pid))
     rows = conn.execute(f"SELECT DISTINCT m.* FROM mention_keys k JOIN mentions m ON m.id = k.mention_id WHERE k.key {AMONG} AND m.person_id {AMONG}", (dumps(sorted(asks)), family)).fetchall()
     rest = conn.execute(f"SELECT * FROM mentions WHERE id {AMONG} AND person_id {AMONG}", (dumps([int(k.split()[1]) for k in asks if k.startswith("linked ")]), family)).fetchall()
-    found = [m for m in {m["id"]: m for m in (*(m for m in rows if _decided(m["proof"])), *rest)}.values() if not (_decided(m["proof"]) and still(m))]
+    found = {m["id"]: m for m in (*(m for m in rows if _decided(m["proof"])), *rest)}
+    return [m for m in found.values() if not (_decided(m["proof"]) and _still(known, m, pid, review_id))]
+
+
+def _go_with(conn: sqlite3.Connection, pid: str, found: list[sqlite3.Row], run_id: int | None, r: sqlite3.Row | None = None, s: _Subject | None = None, asks: Collection[str] = (), done: bool = False) -> list[int]:
+    """These texts are the person's no longer, and with them goes what they have brought: texts that were linked by what they state, and an account, an id, a link or an
+    appearance that rests on them. What anything else proves or says stays, and that is written down there. Answers the texts to look at again.
+    `r` about `s`, with the keys `asks`: an answer to this question was taken back, and what it has brought goes, too. `done`: the owner has just given these very texts to
+    somebody else or to nobody."""
+    known, family = _Known(conn), dumps(_family(conn, pid))
+    but, away = r["id"] if r else None, {m["id"] for m in found} if done else set()
+    texts: dict[int, sqlite3.Row] = {}
     stated = {k for k in asks if k.startswith(PROVING)}
     while found or stated:
         texts |= {m["id"]: m for m in found}
         stated |= _proving(conn, [m["id"] for m in found])
         rows = conn.execute(f"SELECT DISTINCT m.* FROM mention_keys k JOIN mentions m ON m.id = k.mention_id WHERE k.key {AMONG} AND m.person_id {AMONG}", (dumps(sorted(stated)), family)).fetchall()
-        found, stated = [m for m in rows if m["id"] not in texts and not (m["proof"] or "").startswith("a new person") and not (_decided(m["proof"]) and still(m))], set()
+        found, stated = [m for m in rows if m["id"] not in texts and not (m["proof"] or "").startswith("a new person") and not (_decided(m["proof"]) and _still(known, m, pid, but))], set()
+    brought = [k[0] for k in conn.execute(f"SELECT DISTINCT key FROM mention_keys WHERE mention_id {AMONG} AND key LIKE '{BROUGHT}%'", (dumps(list(texts)),))]
+    conn.execute(f"DELETE FROM mention_keys WHERE mention_id {AMONG} AND key {AMONG}", (dumps(list(texts)), dumps(brought)))
+    marks = {*asks, *(k.removeprefix(BROUGHT) for k in brought)}
+    texts = {i: m for i, m in texts.items() if i not in away}
     held: dict[int, sqlite3.Row] = {}
     for m in texts.values():
         conn.execute("UPDATE mentions SET status = 'open', person_id = NULL, proof = NULL WHERE id = ?", (m["id"],))
@@ -1927,17 +1967,19 @@ def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int
                 held[a["id"]] = a
                 _waits(conn, a)
 
-    # What was confirmed because the decision held for its account. Somebody may have doubted it since, and that question goes on.
-    followed = [k.split()[1:] for k in asks if k.startswith("confirmed ")]
-    conn.execute(f"DELETE FROM person_review_keys WHERE review_id = ? AND key {AMONG}", (r["id"], dumps([FOLLOWED.format(*f) for f in followed])))
-    after = conn.execute(f"SELECT * FROM person_reviews WHERE why = ? AND status = 'settled' OR kind || ' ' || subject {AMONG}", (FOLLOWS.format(d["review_id"]), dumps([" ".join(f) for f in followed]))).fetchall()
+    # What was confirmed because the decision held for its account, or a text stated it. Somebody may have doubted it since, and that question goes on.
+    followed = sorted({k.removeprefix("confirmed ") for k in marks if k.startswith("confirmed ")})
+    if r:
+        conn.execute(f"DELETE FROM person_review_keys WHERE review_id = ? AND key {AMONG}", (r["id"], dumps([f"confirmed {f}" for f in followed])))
+    after = [dict(f) for f in conn.execute(f"SELECT * FROM person_reviews WHERE why = ? AND status = 'settled' OR kind || ' ' || subject {AMONG}", (FOLLOWS.format(r["id"]) if r else None, dumps(followed)))]
+    after += [{"id": None, "kind": kind, "subject": i, "said_json": "{}", "source": None, "status": "settled", "why": None} for kind, i in map(str.split, followed) if _question(conn, kind, int(i)) is None]
     for f in after:
         if there := f["kind"] != "mention" and _row_of(conn, f):
             if f["kind"] == "link":
                 conn.execute("UPDATE person_links SET match_status = 'needs_review' WHERE id = ? AND match_status = 'confirmed'", (there["id"],))
             elif there["match_status"] == "confirmed":
                 _waits(conn, conn.execute("SELECT * FROM person_appearances WHERE id = ?", (there["id"],)).fetchone())
-    _take_accounts(conn, r, s, pid)
+    taken = _take_accounts(conn, r, s, pid, marks)
 
     # What the data prove without the decision is linked as before.
     again = True
@@ -1960,44 +2002,43 @@ def _take_back(conn: sqlite3.Connection, d: sqlite3.Row, asked: int, run_id: int
         if v and v.status == "linked" and v.person == pid:
             if doubted:
                 conn.execute(f"UPDATE {'person_links' if f['kind'] == 'link' else 'person_appearances'} SET match_status = 'confirmed' WHERE id = ?", (int(f["subject"]),))
-            other = _rests_on(_Known(conn), _subject_of(conn, f, there), pid)
-            if there and other is not None:
-                _key(conn, other, FOLLOWED.format(f["kind"], f["subject"]))
+            other = _write_down(_Known(conn), _subject_of(conn, f, there), pid, FOLLOWED.format(f["kind"], f["subject"])) if there else _rests_on(_Known(conn), _subject_of(conn, f, None), pid)
             if not doubted:
                 _confirm(conn, f, there, FOLLOWS.format(other) if other is not None else None, run_id)
         elif doubted:
             conn.execute("UPDATE person_reviews SET why = ? WHERE id = ?", (NO_LONGER, f["id"]))
+        elif f["id"] is None and there:  # the data had confirmed it, and nobody was asked
+            _ask_row(conn, f["kind"], int(f["subject"]), _subject_of(conn, f, there), NO_LONGER, 0, run_id)
         else:
             conn.execute(f"UPDATE person_reviews SET status = {ASKED} WHERE id = ?", (f["id"],))
-    if d["answer"] == "new" and not keep:
-        _drop_unused(conn, pid)
+    known = _Known(conn)
+    p = known.person(pid)
+    for a, account in taken if p else ():  # what is linked again, or was never in question, states it, too
+        if any(evidence.same_account(account, x) for x in p.accounts):  # type: ignore[union-attr]
+            conn.execute("INSERT INTO person_aliases (alias_key, alias, platform, person_id) VALUES (?, ?, ?, ?)", (a["alias_key"], a["alias"], a["platform"], a["person_id"]))
+            _write_down(known, _Subject(evidence.mention(platform=a["platform"], handle=a["alias"]), None), pid, _gave(a["platform"], a["alias_key"]))
     return list(texts)
 
 
-def _take_accounts(conn: sqlite3.Connection, r: sqlite3.Row, s: _Subject, pid: str) -> None:
-    """The accounts and ids that the person has because of this question, but for those that something else in the data gives them, too."""
-    marks = {k for k in _keys_of(conn, r["id"]) if k in (GIVES, "marked") or k.startswith(("gave ", "had "))}
-    conn.execute(f"DELETE FROM person_review_keys WHERE review_id = ? AND key {AMONG}", (r["id"], dumps(sorted(marks))))
-    gives = GIVES in marks
+def _take_accounts(conn: sqlite3.Connection, r: sqlite3.Row | None, s: _Subject | None, pid: str, marks: Collection[str]) -> list[tuple[sqlite3.Row, evidence.Account | None]]:
+    """Takes the accounts and ids away that the person has because of this question or of the texts with these marks. Answers the accounts: something else may give them, too."""
+    marks = {k for k in marks if k in (GIVES, "marked") or k.startswith(("gave ", "had "))}
+    if r:
+        conn.execute(f"DELETE FROM person_review_keys WHERE review_id = ? AND key {AMONG}", (r["id"], dumps(sorted(marks))))
+    gives = r is None or GIVES in marks
     if not marks and has_merges(conn):  # decided before migration 017: what a merge has brought is not from here
         marks = {f"had {key[1]} {key[0]}" for x in conn.execute("SELECT r.key FROM person_merge_rows r JOIN person_merges m ON m.id = r.merge_id AND m.undone_at IS NULL WHERE r.tab = 'person_aliases' AND r.back = 0") if (key := loads(x[0], []))}
     # Decided before each account that it brings was marked: all that the question says, but for what the person `had`.
-    own, stated = (None, {}) if gives else (evidence.account(s.said), evidence.registry_of(s.said.get("registry")))
+    own, stated = (None, {}) if gives or s is None else (evidence.account(s.said), evidence.registry_of(s.said.get("registry")))
     gone = [(a, account) for a, account in _accounts_of(conn, pid) if _gave(a["platform"], a["alias_key"]) in marks or f"had {a['platform']} {a['alias_key']}" not in marks and evidence.same_account(own, account)]
     conn.executemany("DELETE FROM person_aliases WHERE rowid = ?", [(a["rowid"],) for a, _ in gone])
-    known = _Known(conn)
-    p = known.person(pid)
-    for a, account in gone:
-        if p and any(evidence.same_account(account, x) for x in p.accounts):
-            conn.execute("INSERT INTO person_aliases (alias_key, alias, platform, person_id) VALUES (?, ?, ?, ?)", (a["alias_key"], a["alias"], a["platform"], a["person_id"]))
-            if (other := _rests_on(known, _Subject(evidence.mention(platform=a["platform"], handle=a["alias"]), None), pid)) is not None:
-                _key(conn, other, _gave(a["platform"], a["alias_key"]))
     for x in conn.execute(f"SELECT id, external_ids FROM persons WHERE id {AMONG}", (dumps(_family(conn, pid)),)).fetchall():
         ids = loads(x["external_ids"], {}) or {}
         taken = {k for k in ids for kind, found in evidence.registry_of(_registry(json.dumps({k: ids[k]}))).items() if kind in evidence.PROVES
                  and any(_gave(kind, i) in marks or i in stated.get(kind, ()) and f"had {kind} {i}" not in marks for i in found)}
         if taken:
             conn.execute("UPDATE persons SET external_ids = ? WHERE id = ?", (json.dumps({k: v for k, v in ids.items() if k not in taken}, ensure_ascii=False, sort_keys=True), x["id"]))
+    return gone
 
 
 def _drop_unused(conn: sqlite3.Connection, pid: str) -> None:
@@ -2018,7 +2059,7 @@ def _drop_unused(conn: sqlite3.Connection, pid: str) -> None:
     conn.execute("DELETE FROM persons WHERE id = ?", (pid,))
 
 
-def _confirm(conn: sqlite3.Connection, r: sqlite3.Row, row: Mapping[str, Any] | None, why: str | None, run_id: int | None) -> None:
+def _confirm(conn: sqlite3.Connection, r: sqlite3.Row | Mapping[str, Any], row: Mapping[str, Any] | None, why: str | None, run_id: int | None) -> None:
     """The row of a question that another decision, or the data, have answered."""
     conn.execute("UPDATE person_reviews SET status = 'settled', why = COALESCE(?, why) WHERE id = ?", (why, r["id"]))
     if row and r["kind"] == "link":
@@ -2042,9 +2083,10 @@ def _settle_others(conn: sqlite3.Connection, s: _Subject, review_id: int, run_id
                 _confirm(conn, r, None, FOLLOWS.format(review_id), run_id)
         elif row and v.status == "linked" and v.person == known.real(row["person_id"]):
             _confirm(conn, r, row, FOLLOWS.format(review_id), run_id)
+            _key(conn, review_id, FOLLOWED.format(r["kind"], r["subject"]))
 
 
-def _subject_of(conn: sqlite3.Connection, r: sqlite3.Row, row: dict[str, Any] | None) -> _Subject:
+def _subject_of(conn: sqlite3.Connection, r: sqlite3.Row | Mapping[str, Any], row: dict[str, Any] | None) -> _Subject:
     said = loads(r["said_json"], {})
     if said or row is None:
         return _Subject(said, r["source"], row.get("content_id") if row else None)
@@ -2127,9 +2169,9 @@ def _mentions_of(conn: sqlite3.Connection, s: _Subject) -> list[sqlite3.Row]:
     return [m for m in rows if evidence.same_subject(s.said, s.place, loads(m["said_json"], {}), _place(conn, m["content_id"]))]
 
 
-def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: dict[str, Any] | None, why: str, run_id: int | None) -> None:
-    """Everything that a "same person" changes. The answer of an agent takes no text away from somebody."""
-    owner = why.startswith(f"{DECIDED}owner: ")
+def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: dict[str, Any] | None, why: str, run_id: int | None) -> list[int]:
+    """Everything that a "same person" changes. The answer of an agent takes no text away from somebody. Answers the texts to look at again."""
+    owner, away = why.startswith(f"{DECIDED}owner: "), []
     for m in _mentions_of(conn, s):
         if m["person_id"] and resolve_id(conn, m["person_id"]) == pid:
             if owner and (m["proof"] or "").startswith(f"{DECIDED}agent: "):
@@ -2137,9 +2179,11 @@ def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: di
                 _linked_by(conn, m["id"], r["id"])
             continue
         if owner:
+            away.append(m)
             _give_up(conn, m, pid, pid)
         if owner or not m["person_id"]:
             _link(conn, m["id"], pid, why, run_id, r["id"])
+    waiting = _lost(conn, away, run_id)
     if r["kind"] == "appearance" and row:
         if resolve_id(conn, row["person_id"]) != pid:
             _reject_appearance(conn, row["id"], pid)
@@ -2152,6 +2196,16 @@ def _is(conn: sqlite3.Connection, s: _Subject, pid: str, r: sqlite3.Row, row: di
     if (a := evidence.account(s.said)) and a.handle and a.platform != "web":
         if add_alias(conn, pid, s.said["handle"], a.platform, quiet=True):
             _key(conn, r["id"], _gave(a.platform, alias_key(s.said["handle"])))
+    return waiting
+
+
+def _lost(conn: sqlite3.Connection, texts: Iterable[sqlite3.Row], run_id: int | None) -> list[int]:
+    """The owner has given these texts, as they were before, to somebody else or to nobody: what they had brought to their persons goes with them."""
+    of: dict[str, list[sqlite3.Row]] = {}
+    for m in texts:
+        if m["person_id"]:
+            of.setdefault(resolve_id(conn, m["person_id"]), []).append(m)
+    return [i for pid, some in of.items() for i in _go_with(conn, pid, some, run_id, done=True)]
 
 
 def _give_up(conn: sqlite3.Connection, m: sqlite3.Row, pid: str | None, to: str | None) -> None:
@@ -2163,9 +2217,9 @@ def _give_up(conn: sqlite3.Connection, m: sqlite3.Row, pid: str | None, to: str 
             _reject_appearance(conn, a["id"], to)
 
 
-def _is_not(known: _Known, s: _Subject, pid: str, r: sqlite3.Row) -> None:
-    """Take back every link between the two that stands in the data; the rows stay, as rejected."""
-    conn = known.conn
+def _is_not(known: _Known, s: _Subject, pid: str, r: sqlite3.Row, run_id: int | None) -> list[int]:
+    """Take back every link between the two that stands in the data, and what came with it; the rows stay, as rejected. Answers the texts to look at again."""
+    conn, theirs = known.conn, [m for m in _mentions_of(known.conn, s) if m["person_id"]]
     family = [pid, *(i for i in known.merged if known.real(i) == pid)]
     for m in _mentions_of(conn, s):
         if m["person_id"] in family:
@@ -2187,6 +2241,7 @@ def _is_not(known: _Known, s: _Subject, pid: str, r: sqlite3.Row) -> None:
         for x in conn.execute(f"SELECT id, platform, kind FROM sources WHERE person_id {AMONG}", (dumps(family),)).fetchall():
             if evidence.same_account(own, _source_account(x)):
                 conn.execute("UPDATE sources SET person_id = NULL WHERE id = ?", (x["id"],))
+    return _lost(conn, [m for m in theirs if m["person_id"] in family], run_id)
 
 
 def _reject_appearance(conn: sqlite3.Connection, appearance_id: int, to: str | None) -> None:
@@ -2238,10 +2293,11 @@ def _doubt(known: _Known, kind: str, row_id: int, s: _Subject, pid: str, reason:
 
 
 def _follow(known: _Known, kind: str, row_id: int, s: _Subject, pid: str, run_id: int | None) -> None:
-    """A row that is confirmed because a decision holds for its account, or has linked a text that states it, says so, and waits again when the decision is taken back."""
+    """A row that is confirmed because a decision holds for its account, or because a linked text states it: it waits again when these go."""
     answer = _rests_on(known, s, pid)
-    if answer is not None and answer != _question(known.conn, kind, row_id):
-        _key(known.conn, answer, FOLLOWED.format(kind, row_id))
+    if answer is not None and answer == _question(known.conn, kind, row_id):
+        return
+    if _write_down(known, s, pid, FOLLOWED.format(kind, row_id)) is not None:
         rid = _ask_row(known.conn, kind, row_id, s, FOLLOWS.format(answer), 0, run_id)
         known.conn.execute("UPDATE person_reviews SET status = 'settled' WHERE id = ?", (rid,))
 
