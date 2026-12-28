@@ -6,6 +6,8 @@
 
 ## Install
 
+[INSTALL.md](../INSTALL.md) has every step, also for an upgrade and for removing fsh, and a text for your agent. In short, from a checkout:
+
 ```bash
 git clone https://github.com/kimnt93/fsh && cd fsh
 ./install.sh                      # the command and the harness registration

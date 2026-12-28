@@ -4,6 +4,7 @@ fsh is an agent-operated knowledge network: scripts fetch, store, validate, sear
 
 | Read this | When you want to |
 |---|---|
+| [Install](../INSTALL.md) | install, check, upgrade and remove fsh, or let your agent do it |
 | [Getting started](getting-started.md) | install, create the database, run the first fetch → mine → search |
 | [Concepts](concepts.md) | understand contents, Knowledge Cards, persons, the agent's role and the data flow |
 | [CLI reference](cli.md) | find a command, read the JSON envelope, use `--ui`, understand exit codes |

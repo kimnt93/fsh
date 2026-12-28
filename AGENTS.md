@@ -13,11 +13,11 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 
 ## Rules you must follow
 
-**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, take a login out of a browser, ask the user for one or read their export of it, or add username/password login (ADR-010) · run `fsh site on|import|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · let anything of fsh post, follow, like, send or change something at a site: it only reads (ADR-011) · look for a way to words that a command withholds (`TEXT_LOCKED`), or start an agent program for fsh but with `fsh agent` (ADR-015) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · link a text to a person because the name is equal, or imitate a terminal for `fsh review decide`; run `fsh persons review`, which is the user's alone · create per-person folders under `skills/` · delete contents, segments, citations or decisions; `fsh forget` (it deletes a text or a person for good) is for the user alone · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
+**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, take a login out of a browser, ask the user for one or read their export of it, or add username/password login (ADR-010) · run `fsh site on|import|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · let anything of fsh post, follow, like, send or change something at a site: it only reads (ADR-011) · look for a way to words that a command withholds (`TEXT_LOCKED`), or start an agent program for fsh but with `fsh agent` (ADR-015) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · link a text to a person because the name is equal, or imitate a terminal for `fsh review decide`; run `fsh persons review`, which is the user's alone · create per-person folders under `skills/` or `.agents/skills/` · delete contents, segments, citations or decisions; `fsh forget` (it deletes a text or a person for good) is for the user alone · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
 
 **Always:** start a workflow with `kb run start` and pass `--run <id>` to every write · validate agent-written JSON with `kb card validate` before committing · read `error.hint` before retrying · keep SKILL.md in step with the CLI.
 
-## Skills (`skills/`)
+## Skills for using fsh (`skills/`)
 
 | Group | Skills |
 |---|---|
@@ -32,7 +32,7 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 | Research and code | `paper-code-explorer`, `research-explorer`, `github-explorer` |
 | Closed | every skill with `status: closed` in its SKILL.md: sites that warn against automated reading (YouTube, X, Reddit, …), search result pages, SEC data, Anna's Archive, reverse engineering, site recipes, session transfer. `fsh site list` shows the sites; only the user turns one on, and then `fsh agent read` reads it in a locked session. There is no other way to them here; what is stored of them stays usable |
 
-Docs: [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `fsh/adapters/`, the shared library in `fsh/core/`. Read the SKILL.md of a skill before using it.
+Docs: [`INSTALL.md`](INSTALL.md) says how to install, upgrade and remove fsh, [`docs/`](docs/) is the platform documentation, [`specs/`](specs/) the design. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`); their code is in `fsh/adapters/`, the shared library in `fsh/core/`. Read the SKILL.md of a skill before using it.
 
 ## The workflows
 
@@ -88,6 +88,7 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 | `fsh daemon status\|stop` | remote host: the helper process that answers reading commands fast (`docs/cli.md`); it starts and ends by itself, `FSH_NO_DAEMON=1` switches it off |
 | `fsh read <source> search\|profile\|list\|fetch <what> [--ingest]` | remote host: the readers of the open sources in `config/sources.yaml`, with its limits (`docs/exploring.md`) |
 | `fsh site list\|steps\|warning\|off` | where the browser runs: the sites with a warning (`docs/sessions.md`) |
+| `fsh site learn <site> [--run N]` | where the browser runs: when an answer says `LAYOUT_CHANGED`, a locked session finds the posts of a site again that looks different; it stores nothing (`docs/sessions.md`) |
 | `fsh agent read <site> "<what>"\|read --item <id>\|cards <content id>\|run --for 30m` | where the browser runs: an agent program without a shell reads for you; you get numbers and codes, then the cards (`docs/sessions.md`) |
 | `fsh agent check\|use\|sessions` | where the browser runs: which program can be locked, which one is used, what ran. Leave the choice (`use`) to the user |
 | `fsh forget content:<id>\|person:<id>` | the user alone, in a terminal: delete for good (`docs/forget.md`) |
@@ -100,6 +101,15 @@ Every script prints one JSON envelope `{"ok", "command", "data", "warnings", "me
 
 Slash commands (source in `commands/`): `/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`.
 
-## Development
+## Developing fsh
 
-`make verify` checks the lock file, runs the offline suite and checks the start time, as CI does on every pull request (live tests: `uv run pytest -m live`). The commands of the database are one module per group in `fsh/commands/`; a new one goes into `READS` (`fsh/run.py`) only if it changes nothing. `run()` answers several callers in one process: no `print`, `os.environ`, `os.chdir` or state in a module below it. The helper process (`fsh/daemon.py`, `fsh/commands/daemon.py`) must give the same answer as the command alone: whatever else a reading command takes from its process goes into `Ctx` or into `alone()`. A command opens the database only with `outside.opened` or `outside.opened_to_read`, and a new column that can hold words of a page goes into `outside.COLUMNS` (`fsh/core/outside.py`; a test fails until you decide). Import heavy libraries inside the function that needs them, and measure with `python bench/cli_speed.py --check help,cold`. The old command `finsocnet` and the old settings `FINSOCNET_…` and `KNOWLEDGE_DB_PATH` still work; the new names win. The page of `fsh dashboard` is in `web/` (`web/README.md`); its built form `web/dist` is committed, so run `make web-build` after a change, and `make -C web live` after a change of a command that it asks. Config is in `.env` (see `.env.example`; no credentials), `config/*.yaml`. Implementation status and open questions: [`specs/09-checklist.md`](specs/09-checklist.md).
+Everything above also holds when you change fsh itself. The rest of the rules for that is in four skills. Before you change something, open the one for it and read it whole:
+
+| Skill | Open it when you |
+|---|---|
+| [`fsh-architecture`](.agents/skills/fsh-architecture/SKILL.md) | look for the place of something, plan a feature, or add, move or delete a file, a module, a command, a skill or a setting |
+| [`fsh-coding`](.agents/skills/fsh-coding/SKILL.md) | write or change code: a command, the database, a migration, a request to a site, the page of the dashboard |
+| [`fsh-testing`](.agents/skills/fsh-testing/SKILL.md) | write or change a test, run the checks, or look into a red one |
+| [`fsh-contributing`](.agents/skills/fsh-contributing/SKILL.md) | commit, change a document, or open or update a pull request |
+
+They stand in `.agents/skills/`, which is only for work on this repository. `skills/` is for users: with those skills an agent uses fsh, and only they are installed. No skill stands in both. `make verify` checks the lock file, runs the offline suite and checks the start time, as CI does on every pull request.
