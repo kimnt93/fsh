@@ -76,7 +76,7 @@ Rules:
 
 ## 2. Python Conventions
 
-- Python ≥ 3.11, run everything with `uv run`. Dependencies in `pyproject.toml`; optional groups: `audio` (`faster-whisper`), `ocr` (`ocrmypdf`), `dev` (`pytest`, `pytest-recording` or `respx`).
+- Python ≥ 3.12, run everything with `uv run`. Dependencies in `pyproject.toml`; optional groups: `audio` (`faster-whisper`), `ocr` (`ocrmypdf`), `dev` (`pytest`, `pytest-recording` or `respx`).
 - Required dependencies after v2: `playwright` (only in `fsh/browser/`), `httpx`, `jsonschema`, `pyyaml`, `python-dotenv`, `feedparser`, `trafilatura`, `markdownify`, `lxml`, `pypdf`, `python-docx`, `pyrage`, `textual`, `prompt-toolkit`.
 - Removed: `chromadb`, `sentence-transformers`, `duckduckgo-search`.
 - `from __future__ import annotations` at the top of every module; type hints on public functions; dataclasses for records.
