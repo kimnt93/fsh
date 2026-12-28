@@ -69,5 +69,6 @@ export function createMockApi({ store, latencyMs = 60, failure }: MockApiOptions
     sessions: (signal) => answer("sessions", store.sessions, signal),
     reviews: (signal) => answer("reviews", store.reviews, signal),
     decide: (decision) => answer("decide", () => store.decide(decision)),
+    takeBack: (about) => answer("takeBack", () => store.takeBack(about)),
   };
 }

@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
+import pytest
+
 from fsh.agent import launch
 from fsh.commands import dashboard
+from fsh.core import persons, user_cli
+from fsh.core.output import CliError
 
 WEB = Path(__file__).resolve().parents[2] / "web"
 FILES = dashboard.page_files(WEB / "dist")
@@ -35,3 +40,24 @@ def test_the_licence_of_each_part_goes_along():
 def test_the_limit_of_a_locked_session_is_the_one_that_the_page_shows():
     said = re.search(r"CALLS = (\d+)", (WEB / "src/screens/sources/state.ts").read_text(encoding="utf-8"))
     assert said and int(said[1]) == launch.CALLS
+
+
+def test_the_command_reads_each_list_as_the_page_writes_it_and_refuses_what_the_page_never_writes():
+    """The page is tried against the same file in web/live/commands.test.ts, and both against each other on any list in `make -C web live`."""
+    examples = json.loads((WEB / "live/answers.examples.json").read_text(encoding="utf-8"))
+    assert len(examples["lists"]) > 5 and len(examples["refused"]) > 5
+    for one in examples["lists"]:
+        assert [(a.review_id, a.mark, a.answer, a.person, a.seconds) for a in user_cli.answers_of(one["text"])] == [(a["id"], a["mark"], a["as"], a["person"], a["seconds"]) for a in one["answers"]]
+    for a in examples["refused"]:
+        said = f"{a['id']}.{a['mark']}={a['as']}" + (f":{a['person'] or ''}" if a["as"] in ("same", "not-same") else "") + ("" if a["seconds"] is None else f"/{a['seconds']}")
+        with pytest.raises(CliError) as e:
+            user_cli.answers_of(said)
+        assert e.value.code == "VALIDATION_ERROR", said
+
+
+def test_the_most_answers_and_seconds_are_the_same_on_both_sides():
+    said = (WEB / "src/screens/review/commands.ts").read_text(encoding="utf-8")
+    seconds = re.search(r"MOST_SECONDS = (\d+)", said)
+    most = re.search(r"MOST_ANSWERS = (\d+)", said)
+    assert most and int(most[1]) == user_cli.MOST_ANSWERS
+    assert seconds and int(seconds[1]) == persons.MOST_SECONDS

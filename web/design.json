@@ -118,6 +118,7 @@
         "error": "The lists did not load: the message, what helps, Try again.",
         "slow": "After 3 seconds: a line says that it is still working.",
         "large": "15 sites with long names and reasons, 20 sessions, 18,240 in line.",
+        "login-ended": "The login of a site that is on has ended: only a new import lets it be read again.",
         "realtime": "none: nothing sends changes; Refresh asks again",
         "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
       }
@@ -134,13 +135,20 @@
         "realtime": "none: nothing sends changes; the screen asks again when it is opened",
         "proposal": "The owner has asked to see the proposal of the agent first.",
         "compare": "The agent proposes something else: both side by side, before anything is saved.",
-        "saving": "The answer is being saved; no button can be pressed twice.",
-        "saved": "Saved, with Take it back; the next question is there.",
+        "saving": "The answer goes on the list of this browser; no button can be pressed twice.",
+        "saved": "The answer waits for the terminal, with the command to paste and Take it back; the next question is there.",
+        "several": "More than one answer waits for the terminal: all of them in one command, each with Take it back.",
+        "full": "The list holds 20 answers, the most that one command takes: Store these first.",
+        "dropped": "An answer has left the list although it was not stored: a line says why, and the question is there again.",
+        "page": "A question about a page instead of a text.",
+        "by-a-program": "A program has started the dashboard: the questions without a button, and how to answer them.",
         "failed": "The answer was not saved, with the reason.",
         "contradiction": "Two cards that say the opposite: when is each one right, and why.",
+        "contradiction-waits": "The answer about two cards waits for the terminal, with a command of its own.",
         "sample": "A card drawn at random: does it say what the quote says?",
         "wrong": "A drawn card is wrong: what is wrong with it.",
         "settled": "What the owner has decided, each with its proof and Take it back.",
+        "reopening": "Take it back was pressed: the command that opens the question again.",
         "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
       }
     },

@@ -10,11 +10,13 @@ export interface ButtonProps {
   /** As high as the large search field, to stand beside it. */
   size?: "normal" | "large";
   disabled?: boolean;
+  /** What it is about, for whoever hears it apart from its row. */
+  about?: string;
 }
 
-export function Button({ label, onPress, variant = "primary", size = "normal", disabled = false }: ButtonProps) {
+export function Button({ label, onPress, variant = "primary", size = "normal", disabled = false, about }: ButtonProps) {
   return (
-    <button type="button" className={css.button} data-variant={variant} data-size={size} disabled={disabled} onClick={onPress}>
+    <button type="button" className={css.button} data-variant={variant} data-size={size} disabled={disabled} aria-label={about && `${label}: ${about}`} onClick={onPress}>
       {label}
     </button>
   );

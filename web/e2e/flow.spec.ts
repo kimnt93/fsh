@@ -54,23 +54,31 @@ test("judge a proposal, take it back, and judge one that the agent sees another 
   const question = page.getByRole("heading", { level: 2 }).first();
   await expect(question).toContainText("I. Verhoorn");
   await expect(page.getByText("The agent proposes")).toBeHidden();
+  await page.clock.runFor(34_000);
   await page.getByRole("button", { name: "Yes, the same person" }).click();
-  await expect(page.getByText("Saved: “I. Verhoorn”: it is Ilse Verhoorn")).toBeVisible();
+  await expect(page.getByText("Waits for your terminal: “I. Verhoorn”: it is Ilse Verhoorn")).toBeVisible();
+  await expect(page.locator("code")).toHaveText(/^fsh persons review --answers '112\.[0-9a-f]{12}=same:ilse-verhoorn\/3\d'$/);
   await expect(question).toContainText("Harkwell & Dray");
   await expect(question).toBeFocused();
 
   await page.getByRole("button", { name: "Take it back" }).click();
   await expect(question).toContainText("I. Verhoorn");
+  await expect(page.getByText("The agent proposes")).toBeVisible(); // the first answer has told what it is
   await page.getByRole("button", { name: "Later" }).click();
 
   await page.getByRole("button", { name: "Yes, the same person" }).click();
   await expect(page.getByRole("heading", { name: "The agent sees it another way" })).toBeFocused();
   await expect(page.getByText("It is the account of the firm, not of the person.")).toBeVisible();
   await page.getByRole("button", { name: "Take the agent’s answer" }).click();
-  await expect(page.getByText("Saved: “Harkwell & Dray”: not a person, but a firm or a channel")).toBeVisible();
+  await expect(page.getByText("Waits for your terminal: “Harkwell & Dray”: not a person, but a firm or a channel")).toBeVisible();
+  await page.getByRole("button", { name: "Not a person" }).click();
+  await page.getByRole("button", { name: "Keep my answer" }).click();
+  await expect(page.getByRole("list", { name: "Answers for your terminal" }).getByRole("listitem")).toHaveCount(2);
 
   await page.getByRole("button", { name: "Settled" }).click();
-  await expect(page.getByRole("list", { name: "Your answers" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Your answers" }).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("list", { name: "Your answers" }).getByRole("button", { name: /^Take it back/ }).click();
+  await expect(page.getByText("fsh review decide 97 --as reopen --reason='taken back on the page Review'", { exact: true })).toBeVisible();
 });
 
 test("explain a contradiction only with both cases and a reason", async ({ page }) => {
@@ -80,9 +88,12 @@ test("explain a contradiction only with both cases and a reason", async ({ page 
   const cases = page.getByRole("textbox", { name: "This one is right when" });
   await cases.nth(0).fill("the stock is far above its average");
   await cases.nth(1).fill("it has just left its base");
-  await page.getByRole("textbox", { name: "Your reason" }).fill("They speak of two moments.");
+  await page.getByRole("textbox", { name: "Your reason" }).fill("They don't speak of one moment.");
   await save.click();
-  await expect(page.getByText("Saved: both cards are right, each in its own case")).toBeVisible();
+  await expect(page.getByText("Waits for your terminal: both cards are right, each in its own case")).toBeVisible();
+  await expect(page.locator("code")).toHaveText(
+    "fsh review decide 7 --type contradiction --as explained --reason='They don'\\''t speak of one moment.' --when-a='the stock is far above its average' --when-b='it has just left its base'",
+  );
 });
 
 test("an answer that is not saved says why and stays", async ({ page }) => {

@@ -30,6 +30,7 @@
     "live"
   ],
   "exclude": [
+    "live/commands.test.ts",
     "live/playwright.config.ts",
     "live/browsers"
   ]

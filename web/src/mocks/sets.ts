@@ -36,6 +36,7 @@ const site = (
   steps_used: used,
   steps_limit: limit,
   login_ends: null,
+  login_over: false,
   ...more,
 });
 
@@ -231,15 +232,20 @@ const known = (id: string, extra: Partial<PersonReview["candidates"][number]["kn
   };
 };
 
+/** Twelve digits as a mark has them. */
+const markOf = (id: number) => (id * 0x9e3779b1).toString(16).padStart(12, "0").slice(-12);
+
 const review = (input: Partial<PersonReview> & Pick<PersonReview, "id" | "mention" | "candidates">): PersonReview => ({
   about: "mention",
   status: "owner",
-  points: input.candidates[0]?.points ?? 0,
   texts: 1,
   examples: [],
   cards: 1,
   decisions: [],
   passage: null,
+  page: null,
+  mark: input.status === "settled" ? null : markOf(input.id),
+  proposal: null,
   ...input,
 });
 
@@ -250,10 +256,13 @@ const example = (id: string, title: string, platform: string, others: string[]) 
   text: { title, others },
 });
 
+const nothingHeld: Pick<World["reviews"], "held" | "dropped" | "can_answer"> = { held: { persons: [], contradictions: [] }, dropped: [], can_answer: true };
+
 const reviews = (): World["reviews"] => ({
   waiting: { person: 3, contradiction: 1, sample: 2 },
   for_an_agent: 5,
   contradictions: [],
+  ...nothingHeld,
   persons: [
     review({
       id: 112,
@@ -272,18 +281,7 @@ const reviews = (): World["reviews"] => ({
           known: known("ilse-verhoorn", { pages: [{ url: "verhoorn.example" }] }),
         },
       ],
-      decisions: [
-        {
-          answer: "owner",
-          person_id: "ilse-verhoorn",
-          reason: "The show introduces the guest by the subject of two papers, and nobody else we know works on it.",
-          quote: "who has spent ten years counting how long trends live",
-          by: "agent",
-          created_at: "2026-11-29T18:20:00Z",
-          proposed: "same",
-          ground: "detail",
-        },
-      ],
+      proposal: { answer: "same", person_id: "ilse-verhoorn", ground: "detail", reason: "The show introduces the guest by the subject of two papers, and nobody else we know works on it.", quote: "who has spent ten years counting how long trends live" },
     }),
     review({
       id: 109,
@@ -300,18 +298,7 @@ const reviews = (): World["reviews"] => ({
           known: known("tobin-harkwell"),
         },
       ],
-      decisions: [
-        {
-          answer: "owner",
-          person_id: null,
-          reason: "It is the account of the firm, not of the person.",
-          quote: "our letter for the third quarter is out",
-          by: "agent",
-          created_at: "2026-11-28T11:02:00Z",
-          proposed: "no-person",
-          ground: "company",
-        },
-      ],
+      proposal: { answer: "no-person", person_id: null, ground: "company", reason: "It is the account of the firm, not of the person.", quote: "our letter for the third quarter is out" },
     }),
     review({
       id: 104,
@@ -327,18 +314,7 @@ const reviews = (): World["reviews"] => ({
           known: known("kofi-brantsworth"),
         },
       ],
-      decisions: [
-        {
-          answer: "owner",
-          person_id: null,
-          reason: "Another job in another field; only the name is equal.",
-          quote: "teaches bread baking at Harbour College",
-          by: "agent",
-          created_at: "2026-11-27T09:40:00Z",
-          proposed: "new",
-          ground: "not-true",
-        },
-      ],
+      proposal: { answer: "new", person_id: null, ground: "not-true", reason: "Another job in another field; only the name is equal.", quote: "teaches bread baking at Harbour College" },
     }),
     review({
       id: 97,
@@ -471,7 +447,7 @@ export function emptyWorld(): World {
     },
     queue: { items: [], total: 0 },
     sessions: [],
-    reviews: { waiting: { person: 0, contradiction: 0, sample: 0 }, for_an_agent: 0, persons: [], contradictions: [], samples: [] },
+    reviews: { waiting: { person: 0, contradiction: 0, sample: 0 }, for_an_agent: 0, persons: [], contradictions: [], samples: [], ...nothingHeld },
     improve: { line: 90, periods: [], versions: [], gates: [], owner_minutes: [], minutes_limit: 10, minutes_per_100_cards: 0, broken: [], paused_sources: [] },
     rulebooks: {},
   };

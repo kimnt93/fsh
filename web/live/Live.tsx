@@ -20,6 +20,7 @@ export function Live({ door, fetch }: { door: Door; fetch: Fetch }) {
         key: () => door.key(),
         onLocked: () => setLocked({ round, why: door.why() }),
         onAsksAs: (caller) => setByProgram(caller !== "person"),
+        place: { storage: () => window.localStorage, locks: navigator.locks },
       }),
     [door, fetch, round],
   );

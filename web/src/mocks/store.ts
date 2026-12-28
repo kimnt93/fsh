@@ -8,6 +8,7 @@ import {
   type Contradiction,
   type ContradictionSide,
   type Decision,
+  type Dropped,
   type FshApi,
   type Gap,
   type Graph,
@@ -31,6 +32,7 @@ import {
   type Waiting,
   type Why,
 } from "../contract/fsh";
+import { hold, release } from "../screens/review/state";
 import { ageShare, dayNumber, hasLiveQuote, parts, speaker, supportOf, weightOf } from "./support";
 import {
   TODAY,
@@ -98,8 +100,7 @@ export function createStore(world: World): Store {
   const people = new Map(world.people.map((one) => [one.id, one]));
   const texts = new Map(world.texts.map((one) => [one.id, one]));
   const cards = new Map(world.cards.map((one) => [one.id, one]));
-  const reviews = structuredClone(world.reviews);
-  const taken = new Map<string, () => void>();
+  let reviews = structuredClone(world.reviews);
 
   const textOf = (id: string): WorldText => {
     const text = texts.get(id);
@@ -209,6 +210,7 @@ export function createStore(world: World): Store {
       b: side(row.b),
       when_a: row.whenA,
       when_b: row.whenB,
+      mark: String(row.id).padStart(12, "0"),
     };
   }
 
@@ -635,49 +637,23 @@ export function createStore(world: World): Store {
     return { person_id: id, total: mine.length, categories };
   }
 
+  /** As on the real page an answer waits on the list; here no terminal ever stores it. */
   function decide(decision: Decision): { id: number } {
-    const key = `${decision.type}:${decision.id}`;
-    if (decision.as === "reopen" || (decision.type === "contradiction" && decision.as === "open")) {
-      taken.get(key)?.();
-      taken.delete(key);
-      return { id: decision.id };
+    const { type, id } = decision;
+    if (type !== "sample" && reviews.held[type === "person" ? "persons" : "contradictions"].some((one) => one.decision.id === id)) {
+      throw new CommandError("CONFLICT", "another window has put an answer to this question on the list", "take that one back first");
     }
-    if (taken.has(key)) {
-      throw new CommandError("CONFLICT", `question ${decision.id} is already settled`, "open it again first");
+    const next = hold(reviews, decision);
+    if (next === reviews) {
+      throw new CommandError("NOT_FOUND", `question ${id} not found`, "see `fsh review list`");
     }
-    const lists = { person: reviews.persons, contradiction: reviews.contradictions, sample: reviews.samples };
-    const list: { id: number }[] = lists[decision.type];
-    const at = list.findIndex((row) => row.id === decision.id);
-    if (at === -1) {
-      throw new CommandError("NOT_FOUND", `question ${decision.id} not found`, "see `fsh review list`");
-    }
-    const row = list[at];
-    reviews.waiting[decision.type] -= 1;
-    if (decision.type === "person") {
-      const settled = reviews.persons[at];
-      if (settled) {
-        settled.status = "settled";
-        settled.decisions = [
-          ...settled.decisions,
-          { answer: decision.as as "same", person_id: decision.person, reason: "", quote: null, by: "owner", created_at: `${TODAY}T09:00:00Z` },
-        ];
-      }
-    } else {
-      list.splice(at, 1);
-    }
-    taken.set(key, () => {
-      reviews.waiting[decision.type] += 1;
-      if (decision.type === "person") {
-        const settled = reviews.persons[at];
-        if (settled) {
-          settled.status = "owner";
-          settled.decisions = settled.decisions.filter((made) => made.by === "agent");
-        }
-      } else if (row) {
-        list.splice(at, 0, row);
-      }
-    });
-    return { id: decision.id };
+    reviews = next;
+    return { id };
+  }
+
+  function takeBack(about: Dropped["about"]): { id: number | null } {
+    reviews = release(reviews, about);
+    return { id: about?.id ?? null };
   }
 
   return {
@@ -716,5 +692,6 @@ export function createStore(world: World): Store {
     sessions: () => ({ sessions: world.sessions }),
     reviews: () => structuredClone(reviews),
     decide,
+    takeBack,
   };
 }

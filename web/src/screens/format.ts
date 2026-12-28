@@ -97,5 +97,14 @@ export function duration(seconds: number): string {
 /** Days between two days; negative when `to` is earlier. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000);
 
-/** A text as one word of a shell command: whatever it holds, a terminal takes it as text. */
-export const shellWord = (text: string) => `'${text.replace(/\p{Cc}+/gu, " ").replaceAll("'", "'\\''")}'`;
+/** Control and format characters: they show nothing, and in a terminal they do something. */
+const UNSEEN = /[\p{Cc}\p{Cf}]+/gu;
+
+/** Words as a command takes them: on one line, and nothing in them that is not seen. */
+export const flat = (text: string) => text.replace(UNSEEN, " ").trim();
+
+/** A text as one word of a shell command, read alike by bash, dash and fish: `'` and `\` stand outside the quotes, each behind a backslash. */
+export const shellWord = (text: string) => `'${text.replace(UNSEEN, " ").replace(/['\\]/g, "'\\$&'")}'`;
+
+/** A name in a command: as it is where a shell takes it as nothing else, else in quotes. Letters of any language are plain to a shell; one that nobody sees is not bare. */
+export const word = (name: string) => (/^(?!.*\p{DI})[\p{L}\p{N}_.][\p{L}\p{N}_.:-]*$/u.test(name) ? name : shellWord(name));

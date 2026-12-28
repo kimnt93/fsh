@@ -292,7 +292,8 @@ export interface PersonLink {
   kind: string;
   platform: string;
   handle: string | null;
-  confidence: number;
+  /** Null while the owner is asked about it. */
+  confidence: number | null;
   match_status: MatchStatus;
   evidence: string | null;
 }
@@ -391,6 +392,8 @@ export interface Site {
   steps_limit: number;
   /** The day on which the imported login ends; null without a login. Never a cookie name or value. */
   login_ends: string | null;
+  /** A login was there and has ended: nothing is read before the next import, also where the site is on. */
+  login_over: boolean;
 }
 
 export interface OpenSource {
@@ -452,7 +455,8 @@ export interface Mention {
 
 export interface Candidate {
   who: string;
-  points: number;
+  /** Only where a text is asked about: beside a row they would tell what an agent has said. */
+  points?: number;
   speaks_for: string[];
   speaks_against: string[];
   known: {
@@ -470,24 +474,36 @@ export interface ReviewDecision {
   quote: string | null;
   by: "agent" | "owner";
   created_at: string;
-  proposed?: PersonAnswer;
-  ground?: string;
+}
+
+/** What an agent has answered to a question that waits for the owner. It is shown after their own answer. */
+export interface Proposal {
+  answer: PersonAnswer;
+  person_id: string | null;
+  ground: string | null;
+  reason: string;
+  quote: string | null;
 }
 
 export interface PersonReview {
   id: number;
   about: "mention" | "appearance" | "link";
   status: "open" | "owner" | "settled";
-  points: number;
   mention: Mention;
   candidates: Candidate[];
   why?: string;
   texts: number;
-  examples: { content_id: string; title: string | null; url: string | null; text: { title: string | null; around?: string | null; others?: string[] } }[];
+  examples: { content_id: string; title: string | null; url: string | null; text: { title?: string | null; around?: string | null; others?: string[] } }[];
   cards: number;
-  decisions: ReviewDecision[];
   /** The words around the name in the first text, plain text. */
   passage: string | null;
+  /** The page that a question about a link asks about. */
+  page: string | null;
+  /** What tells the question from the same one with anything else in it; an answer carries it. Null when it does not wait. */
+  mark: string | null;
+  proposal: Proposal | null;
+  /** The answers of a settled one. */
+  decisions: ReviewDecision[];
 }
 
 export interface ContradictionSide {
@@ -512,6 +528,8 @@ export interface Contradiction {
   /** The conditions of an explained one. */
   when_a: string | null;
   when_b: string | null;
+  /** As the mark of a question about a person; the page works it out. */
+  mark: string;
 }
 
 /** One card drawn to be judged (planned: `fsh review list --type sample`). */
@@ -527,26 +545,57 @@ export interface Sample {
   day_said: string;
 }
 
+/** An answer that waits in this browser until the owner has typed its command, with the question as it is now. */
+export interface Held<Given, Question> {
+  decision: Given;
+  question: Question;
+}
+
+/** An answer that has left the list although this page did not see it stored. */
+export interface Dropped {
+  /** Null: the list itself could not be read. */
+  about: { type: "person" | "contradiction"; id: number } | null;
+  why: "changed" | "settled" | "unreadable";
+}
+
 export interface ReviewQueue {
+  /** Without those that have an answer on the list. */
   waiting: Record<ReviewType, number>;
   /** Questions that an agent has not looked at yet. */
   for_an_agent: number;
+  /** Those that wait and have no answer yet, and those that the owner has settled. */
   persons: PersonReview[];
   contradictions: Contradiction[];
   samples: Sample[];
+  held: { persons: Held<PersonDecision, PersonReview>[]; contradictions: Held<ContradictionDecision, Contradiction>[] };
+  dropped: Dropped[];
+  /** False when a program has started the dashboard: only the owner answers. */
+  can_answer: boolean;
 }
 
-export type Decision =
-  | { type: "person"; id: number; as: PersonAnswer | "reopen"; person: string | null; saw_proposal: boolean }
-  | {
-      type: "contradiction";
-      id: number;
-      as: "explained" | "withdrawn" | "open";
-      reason: string;
-      when_a?: string;
-      when_b?: string;
-    }
-  | { type: "sample"; id: number; as: "right" | "wrong" | "unclear" | "reopen"; cause: string | null };
+export interface PersonDecision {
+  type: "person";
+  id: number;
+  /** Of the question as it stood on the screen. */
+  mark: string;
+  as: Exclude<PersonAnswer, "owner">;
+  /** Whom `same` and `not-same` name. */
+  person: string | null;
+  /** From the first look at the question to the answer, at most 300; null when the owner had seen the proposal before. */
+  seconds: number | null;
+}
+
+export interface ContradictionDecision {
+  type: "contradiction";
+  id: number;
+  mark: string;
+  as: "explained" | "withdrawn";
+  reason: string;
+  when_a?: string;
+  when_b?: string;
+}
+
+export type Decision = PersonDecision | ContradictionDecision | { type: "sample"; id: number; as: "right" | "wrong" | "unclear"; cause: string | null };
 
 // --- fsh improve status (planned) -------------------------------------------------------------------------
 
@@ -626,6 +675,8 @@ export interface FshApi {
   queue(signal?: AbortSignal): Promise<Answer<{ items: QueueItem[]; total: number }>>;
   sessions(signal?: AbortSignal): Promise<Answer<{ sessions: AgentSession[] }>>;
   reviews(signal?: AbortSignal): Promise<Answer<ReviewQueue>>;
-  /** The only call that writes. It never goes to the helper process. */
+  /** Puts an answer on the list in this browser. Nothing is stored before the owner has typed the command in a terminal. */
   decide(decision: Decision): Promise<Answer<{ id: number }>>;
+  /** Takes an answer from that list again, or a line about one that has left it. */
+  takeBack(about: Dropped["about"]): Promise<Answer<{ id: number | null }>>;
 }

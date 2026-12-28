@@ -25,6 +25,8 @@ const SCREENS = [
   "/sources",
   "/review",
   "/review/contradictions",
+  "/review/samples",
+  "/review/settled",
   "/improvement",
 ];
 

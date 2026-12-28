@@ -2,7 +2,8 @@
 
 The dashboards run on this computer as the owner runs them, each in a terminal of its own, over the invented and hostile store of `store.py`. The browsers
 run in the pinned image and share the network of this computer, because a dashboard answers at 127.0.0.1 only. A small server beside them, at 127.0.0.1
-too, does what a person does in the terminal: it starts a dashboard, presses Enter for a link, ends one. It also serves the foreign page of the tests.
+too, does what a person does in the terminal: it starts a dashboard, presses Enter for a link, ends one, pastes a command of the page and types what it asks
+for. It also reads a list of answers as the command does, and serves the foreign page of the tests.
 
     uv run python -m tests.dashboard.live --image mcr.microsoft.com/playwright:…   [what `playwright test` takes]"""
 
@@ -23,6 +24,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
+from fsh.core.output import CliError
+from fsh.core.user_cli import answers_of
 from tests.dashboard import store
 from tests.dashboard.serving import Client, free_port
 from tests.integration.terminal import ROOT, Terminal
@@ -34,6 +37,20 @@ with sites.opened() as db:
     for name, until in (("reddit", 4e9), ("x", 4e9)):
         sites.keep_login(db, sites.find(name, {}), until, "invented")
     sites.end_login(db, sites.find("x", {}))
+    for host in ("imported.example", "ended.example", "stopped.example"):
+        site = sites.add(db, f"https://{host}/")
+        sites.turn_on(db, site)
+        sites.keep_login(db, site, 4e9, "invented")
+        if host.startswith("ended"):
+            sites.end_login(db, site)
+        if host.startswith("stopped"):
+            sites.stop(db, site, "it has shown a check")
+"""
+# A shell reads the line as the owner has pasted it, and `fsh` in it is this checkout.
+SHELL = "import os, sys; os.execvp('bash', ['bash', '-c', sys.argv[1]])"
+FSH = f"""#!{sys.executable}
+from fsh.cli import main
+main()
 """
 
 
@@ -43,13 +60,20 @@ class Dashboards:
     def __init__(self, home: Path) -> None:
         self.home, self.running, self.lock = home, {}, threading.Lock()
         self.running: dict[int, tuple[Terminal, str]]
+        self.envs: dict[int, dict[str, str]] = {}
+        self.rows: dict[int, dict[str, Any]] = {}
         self.env = {"FSH_HOME": str(home / "fsh"), "FSH_EMBED_PROVIDER": "hashing", "SSH_CONNECTION": "", "TERM": "dumb", **{n: str(home / "xdg") for n in ("XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME")}}
 
     def start(self, who: str, port: int = 0) -> dict[str, Any]:
-        """The program has no helper process, so both ways of an answer are tried. `new`: a person who has no store yet, and no helper."""
+        """The program has no helper process, so both ways of an answer are tried. `new`: a person who has no store yet, and no helper. `own`: a person with a
+        store for this dashboard alone, for a test that changes it."""
         port = port or free_port()
         below = self.home / "bin" / "claude" if who == "agent" else None
         env = {**self.env, "FSH_NO_DAEMON": "" if who == "person" else "1", **({"FSH_HOME": str(self.home / "new")} if who == "new" else {})}
+        if who == "own":
+            env |= {"FSH_HOME": str(self.home / f"own{port}"), "FSH_NO_DAEMON": ""}
+            self.rows[port] = store.build(Path(env["FSH_HOME"]) / "knowledge.db")
+        self.envs[port] = env
         t = Terminal(self.home, "dashboard", "--port", str(port), below=below, **env)
         t.wait_for("Ctrl-C ends")
         assert ("A program has started this dashboard" in t.text) == (who == "agent"), t.text
@@ -67,22 +91,49 @@ class Dashboards:
     def key(self, who: str) -> dict[str, Any]:
         """One that is open already: its key, for the tests that are not about the link."""
         made = self.start(who)
-        return {**made, "key": Client(made["link"]).key}
+        return {**made, "key": Client(made["link"]).key, "rows": self.rows.get(made["port"])}
+
+    def paste(self, port: int, line: str, word: str) -> dict[str, Any]:
+        """Into another terminal of the same computer, and the word behind it when the command asks for one."""
+        path = self.home / "path" / "fsh"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(FSH, encoding="utf-8")
+            path.chmod(0o755)
+        with Terminal(self.home, line, code=SHELL, **{**self.envs[port], "PATH": f"{path.parent}:{os.environ['PATH']}"}) as t:
+            while "to go on" not in t.text and t.hear():
+                pass
+            if "to go on" in t.text:
+                t.type(f"{word}\n")
+            code, text = t.end()
+        return {"exit": code, "text": text}
+
+    def read_list(self, text: str) -> dict[str, Any]:
+        try:
+            return {"answers": [{"type": "person", "id": a.review_id, "mark": a.mark, "as": a.answer, "person": a.person, "seconds": a.seconds} for a in answers_of(text)]}
+        except CliError as e:
+            return {"code": e.code}
 
     def stop(self, port: int) -> dict[str, Any]:
-        t, _ = self.running.pop(port)
+        t, who = self.running.pop(port)
         t.type("\x03")
         code, _ = t.end(30, press=b"\x03")
         t.__exit__()
+        if who == "own":
+            stop_helper({**self.envs[port], "HOME": str(self.home)})
         return {"exit": code}
+
+
+def stop_helper(env: dict[str, str]) -> None:
+    subprocess.run([sys.executable, "-c", "from fsh.cli import main; main()", "daemon", "stop"], env={**os.environ, "PYTHONPATH": str(ROOT), **env, "FSH_NO_DAEMON": ""}, check=False, stdout=subprocess.DEVNULL)
 
 
 def control(boards: Dashboards, port: int) -> http.server.ThreadingHTTPServer:
     class Control(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
             url = urlsplit(self.path)
-            asked: dict[str, Any] = {k: int(v) if v.isdigit() else v for k, v in parse_qsl(url.query)}
-            if url.path not in ("/start", "/link", "/key", "/stop", "/foreign"):  # a browser asks for an icon
+            asked: dict[str, Any] = {k: int(v) if k == "port" else v for k, v in parse_qsl(url.query, keep_blank_values=True)}
+            if url.path not in ("/start", "/link", "/key", "/stop", "/paste", "/read_list", "/foreign"):  # a browser asks for an icon
                 return self.send_error(404)
             if url.path == "/foreign":
                 kind, body = "text/html", b"<!doctype html><title>foreign</title><p>a foreign page"
@@ -126,7 +177,7 @@ def main() -> int:
             boards.stop(port)
         if server:
             server.shutdown()
-        subprocess.run([sys.executable, "-c", "from fsh.cli import main; main()", "daemon", "stop"], env={**fsh, "FSH_NO_DAEMON": ""}, check=False, stdout=subprocess.DEVNULL)
+        stop_helper(fsh)
         shutil.rmtree(folder, ignore_errors=True)
 
 

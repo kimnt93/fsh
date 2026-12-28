@@ -1,4 +1,4 @@
-import type { Candidate, Decision, PersonAnswer, ReviewDecision, Sample } from "../../contract/fsh";
+import type { Candidate, ContradictionDecision, Dropped, PersonAnswer, PersonDecision, Proposal, Sample } from "../../contract/fsh";
 import {
   Badge,
   Balance,
@@ -24,15 +24,18 @@ import { capital, claimLines, count, day, some } from "../format";
 import type { Load } from "../load";
 import { paths } from "../paths";
 import { Loaded } from "../shared";
+import { answersCommand, contradictionCommand, MOST_ANSWERS, reopenCommand } from "./commands";
 import {
+  asked,
+  explained,
+  isFull,
   missing,
   openContradictions,
-  openPersons,
   openSamples,
-  proposalOf,
+  ownAnswer,
+  sawProposal,
   settledPersons,
   tabCount,
-  undo,
   type PersonQuestion,
   type ReviewEvent,
   type ReviewState,
@@ -65,7 +68,8 @@ export function ReviewView({ load, onRetry, dispatch, onTab }: ReviewProps) {
                 { value: "settled", label: "Settled" },
               ]}
             />
-            <Saved state={state} dispatch={dispatch} />
+            <Waits state={state} dispatch={dispatch} />
+            <DroppedLines state={state} dispatch={dispatch} />
             <Failed state={state} dispatch={dispatch} />
             <Body state={state} dispatch={dispatch} />
           </Stack>
@@ -83,9 +87,16 @@ function Body({ state, dispatch }: Part) {
   if (state.tab === "settled") {
     return <SettledList state={state} dispatch={dispatch} />;
   }
+  if (isFull(state.queue, state.tab)) {
+    return (
+      <Notice title="Store these first">
+        <Text>{`The list holds ${MOST_ANSWERS} answers, and ${state.tab === "people" ? "one command takes no more" : "that is enough for one time in the terminal"}. The next question is here when they are stored.`}</Text>
+      </Notice>
+    );
+  }
   const total = tabCount(state.queue, state.tab);
   if (state.tab === "people") {
-    const question = openPersons(state)[0];
+    const question = asked(state);
     return question ? <PersonPart state={state} dispatch={dispatch} question={question} total={total} /> : <Done state={state} />;
   }
   if (state.tab === "contradictions") {
@@ -96,10 +107,11 @@ function Body({ state, dispatch }: Part) {
 }
 
 function Done({ state }: { state: ReviewState }) {
-  const { for_an_agent: agents, waiting } = state.queue;
+  const { for_an_agent: agents, waiting, held } = state.queue;
   const rest = waiting.person + waiting.contradiction + waiting.sample;
+  const more = held.persons.length + held.contradictions.length > 0;
   return (
-    <Notice title={rest === 0 ? "Nothing waits for you" : "Nothing is left on this list"}>
+    <Notice title={rest === 0 ? `Nothing ${more ? "else " : ""}waits for you` : "Nothing is left on this list"}>
       <Text>{rest === 0 ? "A question comes here when an agent has a proposal that only you can settle." : `On the other lists: ${some(rest, "question")}.`}</Text>
       {agents > 0 ? (
         <Text variant="small">{`${some(agents, "question")} about people ${agents === 1 ? "waits" : "wait"} for an agent to look at first.`}</Text>
@@ -108,10 +120,10 @@ function Done({ state }: { state: ReviewState }) {
   );
 }
 
-const nameOf = (question: PersonQuestion) => question.mention.name ?? question.mention.handle ?? "this voice";
+const nameOf = (question: PersonQuestion) => question.mention.name ?? question.mention.handle ?? question.page ?? "this voice";
 
 /** An answer as a sentence, for the notice after it and for the two side by side. */
-function answerText(as: PersonAnswer | "reopen" | undefined, who: string): string {
+function answerText(as: PersonAnswer | undefined, who: string): string {
   switch (as) {
     case "same":
       return `It is ${who}`;
@@ -131,28 +143,80 @@ function answerText(as: PersonAnswer | "reopen" | undefined, who: string): strin
 const known = (question: PersonQuestion | undefined, who: string | null) =>
   question?.candidates.find((one) => one.who === who)?.known.names[0] ?? who ?? "somebody";
 
-function savedText(state: ReviewState, decision: Decision): string {
-  if (decision.type === "person") {
-    const question = state.queue.persons.find((row) => row.id === decision.id);
-    return `“${question ? nameOf(question) : decision.id}”: ${answerText(decision.as, known(question, decision.person)).toLowerCase().replace((known(question, decision.person)).toLowerCase(), known(question, decision.person))}`;
-  }
-  if (decision.type === "contradiction") {
-    return decision.as === "explained" ? "both cards are right, each in its own case" : "the two cards do not contradict each other";
-  }
-  return `the card is ${decision.as}`;
+/** “I. Verhoorn”: it is Ilse Verhoorn */
+function heldText(question: PersonQuestion, { as, person }: PersonDecision): string {
+  const said = answerText(as, known(question, person));
+  return `“${nameOf(question)}”: ${said.charAt(0).toLowerCase()}${said.slice(1)}`;
 }
+const heldCards = ({ as }: ContradictionDecision) => (as === "explained" ? "both cards are right, each in its own case" : "the two cards do not contradict each other");
 
-function Saved({ state, dispatch }: Part) {
-  if (!state.saved) {
-    return null;
+/** The answers that the owner has given here and not yet confirmed. The page cannot store them: a terminal can. */
+function Waits({ state, dispatch }: Part) {
+  const { held, can_answer: ours } = state.queue;
+  if (!ours) {
+    return (
+      <Notice title="Only you answer these questions">
+        <Text>The page takes no answers while a program runs the dashboard. Start it yourself in a terminal of your own.</Text>
+      </Notice>
+    );
   }
-  const { decision } = state.saved;
+  const back = (type: "person" | "contradiction", id: number) => () => dispatch({ type: "took_back", about: { type, id } });
+  const [first, ...more] = held.persons;
+  const cards = state.tab === "contradictions";
   return (
-    <Notice title={`Saved: ${savedText(state, decision)}`} action={{ label: "Take it back", onPress: () => dispatch({ type: "sent", decision: undo(decision) }) }}>
-      <Text variant="small">The numbers of the cards behind it have changed with it.</Text>
-    </Notice>
+    <>
+      {first && !cards ? (
+        <Notice
+          title={more.length === 0 ? `Waits for your terminal: ${heldText(first.question, first.decision)}` : `Waits for your terminal: ${some(held.persons.length, "answer")}`}
+          action={more.length === 0 ? { label: "Take it back", onPress: back("person", first.decision.id) } : undefined}
+        >
+          {more.length > 0 ? (
+            <List label="Answers for your terminal">
+              {held.persons.map(({ decision, question }) => (
+                <ListRow key={decision.id} title={heldText(question, decision)} trailing={<Button label="Take it back" about={heldText(question, decision)} variant="secondary" onPress={back("person", decision.id)} />} />
+              ))}
+            </List>
+          ) : null}
+          <Command>{answersCommand(held.persons.map(({ decision }) => decision))}</Command>
+          <Text variant="small">Paste it in a terminal of your own, read the list and type people.</Text>
+        </Notice>
+      ) : null}
+      {cards
+        ? held.contradictions.map(({ decision, question }) => (
+            <Notice key={decision.id} title={`Waits for your terminal: ${heldCards(decision)}`} action={{ label: "Take it back", onPress: back("contradiction", decision.id) }}>
+              <Text variant="small">{`Card ${question.a.id} and card ${question.b.id}`}</Text>
+              <Command>{contradictionCommand(decision)}</Command>
+              <Text variant="small">{`Paste it in a terminal of your own, read what it says and type ${decision.id}.`}</Text>
+            </Notice>
+          ))
+        : null}
+      {!cards && held.contradictions.length > 0 ? <Text variant="small">{`${some(held.contradictions.length, "answer")} about two cards ${held.contradictions.length === 1 ? "waits" : "wait"} for your terminal, too: see Contradictions.`}</Text> : null}
+      {cards && first ? <Text variant="small">{`${some(held.persons.length, "answer")} about people ${more.length === 0 ? "waits" : "wait"} for your terminal, too: see People.`}</Text> : null}
+    </>
   );
 }
+
+/** No answer leaves the list without a line that says why. */
+function DroppedLines({ state, dispatch }: Part) {
+  const { dropped, persons, contradictions, can_answer: ours } = state.queue;
+  return ours ? (
+    <>
+      {dropped.map(({ about, why }) => {
+        const person = about?.type === "person" ? persons.find((row) => row.id === about.id) : undefined;
+        const what = person ? `“${nameOf(person)}”` : about?.type === "person" ? `question ${about.id}` : `contradiction ${about?.id ?? ""}`;
+        const again = about?.type === "person" ? person?.status === "owner" : contradictions.some((row) => row.id === about?.id);
+        return (
+          <Notice key={about ? `${about.type}:${about.id}` : "all"} title={droppedTitle(why, what)} action={{ label: "All right", onPress: () => dispatch({ type: "took_back", about }) }}>
+            <Text>{why === "unreadable" ? "Please answer again: what was on it is not stored." : again ? "Your answer was taken off the list, and the question is here again." : "Your answer was taken off the list."}</Text>
+          </Notice>
+        );
+      })}
+    </>
+  ) : null;
+}
+
+const droppedTitle = (why: Dropped["why"], what: string) =>
+  why === "unreadable" ? "The list of your answers could not be read" : why === "changed" ? `${capital(what)} has changed since your answer` : `${capital(what)} does not wait for you any more`;
 
 function Failed({ state, dispatch }: Part) {
   const { step } = state;
@@ -163,8 +227,8 @@ function Failed({ state, dispatch }: Part) {
   return (
     <Notice
       tone="danger"
-      title="Your answer was not saved"
-      action={problem.code === "CONFLICT" ? { label: "Go on", onPress: () => dispatch({ type: "closed" }) } : { label: "Send it again", onPress: () => dispatch({ type: "again" }) }}
+      title={"decide" in step.doing ? "Your answer was not saved" : "Your answer is still on the list"}
+      action={problem.code === "CONFLICT" ? { label: "Go on", onPress: () => dispatch({ type: "closed" }) } : { label: "decide" in step.doing ? "Send it again" : "Try again", onPress: () => dispatch({ type: "again" }) }}
     >
       <Text>{`${capital(problem.message)}.`}</Text>
       {problem.hint ? <Text>{`What helps: ${problem.hint}.`}</Text> : null}
@@ -176,29 +240,32 @@ function Failed({ state, dispatch }: Part) {
 
 function PersonPart({ state, dispatch, question, total }: Part & { question: PersonQuestion; total: number }) {
   const candidate = question.candidates[state.candidate];
-  const { mention, examples } = question;
+  const { mention, examples, page } = question;
   const first = examples[0];
+  const who = candidate?.known.names[0] ?? candidate?.who;
   const busy = state.step.name === "saving";
   return (
     <Section
-      title={candidate ? `Is “${nameOf(question)}” the same person as ${candidate.known.names[0] ?? candidate.who}?` : `Who is “${nameOf(question)}”?`}
-      note={`${place(total)}; it decides ${some(question.cards, "card")} in ${some(question.texts, "text")}`}
+      title={!who ? `Who is “${nameOf(question)}”?` : question.about === "link" ? `Is this the page of ${who}?` : `Is “${nameOf(question)}” the same person as ${who}?`}
+      note={`${place(total)}; it decides ${some(question.cards, "card")}${question.about === "link" ? "" : ` in ${some(question.texts, "text")}`}`}
       focusOn={question.id}
     >
       <Columns
         share="even"
         main={
           <Tint>
-            <Text weight="bold">In the text</Text>
+            <Text weight="bold">{question.about === "link" ? "The page" : "In the text"}</Text>
             <Facts
               items={[
-                { label: "Name", value: mention.name ?? "–" },
+                ...(page === null ? [] : [{ label: "Page", value: <TextLink source={page} label={page} /> }]),
+                ...(page === null || mention.name ? [{ label: "Name", value: mention.name ?? "–" }] : []),
                 ...(mention.role ? [{ label: "As", value: mention.role }] : []),
                 ...(mention.affiliation ? [{ label: "Firm", value: mention.affiliation }] : []),
                 ...(mention.handle ? [{ label: "Account", value: `${mention.platform ?? ""}: ${mention.handle}` }] : []),
               ]}
             />
-            {question.passage ? <Quote lines={10}>{question.passage}</Quote> : <Text tone="muted">The text has no words around the name.</Text>}
+            {question.passage ? <Quote lines={10}>{question.passage}</Quote> : question.about === "link" ? null : <Text tone="muted">The text has no words around the name.</Text>}
+            {question.why ? <Text variant="small" tone="muted">{`Why it is asked: ${question.why}.`}</Text> : null}
             {first ? (
               <Stack gap={1}>
                 <TextLink source={first.url} label={first.title ?? "A text without a title"} />
@@ -222,7 +289,7 @@ function PersonPart({ state, dispatch, question, total }: Part & { question: Per
           </Tint>
         }
       />
-      {state.step.name === "compare" ? (
+      {!state.queue.can_answer ? null : state.step.name === "compare" ? (
         <Compare state={state} dispatch={dispatch} question={question} />
       ) : (
         <Stack gap={4}>
@@ -233,7 +300,7 @@ function PersonPart({ state, dispatch, question, total }: Part & { question: Per
             <Button label="Not a person" variant="secondary" disabled={busy} onPress={() => dispatch({ type: "answered", as: "no-person" })} />
             <Button label="Later" variant="ghost" disabled={busy} onPress={() => dispatch({ type: "skipped" })} />
           </Stack>
-          <Proposal state={state} dispatch={dispatch} question={question} />
+          <ProposalPart state={state} dispatch={dispatch} question={question} />
         </Stack>
       )}
     </Section>
@@ -266,27 +333,27 @@ function KnownPerson({ candidate }: { candidate: Candidate }) {
           </Stack>
         ))}
       </Stack>
-      <Text variant="small" tone="muted">{`${candidate.points} points. From 60 on, with a link or an id as proof, a text is linked without a question.`}</Text>
+      {candidate.points === undefined ? null : <Text variant="small" tone="muted">{`${candidate.points} points. From 60 on, with a link or an id as proof, a text is linked without a question.`}</Text>}
     </>
   );
 }
 
-function ProposalText({ question, proposal }: { question: PersonQuestion; proposal: ReviewDecision }) {
+function ProposalText({ question, proposal }: { question: PersonQuestion; proposal: Proposal }) {
   return (
     <>
-      <Text weight="bold">{`${answerText(proposal.proposed, known(question, proposal.person_id))}.`}</Text>
+      <Text weight="bold">{`${answerText(proposal.answer, known(question, proposal.person_id))}.`}</Text>
       <Text>{proposal.reason}</Text>
       {proposal.quote ? <Quote>{proposal.quote}</Quote> : null}
     </>
   );
 }
 
-function Proposal({ state, dispatch, question }: Part & { question: PersonQuestion }) {
-  const proposal = proposalOf(question);
+function ProposalPart({ state, dispatch, question }: Part & { question: PersonQuestion }) {
+  const { proposal } = question;
   if (!proposal) {
     return null;
   }
-  if (state.sawProposal) {
+  if (sawProposal(state, question)) {
     return (
       <Tint>
         <Text variant="small" tone="muted">
@@ -307,7 +374,7 @@ function Proposal({ state, dispatch, question }: Part & { question: PersonQuesti
 }
 
 function Compare({ state, dispatch, question }: Part & { question: PersonQuestion }) {
-  const proposal = proposalOf(question);
+  const { proposal } = question;
   if (state.step.name !== "compare" || !proposal) {
     return null;
   }
@@ -352,37 +419,38 @@ function SettledList({ state, dispatch }: Part) {
       </Notice>
     );
   }
-  const busy = state.step.name === "saving";
+  const { reopening, queue } = state;
   return (
     <Section title="Your answers about people" note="taking one back opens the question again">
       <List label="Your answers">
         {rows.map((row) => {
-          const made = row.decisions.findLast((decision) => decision.by === "owner");
+          const made = ownAnswer(row);
           const candidate = row.candidates.find((one) => one.who === made?.person_id);
+          const proof = candidate?.speaks_for ?? [];
           return (
             <ListRow
               key={row.id}
               title={`“${nameOf(row)}”: ${answerText(made?.answer, known(row, made?.person_id ?? null))}`}
-              trailing={
-                <Button
-                  label="Take it back"
-                  variant="secondary"
-                  disabled={busy}
-                  onPress={() => dispatch({ type: "sent", decision: { type: "person", id: row.id, as: "reopen", person: made?.person_id ?? null, saw_proposal: false } })}
-                />
-              }
+              trailing={queue.can_answer ? <Button label="Take it back" about={`“${nameOf(row)}”`} variant="secondary" onPress={() => dispatch({ type: "reopening", id: row.id })} /> : null}
             >
               <Text variant="small" tone="muted">
-                {[row.examples[0]?.title, made?.created_at ? day(made.created_at) : "just now", candidate ? `proof: ${candidate.speaks_for.join(", ")}` : null].filter(Boolean).join(" · ")}
+                {[row.examples[0]?.title, made ? day(made.created_at) : null, proof.length > 0 ? `proof: ${proof.join(", ")}` : null].filter(Boolean).join(" · ")}
               </Text>
+              {reopening === row.id ? (
+                <Command note={`Paste it in a terminal of your own and type ${row.id}. The question is open again then, and comes back to you when an agent has looked at it.`}>{reopenCommand(row.id)}</Command>
+              ) : null}
             </ListRow>
           );
         })}
       </List>
-      <Text variant="small" tone="muted">
-        The same in a terminal:
-      </Text>
-      <Command>{`fsh review decide ${rows[0]?.id ?? 1} --as reopen --reason "why"`}</Command>
+      {reopening === null ? (
+        <>
+          <Text variant="small" tone="muted">
+            The same in a terminal:
+          </Text>
+          <Command>{`fsh review decide ${rows[0]?.id ?? 1} --as reopen --reason "why"`}</Command>
+        </>
+      ) : null}
     </Section>
   );
 }
@@ -397,17 +465,8 @@ function ContradictionPart({ state, dispatch, total }: Part & { total: number })
   const { draft } = state;
   const lacks = missing(draft);
   const busy = state.step.name === "saving";
-  const send = () =>
-    dispatch({
-      type: "sent",
-      decision: {
-        type: "contradiction",
-        id: one.id,
-        as: draft.verdict,
-        reason: draft.reason.trim(),
-        ...(draft.verdict === "explained" ? { when_a: draft.whenA.trim(), when_b: draft.whenB.trim() } : {}),
-      },
-    });
+  const send = () => dispatch({ type: "sent", decision: explained(one, draft) });
+  const ours = state.queue.can_answer;
   const side = (card: typeof one.a, label: string, value: string, onChange: (text: string) => void) => (
     <Tint>
       <Stack direction="row" gap={2} justify="between" align="center" wrap>
@@ -416,7 +475,7 @@ function ContradictionPart({ state, dispatch, total }: Part & { total: number })
       </Stack>
       <Claim lines={claimLines(card.claim)} />
       {card.conditions.length > 0 ? <Text variant="small" tone="muted">{`Holds when: ${card.conditions.join("; ")}`}</Text> : null}
-      {draft.verdict === "explained" ? <TextArea label={label} value={value} onChange={onChange} /> : null}
+      {ours && draft.verdict === "explained" ? <TextArea label={label} value={value} onChange={onChange} /> : null}
     </Tint>
   );
   return (
@@ -426,26 +485,32 @@ function ContradictionPart({ state, dispatch, total }: Part & { total: number })
       focusOn={one.id}
     >
       <Text>{`Why an agent sees it so: ${one.reason}`}</Text>
-      <Choice
-        label="Your answer"
-        value={draft.verdict}
-        onChange={(verdict) => dispatch({ type: "drafted", draft: { verdict } })}
-        options={[
-          { value: "explained", label: "Both are right, each in its own case" },
-          { value: "withdrawn", label: "They do not contradict" },
-        ]}
-      />
+      {ours ? (
+        <Choice
+          label="Your answer"
+          value={draft.verdict}
+          onChange={(verdict) => dispatch({ type: "drafted", draft: { verdict } })}
+          options={[
+            { value: "explained", label: "Both are right, each in its own case" },
+            { value: "withdrawn", label: "They do not contradict" },
+          ]}
+        />
+      ) : null}
       <Columns
         share="even"
         main={side(one.a, "This one is right when", draft.whenA, (whenA) => dispatch({ type: "drafted", draft: { whenA } }))}
         side={side(one.b, "This one is right when", draft.whenB, (whenB) => dispatch({ type: "drafted", draft: { whenB } }))}
       />
-      <TextArea label="Your reason" hint="It is stored with your answer." value={draft.reason} onChange={(reason) => dispatch({ type: "drafted", draft: { reason } })} />
-      <Stack direction="row" gap={3} align="center" wrap>
-        <Button label="Save the answer" disabled={busy || lacks.length > 0} onPress={send} />
-        <Button label="Later" variant="ghost" disabled={busy} onPress={() => dispatch({ type: "skipped" })} />
-        {lacks.length > 0 ? <Text variant="small" tone="muted">{`Still missing: ${lacks.join(", ")}.`}</Text> : null}
-      </Stack>
+      {ours ? (
+        <>
+          <TextArea label="Your reason" hint="It is stored with your answer." value={draft.reason} onChange={(reason) => dispatch({ type: "drafted", draft: { reason } })} />
+          <Stack direction="row" gap={3} align="center" wrap>
+            <Button label="Save the answer" disabled={busy || lacks.length > 0} onPress={send} />
+            <Button label="Later" variant="ghost" disabled={busy} onPress={() => dispatch({ type: "skipped" })} />
+            {lacks.length > 0 ? <Text variant="small" tone="muted">{`Still missing: ${lacks.join(", ")}.`}</Text> : null}
+          </Stack>
+        </>
+      ) : null}
     </Section>
   );
 }

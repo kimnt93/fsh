@@ -1,20 +1,26 @@
-import type { Decision, PersonAnswer, PersonReview, ReviewDecision, ReviewQueue, ReviewType } from "../../contract/fsh";
+import type { ContradictionDecision, Decision, Dropped, PersonAnswer, PersonDecision, PersonReview, Proposal, ReviewDecision, ReviewQueue, ReviewType } from "../../contract/fsh";
+import { flat } from "../format";
 import type { Problem } from "../load";
 import type { ReviewTab } from "../paths";
+import { MOST_ANSWERS } from "./commands";
 
 // Judging, one question at a time. The owner answers before the agent's proposal is on the screen;
 // if the two differ, both stand side by side and the owner keeps the answer or takes the other one.
+// An answer waits on a list in this browser until its command was typed in a terminal.
 
 export type Tab = ReviewTab | "settled";
 export type PersonQuestion = PersonReview;
-export type Answer = Extract<Decision, { type: "person" }>;
+export type Answer = PersonDecision;
+
+/** What the page does with its list. */
+export type Doing = { decide: Decision } | { takeBack: Dropped["about"] };
 
 export type Step =
   | { name: "ask" }
   /** The agent has proposed something else. */
   | { name: "compare"; mine: Answer }
-  | { name: "saving"; decision: Decision }
-  | { name: "failed"; decision: Decision; problem: Problem };
+  | { name: "saving"; doing: Doing }
+  | { name: "failed"; doing: Doing; problem: Problem };
 
 export interface Draft {
   /** Contradictions: what the two cards are to each other. */
@@ -34,42 +40,48 @@ export interface ReviewState {
   skipped: number[];
   /** Which of the known people is beside the text. */
   candidate: number;
-  sawProposal: boolean;
+  /** The questions whose proposal the owner knows. */
+  saw: number[];
   draft: Draft;
   step: Step;
-  /** The last answer, to take it back; with the queue as it was before it. */
-  saved: { decision: Decision; before: ReviewQueue } | null;
+  /** The settled question whose way back is on the screen. */
+  reopening: number | null;
 }
 
 export type ReviewEvent =
   | { type: "picked"; candidate: number }
   | { type: "asked_for_proposal" }
-  | { type: "answered"; as: PersonAnswer }
+  | { type: "answered"; as: Answer["as"]; seconds?: number | null }
   | { type: "kept" }
   | { type: "took_proposal" }
   | { type: "drafted"; draft: Partial<Draft> }
   | { type: "sent"; decision: Decision }
+  | { type: "took_back"; about: Dropped["about"] }
+  | { type: "reopening"; id: number }
   | { type: "skipped" }
   | { type: "saved" }
   | { type: "failed"; problem: Problem }
   | { type: "again" }
-  | { type: "closed" };
+  | { type: "closed" }
+  /** The questions were asked again, or another window has changed the list. */
+  | { type: "read"; queue: ReviewQueue; saw: number[] };
 
 const noDraft: Draft = { verdict: "explained", whenA: "", whenB: "", reason: "", cause: "" };
+const ask: Step = { name: "ask" };
 
-export const startReview = (queue: ReviewQueue, tab: Tab, id: number | null = null): ReviewState => ({
+export const startReview = (queue: ReviewQueue, tab: Tab, id: number | null = null, saw: number[] = []): ReviewState => ({
   queue,
   tab,
   id,
   skipped: [],
   candidate: 0,
-  sawProposal: false,
+  saw,
   draft: noDraft,
-  step: { name: "ask" },
-  saved: null,
+  step: ask,
+  reopening: null,
 });
 
-const fresh = { id: null, candidate: 0, sawProposal: false, draft: noDraft, step: { name: "ask" } } as const;
+const fresh = { id: null, candidate: 0, draft: noDraft, step: ask } as const;
 
 /** The rows of a tab that wait, the skipped ones last. */
 function waiting<T extends { id: number }>(rows: readonly T[], { id, skipped }: ReviewState): T[] {
@@ -82,121 +94,159 @@ export const openContradictions = (state: ReviewState) => waiting(state.queue.co
 export const openSamples = (state: ReviewState) => waiting(state.queue.samples, state);
 export const settledPersons = (state: ReviewState) => state.queue.persons.filter((row) => row.status === "settled");
 
-/** What the agent has proposed for a question, if it has looked at it. */
-export const proposalOf = (question: PersonReview): ReviewDecision | undefined =>
-  question.decisions.findLast((decision) => decision.by === "agent" && decision.proposed !== undefined);
+/** The person question on the screen: none while the list is full. */
+export const asked = (state: ReviewState): PersonReview | undefined => (state.tab === "people" && !isFull(state.queue, "people") ? openPersons(state)[0] : undefined);
+
+/** One command takes no more; what waits comes first then. */
+export const isFull = ({ held }: ReviewQueue, tab: Tab) => (tab === "people" ? held.persons.length : tab === "contradictions" ? held.contradictions.length : 0) >= MOST_ANSWERS;
+
+export const sawProposal = (state: ReviewState, question: PersonReview) => state.saw.includes(question.id);
 
 /** Whom an answer names: `same` and `not-same` are about the person beside the text. */
 const named = (as: PersonAnswer) => as === "same" || as === "not-same";
 
-export const agrees = (mine: Answer, proposal: ReviewDecision) =>
-  mine.as === proposal.proposed && (!named(mine.as as PersonAnswer) || mine.person === proposal.person_id);
+export const agrees = (mine: Answer, proposal: Proposal) => mine.as === proposal.answer && (!named(mine.as) || mine.person === proposal.person_id);
 
 const typeOf: Record<ReviewTab, ReviewType> = { people: "person", contradictions: "contradiction", samples: "sample" };
 export const tabCount = (queue: ReviewQueue, tab: ReviewTab) => queue.waiting[typeOf[tab]];
 
-/** The queue after an answer: the question no longer waits. */
-function settle(queue: ReviewQueue, decision: Decision): ReviewQueue {
-  const left = { ...queue.waiting, [decision.type]: queue.waiting[decision.type] - 1 };
-  if (decision.type === "contradiction") {
-    return { ...queue, waiting: left, contradictions: queue.contradictions.filter((row) => row.id !== decision.id) };
+const add = (queue: ReviewQueue, type: ReviewType, by: 1 | -1) => ({ ...queue.waiting, [type]: queue.waiting[type] + by });
+const without = <T extends { id: number }>(rows: T[], id: number) => rows.filter((row) => row.id !== id);
+const isAbout = (dropped: Dropped, type: ReviewType, id: number) => dropped.about?.type === type && dropped.about.id === id;
+
+/** The queue with an answer on the list: its question no longer waits. */
+export function hold(queue: ReviewQueue, decision: Decision): ReviewQueue {
+  const { type, id } = decision;
+  const left = { ...queue, waiting: add(queue, type, -1), dropped: queue.dropped.filter((one) => !isAbout(one, type, id)) };
+  if (type === "sample") {
+    return queue.samples.some((row) => row.id === id) ? { ...left, samples: without(queue.samples, id) } : queue;
   }
-  if (decision.type === "sample") {
-    return { ...queue, waiting: left, samples: queue.samples.filter((row) => row.id !== decision.id) };
+  if (type === "contradiction") {
+    const question = queue.contradictions.find((row) => row.id === id);
+    return question ? { ...left, contradictions: without(queue.contradictions, id), held: { ...queue.held, contradictions: [...queue.held.contradictions, { decision, question }] } } : queue;
   }
-  if (decision.as === "reopen") {
-    return {
-      ...queue,
-      waiting: { ...queue.waiting, person: queue.waiting.person + 1 },
-      persons: queue.persons.map((row) =>
-        row.id === decision.id ? { ...row, status: "owner", decisions: row.decisions.filter((made) => made.by === "agent") } : row,
-      ),
-    };
+  const question = queue.persons.find((row) => row.id === id && row.status === "owner");
+  return question ? { ...left, persons: without(queue.persons, id), held: { ...queue.held, persons: [...queue.held.persons, { decision, question }] } } : queue;
+}
+
+/** The queue with an answer, or a line about one, taken from the list. */
+export function release(queue: ReviewQueue, about: Dropped["about"]): ReviewQueue {
+  if (about === null) {
+    return { ...queue, dropped: queue.dropped.filter((one) => one.about !== null) };
   }
-  const made: ReviewDecision = { answer: decision.as, person_id: decision.person, reason: "", quote: null, by: "owner", created_at: "" };
-  return {
-    ...queue,
-    waiting: left,
-    persons: queue.persons.map((row) => (row.id === decision.id ? { ...row, status: "settled", decisions: [...row.decisions, made] } : row)),
-  };
+  const { type, id } = about;
+  const left = { ...queue, dropped: queue.dropped.filter((one) => !isAbout(one, type, id)) };
+  if (type === "person") {
+    const mine = queue.held.persons.find(({ decision }) => decision.id === id);
+    return mine ? { ...left, waiting: add(queue, type, 1), persons: [mine.question, ...queue.persons], held: { ...queue.held, persons: queue.held.persons.filter((one) => one !== mine) } } : left;
+  }
+  const mine = queue.held.contradictions.find(({ decision }) => decision.id === id);
+  return mine ? { ...left, waiting: add(queue, type, 1), contradictions: [mine.question, ...queue.contradictions], held: { ...queue.held, contradictions: queue.held.contradictions.filter((one) => one !== mine) } } : left;
 }
 
 export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewState {
   const { step } = state;
+  const know = (id: number) => (state.saw.includes(id) ? state.saw : [...state.saw, id]);
+  const doing = (one: Doing): ReviewState => ({ ...state, step: { name: "saving", doing: one } });
   switch (event.type) {
     case "picked":
       return { ...state, candidate: event.candidate };
-    case "asked_for_proposal":
-      return { ...state, sawProposal: true };
+    case "asked_for_proposal": {
+      const question = asked(state);
+      return question ? { ...state, saw: know(question.id) } : state;
+    }
     case "answered": {
-      const question = openPersons(state)[0];
-      if (!question || step.name === "saving") {
+      const question = asked(state);
+      if (!question || question.mark === null || !state.queue.can_answer || step.name === "saving") {
         return state;
       }
       const person = named(event.as) ? (question.candidates[state.candidate]?.who ?? null) : null;
-      const mine: Answer = { type: "person", id: question.id, as: event.as, person, saw_proposal: state.sawProposal };
-      const proposal = proposalOf(question);
+      const mine: Answer = { type: "person", id: question.id, mark: question.mark, as: event.as, person, seconds: event.seconds ?? null };
+      const { proposal } = question;
       // Whoever has read the proposal already knows that it differs.
-      const differs = proposal !== undefined && !state.sawProposal && !agrees(mine, proposal);
-      return { ...state, saved: null, step: differs ? { name: "compare", mine } : { name: "saving", decision: mine } };
+      const differs = proposal !== null && !sawProposal(state, question) && !agrees(mine, proposal);
+      return { ...state, step: differs ? { name: "compare", mine } : { name: "saving", doing: { decide: mine } } };
     }
     case "kept":
-      return step.name === "compare" ? { ...state, step: { name: "saving", decision: step.mine } } : state;
+      return step.name === "compare" ? doing({ decide: step.mine }) : state;
     case "took_proposal": {
-      const question = openPersons(state)[0];
-      const proposal = question && proposalOf(question);
-      if (step.name !== "compare" || proposal?.proposed === undefined) {
+      const proposal = asked(state)?.proposal;
+      if (step.name !== "compare" || !proposal || proposal.answer === "owner") {
         return state;
       }
-      return { ...state, step: { name: "saving", decision: { ...step.mine, as: proposal.proposed, person: proposal.person_id, saw_proposal: true } } };
+      return doing({ decide: { ...step.mine, as: proposal.answer, person: named(proposal.answer) ? proposal.person_id : null } });
     }
     case "drafted":
       return { ...state, draft: { ...state.draft, ...event.draft } };
     case "sent":
-      return step.name === "saving" ? state : { ...state, saved: null, step: { name: "saving", decision: event.decision } };
+      return step.name === "saving" || !state.queue.can_answer ? state : doing({ decide: event.decision });
+    case "took_back":
+      return step.name === "saving" ? state : doing({ takeBack: event.about });
+    case "reopening":
+      return { ...state, reopening: state.reopening === event.id ? null : event.id };
     case "skipped": {
       const rows = state.tab === "people" ? openPersons(state) : state.tab === "contradictions" ? openContradictions(state) : openSamples(state);
       const first = rows[0];
-      return first ? { ...state, ...fresh, saved: null, skipped: [...state.skipped.filter((id) => id !== first.id), first.id] } : state;
+      return first ? { ...state, ...fresh, skipped: [...state.skipped.filter((id) => id !== first.id), first.id] } : state;
     }
     case "saved": {
       if (step.name !== "saving") {
         return state;
       }
-      const { decision } = step;
-      if (decision.as === "reopen" || (decision.type === "contradiction" && decision.as === "open")) {
-        // Taken back: the question is there again, first in line, as it was before the answer.
-        const undone = state.saved?.decision.id === decision.id && state.saved.decision.type === decision.type ? state.saved.before : settle(state.queue, decision);
-        return { ...state, ...fresh, queue: undone, id: decision.id, saved: null };
+      if ("decide" in step.doing) {
+        const { decide } = step.doing;
+        // From an answer on the proposal is known: also silence tells it.
+        return { ...state, ...fresh, queue: hold(state.queue, decide), saw: decide.type === "person" ? know(decide.id) : state.saw };
       }
-      return { ...state, ...fresh, queue: settle(state.queue, decision), saved: { decision, before: state.queue } };
+      const about = step.doing.takeBack;
+      const queue = release(state.queue, about);
+      // An answer taken back: its question stands there again, first in line. A line that was read changes nothing else.
+      return queue.waiting === state.queue.waiting ? { ...state, step: ask, queue } : { ...state, ...fresh, queue, id: about?.id ?? null };
     }
     case "failed":
-      return step.name === "saving" ? { ...state, step: { name: "failed", decision: step.decision, problem: event.problem } } : state;
+      return step.name === "saving" ? { ...state, step: { name: "failed", doing: step.doing, problem: event.problem } } : state;
     case "again":
-      return step.name === "failed" ? { ...state, step: { name: "saving", decision: step.decision } } : state;
+      return step.name === "failed" ? doing(step.doing) : state;
     case "closed":
-      return { ...state, step: { name: "ask" } };
+      return { ...state, step: ask };
+    case "read":
+      return read(state, event.queue, event.saw);
   }
 }
 
-/** The decision that takes another one back. */
-export function undo(decision: Decision): Decision {
-  switch (decision.type) {
-    case "person":
-      return { ...decision, as: "reopen" };
-    case "sample":
-      return { ...decision, as: "reopen", cause: null };
-    case "contradiction":
-      return { type: "contradiction", id: decision.id, as: "open", reason: "taken back" };
+/** New answers to the same questions. What the owner is at stays as it is, while its question still reads the same. */
+function read(state: ReviewState, queue: ReviewQueue, saw: number[]): ReviewState {
+  const next = { ...state, queue, saw, reopening: queue.persons.some((row) => row.id === state.reopening && row.status === "settled") ? state.reopening : null };
+  if (state.step.name === "saving") {
+    return next;
   }
+  const first = (one: ReviewState): { id: number; mark?: string | null } | undefined =>
+    one.tab === "people" ? asked(one) : one.tab === "contradictions" ? openContradictions(one)[0] : one.tab === "samples" ? openSamples(one)[0] : undefined;
+  const now = first(state);
+  const still = { ...next, id: now?.id ?? null };
+  const then = first(still);
+  return now && then?.id === now.id && then.mark === now.mark ? still : { ...next, ...fresh };
 }
+
+/** How a settled question was answered by the owner. */
+export const ownAnswer = (row: PersonReview): ReviewDecision | undefined => row.decisions.findLast((made) => made.by === "owner");
+
+/** The answer to a contradiction as the command takes it. */
+export function explained(one: { id: number; mark: string }, { verdict, whenA, whenB, reason }: Draft): ContradictionDecision {
+  return { type: "contradiction", id: one.id, mark: one.mark, as: verdict, reason: flat(reason), ...(verdict === "explained" ? { when_a: flat(whenA), when_b: flat(whenB) } : {}) };
+}
+
+/** The shortest reason that the command takes. */
+const SHORTEST = 3;
+const sameWords = (a: string, b: string) => a.toLowerCase().split(/\s+/).join(" ") === b.toLowerCase().split(/\s+/).join(" ");
 
 /** What is still missing before a contradiction can be settled; empty when nothing is. */
 export function missing({ verdict, whenA, whenB, reason }: Draft): string[] {
+  const [a, b] = [flat(whenA), flat(whenB)];
   return [
-    verdict === "explained" && whenA.trim() === "" ? "when the first one is right" : "",
-    verdict === "explained" && whenB.trim() === "" ? "when the second one is right" : "",
-    reason.trim() === "" ? "your reason" : "",
+    verdict === "explained" && a === "" ? "when the first one is right" : "",
+    verdict === "explained" && b === "" ? "when the second one is right" : "",
+    verdict === "explained" && a !== "" && sameWords(a, b) ? "two different cases" : "",
+    [...flat(reason)].length < SHORTEST ? "your reason" : "",
   ].filter(Boolean);
 }
