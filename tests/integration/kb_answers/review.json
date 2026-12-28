@@ -568,7 +568,7 @@
    "1"
   ],
   "code": 0,
-  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":0,\"owner\":2},\"reviews\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"type\":\"person\",\"status\":\"open\",\"waiting\":{\"open\":0,\"owner\":1},\"reviews\":[]},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

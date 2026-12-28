@@ -1264,11 +1264,15 @@ def _must_be(conn: sqlite3.Connection, table: str, value: Any) -> None:
 
 # --- the review list
 
+def _asked_before(conn: sqlite3.Connection, s: _Subject) -> sqlite3.Row | None:
+    """The question about this subject, when there is one."""
+    rows = conn.execute(f"SELECT DISTINCT r.* FROM person_review_keys k JOIN person_reviews r ON r.id = k.review_id WHERE k.key {AMONG} AND r.kind = 'mention' ORDER BY r.id", (dumps(s.keys),)).fetchall()
+    return next((r for r in rows if evidence.same_subject(s.said, s.place, loads(r["said_json"], {}), r["source"])), None)
+
+
 def _ask(known: _Known, s: _Subject, v: evidence.Verdict, run_id: int | None) -> int:
     """One question for each subject; a new text of the same account changes only what is shown."""
-    conn, keys = known.conn, s.keys
-    rows = conn.execute(f"SELECT DISTINCT r.id, r.said_json, r.source, r.status FROM person_review_keys k JOIN person_reviews r ON r.id = k.review_id WHERE k.key {AMONG} AND r.kind = 'mention' ORDER BY r.id", (dumps(keys),)).fetchall()
-    r = next((r for r in rows if evidence.same_subject(s.said, s.place, loads(r["said_json"], {}), r["source"])), None)
+    conn, keys, r = known.conn, s.keys, _asked_before(known.conn, s)
     points = max([c.points + 1000 * bool(c.proof) for c in v.candidates], default=0)
     if r:
         rid, then = int(r["id"]), loads(r["said_json"], {})
@@ -1293,8 +1297,16 @@ def _own_words(s: _Subject) -> str:
 
 
 def _propose(known: _Known, s: _Subject, pid: str, run_id: int | None) -> int:
-    """The question whether this account or id is this person's, although nothing in the data says so yet."""
+    """The question whether this account or id is this person's, although nothing in the data says so yet. One that a text has asked stays as it is and only gets
+    the name to it: the owner reads the same words, whatever was claimed (DSH-R11)."""
     _refuse(known, s, pid)
+    if (r := _asked_before(known.conn, s)) and r["status"] != "settled" and r["why"] != PROPOSED:
+        there = [c for c in loads(r["candidates_json"], []) if _speaks(c)]
+        if known.real(pid) not in {known.real(c["who"]) for c in there}:
+            there += _shown(known, evidence.Verdict("review", None, (evidence.Candidate(known.real(pid), (), (), ()),)), s.content_id)
+        known.conn.execute(f"UPDATE person_reviews SET candidates_json = ?, status = {ASKED} WHERE id = ?", (dumps(there), r["id"]))
+        known.conn.executemany("INSERT OR IGNORE INTO person_review_keys (key, review_id) VALUES (?, ?)", [(k, r["id"]) for k in s.keys])
+        return int(r["id"])
     v = evidence.judge(s.said, known.near(s, frozenset()), refused=known.refused(s))
     if not any(c.id == known.real(pid) for c in v.candidates):
         v = v._replace(candidates=(*v.candidates, evidence.Candidate(known.real(pid), (), (), ())))
@@ -1320,13 +1332,20 @@ GONE = ("(r.kind = 'appearance' AND NOT EXISTS (SELECT 1 FROM person_appearances
         " OR r.kind = 'link' AND NOT EXISTS (SELECT 1 FROM person_links l WHERE l.id = CAST(r.subject AS INTEGER) AND l.match_status <> 'rejected'))")
 
 
+def _speaks(candidate: Mapping[str, Any]) -> bool:
+    """Whether anything but the word of an agent says something about them."""
+    return bool(candidate["speaks_for"] or candidate["speaks_against"])
+
+
 def _asked_about(conn: sqlite3.Connection, status: str) -> dict[str, set[int]]:
-    """For each person the questions in this state that may mean them: those in which they are a candidate, and those about an appearance or a link of theirs. Of
-    a settled one also whom the decision names."""
+    """For each person the questions in this state that may mean them: those that name them as a candidate, and those about an appearance or a link of theirs. A
+    candidate for whom only an agent speaks counts when the question is settled, not before: else the number beside a name tells what was proposed (DSH-R11). Of a
+    settled one also whom the decision names."""
     if not has_reviews(conn):
         return {}
     only = "" if status == "settled" else " <> 'rejected'"
-    parts = ["SELECT r.id, json_extract(c.value, '$.who') AS who FROM person_reviews r, json_each(r.candidates_json) c WHERE r.status = :s AND r.kind = 'mention'",
+    spoken = "" if status == "settled" else " AND json_array_length(c.value, '$.speaks_for') + json_array_length(c.value, '$.speaks_against') > 0"  # as `_speaks`
+    parts = [f"SELECT r.id, json_extract(c.value, '$.who') AS who FROM person_reviews r, json_each(r.candidates_json) c WHERE r.status = :s AND r.kind = 'mention'{spoken}",
              *(f"SELECT r.id, x.person_id FROM person_reviews r JOIN {table} x ON x.id = CAST(r.subject AS INTEGER) WHERE r.status = :s AND r.kind = '{kind}'{f' AND x.match_status{only}' if only else ''}"
                for kind, table in (("appearance", "person_appearances"), ("link", "person_links"))),
              *(["SELECT d.review_id, d.person_id FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id WHERE r.status = :s AND d.person_id IS NOT NULL AND d.removed_at IS NULL"] if status == "settled" else [])]
@@ -1408,7 +1427,7 @@ def _for_owner(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
     if row:
         kept[r["kind"]] = {k: v for k, v in row.items() if k not in ("evidence", "match_status")}
         return {**kept, "candidates": [{"who": row["person_id"], "known": {"names": [row["name"]]}}]}
-    return {**kept, "candidates": [{k: v for k, v in c.items() if k != "points"} for c in q["candidates"] if c["speaks_for"] or c["speaks_against"]]}
+    return {**kept, "candidates": [{k: v for k, v in c.items() if k != "points"} for c in q["candidates"] if _speaks(c)]}
 
 
 def proposal(conn: sqlite3.Connection, review_id: int) -> dict[str, Any] | None:
