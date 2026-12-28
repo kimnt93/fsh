@@ -189,6 +189,15 @@ def test_a_quoted_post_gives_its_author_to_nobody(reader, net_site, paged):
     assert [(p.author, p.time[:4]) for p in outer[3:]] == [("ana", "2026")] * 3 and not any("Eve" in p.text for p in outer)
 
 
+def test_a_mark_may_name_a_quotation_itself(reader, net_site, paged):
+    """The summary of a paper stands in a `blockquote`: the mark that names it gets it, and what stands in another quotation stays out."""
+    paged(fakesite.STEPS.replace('text: "div.words"', 'text: ".words"'))
+    r = reader()
+    net_site.pages["/ana"] = "".join(entry(n, more=f"<blockquote class=words>Quoted {n}.</blockquote><blockquote><p class=words>PLANTED</p></blockquote>") for n in range(1, 7))
+    r.call("open", {"address": "/ana"})
+    assert [p.text for p in r._last.posts] == [f"Entry {n}: rates and what they do to bonds, part {n}.\nQuoted {n}." for n in range(1, 7)]
+
+
 # --- pages that say nothing about the marks ---------------------------------------------------------------
 
 def test_other_pages_are_no_failure_and_store_nothing(reader, net_site, paged):
@@ -204,12 +213,23 @@ def test_other_pages_are_no_failure_and_store_nothing(reader, net_site, paged):
     assert steps.failures("invented") == 0 and not r.kept and r.report()["stopped"] is None
 
 
+def test_posts_that_a_script_brings_later_are_waited_for(reader, net_site, paged, monkeypatch):
+    """The page is loaded and quiet, and its list comes a moment later: that is no changed layout."""
+    from fsh.browser import reader as module
+    monkeypatch.setattr(module, "PATIENCE", 20)
+    paged()
+    r = reader()
+    net_site.pages["/ana"] = f"<main></main><template>{entries(6)}</template><script>setTimeout(() => document.querySelector('main').append(document.querySelector('template').content), 2500)</script>"
+    assert "Entry 6:" in r.call("open", {"address": "/ana"})
+    assert read_all(r, "/ana").count(": stored") == 6 and steps.failures("invented") == 0
+
+
 def test_an_empty_search_counts_only_when_it_is_read(reader, net_site, paged):
     paged()
     r = reader()
     net_site.pages["/search"] = "<p>No results</p>"
-    r.call("find", {"words": "nothing here"})
-    r.call("look", {"all": True})
+    for said in (r.call("find", {"words": "nothing here"}), r.call("look", {"all": True})):
+        assert f"fsh found no post on this page: when you see posts in it all the same, call read with {r._last.whole if said.startswith('by') else ''}" in said
     assert steps.failures("invented") == 0
     assert r.call("read", {"ids": [r._last.whole]}).startswith("REFUSED LAYOUT_CHANGED") and steps.failures("invented") == 1
 

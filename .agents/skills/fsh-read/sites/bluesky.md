@@ -1,6 +1,7 @@
 ---
 version: 1
-state: draft
+state: tested
+tested_on: 2026-12-28
 timeline:
   address: "https://bsky.app/profile/{name}"
   item: "div[role='link']:has(a[href*='/post/'])"

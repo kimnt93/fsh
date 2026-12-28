@@ -10,6 +10,7 @@ from typing import Callable, Iterator
 import pytest
 
 from fsh.browser import firefox, guard
+from fsh.browser import reader as reader_module
 from fsh.browser.reader import Reader
 from fsh.core import sites, sources
 from fsh.core.sites import Site as Entry
@@ -49,6 +50,7 @@ def net_site(monkeypatch) -> Iterator[fakesite.Site]:
     s.pages["/login"] = fakesite.LOGIN
     monkeypatch.setattr(guard, "WEB", ("http", s.port))
     monkeypatch.setattr(guard, "QUIET", 0.2)  # this site answers at once
+    monkeypatch.setattr(reader_module, "PATIENCE", 0.5)
     yield s
     s.close()
 

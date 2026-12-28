@@ -195,6 +195,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh site`, `fsh read`; `SIT-R1` to `SIT-R5` (04 §8). Tests, Lean and TLA+ in `logic.json`.
 - [ ] No site with a warning was opened, and no reader was tried against its real source with the new client.
 - [~] Reading a site that is on: the import, the Firefox, the guard and the tools are there and tested on an invented site (FSH-19, 04); an agent gets them in a locked session (FSH-27, 04 §9).
+- [~] Nine pages of steps, `fsh site learn`, `LAY-R1` to `LAY-R3` and `GAT-R5` (FSH-20, 04 §10, issue 37). arXiv, Hacker News and Bluesky are tested on one real page each. YouTube, Reddit, Substack, X, LinkedIn and Facebook are drafts from guesses: no request has gone to them, and the first run is the owner's.
 - [x] Books at Crossref and Open Library and a person's record at Wikidata by its number; arXiv papers from `arxiv.org`; PDF, EPUB, DOCX and HTML files in a process of their own with limits, by pypdf, lxml and python-docx (05 §3.12, §3.13, issue 30).
 - [x] Only the owner takes away what ties a person, and `kb backup --to` replaces no file: `PPL-R10` (03 §5.2, issue 29).
 - [x] Feeds, podcasts, Hacker News, Bluesky, Stack Exchange and GitHub list only what is new; `SRC-R7`, `SRC-R8` (04 §7, 05 §1.2). No search for podcasts or on Bluesky, no `git clone`; speech to text is the extra `audio` (issue 31).

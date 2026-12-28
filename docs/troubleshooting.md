@@ -19,6 +19,7 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 6 `VALIDATION_ERROR` | cards, recipes, translations or records failed validation | `error.details` lists every problem with its JSON path; fix them all, then resend (commits are idempotent) |
 | exit 7 `BROWSER_MISSING`, `BROWSER_UNAVAILABLE` | the Firefox of fsh is not loaded, or it did not start as the rules say | `fsh browser install` loads it; `fsh browser doctor` names what is missing |
 | exit 7 `GUARD_OFF` | the check of the requests did not stop a planted one, so no page was opened | leave the browser alone and report it: a bug, or another Firefox than the one fsh was tested with |
+| `LAYOUT_CHANGED` | the site looks different, and fsh no longer finds the posts on its pages; nothing wrong was stored | `fsh site steps <site>` says what no longer fits, `fsh site learn <site>` finds the posts again ([Sessions](sessions.md#when-a-site-looks-different)) |
 | a list of a site stays empty | the page loads it with a request that fsh stops | the user reads it in `fsh site steps <site>` and may allow it ([Sessions](sessions.md#read-only)) |
 | "the site does not show this to fsh" | the page needs a login, or the site refused | leave it, and note it as blocked; fsh works around no check |
 | exit 8 `CONFLICT` | target merged/retired, skill folder exists, another run holds the content or the queue item | re-run candidates for that card; `--force` for scaffold; stop if another run has the work: the message says until when |

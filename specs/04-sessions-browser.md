@@ -17,6 +17,7 @@ It replaces the login window on an installed Chrome (FSH-05 to FSH-18) and, befo
 | `fsh/browser/clicks.py` | what a click may be |
 | `fsh/browser/outline.py` | what a person could see on a page, between marks |
 | `fsh/browser/reader.py` | `Reader`: the eight tools of a session (§5) |
+| `fsh/browser/steps.py`, `learn.py`, `.agents/skills/fsh-read/sites/` | the marks by which fsh finds the posts of a site, their state, and how new ones are learned (§10) |
 | `fsh/core/sites.py`, `fsh/commands/site.py` | the sites with a warning: `fsh site …` (§8) |
 | `fsh/agent/launch.py`, `relay.py`, `pi.ts` | a locked session: the socket, the start of the program, its end (§9) |
 | `fsh/agent/programs.py`, `check.py`, `standin.py` | how each of the six programs is started, and the check that nothing but fsh's tools has an effect |
@@ -86,7 +87,7 @@ Exit codes: `LOGIN_EXPIRED` 3 (the login has ended), `BROWSER_MISSING` 7 (no Fir
 | `click(id)` | yes | follows a link or presses a button that only shows more |
 | `back()` | yes | the page before |
 | `look(all)` | no | what stands on the screen, or on the whole page |
-| `read(ids)` | no | stores posts of the page by their numbers; there is no argument for a text (`BRW-R5`) |
+| `read(ids)` | no | stores posts of the page by their numbers; there is no argument for a text (`BRW-R5`). On a site with a page of steps only complete posts of a page that fits (`LAY-R1`, §10) |
 | `done(result, next)` | no | ends the session: `found`, `nothing_new` or `not_readable` |
 
 A step is judged, then counted, and only then something leaves. A sign-in page ends the login for everybody (`SES-R5`); 403, 429, 451 or a captcha stops the site (`SIT-R5`).
@@ -178,3 +179,44 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 - A process that has emptied its own environment, and that the program has let go after it ended the keeper, stays. Nothing leads from the session to it. Such a session is never called clean.
 - `kb backup` writes the whole file and prints its path.
 - What the program itself keeps of a session in its own folder, and what its provider does with it.
+
+---
+
+## 10. The steps of a site (`fsh/browser/{steps,learn}.py`, `.agents/skills/fsh-read/sites/`)
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `LAY-R1` | `read` stores only when the least number of items is there and 80 % have text, author, time and link | 8 of 10, least 5 | 7 of 10 stores 7 |
+| `LAY-R2` | Two failures in a row on different addresses, or a wrong item in the 30-day check, break the steps | 1 failure, a good read | 2 failures, marks still used |
+| `LAY-R3` | Steps allow nothing that `sources.yaml` does not | `/{name}` | `/settings`, a control "Follow" |
+| `GAT-R5` | New marks count when they give the same four fields for 14 of 15 items pointed at on 3 pages | 14 | 13; 15 on 2 pages |
+
+**A page of steps** is `<site>.md` with a head for the program and a few words for the agent. It is no skill and has no `SKILL.md`; `steps.py` alone reads it. A head that is not understood as a whole is refused as a whole.
+
+```yaml
+version: 1                 # a whole number below 1,000; other marks need another one
+state: draft               # draft | tested (then with tested_on: <day>) | broken
+open: []                   # these three help the agent and allow nothing: each is asked of sources.yaml and the guard, every time (LAY-R3)
+find: "https://…{words}"
+controls: []
+timeline:                  # a kind of page: any name; the first kind that fits the address counts
+  address: ["https://site.example/{name}"]
+  item: "article"
+  text: "div[lang]"
+  author: "a:has(time)@href"
+  time: "time@datetime"
+  link: "a:has(time)@href" # or `page`: the page shows one post, and its address is that of the post
+  min: 5
+```
+
+- **A mark** holds names of tags, attributes and classes, and roles, with the few fixed words of `steps.py` (`itemprop`, `rel`, the parts of a link such as `/status/`, `:has(…)`, `:nth-of-type(n)`). No test id, no id and no text: these can hold a stranger's name. One grammar checks the pages of fsh, learned marks and the file of this computer. An attribute counts only for the author's link, the time and the link; the text is always what a person sees.
+- **Marks pass no check of the browser.** They only say where to look. The walk of §4 decides what is visible, leaves out `never`, cuts out the user's name and cuts long texts. A field inside another item, a `blockquote` or a card that is a link belongs to that one and not to the post around it. The link is judged by the guard, and the time has to be a time.
+- **A time** is a day only when the page names one with its year. "3 days ago" and "Dec 12" stay as they stand, in `extra.time_said`, and `published_at` stays empty.
+- **What is judged is the whole page,** not what the agent has named. Numbers are whole, without rounding. An incomplete post is never stored, also from a good page. A page of no known kind, an error page and the page itself store nothing, are no failure, and the answer says so. A search without a result fails only when the agent calls `read`.
+- **The state** begins as the page says and lives in `sites.db.steps` beside `sites.db`: state, version, learned marks, failures in a row as hashes of an address, the day of the last look. `draft` becomes `tested` when a session has stored the least number of complete posts and has ended without a stop sign. A failure on the same address counts once, also with another query, unless the kind of page names that part of the query (`item?id={id}`). Every change is one transaction that reads first, and only a session that works with the version that counts now changes anything. A newer version of the page of steps starts anew. `fsh site allow` gives broken steps another try, because the pages then show more.
+- **Broken** steps start no session and cost no step: `LAYOUT_CHANGED`, with the command that repairs them. The loop leaves the site out, and its items wait.
+- **A site without a page of steps,** and one that the user has added, is read by the general rule for every page (`article`), as version 0.
+
+**Learning.** `fsh site learn <site>` is a locked session (§9) with the eight tools and `mark`, which takes pairs of a number and a field (`item`, `text`, `author`, `time`, `link`). `read` stores nothing in it. fsh takes the elements behind the numbers, collects their possible marks in this order: those that counted before, a property, a role, the pattern of a link, the place in the page; and tries each on every post that was named, with the functions that `read` uses. The same post twice is one, and three pages are three addresses. The new marks must also pass `LAY-R1` on the page that is open. They replace those of the kinds of page on which they were right. The answer to an agent has numbers, a state and codes; only a person sees the marks. On a `tested` site five posts are compared first: all right begins the next 30 days, one wrong breaks the steps. Nothing starts this by itself; `fsh site list` says when it is due.
+
+**What this does not see.** Marks that find four plausible fields which are not the right ones look complete until the next check. A program that points at the wrong places on purpose makes wrong marks; they widen nothing, and posts that are stored by them still stood on the page.

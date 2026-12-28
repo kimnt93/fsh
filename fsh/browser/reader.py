@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import time
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Callable, Mapping, NamedTuple, Sequence
 from urllib.parse import quote, urljoin, urlsplit
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 GENERAL = 0  # the version of the steps of a text that was read by the general rule for every page
 SIGN_IN = frozenset("login signin signup register oauth authorize password account".split())
+PATIENCE = 8  # seconds; a page that is built by its scripts can be loaded and still show no post
 HANGS = 60  # seconds; then a page counts as hanging, and its browser is ended
 NUMBERS = {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": True}
 
@@ -317,6 +319,8 @@ class Reader:
         with browser.within(HANGS):
             refused = go()
             browser.check()
+            if browser.guard.there:
+                self._await_posts()
             look = self._see() if browser.guard.there else None
             if found := trouble(browser, look, refused):
                 self._end(found)
@@ -335,7 +339,24 @@ class Reader:
             said.append(f"the page wanted to go on, and that was not opened: {refused}")
         if (more := len(browser.guard.stopped) - blocked) > 0:
             said.append(f"{more} requests of the page were stopped" + (", so a list may be missing" if any(s.method == "POST" for s in browser.guard.stopped[blocked:]) else ""))
-        return "\n".join(["; ".join(said), look.render(False) if look else "no page is open"])
+        return "\n".join(filter(None, ["; ".join(said), self._none_found(look) if look else "", look.render(False) if look else "no page is open"]))
+
+    def _none_found(self, look: Look) -> str:
+        """An agent that sees no post would go on without a word, and nobody would hear of the new layout. Whether posts stand there only it can see."""
+        if look.kind is None or look.posts or self._answered >= 400:
+            return ""
+        return f"by its marks fsh found no post on this page: when you see posts in it all the same, call read with {look.whole}, the number of the page, and fsh notes that the layout has changed"
+
+    def _await_posts(self) -> None:
+        """Gives a page of a known kind time to show its posts. It asks the page for nothing, and what the page asks for goes through the guard."""
+        page = self._on_a_page()
+        kind = self.steps.kind(page.url) if self.steps else None
+        if kind is None or (self._browser.guard.status or 0) >= 400:
+            return
+        until = time.monotonic() + PATIENCE
+        while page.evaluate("s => document.querySelectorAll(s).length", kind.item) < kind.least and time.monotonic() < until:
+            page.wait_for_timeout(200)
+        self._browser.check()
 
     def _see(self) -> Look:
         page = self._on_a_page()
@@ -391,7 +412,8 @@ class Reader:
     def _look(self, all: bool = False) -> str:  # noqa: A002 - the name in the contract
         self._on_a_page()
         with self._browser.within(HANGS):
-            return self._see().render(all)
+            look = self._see()
+            return "\n".join(filter(None, [self._none_found(look), look.render(all)]))
 
     def _read(self, ids: list[int]) -> str:
         look, said, texts = self._last_look(), [], []
