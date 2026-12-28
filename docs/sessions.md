@@ -16,6 +16,7 @@ fsh browser doctor           # starts it once in an empty folder and says what i
 - It comes from `cdn.playwright.dev`: Firefox, and FFmpeg, which Playwright always brings along and fsh never uses. About 110 MB to load and 330 MB on the disk, in `~/.local/state/fsh/firefox`. It needs no admin rights and touches no browser of yours.
 - Some systems lack a library that Firefox needs. `fsh browser doctor` names it. Installing it is the only step that needs admin rights, and only the owner of the computer does it.
 - Security fixes come only with a newer Firefox. When yours is older than 45 days, `fsh browser doctor` says so: update fsh, then type `fsh browser install`.
+- On a computer that is full of other work the start takes longer: 28 seconds instead of 3 where ten programs wanted two processors. fsh gives it 150 seconds, then it says that the computer was too slow, and opens nothing. Wait until the other work has ended, then try again.
 - An installed Chrome or Firefox of yours is never started, read or changed.
 
 ## Bring your login
@@ -152,7 +153,7 @@ A time is stored as the page says it. A day only when the page names one with it
 Two checks stand between an agent and a site, and both must say yes. They know elements and requests, not sites, so they hold on a page that nobody has seen before.
 
 1. **The element.** A click needs a number from the last look at the page, and the element is described again at the click. It must be a tab, a fold or a button that only shows more ("show more", "next page", "view 9 replies"). A button that follows, likes, replies, sends or buys is never pressed, and neither is one that fsh does not know. A link is not clicked: fsh opens its address if it is a page of the site.
-2. **Each request of the page,** whoever starts it. Only the hosts of the site and its hosts for pictures and scripts; only reading (`GET`, `HEAD`, `OPTIONS`); no address with an action or a private part in it, such as `/follow`, `/messages` or `/settings`. Before the first page fsh sends a planted `POST` itself. If the check does not catch it, no page opens (`GUARD_OFF`).
+2. **Each request of the page,** whoever starts it. Only the hosts of the site and its hosts for pictures and scripts; only reading (`GET`, `HEAD`, `OPTIONS`); no address with an action or a private part in it, such as `/follow`, `/messages` or `/settings`. Before the first page fsh sends a planted `POST` itself, to a port of this computer that fsh holds and that answers nobody. If it leaves without a question to fsh, no page opens (`GUARD_OFF`). If Firefox does not ask within 45 seconds and nothing has left, no page opens either: the computer was too slow (`BROWSER_UNAVAILABLE`).
 
 What this costs:
 

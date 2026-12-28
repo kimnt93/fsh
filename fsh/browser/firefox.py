@@ -35,6 +35,8 @@ if TYPE_CHECKING:
 
 HOST = "https://cdn.playwright.dev/dbazure/download/playwright"  # the only place the build is loaded from; Playwright has a second one of its own
 OLD_AFTER = 45  # days: security fixes come only with a new Playwright
+START = 150  # seconds for Firefox to start and to show its first empty page. It takes 3 on a quiet computer and 28 where ten programs want two processors
+FILTER = 30  # seconds for a new page process to put on its filter
 WINDOW = {"width": 1366, "height": 900}
 INSTALL = "fsh browser install"
 
@@ -425,10 +427,11 @@ class Browser:
         self.pid = 0
         self._driver: Any = None
         self._closed = False
+        self.late = False  # fsh has ended this Firefox because it took too long
         # `fsh.cli` leaves SIGPIPE to the system. A driver that dies would then end fsh at the next word to it, without an answer and with nothing put back.
         self._pipe = signal.signal(signal.SIGPIPE, signal.SIG_IGN) if threading.current_thread() is threading.main_thread() else None
 
-    def check(self, seconds: float = 10) -> None:
+    def check(self, seconds: float = FILTER) -> None:
         """SES-R4, on what really runs. Asked after the start and after every step: a page of another host gets a process of its own."""
         until = time.monotonic() + seconds
         while (bare := unprotected_pages(self.pid)) is None or bare:  # a process that has just started gets its filter in a moment
@@ -439,7 +442,10 @@ class Browser:
     @contextmanager
     def within(self, seconds: float) -> Iterator[None]:
         """A page can hang for ever, and Playwright then waits for ever. After this time Firefox is ended, and the waiting call fails."""
-        timer = threading.Timer(seconds, _end, [self.folder])
+        def end() -> None:
+            self.late = True
+            _end(self.folder)
+        timer = threading.Timer(seconds, end)
         timer.daemon = True
         timer.start()
         try:
@@ -469,11 +475,15 @@ class Browser:
                 signal.signal(signal.SIGPIPE, self._pipe)
 
 
-def _failed(why: str) -> CliError:
-    """The error for a Firefox that did not start. The text of Playwright holds a command line and can hold more, so it is not shown."""
+def _failed(why: str, late: bool = False) -> CliError:
+    """The error for a Firefox that did not start: it was too slow, it lacks a library, or it ended. The text of Playwright holds a command line and can hold
+    more, so it is not shown."""
+    from fsh.browser.guard import too_slow
+    if late:
+        return too_slow(f"Firefox did not start within {START} seconds")
     if "error while loading shared libraries" in why or "missing dependencies" in why:
         return CliError("BROWSER_UNAVAILABLE", "Firefox did not start: libraries of the system are missing", "`fsh browser doctor` names them; the owner of this computer installs them")
-    return CliError("BROWSER_UNAVAILABLE", "Firefox did not start", "`fsh browser doctor` says what is missing")
+    return CliError("BROWSER_UNAVAILABLE", "Firefox ended while it started", "`fsh browser doctor` says what is missing and tries it again")
 
 
 def start(folder: Path, site: Site) -> Browser:
@@ -487,9 +497,9 @@ def start(folder: Path, site: Site) -> Browser:
     (folder / "profile" / "prefs.js").unlink(missing_ok=True)  # what an earlier Firefox has kept: only `SETTINGS` count
     env = environment(folder)
     browser = Browser(folder)
-    from playwright.sync_api import Error
+    from playwright.sync_api import Error, TimeoutError
 
-    from fsh.browser.guard import Guard
+    from fsh.browser.guard import PROOF, Guard, too_slow
     try:
         with _only(env):
             from playwright._impl.utils.debug_logger import debug_logger
@@ -497,11 +507,11 @@ def start(folder: Path, site: Site) -> Browser:
             debug_logger.__init__()  # it reads DEBUG when it is imported, which can have been earlier; with DEBUG it prints every message
             browser._driver = sync_playwright().start()
             try:
-                with browser.within(60):
+                with browser.within(START + 15):  # Playwright gives up first
                     browser.context = browser._driver.firefox.launch_persistent_context(str(folder / "profile"), executable_path=str(path), headless=True, env=env,  # type: ignore[arg-type]
-                                                                                        firefox_user_prefs=SETTINGS, accept_downloads=False, viewport=WINDOW, timeout=45_000)  # type: ignore[arg-type]
+                                                                                        firefox_user_prefs=SETTINGS, accept_downloads=False, viewport=WINDOW, timeout=START * 1000)  # type: ignore[arg-type]
             except Error as e:
-                raise _failed(str(e)) from None
+                raise _failed(str(e), browser.late or isinstance(e, TimeoutError)) from None
         browser.pid = next(iter(browsers(folder)), 0)
         if not browser.pid:
             raise _failed("")
@@ -509,8 +519,13 @@ def start(folder: Path, site: Site) -> Browser:
         if ports := open_ports([int(_status(browser.pid, "PPid")), *family(browser.pid)]):
             raise CliError("BROWSER_UNAVAILABLE", f"Firefox or its driver waits for connections at {', '.join(ports)}")
         browser.guard = Guard(browser.context, site)
-        with browser.within(60):
-            browser.guard.prove()
+        try:
+            with browser.within(PROOF + 45):
+                browser.guard.prove()
+        except Error as e:
+            if browser.late:
+                raise too_slow("Firefox did not answer any more") from None
+            raise _failed(str(e)) from None
     except BaseException:
         browser.close()
         raise

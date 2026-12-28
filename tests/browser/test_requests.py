@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 import pytest
-from playwright.sync_api import Error
+from playwright.sync_api import Error, Page
 
 from fsh.browser import firefox, guard
 from fsh.core import sites
@@ -349,6 +349,69 @@ def test_brw_r6_no_page_opens_when_pages_keep_a_way_past_the_guard(home, net_sit
     with pytest.raises(CliError) as e:
         start(home)
     assert e.value.code == "GUARD_OFF" and "WebSocket" in e.value.message
+
+
+FETCH = "(() => { const real = window.fetch; window.fetch = (...a) => %s })();"
+LATER = "new Promise(go => setTimeout(go, %d)).then(() => real(...a))"
+
+
+def refusal(home) -> CliError:
+    """Why nothing opens; and Firefox has ended."""
+    with pytest.raises(CliError) as e:
+        start(home)
+    assert firefox.browsers(sites.browser_folder()) == []
+    return e.value
+
+
+def test_brw_r7_a_planted_request_that_comes_late_opens_the_browser(home, net_site, monkeypatch):
+    """A Firefox on a full computer asks after 6 seconds. That is no reason to open nothing."""
+    monkeypatch.setattr(guard, "START", guard.START + FETCH % (LATER % 6000))
+    net_site.open = True  # it shows its pages without a login
+    b = start(home)
+    try:
+        assert b.guard.sent == 0 and b.guard.open(net_site.url("/ana")) is None and net_site.at() == ["GET /ana"]
+    finally:
+        b.close()
+
+
+def test_brw_r7_a_planted_request_that_never_comes_says_that_the_computer_was_too_slow(home, net_site, monkeypatch):
+    monkeypatch.setattr(guard, "START", guard.START + FETCH % "new Promise(() => {})")
+    monkeypatch.setattr(guard, "PROOF", 1)
+    e = refusal(home)
+    assert e.code == "BROWSER_UNAVAILABLE" and "too slow" in e.message and "fsh browser doctor" in e.hint and "guard" not in e.message
+    assert net_site.hits == []
+
+
+@pytest.mark.parametrize("after", [0, 1500])
+def test_brw_r7_a_planted_request_that_goes_out_unasked_is_named_so(home, net_site, monkeypatch, after):
+    """Also one that leaves only after the time is up, while the page is being closed: then it was not the computer that was too slow."""
+    monkeypatch.setitem(firefox.SETTINGS, "dom.serviceWorkers.enabled", False)
+    if after:
+        monkeypatch.setattr(guard, "START", guard.START + FETCH % (LATER % after))
+        monkeypatch.setattr(guard, "PROOF", 0.5)
+        real = Page.close
+
+        def slowly(self, **how):
+            self.wait_for_timeout(3000)
+            real(self, **how)
+        monkeypatch.setattr(Page, "close", slowly)
+    e = refusal(home)
+    assert e.code == "GUARD_OFF" and "without asking" in e.message and net_site.hits == []
+
+
+def test_brw_r7_a_firefox_that_asks_at_once_is_not_kept_waiting(home, net_site, monkeypatch):
+    """The answer ends the waiting, not the clock: with a minute for it, the proof is over before the minute is."""
+    monkeypatch.setattr(guard, "PROOF", 60)
+    took = []
+    real = guard.Guard.prove
+
+    def prove(self):
+        began = time.monotonic()
+        real(self)
+        took.append(time.monotonic() - began)
+    monkeypatch.setattr(guard.Guard, "prove", prove)
+    start(home).close()
+    assert took[0] < 60
 
 
 @pytest.mark.parametrize("stylesheet", ["", "/static/ReactCrop-718b.css"])
