@@ -14,7 +14,7 @@ import pytest
 from fsh.browser import firefox
 from fsh.core import sites
 from fsh.core.output import CliError
-from tests.browser.conftest import invented
+from tests.browser.conftest import BUILD, invented
 from tests.conftest import clean_env
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -174,10 +174,32 @@ def test_ses_r4_a_page_without_the_filter_ends_the_browser(home, monkeypatch):
 
 
 def test_only_the_loaded_firefox_counts(user_home, monkeypatch):
-    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", os.environ.get("TEST_FIREFOX", ""))
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", BUILD)
     with pytest.raises(CliError) as e:
         firefox.start(user_home / "x", invented())
     assert e.value.code == "BROWSER_MISSING" and "fsh browser install" in e.value.hint and not (user_home / "x").exists()
+
+
+WHERE = "import sys, subprocess, tests.conftest; from tests.browser import conftest; print(conftest.BUILD, flush=True); sys.argv[1:] and subprocess.run([sys.executable, '-c', sys.argv[1]])"
+
+
+@pytest.mark.parametrize("there", ["whole", "half of it", "of another version", "nothing"])
+def test_the_tests_find_the_browser_in_its_usual_folder(there, user_home, tmp_path):
+    """In the home folder with which the run was started, also from a worker, which was started with the invented one."""
+    usual = firefox.build_folder()
+    if there != "nothing":
+        program = firefox.program() if there != "of another version" else usual / "firefox-1" / "firefox" / "firefox"
+        program.parent.mkdir(parents=True)
+        program.touch(0o755)
+    if there not in ("nothing", "half of it"):
+        (program.parents[1] / "INSTALLATION_COMPLETE").touch()
+
+    def found(**settings: str) -> list[str]:
+        env = {k: v for k, v in clean_env(HOME=str(user_home), PYTHONPATH=str(ROOT)).items() if k != "TEST_FIREFOX"}
+        return subprocess.run([sys.executable, "-c", WHERE, WHERE], env=env | settings, cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    assert found() == [str(usual) if there == "whole" else ""] * 2
+    for other in (str(tmp_path / "no such folder"), ""):
+        assert found(TEST_FIREFOX=other) == [other] * 2, "the variable wins when it is set"
 
 
 def test_deleting_logins(home, clock):
