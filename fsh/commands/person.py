@@ -117,7 +117,7 @@ def coverage(call: Call) -> Result:
 
 
 def get(call: Call) -> Result:
-    return Result(persons.get(call.conn(), call.args.id))
+    return Result(persons.get(call.conn(), call.args.id, call.args.blind))
 
 
 def list_(call: Call) -> Result:
@@ -222,6 +222,7 @@ def add(g: Leaves) -> None:
     _by_agent(p)
     p = g.leaf("get", get)
     p.add_argument("id")
+    p.add_argument("--blind", action="store_true", help="without the reason and the confidence of an appearance or a link that is still in question, as the user sees it before they have answered")
     p = g.leaf("list", list_)
     p.add_argument("--needs-review", action="store_true")
     p.add_argument("--profession", "--class", dest="profession", help="only this class (see `kb person classes`; unknown people are `other`)")

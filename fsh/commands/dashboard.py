@@ -65,6 +65,7 @@ def _one_of(*words: str) -> str:
 NUMBER, COUNT, DAY = "[1-9][0-9]{0,17}", "[1-9][0-9]{0,3}", "[0-9]{4}-[0-9]{2}-[0-9]{2}"
 PERSON = "[a-z0-9]+(?:-[a-z0-9]+)*"
 WORDS = "[^\0\ud800-\udfff]"
+FLAG = "yes"  # `blind=yes` is `--blind`
 NODE = f"card:{NUMBER}|person:{PERSON}|(?:term|content):[^\0-\x1f\x7f\ud800-\udfff]{{1,500}}"
 
 
@@ -86,10 +87,10 @@ QUESTIONS: dict[str, Question] = {
     "card": Question(("card", "get", "--why", "--links"), {"id": NUMBER}, "id"),
     "timeline": Question(("timeline",), {"node": NODE}, "node"),
     "graph": Question(("graph",), {"node": NODE, "depth": "[12]", "from": DAY, "to": DAY, "limit": COUNT}, "node"),
-    "person": Question(("person", "get"), {"id": PERSON}, "id"),
+    "person": Question(("person", "get", "--blind"), {"id": PERSON}, "id"),
     "cards-of": Question(("person", "cards", "--short"), {"id": PERSON}, "id"),
     "rulebook": Question(("rulebook", "get"), {"id": PERSON}, "id"),
-    "questions": Question(("review", "list", "--type=person"), {"status": _one_of("open", "owner", "settled"), "person": PERSON, "limit": COUNT}),
+    "questions": Question(("review", "list", "--type=person"), {"status": _one_of("open", "owner", "settled"), "person": PERSON, "by": "owner", "blind": FLAG, "limit": COUNT}),
     "contradictions": Question(("review", "list", "--type=contradiction"), {"status": _one_of("open", "explained", "withdrawn", "any"), "card": NUMBER, "limit": COUNT}),
 }
 
@@ -147,7 +148,7 @@ def command_of(name: str, query: str) -> list[str]:
     if q.needs and q.needs not in given:
         raise CliError("USAGE", f"`{name}` needs `{q.needs}`")
     last = ["--", given.pop(q.needs)] if q.needs else []
-    return [*q.words, *(f"--{key}={value}" for key, value in given.items()), *last]
+    return [*q.words, *(f"--{key}" if q.values[key] == FLAG else f"--{key}={value}" for key, value in given.items()), *last]
 
 
 # --- the page ---------------------------------------------------------------------------------------------------------------
