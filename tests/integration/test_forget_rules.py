@@ -255,6 +255,29 @@ class Reader(platform.PlatformAdapter):
         return self.list("")["items"]
 
 
+@pytest.mark.parametrize("by", ["agent", "owner"])
+@pytest.mark.parametrize("names", [{"aliases": [{"alias": "@AdaExample", "platform": "twitter"}]}, {"homepage": "http://www.ada.example/"}, {"canonical_name": "Example, Ada"}], ids=["account", "page", "name"])
+def test_fgt_r1_a_person_does_not_come_back_with_the_record_of_an_answer(home, by, names):
+    """`review decide --as new --record` stores a person like `person upsert`, so it refuses the same ones."""
+    conn = connect(home / "knowledge.db")
+    forget.forget(conn, ITEMS["person"])
+    run = runs.start_run(conn, "t", "g", "manual", "none")
+    asked = persons.match(conn, run, given=[{"content_id": "x:2", "role": "guest", "name": "Ben Sample"}])[0]
+    who = {"id": "another-ben", "canonical_name": "Ben Sample"}
+
+    def ask(record):
+        return persons.decide(conn, asked["review_id"], "new", "nobody we know", "Ben Sample", record=record, by=by, ground=None if by == "owner" else "not-true", run_id=run)
+
+    def rows():
+        return {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in forget._tables(conn) if t.startswith(("person", "mention"))}
+
+    before = rows()
+    assert refused(persons.upsert, conn, {**who, **names}, run) and refused(ask, {**who, **names}), f"FGT-R1: {names} of a forgotten person came back"
+    assert rows() == before, "FGT-R1: a refused answer leaves nothing behind"
+    assert ask({**who, "aliases": [{"alias": "another_ben", "platform": "x"}]})["person_id"] == "another-ben", "somebody else gets their record"
+    conn.close()
+
+
 def test_fgt_r1_no_reader_asks_for_it_or_shows_it(home, capsys):
     conn = connect(home / "knowledge.db")
     forget.forget(conn, ITEMS["content"])

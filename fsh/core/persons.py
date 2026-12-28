@@ -824,7 +824,10 @@ class _Known:
         self._people: dict[str, evidence.Person | None] = {}
         self._stored: dict[str, evidence.Person] = {}
         self._elsewhere: dict[str, dict[str, set[str]]] = {}
-        self._pages: list[tuple[str, evidence.Account]] | None = None
+        self._linked: dict[str, list[evidence.Account]] = {}  # of the pages that `_look_for` has found
+        self._looked_for: set[str] = set()
+        self._page_owners: dict[str, set[str]] | None = None
+        self._odd: tuple[int, set[str]] = -1, set()
 
     def real(self, pid: str) -> str:
         seen: set[str] = set()
@@ -899,21 +902,32 @@ class _Known:
         """The accounts to which a page has linked since it was stored first, also when it was stored again without them."""
         return _accounts_in(r[0] for r in self.conn.execute("SELECT key FROM page_accounts WHERE content_id = ?", (web_content_id(url),)))
 
-    def pages(self) -> list[tuple[str, evidence.Account]]:
-        """Each account to which a page of somebody links or has ever linked, with that person. By the address of each link: its page may be stored under another one by
-        now, or have been stored before pages were indexed. Read once: no command changes a link or a page and asks the same `_Known` again."""
-        if self._pages is None:
-            owners: dict[str, set[str]] = {}
+    def linking(self, own: evidence.Account) -> set[str]:
+        """The people with a page that links or has ever linked to this account. By the address of each link: its page may be stored under another one by now, or have been
+        stored before pages were indexed. Read once: no command changes a link or a page and asks the same `_Known` again."""
+        self._look_for([own])
+        pages = {page for page, accounts in self._linked.items() if any(evidence.same_account(own, a) for a in accounts)}
+        for r in self.conn.execute(f"SELECT DISTINCT content_id FROM page_accounts WHERE key {AMONG}", (dumps(evidence.keys(own._asdict(), None)),)).fetchall():
+            if r[0] not in pages:  # with every number that the page has given an account of this platform: a handle beside another number is somebody else's
+                ids = self.conn.execute("SELECT key FROM page_accounts WHERE key >= ? AND key < ? AND content_id = ?", (f"id {own.platform} ", f"id {own.platform}!", r[0])).fetchall()
+                pages |= {r[0]} if not own.account_id or not ids or f"id {own.platform} {own.account_id}" in [i[0] for i in ids] else set()
+        if pages and self._page_owners is None:
+            self._page_owners = {}
             for r in self.conn.execute("SELECT DISTINCT person_id, url FROM person_links WHERE match_status = 'confirmed'"):
-                owners.setdefault(web_content_id(r["url"]), set()).add(r["person_id"])
-            ids, linked = dumps(sorted(owners)), {}
-            for r in self.conn.execute(f"SELECT id, links_json FROM contents WHERE id {AMONG}", (ids,)):
-                linked[r["id"]] = [a for link in loads(r["links_json"], []) if (a := evidence.account_in(link))]
-            keys: dict[str, list[str]] = {}
-            for r in self.conn.execute(f"SELECT content_id, key FROM page_accounts WHERE content_id {AMONG}", (ids,)):
-                keys.setdefault(r["content_id"], []).append(r["key"])
-            self._pages = [(pid, a) for page, them in owners.items() for a in dict.fromkeys((*linked.get(page, ()), *_accounts_in(keys.get(page, ())))) for pid in sorted(them)]
-        return self._pages
+                self._page_owners.setdefault(web_content_id(r["url"]), set()).add(r["person_id"])
+        return {pid for page in pages for pid in (self._page_owners or {}).get(page, ())}
+
+    def _look_for(self, accounts: Iterable[evidence.Account]) -> None:
+        """Reads the links of the stored pages that may lead to one of these accounts, in one go. They are parsed only where the text can hold it: a handle in ASCII
+        stands there as it is, in capitals or not, or it comes from letters that are no ASCII, or that JSON writes with a backslash."""
+        words = sorted({w[:100] for a in accounts for w in (a.account_id, a.handle) if w} - self._looked_for)
+        for i in range(0, len(words), 100):
+            some = ["%" + re.sub(r"([%_!])", r"!\1", w) + "%" for w in words[i:i + 100]]
+            named = " OR links_json LIKE ? ESCAPE '!'" * len(some)
+            for r in self.conn.execute("SELECT id, links_json FROM contents WHERE links_json <> '[]' AND SUBSTR(id, 1, 4) = 'web:' AND (INSTR(links_json, '\\') "
+                                       f"OR LENGTH(links_json) <> LENGTH(CAST(links_json AS BLOB)){named})", some):
+                self._linked[r["id"]] = [a for link in loads(r["links_json"], []) if isinstance(link, str) and (a := evidence.account_in(link))]
+        self._looked_for |= set(words)
 
     def _linked_from(self, url: str) -> list[dict[str, str]]:
         """The accounts to which a page links, when the page is stored."""
@@ -936,6 +950,7 @@ class _Known:
         """The known people whom the data tie to the person of a record (PPL-R11): `tied` asked about each account, and about its pages and ids. Whoever the owner has
         said not to be this person is none of them. `also`: accounts of the person that are no news."""
         shared = {"registry": facts.registry, "links": facts.links}
+        self._look_for(facts.accounts)
         whole = lambda a: _Subject(evidence.mention(**shared, **a._asdict()), None)
         refused = {a: self.refused(whole(a), by=("owner",)) for a in dict.fromkeys((*facts.accounts, *also))}
         found = dict.fromkeys(self.tied(_Subject(evidence.mention(**shared), None), set().union(*refused.values())) if evidence.mention(**shared) else ())
@@ -957,7 +972,7 @@ class _Known:
             names = dumps(evidence.platform_names(own.platform))
             if own.handle:
                 found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_aliases WHERE alias_key = ? AND LOWER(TRIM(platform)) {AMONG}", (alias_key(own.handle), names))}
-                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_links WHERE LOWER(TRIM(platform)) {AMONG} AND LTRIM(LOWER(handle), '@') = ?", (names, own.handle))}
+                found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM person_links WHERE handle IS NOT NULL AND LTRIM(LOWER(handle), '@') = ? AND LOWER(TRIM(platform)) {AMONG}", (own.handle, names))}
             for native in filter(None, (own.account_id, own.handle)):
                 found |= {r[0] for r in self.conn.execute(f"SELECT person_id FROM sources WHERE id {AMONG} AND person_id IS NOT NULL", (dumps([f"{own.platform}:{k}:{native}" for k in ("user", "channel")]),))}
             pages = [r[0] for r in self.conn.execute(f"SELECT c.url FROM page_accounts p JOIN contents c ON c.id = p.content_id WHERE p.key {AMONG}", (dumps([k for k in s.keys if k.startswith(("id ", "handle "))]),))]
@@ -992,9 +1007,10 @@ class _Known:
         if q := fts.match_any(sorted({*fts.tokens(name.casefold()), *words, *(x for w in words for x in evidence.short_or_long(w))}), "names"):
             found = {r[0] for r in self.conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ?", (q,))}
         # That index keeps letters such as `ł`, which are no `l` with an accent.
-        odd = "*[łŁđĐøØæÆœŒßðÐþÞıäöüÄÖÜåÅ''’-]*"
-        found |= {r[0] for r in self.conn.execute("SELECT id FROM persons WHERE canonical_name GLOB ? OR moniker GLOB ? UNION SELECT person_id FROM person_aliases WHERE platform = '' AND alias GLOB ?", (odd,) * 3)}
-        return found | {r[0] for r in self.conn.execute(f"SELECT person_id FROM name_words WHERE word {AMONG}", (dumps(sorted(words)),))}
+        if self._odd[0] != self.conn.total_changes:  # nothing was written since they were read
+            odd = "*[łŁđĐøØæÆœŒßðÐþÞıäöüÄÖÜåÅ''’-]*"
+            self._odd = self.conn.total_changes, {r[0] for r in self.conn.execute("SELECT id FROM persons WHERE canonical_name GLOB ? OR moniker GLOB ? UNION SELECT person_id FROM person_aliases WHERE platform = '' AND alias GLOB ?", (odd,) * 3)}
+        return found | self._odd[1] | {r[0] for r in self.conn.execute(f"SELECT person_id FROM name_words WHERE word {AMONG}", (dumps(sorted(words)),))}
 
     def named(self, name: str) -> set[str]:
         """People with an equal or similar name."""
@@ -1043,7 +1059,7 @@ class _Known:
         found: dict[str, None] = {}
         for one in about.values():
             own, near = evidence.account(one.said), {p.id for p in self.near(one, frozenset())}
-            near |= {self.real(pid) for pid, a in (self.pages() if own else ()) if evidence.same_account(own, a)}
+            near |= {self.real(pid) for pid in (self.linking(own) if own else ())}
             found |= dict.fromkeys(evidence.tied(one.said, [self._stored[i] for i in sorted(near) if self.person(i)], not_them | self.refused(one, by=("owner",))))
         return list(found)
 
@@ -1672,6 +1688,8 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
     if answer == "not-same" and row and known.real(row["person_id"]) != pid:
         raise CliError("USAGE", f"review {review_id} asks about {known.real(row['person_id'])}", "`not-same` names the person of the appearance or of the link")
     s = _subject_of(conn, r, row)
+    if record and answer == "new":
+        forget.refuse_person(conn, _checked(record))  # whatever way a record comes, nobody who was forgotten comes back with it (FGT-R1)
     if by != "owner":
         if r["status"] != "open":
             raise CliError("CONFLICT", f"review {review_id} {'waits for the owner' if r['status'] == 'owner' else 'is settled'}", f"`fsh review list --type person --status {r['status']}` shows it")
@@ -1712,7 +1730,6 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
     did = _keep(conn, review_id, stored, pid, reason, quote, by, run_id, ground, seconds)
     if r["said_json"] == "{}":  # an old row: from now on the decision holds for its account, or for the name in its source
         conn.execute("UPDATE person_reviews SET said_json = ?, source = ? WHERE id = ?", (dumps(s.said), s.place, review_id))
-    if answer != "owner":  # what it says now; `forget` may have put it together anew
         conn.executemany("INSERT OR IGNORE INTO person_review_keys (key, review_id) VALUES (?, ?)", [(k, review_id) for k in s.keys])
     conn.execute("UPDATE person_reviews SET status = ? WHERE id = ?", ("owner" if answer == "owner" else "settled", review_id))
     if answer in ("same", "new") and pid:

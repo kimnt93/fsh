@@ -38,7 +38,7 @@ class Size(NamedTuple):
 
 SIZES = {"S": Size(400, 2_000, 60, 25, 3), "M": Size(20_000, 100_000, 2_000, 500, 7), "L": Size(200_000, 1_000_000, 20_000, 5_000, 15)}
 SEED = 20261225
-BUILT = 3  # goes up when `build` changes, so that a kept database is made again
+BUILT = 4  # goes up when `build` changes, so that a kept database is made again
 WORDS_PER_SEGMENT = 40
 # Words with a known share of the segments, beside a natural mix: six ordinary query words, together in 22 % of the segments, and five very
 # common ones, together in 75 %: the two cases of the plan (221,611 and 749,428 of 1,000,000). A shorter text holds each less often.
@@ -48,6 +48,7 @@ ONE_PERSON = "person-one"
 ONE_PERSON_TEXTS = 4
 TERMS = 400
 HUB_LINKS = 25
+PAGES_EACH = 3  # of every person: a stored page that is linked to them, and that links to three accounts and seven other pages
 MANY = 0.05, 0.01  # the share of the cards that carry the first term, and of those that one person has said: somebody and something is always everywhere
 
 
@@ -80,7 +81,7 @@ def _texts(rng: Any, words: Any, shares: Any, n: int, length: int, planted: dict
 
 def build(path: Path, size: Size, model: str, dim: int) -> None:
     import numpy as np
-    from fsh.core import migrations
+    from fsh.core import migrations, persons
     from fsh.core.db import connect
     rng, more = np.random.default_rng(SEED), np.random.default_rng(SEED + 1)  # `more`: what only the graph needs, so that the rest stays the same
     conn = connect(path)
@@ -181,6 +182,14 @@ def build(path: Path, size: Size, model: str, dim: int) -> None:
             conn.execute("BEGIN")
             conn.executemany("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES (?, ?, ?, ?, 'bench', ?)", [(kind, r, model, dim, v.tobytes()) for r, v in zip(part, m)])
             conn.execute("COMMIT")
+    pages = [(persons.web_content_id(url := f"https://site-{i}.example/about"), url, people[i % size.persons], [*(f"https://x.com/of_{i}_{k}" for k in range(3)), *(f"https://site-{i}.example/{k}" for k in range(7))])
+             for i in range(PAGES_EACH * size.persons)]
+    conn.execute("BEGIN")
+    conn.executemany("INSERT INTO contents (id, platform, content_type, url, links_json, process_status, fetch_method) VALUES (?, 'web', 'page', ?, ?, 'processed', 'bench')", [(i, url, json.dumps(links)) for i, url, _, links in pages])
+    conn.executemany("INSERT INTO person_links (person_id, url, kind, evidence) VALUES (?, ?, 'website', 'bench')", [(p, url) for _, url, p, _ in pages])
+    for i, _, _, links in pages:
+        persons._index_page(conn, i, links)
+    conn.execute("COMMIT")
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.execute(f"PRAGMA user_version = {SEED + BUILT}")  # complete
     conn.close()
@@ -200,6 +209,7 @@ class Row(NamedTuple):
 
 # A word search as a whole command, by the size: ordinary words (one, six) and very common words. No target at size M.
 COMMAND_TARGETS = {SIZES["S"]: (120, 120), SIZES["L"]: (250, 700)}
+UPSERT_TARGETS = {SIZES["L"]: 100}  # one new person, whom the data tie to nobody
 GRAPH_TARGETS = {SIZES["L"]: 100}  # two steps; at the other sizes only the answer is checked
 
 
@@ -245,6 +255,11 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         finally:
             conn.execute("ROLLBACK")
 
+    def somebody_new() -> dict[str, Any]:
+        """A person with two accounts and a page. They stay in the database, so each round, also of a later run, has another one."""
+        n = conn.execute("SELECT MAX(rowid) FROM persons").fetchone()[0]
+        return persons.upsert(conn, {"id": f"new-{n}", "canonical_name": f"Somebody New{n}", "homepage": f"https://new-{n}.example", "aliases": [{"alias": f"new_{n}", "platform": p} for p in ("x", "github")]}, 1)
+
     def mine(r: dict[str, Any]) -> set[str]:
         return {h["id"] for h in r["results"] if h["type"] == "contents" and h["meta"]["segment"] == middle}
 
@@ -276,6 +291,7 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
         Row("person: the same, only one person's texts", None, lambda: ask(COMMON, filters={"person_id": [ONE_PERSON]}), lambda r: f"{len(mine(r) & their)} of {ONE_PERSON_TEXTS} texts",
             lambda r: mine(r) == their and len(their) == ONE_PERSON_TEXTS),
         Row("people: list 100 with counts", 60, lambda: persons.list_persons(conn, limit=100), lambda r: f"{len(r)} people", lambda r: len(r) == min(100, size.persons)),
+        Row("upsert: `person upsert` of somebody new", UPSERT_TARGETS.get(size), somebody_new, lambda r: f"{r['status']}, {r['aliases_added']} accounts", lambda r: r["status"] == "created"),
         Row("graph: two steps from the busiest card", GRAPH_TARGETS.get(size), around(f"card:{with_most(crowd)}"), shown, whole),
         Row("graph: two steps from the busiest person", GRAPH_TARGETS.get(size), around(f"person:{with_most(said)}"), shown, whole),
         Row("graph: two steps from the busiest term", GRAPH_TARGETS.get(size), around(f"term:{with_most(count)}"), shown, whole),
@@ -294,13 +310,13 @@ def measure(db: Path, size: Size, provider: str, chosen: str | None) -> bool:
     rows = [r for r in rows if not chosen or r.name.startswith(tuple(chosen.split(",")))]
     if not rows:
         raise SystemExit(f"no row starts with {chosen!r}")
-    print(f"rows: {size.cards:,} cards, {size.segments:,} text segments, {size.contents:,} contents, {size.persons:,} people; database {db.stat().st_size / 1e9:.2f} GB")
+    print(f"rows: {size.cards:,} cards, {size.segments:,} text segments, {size.contents:,} contents, {size.persons:,} people with {PAGES_EACH * size.persons:,} linked pages; database {db.stat().st_size / 1e9:.2f} GB")
     print("generated: every text, name and link (seeded). Card, person and rulebook vectors are random directions, not made by the model, so the hits by")
     print("meaning mean nothing here. Left out: vectors of text segments (optional) and a cold disk cache; the start of Python counts only in the rows `command`.")
     began = time.perf_counter()
     if fts.count_common_words(conn):
         print(f"common words counted, as `fsh kb embed sync` does: {(time.perf_counter() - began) * 1e3:,.0f} ms")
-    if any(not r.name.startswith(("command", "people", "graph")) for r in rows):
+    if any(not r.name.startswith(("command", "people", "upsert", "graph")) for r in rows):
         began = time.perf_counter()
         ask(ORDINARY)
         print(f"first search, which loads {'the model ' + vectors.model if provider != 'hashing' else 'no model (hashing)'} and the vectors: {(time.perf_counter() - began) * 1e3:,.0f} ms; it is not in the rows below")
