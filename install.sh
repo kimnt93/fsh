@@ -72,9 +72,9 @@ fi
 echo -e "${BLUE}[2/4]${NC} Installing the command at ${BOLD}$TARGET_BIN${NC}..."
 export UV_TOOL_BIN_DIR="$BIN_DIR"
 if [ -n "$SOURCE_DIR" ]; then
-    uv tool install --quiet --reinstall-package fsh --editable "$SOURCE_DIR"
+    uv tool install --quiet --python ">=3.12" --reinstall-package fsh --editable "$SOURCE_DIR"
 else
-    uv tool install --quiet --reinstall-package fsh "fsh @ git+$REPO"
+    uv tool install --quiet --python ">=3.12" --reinstall-package fsh "fsh @ git+$REPO"
 fi
 rm -f "$OLD_BIN.before-fsh"
 

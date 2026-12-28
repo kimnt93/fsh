@@ -1,4 +1,6 @@
 # The one check of a pull request: `make verify`, the same command as on your own machine.
+# It runs with the newest Python that fsh runs with; the job `lowest-python` starts fsh and runs the unit tests with the lowest one that
+# `requires-python` allows.
 # The tests are offline: no key, no login, no model download. uv loads the locked libraries from pypi.org.
 # The browser tests use the Firefox of fsh, loaded once from cdn.playwright.dev as a user loads it, with its sandbox, on an invented site at
 # 127.0.0.1. Its libraries come from Ubuntu's own package servers. BROWSER_TESTS=must turns a skipped browser test into a failure.
@@ -29,7 +31,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.12.21"
-          python-version: "3.12"
+          python-version: "3.14"
           enable-cache: false
       - name: Install the libraries of Firefox from Ubuntu's package servers, and nothing else
         run: |
@@ -43,3 +45,18 @@ jobs:
           grep -q '"ready":true' doctor.json && rm doctor.json
           echo "TEST_FIREFOX=$HOME/.local/state/fsh/firefox" >> "$GITHUB_ENV"
       - run: make verify
+
+  lowest-python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21"
+          python-version: "3.12"
+          enable-cache: false
+      - run: uv run --locked fsh --help
+      - run: uv run --locked pytest -q tests/unit -n 3 --dist loadgroup

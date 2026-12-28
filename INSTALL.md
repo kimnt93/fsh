@@ -10,7 +10,7 @@ fsh is a command, `fsh`, and a set of skills with which your agent program uses 
 | to see what goes where | [What stands where](#what-stands-where) |
 | to take it away again | [Remove](#remove) |
 
-You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and `git`. `uv` loads a Python (3.11 or newer) when there is none. No step needs `sudo`. fsh is tested on Linux, and the browser for sites that want your login runs only there ([Your login and the browser](docs/sessions.md)).
+You need [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and `git`. `uv` loads a Python (3.12 or newer) when there is none. No step needs `sudo`. fsh is tested on Linux, and the browser for sites that want your login runs only there ([Your login and the browser](docs/sessions.md)).
 
 ## The text for your agent
 
