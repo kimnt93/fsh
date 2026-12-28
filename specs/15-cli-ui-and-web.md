@@ -28,9 +28,22 @@ The CLI is the interface: JSON by default, a human view with `--ui`. `fsh dashbo
 | 421 `URL_REFUSED` | another name than `127.0.0.1:<port>` |
 | 409 `CONFLICT` | the code of fsh has changed since the start |
 
-**Rules** `DSH-R1` to `DSH-R7`, in `logic.json` word for word, each with a planted fault that its check notices.
+**Rules** `DSH-R1` to `DSH-R11`, in `logic.json` word for word, each with a planted fault that its check notices.
 
 **The page** asks the helper process through the server; a search that nobody waits for any more is ended. It draws every text as text, takes invisible and turning characters out in one place for all answers, and opens only `http` and `https` addresses. Its policy allows scripts, styles, fonts and questions from its own address and nothing else.
+
+### 2.1 Answers of the page (C15)
+
+The page shows, the terminal decides. `fsh persons review --answers '<list>'` takes 1 to 20 answers with one space between two:
+
+`<number>.<mark>=<answer>[/<seconds>]`, where `<answer>` is `same:<person>`, `not-same:<person>`, `new` or `no-person`, and `<seconds>` is 0 to 300, left out when the owner saw the proposal first.
+
+- **The mark** is the first 12 hex digits of SHA-256 over the question as `review list --type person --status owner --blind` shows it, without `points`, `mark` and `proposal`. So it says nothing about a proposal, and for an agent it is worked out from what that agent sees.
+- **The order is the safeguard:** the form of the whole list (else exit 6), then who sits there, then each answer in words from the store as it is now, then the word `people`, then one transaction that compares all marks before it stores the first answer. What was typed or pasted before the list stood there is thrown away.
+- **An answer that cannot be stored** stands under `failed` with its reason; the others are stored. An answer that says what an earlier one of the list has settled already is no failure.
+- **The list of the page** is kept in the storage of the browser, one for each home folder. The page finds out by reading, on each focus, what is stored and what has changed; it believes no button.
+- **A contradiction** and "Take it back" are commands of their own. The owner's words are quoted so that bash, dash and fish read the same (`shellWord`), and an option stands before `=`.
+- **No words of a stranger** stand in a command that the page shows: only numbers, marks, ids, fixed words and what the owner typed.
 
 ## 3. Acceptance
 

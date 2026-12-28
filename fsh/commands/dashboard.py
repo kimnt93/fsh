@@ -483,7 +483,7 @@ def main(argv: list[str] | None = None) -> None:
     from fsh.commands._script import _Parser
     from fsh.core import config
     output.begin()
-    p = _Parser(prog="fsh dashboard", description="Your knowledge in the browser: overview, search, cards and people. The page runs on this computer alone, only shows, and opens with the link that this command prints.")
+    p = _Parser(prog="fsh dashboard", description="Your knowledge in the browser: overview, search, cards, people, graph, sources, and the questions that wait for you. The page runs on this computer alone, only shows, and opens with the link that this command prints.")
     p.add_argument("--port", type=int, default=PORT, help=f"on {HOST} (default: {PORT})")
     if hasattr(signal, "SIGPIPE"):  # `fsh.cli` leaves it to the system; a browser that goes away would then end the dashboard
         signal.signal(signal.SIGPIPE, signal.SIG_IGN)

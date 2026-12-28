@@ -18,7 +18,7 @@ The browser keeps a key, so you can close the page and open `http://127.0.0.1:98
 
 <img src="assets/dashboard-overview.png" alt="The overview on an invented store: one contradiction waits, the support of seven cards, two questions without a good answer" width="80%" />
 
-The page is part of fsh: no Node, no package and no other server. It loads nothing from the internet, and **it saves nothing**. Where something has to be decided, it shows the command, and you type it.
+The page is part of fsh: no Node, no package and no other server. It loads nothing from the internet, and **it saves nothing**. Where something has to be decided, it shows the command, and you paste it into a terminal.
 
 ## The screens
 
@@ -28,13 +28,38 @@ The page is part of fsh: no Node, no package and no other server. It loads nothi
 | **Search** | cards, texts, people and rulebooks while you type; filters for the type, the kind, the category, the evidence and the number of people |
 | **Card** | the claim, its support month by month, every quote with who said it, when and where, the quotes that were taken back and why, contradictions, related cards |
 | **People** | everybody in the store; for one person their cards, rulebooks, links, questions, and whom they agree or disagree with |
+| **Graph** | who says what, and who agrees or disagrees, one or two steps around a card, a person, a term or a text; the same as a list for the keyboard |
+| **Sources** | each site with a warning: on or off, its login and when that ends, its steps; what an agent has read there; what waits to be explored |
+| **Review** | the questions that wait for you: whom a text means, and two cards that say the opposite; what you have settled |
+| **Improvement** | an empty state: no command gives its numbers yet, and none gives the cards to check in Review |
 
 <img src="assets/dashboard-card.png" alt="A card of the invented store: the claim, three quotes, and the support of 66 with everybody who counts for or against it" width="80%" />
 
-Graph, Sources, Review and Improvement show a first version; their data follows.
-
 - **Search** finds by keyword at once, and by meaning as well when the [helper process](cli.md#the-helper-process) runs. Words are matched as typed: use English ([Search → Languages](search.md#languages)). Each hit says why it is there. The address holds the words and the filters.
 - **Support** is the number of [Support](support.md). With more than 4,000 cards the overview works out its columns from 2,000 of them, spread over the whole store, and says so. The number of one card is always exact.
+- **Graph** leaves out the sources that a person owns. [`fsh graph`](graph.md) shows them, too.
+- **Sources** turns nothing on and takes no login: it shows the command, and you type it ([Sessions](sessions.md)).
+
+## Answering in Review
+
+The page asks as [`fsh persons review`](persons.md#the-review-list) does. It says that an agent has proposed something, but not what. You see that when your answer is another one, or when you press "Show it now".
+
+1. **Press your answers.** They wait on a list in this browser, up to 20 of them. "Take it back" removes one.
+2. **Copy the command** that stands there and paste it into a terminal of your own:
+
+   ```bash
+   fsh persons review --answers '12.31af580e307d=same:ada-example/34 13.d8d19246a395=new/9'
+   ```
+
+3. **Read the list in the terminal.** It says each answer in words, from the store as it is now. Then type `people`. A word that was pasted along with the command does not count.
+4. **Go back to the page.** It reads the questions again and finds your answers under "Settled".
+
+An answer counts only for the question as you saw it. `31af580e307d` is the mark of that question. When a text or a candidate has come since then, the terminal stores nothing for it, and the page asks again and says why. The number behind `/` is the seconds that you took, at most 300; it is left out after "Show it now".
+
+- **Two cards that say the opposite:** each answer has a command of its own, `fsh review decide … --type contradiction`, with your reason in it.
+- **Taking back what is stored** is a command, too: `fsh review decide 12 --as reopen --reason='…'`. The question then waits for an agent first.
+- **The list belongs to this browser and this home folder.** It stays when the page or the server is closed. Another browser does not know it.
+- **Started by an agent program, Review has no buttons.** Without the hidden words nobody can judge.
 
 ## Who sees what
 
@@ -67,6 +92,8 @@ In a container the page cannot be reached from outside. Run `fsh dashboard` on t
 | "This link was used already" | the same: a link opens one browser, once, and a new one ends the one before |
 | "The dashboard does not answer" | it was ended: `fsh dashboard` starts it again |
 | "fsh has changed: start the dashboard again" | Ctrl-C in its terminal, then `fsh dashboard` |
+| "has changed since your answer" in Review | the question got another text or candidate: look at it again and answer |
+| "none of these answers can be stored" in the terminal | the same for all of them, or they are settled: go back to the page |
 | `CONFLICT`, the port cannot be used | another one runs already, or `--port 9879` |
 | "The helper process is not running" | nothing is missing; answers take about a second longer, and the search finds keywords only |
 

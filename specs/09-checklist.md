@@ -248,13 +248,15 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh graph <node>` and `fsh timeline <node>`, both reads and the same with and without the helper process; no table, indexes in migration `013` (03 §4.3).
 - [x] Compared with a second, slow way to work out all edges, over random histories of quotes, merges, links and decisions (`tests/integration/test_graph.py`).
 - [x] Two steps in 100 ms at size L, the busiest card, person and term too (`bench/scale.py --size L --check graph`); `total` is exact up to 5,000 (issue 27).
-- [ ] The web pages do not show them yet.
+- [x] The dashboard shows both: Graph, and the support month by month on Card (2.9k).
 
 ### 2.9k Dashboard (issues 42 and 43)
 
 - [x] `fsh dashboard`: the server, the link and the key, Overview, Search, Card and People on the real store; the old web app is gone (ADR-016, 15 §2).
 - [x] `DSH-R1` to `DSH-R7` in `logic.json`, each with its check on the real code and a planted fault.
-- [ ] Graph, Sources, Review and Improvement on the real store (issue 43).
+- [x] Graph, Sources and Review on the real store; the owner confirms the answers of the page with `fsh persons review --answers` (issue 43, C15 in 15 §2.1).
+- [x] `DSH-R8` to `DSH-R11` in `logic.json`, each with its check on the real code and a planted fault.
+- [ ] Improvement, "Cards to check" and the line about right cards on the Overview show their empty state until a command gives their numbers (`FSH-16`).
 
 ### 2.9c People first (specs/16)
 

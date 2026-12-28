@@ -33,6 +33,7 @@ Why: agents reviewed the sets of the [score](../evals/README.md) on 2026-12-26, 
 
 ```bash
 fsh persons review                            # you, in a terminal: question after question
+fsh persons review --answers '…'              # what you have answered on the page of fsh dashboard, up to 20 at once
 fsh review list --type person                 # what still waits for an agent; --status owner: for you; settled
 fsh review decide 12 --as same --person jane-professor --reason "…"   # one question, typed by you
 ```
@@ -50,8 +51,9 @@ fsh review decide 12 --as same --person jane-professor --reason "…"   # one qu
 | `q` | stop |
 
 - It asks what an agent has already looked at, those with the most cards first, and says how many questions still wait for an agent.
-- **You do not see what an agent has proposed, or whether it has, before you have answered.** If the two answers differ, it shows the agent's: Enter keeps yours, another key changes it.
+- **You do not see what an agent has proposed before you have answered.** The terminal does not say whether it has, either; the [page Review](dashboard.md#answering-in-review) says that it has, not what. If the two answers differ, it shows the agent's: Enter keeps yours, another key changes it.
 - At the end it says how many you have answered and left, the median of the seconds, and your minutes of the last 7 days.
+- **The same questions stand on the page Review of [`fsh dashboard`](dashboard.md#answering-in-review).** There you press your answers, and the page writes the command `fsh persons review --answers '…'`. The terminal says them in words, wants `people` typed, and stores them in one step. A question that has changed since you saw it is left out, with the reason.
 - Without a terminal it only lists the questions. `--confirm`, `--reject` and `--reassign` want the terminal and the typed word, too.
 
 **The answers** are `same`, `not-same` (not this person; for an agent only about one appearance or one link), `new`, `no-person` (a firm, a channel) and `owner` (left to you). What you type is stored as `by: owner`, also when an agent said the same, and needs no quote. An agent's answer needs a reason, a quote that stands word for word in the question or a stored text, and a **ground**: the word for what settles it, from the [page for reviewers](../.agents/skills/person-matcher/references/review.md). An agent cannot decide what is settled or waits for you.
