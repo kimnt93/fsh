@@ -5,11 +5,15 @@ from __future__ import annotations
 import runpy
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+import pytest
 
 from tests.conftest import clean_env
 
-BENCH = [sys.executable, str(Path(__file__).resolve().parents[2] / "bench" / "scale.py"), "--size", "S", "--provider", "hashing"]
+ROOT = Path(__file__).resolve().parents[2]
+BENCH = [sys.executable, str(ROOT / "bench" / "scale.py"), "--size", "S", "--provider", "hashing"]
 
 
 def run(tmp_path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
@@ -58,3 +62,13 @@ def test_a_missed_target_is_exit_code_1(tmp_path):
            "persons.list_persons = lambda *a, **k: (time.sleep(0.07), real(*a, **k))[1]\nrunpy.run_path(sys.argv[0], run_name='__main__')"
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
     assert r.returncode == 1 and "MISSED" in r.stdout and "graph" not in r.stdout, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the helper process runs on Linux only")
+def test_the_server_of_the_dashboard_is_compared_with_the_helper_alone():
+    """Both answer the same; the time is only looked at when nothing else runs."""
+    with tempfile.TemporaryDirectory(prefix="fsh-b-", dir="/tmp") as folder:  # the path of a socket has at most 107 characters
+        r = subprocess.run([sys.executable, str(ROOT / "bench" / "dashboard.py"), "--size", "S"], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=folder))
+        assert r.returncode == 0 and "the target " in r.stdout, r.stdout + r.stderr
+        assert [line.split(":")[0] for line in r.stdout.splitlines() if line.startswith("card")] == ["card", "card"]
+        assert list(Path(folder).iterdir()) == []
