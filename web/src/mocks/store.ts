@@ -2,13 +2,10 @@ import {
   CommandError,
   type AgentSession,
   type Answer,
-  type Audit,
   type Card,
-  type CardGap,
   type CardWhy,
   type Category,
   type Contradiction,
-  type ContradictionGap,
   type ContradictionSide,
   type Decision,
   type FshApi,
@@ -22,8 +19,6 @@ import {
   type ImproveStatus,
   type Month,
   type Person,
-  type PersonCardGap,
-  type PersonGap,
   type PersonCard,
   type QueueItem,
   type ReviewQueue,
@@ -33,9 +28,8 @@ import {
   type SearchResult,
   type Sites,
   type Stats,
-  type StatsGap,
+  type Waiting,
   type Why,
-  type WhyGap,
 } from "../contract/fsh";
 import { ageShare, dayNumber, hasLiveQuote, parts, speaker, supportOf, weightOf } from "./support";
 import {
@@ -70,7 +64,7 @@ export interface World {
   improve: ImproveStatus;
   rulebooks: Record<string, Rulebook[]>;
   /** Counts of a store that is larger than what the mock holds. */
-  counts?: { tables: Record<string, number>; cards_by_support: StatsGap["cards_by_support"] };
+  counts?: { tables: Record<string, number>; cards_by_support: Stats["cards_by_support"]; support_estimate?: Stats["support_estimate"] };
   /** A graph that is given as it is, for the largest answer. */
   graph?: Graph;
 }
@@ -151,7 +145,7 @@ export function createStore(world: World): Store {
     };
   }
 
-  function why(card: WorldCard, quote: WorldQuote): Why & WhyGap {
+  function why(card: WorldCard, quote: WorldQuote): Why {
     const text = textOf(quote.text);
     const known = quote.person === null ? undefined : people.get(quote.person);
     const settled = quote.settledBy !== "agent";
@@ -203,7 +197,7 @@ export function createStore(world: World): Store {
     return { id, kind: card.kind, claim: card.claim, conditions: card.conditions, support: support(card) };
   }
 
-  function contradiction(row: WorldContradiction): Contradiction & ContradictionGap {
+  function contradiction(row: WorldContradiction): Contradiction {
     return {
       id: row.id,
       state: row.state,
@@ -218,7 +212,7 @@ export function createStore(world: World): Store {
     };
   }
 
-  function card(id: number): CardWhy & CardGap {
+  function card(id: number): CardWhy {
     const found = cardOf(id);
     return {
       ...plain(found),
@@ -399,7 +393,7 @@ export function createStore(world: World): Store {
     };
   }
 
-  function stats(): Stats & StatsGap {
+  function stats(): Stats {
     const quotes = world.cards.flatMap((one) => one.quotes);
     const byCategory: Partial<Record<Category, number>> = {};
     const bySupport = Array.from({ length: 10 }, (_, tens) => ({ from: tens * 10, cards: 0 }));
@@ -426,20 +420,18 @@ export function createStore(world: World): Store {
       open_gaps: world.gaps.filter((gap) => gap.status === "open").length,
       queue_by_status: { pending },
       cards_by_support: world.counts?.cards_by_support ?? bySupport,
+      support_estimate: world.counts?.support_estimate ?? null,
     };
   }
 
-  function audit(): Audit {
+  function waiting(): Waiting {
     return {
+      for_the_owner: structuredClone(reviews.waiting),
+      for_an_agent: reviews.for_an_agent,
       contradictions: {
         open: world.contradictions.filter((row) => row.state === "open").length,
         explained: world.contradictions.filter((row) => row.state === "explained").length,
         withdrawn: 0,
-      },
-      people_review: {
-        wait_for_an_agent: reviews.for_an_agent,
-        wait_for_the_owner: reviews.waiting.person,
-        owner_minutes_last_7_days: world.improve.owner_minutes.at(-1)?.minutes ?? 0,
       },
     };
   }
@@ -575,7 +567,7 @@ export function createStore(world: World): Store {
     return { query: query.text, mode: "hybrid", total: results.length, facets, results };
   }
 
-  function person(id: string): Person & PersonGap {
+  function person(id: string): Person {
     const one = people.get(id);
     if (!one) {
       throw new CommandError("NOT_FOUND", `person ${id} not found`);
@@ -615,8 +607,9 @@ export function createStore(world: World): Store {
             .map((made) => ({
               review_id: row.id,
               answer: made.answer as "same" | "not-same",
-              what: `${row.mention.role ?? "voice"} “${row.mention.name ?? row.mention.handle ?? ""}” in ${row.examples[0]?.title ?? "a text"}`,
-              proof: row.candidates.find((candidate) => candidate.who === id)?.speaks_for.join(", ") ?? "",
+              about: row.about,
+              mention: row.mention,
+              proof: row.candidates.find((candidate) => candidate.who === id)?.speaks_for ?? [],
               at: made.created_at,
             })),
         ),
@@ -625,18 +618,16 @@ export function createStore(world: World): Store {
 
   function personCards(id: string) {
     const mine = cardsOf(id);
-    const categories: Partial<Record<Category, (PersonCard & PersonCardGap)[]>> = {};
+    const categories: Partial<Record<Category, PersonCard[]>> = {};
     for (const one of mine) {
       const newest = one.quotes.filter((quote) => speaker(quote) === id && !quote.takenBack).at(-1);
-      const { kind, category, subject, claim } = one;
-      (categories[category] ??= []).push({
+      const { kind, subject, claim } = one;
+      (categories[one.category] ??= []).push({
         id: one.id,
         subject,
         claim,
         kind,
-        category,
         evidence_level: one.level,
-        stats: counts(one),
         support: support(one),
         stance: newest?.stance ?? "supports",
       });
@@ -693,7 +684,7 @@ export function createStore(world: World): Store {
     helper: () => world.helper,
     stats,
     runs: () => ({ runs: world.runs }),
-    audit,
+    waiting,
     gaps: () => ({ gaps: world.gaps }),
     improve: () => world.improve,
     search,
@@ -717,6 +708,7 @@ export function createStore(world: World): Store {
     }),
     person,
     personCards,
+    questionsAbout: (id) => reviews.persons.filter((row) => row.status === "owner" && row.candidates.some((candidate) => candidate.who === id)),
     rulebook: (id) => ({ skills: world.rulebooks[id] ?? [] }),
     graph,
     sites: () => world.sites,

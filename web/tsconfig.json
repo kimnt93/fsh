@@ -26,6 +26,11 @@
     ]
   },
   "include": [
-    "src"
+    "src",
+    "live"
+  ],
+  "exclude": [
+    "live/playwright.config.ts",
+    "live/browsers"
   ]
 }

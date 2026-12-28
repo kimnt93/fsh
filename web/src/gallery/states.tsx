@@ -18,6 +18,7 @@ import { ReviewView } from "../screens/review/ReviewView";
 import { reviewReducer, startReview, type ReviewEvent, type ReviewState, type Tab } from "../screens/review/state";
 import { SearchView } from "../screens/search/SearchView";
 import { queryOf, searchReducer, startSearch, type SearchEvent, type SearchState } from "../screens/search/state";
+import { Locked } from "../screens/shell/Locked";
 import { ShellView, type ScreenName } from "../screens/shell/ShellView";
 import { SourcesView } from "../screens/sources/SourcesView";
 
@@ -58,12 +59,13 @@ const slow: Load<never> = loadReducer<never>(loading, { type: "slow" });
 const RUNNING: HelperStatus = { running: true, up_sec: 1260, answered: 342, memory_mb: 214 };
 const OFF: HelperStatus = { running: false, why: "FSH_NO_DAEMON=1 is set" };
 
-function inShell(screen: ScreenName, view: ReactElement, options: { store?: () => Store; helper?: HelperStatus } = {}) {
-  const { waiting } = (options.store ?? ready)().reviews();
+function inShell(screen: ScreenName, view: ReactElement, options: { store?: () => Store; helper?: HelperStatus; byProgram?: boolean } = {}) {
+  const { for_the_owner: waiting } = (options.store ?? ready)().waiting();
   return (
     <ShellView
       screen={screen}
       helper={options.helper ?? RUNNING}
+      byProgram={options.byProgram ?? false}
       waiting={waiting.person + waiting.contradiction + waiting.sample}
       theme="system"
       onTheme={nothing}
@@ -93,13 +95,16 @@ function common(screen: ScreenName, path: string, draw: (load: Load<never> | nul
 function overviewData(store: Store): OverviewData {
   return {
     stats: store.stats(),
-    audit: store.audit(),
     runs: store.runs().runs,
     gaps: store.gaps().gaps,
     sites: store.sites(),
     improve: store.improve(),
-    waiting: store.reviews().waiting,
+    waiting: store.waiting(),
   };
+}
+function estimated(store: Store): OverviewData {
+  const data = overviewData(store);
+  return { ...data, stats: { ...data.stats, support_estimate: { looked_at: 2000, of: data.stats.tables["knowledge_cards"] ?? 0 } } };
 }
 const overview = (load: Load<OverviewData>) => <OverviewView load={load} onRetry={nothing} text="" onText={nothing} onSearch={nothing} />;
 
@@ -133,7 +138,7 @@ function personData(store: Store, id: string): PersonData {
     rulebooks: store.rulebook(id).skills,
     around: store.graph({ node: `person:${id}`, depth: 1, limit: LIMIT }),
     timeline: store.timeline(`person:${id}`),
-    questions: store.reviews().persons.filter((row) => row.status === "owner" && row.candidates.some((one) => one.who === id)),
+    questions: store.questionsAbout(id),
   };
 }
 const ILSE = "ilse-verhoorn";
@@ -182,6 +187,10 @@ export const gallery: Record<string, States> = {
     empty: { render: () => inShell("overview", overview(loaded(overviewData(empty()))), { store: empty }), prototype: "/?scenario=empty" },
     large: { render: () => inShell("overview", overview(loaded(overviewData(large()))), { store: large }), prototype: "/?scenario=large" },
     ...common("overview", "/", (load) => overview(load ?? loaded(overviewData(ready())))),
+    estimate: { render: () => inShell("overview", overview(loaded(estimated(large()))), { store: large }), prototype: "/?scenario=large" },
+    "no-key": { render: () => inShell("overview", <Locked why="no-key" />, { store: empty }), prototype: "/" },
+    "used-link": { render: () => inShell("overview", <Locked why="used-link" />, { store: empty }), prototype: "/" },
+    "by-a-program": { render: () => inShell("overview", overview(loaded(overviewData(ready()))), { byProgram: true }), prototype: "/" },
   },
   search: {
     ready: { render: () => search(answered(ready(), "sell a breakout")), prototype: "/search?q=sell+a+breakout" },

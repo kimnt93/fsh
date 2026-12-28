@@ -3,7 +3,7 @@ import { Badge, Button, Command, Disclosure, List, ListRow, Meter, Notice, Scree
 import { capital, count, day, daysBetween, moment, plain, some } from "../format";
 import type { Load } from "../load";
 import { Loaded } from "../shared";
-import { commandFor, type Row } from "./state";
+import { CALLS, commandFor, type Row } from "./state";
 
 export interface SourcesData {
   sites: Sites;
@@ -163,7 +163,7 @@ function Sessions({ sessions }: { sessions: AgentSession[] }) {
               ) : (
                 result(session)
               ),
-              `${session.calls} of ${session.calls_limit}`,
+              `${session.calls} of ${CALLS}`,
               count(session.blocked),
               `${session.program}, ${session.model}`,
             ],
@@ -174,7 +174,7 @@ function Sessions({ sessions }: { sessions: AgentSession[] }) {
   );
 }
 
-const STATES: Record<QueueItem["status"], string> = { pending: "Waits", in_progress: "Being read", done: "Done", failed: "Failed", skipped: "Left out" };
+const STATES: Record<QueueItem["status"], string> = { pending: "Waits", in_progress: "Being read", done: "Done", failed: "Failed", deferred: "Later", skipped: "Left out" };
 
 function Queue({ queue }: { queue: SourcesData["queue"] }) {
   return (

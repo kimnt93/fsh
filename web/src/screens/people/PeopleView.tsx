@@ -1,4 +1,4 @@
-import type { Category, Graph, Person, PersonGap, PersonCards, PersonReview, PersonReviewGap, Rulebook, Timeline } from "../../contract/fsh";
+import type { Graph, Mention, Person, PersonCard, PersonCards, PersonReview, Rulebook, Timeline } from "../../contract/fsh";
 import {
   Badge,
   Balance,
@@ -27,13 +27,13 @@ import { Loaded } from "../shared";
 import { byWeight, filterPeople, others, type Row } from "./state";
 
 export interface PersonData {
-  person: Person & PersonGap;
+  person: Person;
   cards: PersonCards;
   rulebooks: Rulebook[];
   around: Graph;
   timeline: Timeline;
   /** The open questions in which this person is a candidate. */
-  questions: (PersonReview & PersonReviewGap)[];
+  questions: PersonReview[];
 }
 
 export interface PeopleProps {
@@ -176,7 +176,7 @@ function PersonDetail({ id, load, onRetry }: { id: string; load: Load<PersonData
       lead={person.bio ?? undefined}
       aside={<TextLink to={paths.graph(`person:${id}`)} label="Show in the graph" />}
     >
-      {questions.length > 0 ? <Questions name={person.canonical_name} questions={questions} /> : null}
+      {questions.length > 0 ? <Questions id={id} questions={questions} /> : null}
       <Columns
         main={
           <>
@@ -207,11 +207,11 @@ function PersonDetail({ id, load, onRetry }: { id: string; load: Load<PersonData
   );
 }
 
-function Questions({ name, questions }: { name: string; questions: PersonData["questions"] }) {
+function Questions({ id, questions }: { id: string; questions: PersonData["questions"] }) {
   return (
     <Stack gap={3}>
       {questions.map((question) => {
-        const candidate = question.candidates.find((one) => one.known.names.includes(name));
+        const candidate = question.candidates.find((one) => one.who === id);
         const { mention } = question;
         return (
           <Tint key={question.id} tone="mark">
@@ -228,7 +228,7 @@ function Questions({ name, questions }: { name: string; questions: PersonData["q
 }
 
 function CardsOf({ cards }: { cards: PersonCards }) {
-  const groups = Object.entries(cards.categories) as [Category, NonNullable<PersonCards["categories"][Category]>][];
+  const groups = Object.entries(cards.categories) as [string, PersonCard[]][];
   return (
     <Section title={some(cards.total, "card")} note="what this person has said, by topic; the scale is what everybody together says">
       {groups.length === 0 ? <Text tone="muted">No claim of this person is stored yet.</Text> : null}
@@ -271,7 +271,7 @@ function Accounts({ person }: { person: Person }) {
             id: String(link.id),
             cells: [
               <TextLink key="link" source={link.url} label={`${link.platform}: ${link.handle ?? link.url}`} />,
-              capital(link.evidence),
+              link.evidence ? capital(link.evidence) : "–",
               link.match_status === "confirmed" ? "Confirmed" : <Badge key="state" label="A guess" tone="outline" />,
             ],
           }))}
@@ -335,13 +335,16 @@ function Company({ all }: { all: ReturnType<typeof others> }) {
   );
 }
 
-function Settled({ settled }: { settled: PersonGap["settled"] }) {
+/** Whom the owner has judged: `guest “A. Example”`. The text is one click away, in Review. */
+const said = (mention: Mention) => `${mention.role ?? "voice"} “${mention.name ?? mention.handle ?? "without a name"}”`;
+
+function Settled({ settled }: { settled: Person["settled"] }) {
   return (
     <Section title="What you have decided">
       <List label="What you have decided">
         {settled.map((one) => (
-          <ListRow key={one.review_id} title={`${one.answer === "same" ? "The same person" : "Somebody else"}: ${one.what}`}>
-            <Text variant="small" tone="muted">{`${day(one.at)}${one.proof ? `. Proof: ${one.proof}` : ""}`}</Text>
+          <ListRow key={one.review_id} title={`${one.answer === "same" ? "The same person" : "Somebody else"}: ${said(one.mention)}`}>
+            <Text variant="small" tone="muted">{`${day(one.at)}${one.proof.length > 0 ? `. Proof: ${one.proof.join(", ")}` : ""}`}</Text>
             <TextLink to={paths.settled} label="Take it back in Review" />
           </ListRow>
         ))}

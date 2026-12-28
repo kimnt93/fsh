@@ -201,8 +201,8 @@ function PersonPart({ state, dispatch, question, total }: Part & { question: Per
             {question.passage ? <Quote lines={10}>{question.passage}</Quote> : <Text tone="muted">The text has no words around the name.</Text>}
             {first ? (
               <Stack gap={1}>
-                <TextLink source={first.url} label={first.title} />
-                {first.text.others.length > 0 ? <Text variant="small" tone="muted">{`Also in it: ${first.text.others.join(", ")}`}</Text> : null}
+                <TextLink source={first.url} label={first.title ?? "A text without a title"} />
+                {first.text.others?.length ? <Text variant="small" tone="muted">{`Also in it: ${first.text.others.join(", ")}`}</Text> : null}
               </Stack>
             ) : null}
           </Tint>
@@ -248,8 +248,8 @@ function KnownPerson({ candidate }: { candidate: Candidate }) {
         items={[
           { label: "Name", value: <TextLink to={paths.person(candidate.who)} label={facts.names.join(", ")} /> },
           ...(facts.employer ? [{ label: "Firm", value: facts.employer }] : []),
-          ...(facts.accounts?.length ? [{ label: "Accounts", value: facts.accounts.map((one) => `${one.platform}: ${one.handle}`).join(", ") }] : []),
-          ...(facts.pages?.length ? [{ label: "Pages", value: facts.pages.join(", ") }] : []),
+          ...(facts.accounts?.length ? [{ label: "Accounts", value: facts.accounts.map((one) => `${one.platform}: ${one.handle ?? one.account_id ?? "?"}`).join(", ") }] : []),
+          ...(facts.pages?.length ? [{ label: "Pages", value: facts.pages.map((one) => one.url).join(", ") }] : []),
         ]}
       />
       <Stack gap={2}>

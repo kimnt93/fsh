@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { HelperStatus } from "../../contract/fsh";
-import { Choice, Command, Frame, Notice, SearchField, Text } from "../../primitives";
+import { Choice, Command, Frame, Notice, SearchField, Stack, Text } from "../../primitives";
 import { paths } from "../paths";
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -10,6 +10,8 @@ export interface ShellProps {
   screen: ScreenName | null;
   /** null until the first answer. */
   helper: HelperStatus | null;
+  /** A program has started the dashboard, so it is shown what a program is shown. */
+  byProgram?: boolean;
   /** Questions that wait for the owner. */
   waiting: number;
   theme: ThemeChoice;
@@ -53,7 +55,7 @@ export function ShellView(props: ShellProps) {
           <SearchField label="Search the store" placeholder="Search the store" value={props.searchText} onChange={props.onSearchText} onEnter={props.onSearch} slash />
         )
       }
-      strip={helper !== null && !helper.running ? <HelperOff why={helper.why} /> : undefined}
+      strip={stripOf(helper, props.byProgram ?? false)}
       foot={
         <Choice
           label="Colors"
@@ -69,6 +71,28 @@ export function ShellView(props: ShellProps) {
     >
       {props.children}
     </Frame>
+  );
+}
+
+function stripOf(helper: HelperStatus | null, byProgram: boolean): ReactNode {
+  const off = helper !== null && !helper.running ? <HelperOff why={helper.why} /> : undefined;
+  if (!byProgram) {
+    return off;
+  }
+  return (
+    <Stack gap={3}>
+      <ByProgram />
+      {off}
+    </Stack>
+  );
+}
+
+function ByProgram() {
+  return (
+    <Notice title="A program has started this dashboard: words of pages stay hidden">
+      <Text variant="small">What the browser of fsh has read is not shown to a program: such quotes, addresses and descriptions are empty here. To see everything, type this yourself in a terminal.</Text>
+      <Command>fsh dashboard</Command>
+    </Notice>
   );
 }
 

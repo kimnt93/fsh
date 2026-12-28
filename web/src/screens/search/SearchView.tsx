@@ -1,4 +1,4 @@
-import type { Hit, HitType } from "../../contract/fsh";
+import type { Hit, HitType, SearchResult } from "../../contract/fsh";
 import {
   Balance,
   Button,
@@ -32,6 +32,12 @@ export interface SearchViewProps {
 const TYPES: Record<HitType, string> = { cards: "Cards", persons: "People", contents: "Texts", skills: "Rulebooks" };
 const EXAMPLES = ["sell part of a breakout", "size after losing trades", "volume on the breakout day", "bond yields and shares"];
 
+/** Over all types; undefined while one of them is not counted. */
+const countAll = (facets: SearchResult["facets"]) => {
+  const counts = (Object.keys(TYPES) as HitType[]).map((type) => facets[type]);
+  return counts.includes(undefined) ? undefined : counts.reduce<number>((sum, one) => sum + (one ?? 0), 0);
+};
+
 export function SearchView({ state, helperRuns, dispatch }: SearchViewProps) {
   const { answer, filters, text, busy, problem } = state;
   return (
@@ -54,7 +60,7 @@ export function SearchView({ state, helperRuns, dispatch }: SearchViewProps) {
               value={filters.type}
               onChange={(type) => dispatch({ type: "filtered", filters: { type } })}
               options={[
-                { value: "all", label: "All", count: Object.values(answer.result.facets).reduce((sum, one) => sum + one, 0) },
+                { value: "all", label: "All", count: countAll(answer.result.facets) },
                 ...(Object.keys(TYPES) as HitType[]).map((type) => ({ value: type, label: TYPES[type], count: answer.result.facets[type] })),
               ]}
             />
@@ -117,7 +123,7 @@ function Answers({ state, helperRuns, dispatch }: SearchViewProps) {
     return null;
   }
   const { results, query, facets } = answer.result;
-  const all = filters.type === "all" ? Object.values(facets).reduce((sum, one) => sum + one, 0) : facets[filters.type];
+  const all = (filters.type === "all" ? countAll(facets) : facets[filters.type]) ?? results.length;
   if (results.length === 0) {
     return <NoHits query={query} narrowed={filtersOn(filters) > 0 || filters.type !== "all"} onClear={() => dispatch({ type: "filtered", filters: noFilters })} />;
   }
@@ -139,7 +145,7 @@ function Answers({ state, helperRuns, dispatch }: SearchViewProps) {
 }
 
 /** Said only when it surprises: none of the words is in the hit. */
-const reason = ({ ranks }: Hit) => (ranks["lex"] === undefined ? "found by its meaning, not by your words" : null);
+const reason = ({ ranks }: Hit) => (Object.keys(ranks).every((index) => index === "vec") ? "found by its meaning, not by your words" : null);
 
 function HitRow({ hit }: { hit: Hit }) {
   const { meta } = hit;

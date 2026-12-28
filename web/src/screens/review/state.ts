@@ -1,4 +1,4 @@
-import type { Decision, PersonAnswer, PersonReview, PersonReviewGap, ReviewDecision, ReviewQueue, ReviewType } from "../../contract/fsh";
+import type { Decision, PersonAnswer, PersonReview, ReviewDecision, ReviewQueue, ReviewType } from "../../contract/fsh";
 import type { Problem } from "../load";
 import type { ReviewTab } from "../paths";
 
@@ -6,7 +6,7 @@ import type { ReviewTab } from "../paths";
 // if the two differ, both stand side by side and the owner keeps the answer or takes the other one.
 
 export type Tab = ReviewTab | "settled";
-export type PersonQuestion = PersonReview & PersonReviewGap;
+export type PersonQuestion = PersonReview;
 export type Answer = Extract<Decision, { type: "person" }>;
 
 export type Step =

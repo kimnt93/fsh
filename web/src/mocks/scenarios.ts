@@ -16,15 +16,15 @@ export const scenarios = {
   loading: () => createMockApi({ store: createStore(readyWorld()), failure: () => "hang" }),
   empty: () => createMockApi({ store: createStore(emptyWorld()) }),
   error: () => {
-    // The first answer of every command fails, the retry works. The frame asks for the reviews, too,
-    // so of those the first two fail.
+    // The first answer of every command fails, the retry works. The frame asks what waits, too,
+    // so of that the first two fail.
     const failed = new Map<string, number>();
     return createMockApi({
       store: createStore(readyWorld()),
       failure: (_answer, call) => {
         const times = failed.get(call) ?? 0;
         failed.set(call, times + 1);
-        return call !== "helper" && times < (call === "reviews" ? 2 : 1) ? broken() : undefined;
+        return call !== "helper" && times < (call === "waiting" ? 2 : 1) ? broken() : undefined;
       },
     });
   },

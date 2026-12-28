@@ -6,14 +6,12 @@ import type {
   GraphNode,
   ImproveStatus,
   PersonReview,
-  PersonReviewGap,
   PrecisionPeriod,
   QueueItem,
   Rulebook,
   Run,
   Sample,
   Site,
-  SiteGap,
   Sites,
 } from "../contract/fsh";
 import { fillerCards } from "./filler";
@@ -29,8 +27,8 @@ const site = (
   login: Site["login"],
   used: number,
   limit: number,
-  more: Partial<Site & SiteGap> = {},
-): Site & SiteGap => ({
+  more: Partial<Site> = {},
+): Site => ({
   site: name,
   state,
   hosts: [`${name}.com`],
@@ -108,7 +106,6 @@ const session = (number: number, started: string, more: Partial<AgentSession>): 
   items: 0,
   result: null,
   calls: 0,
-  calls_limit: 40,
   blocked: 0,
   stopped: null,
   ...more,
@@ -234,7 +231,7 @@ const known = (id: string, extra: Partial<PersonReview["candidates"][number]["kn
   };
 };
 
-const review = (input: Partial<PersonReview & PersonReviewGap> & Pick<PersonReview, "id" | "mention" | "candidates">): PersonReview & PersonReviewGap => ({
+const review = (input: Partial<PersonReview> & Pick<PersonReview, "id" | "mention" | "candidates">): PersonReview => ({
   about: "mention",
   status: "owner",
   points: input.candidates[0]?.points ?? 0,
@@ -272,7 +269,7 @@ const reviews = (): World["reviews"] => ({
           points: 45,
           speaks_for: ["similar name (10)", "same employer (15)", "account links to the page (20)"],
           speaks_against: [],
-          known: known("ilse-verhoorn", { pages: ["verhoorn.example"] }),
+          known: known("ilse-verhoorn", { pages: [{ url: "verhoorn.example" }] }),
         },
       ],
       decisions: [

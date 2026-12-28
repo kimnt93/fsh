@@ -2,23 +2,29 @@
   "compilerOptions": {
     "target": "ES2023",
     "lib": [
-      "ES2023",
+      "ES2024",
       "DOM"
     ],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "types": [
-      "node"
+      "node",
+      "vite/client"
     ]
   },
   "include": [
     "vite.config.ts",
+    "vite.live.config.ts",
+    "build",
     "playwright.config.ts",
-    "e2e"
+    "e2e",
+    "live/playwright.config.ts",
+    "live/browsers"
   ]
 }
