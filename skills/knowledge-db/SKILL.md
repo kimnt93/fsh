@@ -2,7 +2,7 @@
 name: knowledge-db
 description: The fsh database CLI (`fsh kb`) over the single SQLite file data/knowledge.db — runs, contents and segments, Knowledge Cards, citations, vocabulary, persons, person rulebooks, explore queue, gaps, lessons, feedback, backups, migrations and stats. Use whenever another fsh skill needs to read or write data, to check database health or statistics, to back up or migrate the database, or to start and end an agent run. SQLite only, no vector store.
 license: MIT
-compatibility: Requires the fsh repository with uv, Python ≥ 3.11 and SQLite ≥ 3.38 (FTS5 + JSON1).
+compatibility: Requires the fsh repository with uv, Python ≥ 3.12 and SQLite ≥ 3.38 (FTS5 + JSON1).
 metadata:
   author: finsocnet
   version: "2.0.0"
