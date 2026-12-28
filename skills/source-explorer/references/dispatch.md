@@ -1,6 +1,6 @@
 # Dispatch rules: target → skill
 
-Check rows top to bottom; the first match wins. Script paths are `.agents/skills/<skill>/scripts/<script>`.
+Check rows top to bottom; the first match wins. Script paths are `skills/<skill>/scripts/<script>`.
 
 Closed sites: fsh reads no X, Reddit, YouTube, LinkedIn, Facebook, Instagram, Threads, Discord, Telegram, Substack, TradingView, Seeking Alpha, TikTok, Medium, StockTwits or SEC EDGAR at the moment, and no result pages of search engines. Keep such a link as a fact about the person or the topic, set its queue item to `skipped` with the reason `closed site`, and look for no other way to it. The skill of a closed site only says so.
 

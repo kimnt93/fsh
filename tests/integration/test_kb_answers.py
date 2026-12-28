@@ -291,7 +291,7 @@ def test_the_old_door_still_answers(tmp_path):
     import subprocess
     since = time.time()
     kb.prepare(tmp_path, "card")
-    script = kb.ROOT / ".agents/skills/knowledge-db/scripts/kb.py"
+    script = kb.ROOT / "skills/knowledge-db/scripts/kb.py"
     say = lambda *cmd: subprocess.run([*cmd], capture_output=True, text=True, cwd=tmp_path, env={**os.environ, **kb.environment(tmp_path, {})}, timeout=60)
     a, b = say(sys.executable, str(script), "card", "get", "1"), say(FSH, "kb", "card", "get", "1")
     assert a.returncode == b.returncode == 0 and kb.plain(a.stdout, tmp_path, since) == kb.plain(b.stdout, tmp_path, since)

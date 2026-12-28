@@ -138,7 +138,7 @@ The vocabulary is what makes lexical search work, and the embeddings (ADR-009) c
 
 ### 4.2 Seed file
 
-`.agents/skills/knowledge-transformer/references/vocabulary_seed.json` (array of `{term,label,facet,aliases,broader,definition}`), loaded by `kb vocab add` in Phase 1. Minimum content, written by the implementing agent:
+`skills/knowledge-transformer/references/vocabulary_seed.json` (array of `{term,label,facet,aliases,broader,definition}`), loaded by `kb vocab add` in Phase 1. Minimum content, written by the implementing agent:
 
 - **≥ 250 terms** covering every facet in 01 §2.4.
 - Must include at least: moving averages (`moving_average, ma_N, ema_N, sma_N` for N ∈ {8,9,10,20,21,50,100,150,200}), `vwap, anchored_vwap, rsi_14, macd, atr_14, adr_pct, rvol, volume_dry_up, relative_strength, rs_line`; patterns `breakout, breakdown, bull_flag, bear_flag, base, flat_base, cup_with_handle, vcp, double_bottom, head_and_shoulders, ascending_triangle, wedge, gap_up, gap_down, gap_fill, episodic_pivot, parabolic_short, opening_range, opening_range_breakout, first_red_day, failed_breakout, pullback, reclaim, inside_bar, higher_low`; SMC/ICT `liquidity_sweep, order_block, fair_value_gap, break_of_structure, change_of_character, premium_discount`; levels `support, resistance, inflection_level, prior_day_high, prior_day_low, premarket_high, round_number`; execution `market_order, limit_order, stop_order, stop_loss, trailing_stop, partial_profit, scaling_in, scaling_out, scratch_trade, tape_reading, level_2`; risk `position_sizing, risk_per_trade, r_multiple, max_drawdown, daily_loss_limit, account_risk, kelly_criterion`; timeframes; market/macro `market_regime, trend, uptrend, downtrend, range_bound, high_volatility, vix, breadth, sector_rotation, interest_rate, real_yield, yield_curve, inflation, earnings, guidance, catalyst, fomc, cpi`; instruments/markets `small_caps, large_caps, float_shares, short_interest, premarket, after_hours, market_open, market_close, overnight_hold, intraday_exit, holding_period`; psychology/process `overtrading, revenge_trading, fomo, discipline, trade_journal, trade_review, daily_plan, playbook, process_goal, tilt`; quant `backtest, walk_forward, overfitting, survivorship_bias, look_ahead_bias, transaction_costs, slippage, sharpe_ratio, sortino_ratio, expectancy, win_rate`; valuation `pe_ratio, ev_ebitda, discount_rate, duration, multiple_compression, free_cash_flow, growth_stocks, value_stocks`; styles and regimes `day_trading, swing_trading, position_trading, trade_management, losing_streak, gap_risk, rising_rates, falling_rates, risk_on, risk_off`.
@@ -160,7 +160,7 @@ The vocabulary is what makes lexical search work, and the embeddings (ADR-009) c
 ### 5.1 Files
 
 ```
-.agents/skills/knowledge-transformer/
+skills/knowledge-transformer/
   SKILL.md                       # procedure below + pointers
   references/
     card_format.md               # §2 and §3 in prose for the agent

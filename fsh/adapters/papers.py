@@ -109,5 +109,5 @@ class Papers(PlatformAdapter):
         if unknown:
             rec["extra"]["github_repo_unknown"] = unknown
         if pdf:
-            rec["extra"]["pdf_download_hint"] = f"uv run .agents/skills/document-reader/scripts/document.py fetch {paper['pdf']} --source-id arxiv:{aid}"
+            rec["extra"]["pdf_download_hint"] = f"uv run skills/document-reader/scripts/document.py fetch {paper['pdf']} --source-id arxiv:{aid}"
         return rec

@@ -27,7 +27,7 @@ Items share ids with web-reader (`web:<sha1(url)>`), so the same article found t
 ## Commands
 
 ```bash
-S=.agents/skills/rss-explorer/scripts/rss.py
+S=skills/rss-explorer/scripts/rss.py
 uv run $S discover <site url>
 uv run $S profile <feed url> [--ingest]
 uv run $S list <feed url> [--limit 100] [--since D] [--save-cursor] [--enqueue]

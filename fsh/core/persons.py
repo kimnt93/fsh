@@ -1669,7 +1669,7 @@ def _decide(conn: sqlite3.Connection, review_id: int, answer: str, reason: str, 
         raise CliError("VALIDATION_ERROR", "a decision needs a reason and a quote", details=[{"path": "/reason" if not reason.strip() else "/quote", "problem": "missing"}])
     if ground is None and by != "owner" and answer in evidence.GROUNDS or ground is not None and ground not in evidence.GROUNDS.get(answer, ()):
         allowed = ", ".join(evidence.GROUNDS.get(answer, ())) or "nothing: leave it out"
-        raise CliError("VALIDATION_ERROR", f"`{answer}` needs a ground: {allowed}", "`.agents/skills/person-matcher/references/review.md` says what each one means", details=[{"path": "/ground", "problem": f"must be {allowed}"}])
+        raise CliError("VALIDATION_ERROR", f"`{answer}` needs a ground: {allowed}", "`skills/person-matcher/references/review.md` says what each one means", details=[{"path": "/ground", "problem": f"must be {allowed}"}])
     if (answer in ("same", "not-same")) != bool(person):
         raise CliError("USAGE", "`same` and `not-same` name a person, the other answers do not")
     if answer == "reopen" and by != "owner":

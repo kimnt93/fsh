@@ -27,7 +27,7 @@ Complements paper-code-explorer (arXiv + code). Papers that test a claim give `b
 ## Commands
 
 ```bash
-S=.agents/skills/research-explorer/scripts/research.py
+S=skills/research-explorer/scripts/research.py
 uv run $S search "<query>" [--source openalex|s2] [--year-from Y] [--limit 25]
 uv run $S profile <author id|name> [--ingest]
 uv run $S fetch <doi|ssrn url|openalex id> [--pdf] [--ingest]

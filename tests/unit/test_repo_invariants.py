@@ -10,9 +10,10 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SKILLS = ROOT / ".agents" / "skills"
+SKILLS = ROOT / "skills"  # for using fsh
+DEVELOPING = ROOT / ".agents" / "skills"  # for developing it
 PAGES = "fsh-read"  # the pages of steps of the sites, in a folder beside the skills
-PY = [p for d in ("fsh", ".agents") for p in (ROOT / d).rglob("*.py") if "__pycache__" not in p.parts]
+PY = [p for d in ("fsh", "skills", ".agents") for p in (ROOT / d).rglob("*.py") if "__pycache__" not in p.parts]
 
 
 def frontmatter(p: Path) -> dict:
@@ -53,7 +54,7 @@ def test_every_skill_has_valid_agentskills_frontmatter():
 
 def living_texts() -> dict[str, str]:
     """What users and agents read today. `specs/` and `docs/goals/` keep the record of what was built before."""
-    found = [*(ROOT / ".agents").rglob("*.md"), *(ROOT / "commands").glob("*.md"), *(ROOT / "docs").glob("*.md"), *(ROOT / "config").glob("*.yaml"),
+    found = [*(ROOT / "skills").rglob("*.md"), *(ROOT / ".agents").rglob("*.md"), *(ROOT / "commands").glob("*.md"), *(ROOT / "docs").glob("*.md"), *(ROOT / "config").glob("*.yaml"),
              *(ROOT / n for n in ("README.md", "AGENTS.md", ".env.example", "install.sh", "Makefile", "Dockerfile", "docker-compose.yaml", "docker-entrypoint.sh"))]
     return {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8") for p in found}
 
@@ -70,7 +71,7 @@ def test_nothing_proposes_a_removed_way_into_a_site():
     bad = re.compile(r"9222|CDP_URL|connect_over_cdp|XVFB_DISPLAY|session (export|push|init-local)\b(?! was sent)|session_bridge|cookies-from-browser|cookiefile|age1|"
                      r"FSH_PROXY|socks5|(different|another|other) network\b|residential|home IP|rookiepy|npx")
     texts = {**living_texts(), **{str(p.relative_to(ROOT)): p.read_text(encoding="utf-8") for p in (ROOT / "fsh").rglob("*.py")}}
-    texts = {n: t for n, t in texts.items() if n not in ("fsh/core/skill_install.py", "fsh/core/caller.py", "fsh/core/outside.py", ".agents/skills/skill-installer/references/review_checklist.md")}  # they look for such things in others
+    texts = {n: t for n, t in texts.items() if n not in ("fsh/core/skill_install.py", "fsh/core/caller.py", "fsh/core/outside.py", "skills/skill-installer/references/review_checklist.md")}  # they look for such things in others
     assert {f"{n}: {m.group(0)}" for n, t in texts.items() for m in bad.finditer(t)} == set()
 
 

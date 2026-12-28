@@ -114,4 +114,4 @@ Two cards (11 and 12, from arXiv stubs) keep `quote_verified = 0`: the stored co
 
 - `kb skill get <person> --render markdown` works for all 9 persons; every rule references active cards that cite that person (validator-enforced); no timestamps.
 - 0 lost rules **only if you accept the table above**; otherwise tell me which rule to rebuild from a real source.
-- `ls .agents/skills` contains no person folders (done in Phase 0).
+- `ls skills` contains no person folders (done in Phase 0).

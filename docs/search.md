@@ -78,7 +78,7 @@ The result has `results[]` (`type`, `id`, `title`, `snippet`, `relevance`, `rank
 
 `question → translate to English → Query Card → embed → search → read the cards → cited answer`
 
-1. If the question is not English the agent restates it in English ([translator](../.agents/skills/translator/SKILL.md) §3).
+1. If the question is not English the agent restates it in English ([translator](../skills/translator/SKILL.md) §3).
 2. It writes a **Query Card** (subject, vocabulary terms, aliases).
 3. `kb card search --query-card q.json` runs BM25 and the embedded Query Card together.
 4. The agent reads each hit, drops irrelevant ones, follows contradictions, and answers with quote, person, source and a timestamped link; a weak answer becomes a **gap** (`kb gap add`) that drives exploration.

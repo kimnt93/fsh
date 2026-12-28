@@ -47,7 +47,7 @@ COPY evals/ ./evals/
 COPY assets/ ./assets/
 COPY specs/ ./specs/
 COPY docs/ ./docs/
-COPY .agents/ ./.agents/
+COPY skills/ ./skills/
 COPY web/dist/ ./web/dist/
 
 COPY --chmod=0755 docker-entrypoint.sh /app/docker-entrypoint.sh

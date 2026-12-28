@@ -16,7 +16,7 @@ from fsh.core.db import backup_new, default_backup_path, transaction
 from fsh.core.output import CliError, Result
 
 SQLITE_MIN = (3, 38, 0)
-SEED_PATH = ".agents/skills/knowledge-transformer/references/vocabulary_seed.json"
+SEED_PATH = "skills/knowledge-transformer/references/vocabulary_seed.json"
 
 
 def load_seed(conn: sqlite3.Connection) -> int:

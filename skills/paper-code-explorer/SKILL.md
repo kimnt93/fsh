@@ -27,7 +27,7 @@ Paper metadata and abstracts are stored as `metadata_only`; full text comes from
 ## Commands
 
 ```bash
-S=.agents/skills/paper-code-explorer/scripts/papers.py
+S=skills/paper-code-explorer/scripts/papers.py
 uv run $S search "<query>" [--has-code] [--limit 20]
 uv run $S fetch <arxiv id|url> [--pdf] [--ingest]
 uv run $S trending [--limit 10] [--has-code]

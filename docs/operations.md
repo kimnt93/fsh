@@ -40,7 +40,7 @@ Skill `self-improver` (`/finsocnet:improve`): collects signals (failed runs, les
 
 ## Installing third-party skills
 
-Only through skill `skill-installer` and only when you ask: fetch into quarantine, validate the format, scan for unsafe code and hidden instructions, read every file, show you a report, install after your "yes" into `.agents/skills/<name>/`, record source commit and hashes in `config/skills.lock.json`. Nothing staged is executed; installed third-party skills are never edited in place. `fsh install all` then links skills for harnesses that need it.
+Only through skill `skill-installer` and only when you ask: fetch into quarantine, validate the format, scan for unsafe code and hidden instructions, read every file, show you a report, install after your "yes" into `skills/<name>/`, record source commit and hashes in `config/skills.lock.json`. Nothing staged is executed; installed third-party skills are never edited in place. `fsh install all` then links skills for harnesses that need it.
 
 ## Harnesses
 

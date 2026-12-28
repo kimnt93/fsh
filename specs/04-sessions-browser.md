@@ -17,7 +17,7 @@ It replaces the login window on an installed Chrome (FSH-05 to FSH-18) and, befo
 | `fsh/browser/clicks.py` | what a click may be |
 | `fsh/browser/outline.py` | what a person could see on a page, between marks |
 | `fsh/browser/reader.py` | `Reader`: the eight tools of a session (§5) |
-| `fsh/browser/steps.py`, `learn.py`, `.agents/skills/fsh-read/sites/` | the marks by which fsh finds the posts of a site, their state, and how new ones are learned (§10) |
+| `fsh/browser/steps.py`, `learn.py`, `skills/fsh-read/sites/` | the marks by which fsh finds the posts of a site, their state, and how new ones are learned (§10) |
 | `fsh/core/sites.py`, `fsh/commands/site.py` | the sites with a warning: `fsh site …` (§8) |
 | `fsh/agent/launch.py`, `relay.py`, `pi.ts` | a locked session: the socket, the start of the program, its end (§9) |
 | `fsh/agent/programs.py`, `check.py`, `standin.py` | how each of the six programs is started, and the check that nothing but fsh's tools has an effect |
@@ -182,7 +182,7 @@ Every plain request goes through `http.get`. It asks four questions, for each st
 
 ---
 
-## 10. The steps of a site (`fsh/browser/{steps,learn}.py`, `.agents/skills/fsh-read/sites/`)
+## 10. The steps of a site (`fsh/browser/{steps,learn}.py`, `skills/fsh-read/sites/`)
 
 | ID | Rule | Allowed | Refused |
 |---|---|---|---|

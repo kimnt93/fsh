@@ -17,7 +17,7 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 
 `kb queue add|next|update|list`, `kb gap list|update`, `kb history pending|mark`, `kb source list|cursor`, `kb content list --status new`, platform `search/profile/list/fetch`.
 
-### 1.3 Dispatch rules (`.agents/skills/source-explorer/references/dispatch.md`)
+### 1.3 Dispatch rules (`skills/source-explorer/references/dispatch.md`)
 
 | URL / target pattern | Skill · subcommand |
 |---|---|

@@ -1,4 +1,4 @@
-"""Skill installer core (specs/07 §5, `.agents/skills/skill-installer/references/review_checklist.md`).
+"""Skill installer core (specs/07 §5, `skills/skill-installer/references/review_checklist.md`).
 
 Nothing staged is ever executed: files are fetched, hashed, scanned as text/bytes and copied. No program is started, git included: it would send its
 requests past the client and its questions."""
@@ -35,7 +35,7 @@ TEXT_EXT = {".md", ".py", ".txt", ".json", ".yaml", ".yml", ".toml", ".sh", ".js
 # --- paths and lock --------------------------------------------------------------------------------------
 
 def skills_dir() -> Path:
-    return config.repo_root() / ".agents" / "skills"
+    return config.repo_root() / "skills"
 
 
 def staging_root() -> Path:

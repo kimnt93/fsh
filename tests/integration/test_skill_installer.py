@@ -35,8 +35,8 @@ GOOD_PY = '# /// script\n# dependencies = ["pypdf"]\n# ///\nimport sys\nfrom pyp
 
 @pytest.fixture
 def home(repo, monkeypatch):
-    (repo / ".agents" / "skills" / "web-reader").mkdir(parents=True)
-    (repo / ".agents" / "skills" / "web-reader" / "SKILL.md").write_text("---\nname: web-reader\ndescription: core\n---\n")
+    (repo / "skills" / "web-reader").mkdir(parents=True)
+    (repo / "skills" / "web-reader" / "SKILL.md").write_text("---\nname: web-reader\ndescription: core\n---\n")
     (repo / "config" / "skills.lock.json").write_text('{"version": 1, "skills": {}}')
     (repo / "pyproject.toml").write_text('[project]\nname="x"\ndependencies=["httpx>=0.27"]\n')
     # no staged file may ever be executed
@@ -88,12 +88,12 @@ def test_clean_skill_installs_with_a_lock_entry_and_cleans_staging(home, tmp_pat
         si.install(sid, review_for(sid, chk), False, None, False, 1)
     assert e.value.code == "USAGE" and "user-confirmed" in e.value.message  # the user must confirm
     out = si.install(sid, review_for(sid, chk), True, None, False, 7, {"harness": "test"})
-    assert out["installed"] == "pdf-tools" and (home / ".agents/skills/pdf-tools/scripts/extract.py").exists() and not (config.data_dir() / "skill-staging" / sid).exists()
+    assert out["installed"] == "pdf-tools" and (home / "skills/pdf-tools/scripts/extract.py").exists() and not (config.data_dir() / "skill-staging" / sid).exists()
     lock = si.read_lock()["skills"]["pdf-tools"]
     assert lock["run_id"] == 7 and set(lock["files"]) == {"SKILL.md", "scripts/extract.py"} and lock["review"]["verdict"] == "approve"
     assert [s["name"] for s in si.list_skills(installed_only=True)] == ["pdf-tools"] and "pdf-tools" not in si.core_skill_names()
     assert si.outdated("pdf-tools") == [{"name": "pdf-tools", "locally_modified": False, "upstream_changed": None}]
-    (home / ".agents/skills/pdf-tools/SKILL.md").write_text(GOOD_MD + "\nlocal edit\n")
+    (home / "skills/pdf-tools/SKILL.md").write_text(GOOD_MD + "\nlocal edit\n")
     assert si.outdated("pdf-tools")[0]["locally_modified"] is True
 
 
@@ -120,8 +120,8 @@ def test_block_rules(home, tmp_path):
         si.install(sid, review_for(sid, chk), True, None, False, 1)
     assert e.value.code == "BLOCKED"
     out = si.install(sid, review_for(sid, chk2), True, "web-reader-ext", False, 1)
-    assert "name: web-reader-ext" in (home / ".agents/skills/web-reader-ext/SKILL.md").read_text() and si.read_lock()["skills"]["web-reader-ext"]["renamed_from"] == "web-reader"
-    assert (home / ".agents/skills/web-reader/SKILL.md").read_text().startswith("---\nname: web-reader")
+    assert "name: web-reader-ext" in (home / "skills/web-reader-ext/SKILL.md").read_text() and si.read_lock()["skills"]["web-reader-ext"]["renamed_from"] == "web-reader"
+    assert (home / "skills/web-reader/SKILL.md").read_text().startswith("---\nname: web-reader")
 
 
 def test_symlinks_and_path_escapes_are_blocked(home, tmp_path):
@@ -265,9 +265,9 @@ def test_github_repo_with_three_skills_and_shorthand(home, tmp_path, net):
         si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, False, 4)
     assert e.value.code == "CONFLICT"
     res = si.install(f2["staging_id"], review_for(f2["staging_id"], chk2), True, None, True, 4)
-    assert res["backup"].startswith("data/skill-backups/alpha-skill-") and "v2" in (home / ".agents/skills/alpha-skill/SKILL.md").read_text()
+    assert res["backup"].startswith("data/skill-backups/alpha-skill-") and "v2" in (home / "skills/alpha-skill/SKILL.md").read_text()
     rm = si.remove("alpha-skill", True)
-    assert "alpha-skill" not in si.read_lock()["skills"] and not (home / ".agents/skills/alpha-skill").exists() and Path(config.repo_root() / rm["backup"]).exists()
+    assert "alpha-skill" not in si.read_lock()["skills"] and not (home / "skills/alpha-skill").exists() and Path(config.repo_root() / rm["backup"]).exists()
     with pytest.raises(CliError) as e:
         si.remove("web-reader", True)
     assert e.value.code == "CONFLICT"
@@ -323,6 +323,6 @@ def test_finsocnet_skills_listing_splits_core_and_installed(home, tmp_path):
     from fsh import skills
     sid, chk = stage(home, tmp_path)
     si.install(sid, review_for(sid, chk), True, None, False, 1)
-    rows = {r["name"]: r for r in skills.list_all_skills(home / ".agents" / "skills")}
+    rows = {r["name"]: r for r in skills.list_all_skills(home / "skills")}
     assert rows["web-reader"]["type"] == "core" and rows["pdf-tools"]["type"] == "installed" and rows["pdf-tools"]["version"] == "1.0.0"
-    assert [r["name"] for r in skills.list_all_skills(home / ".agents" / "skills", "installed")] == ["pdf-tools"]
+    assert [r["name"] for r in skills.list_all_skills(home / "skills", "installed")] == ["pdf-tools"]

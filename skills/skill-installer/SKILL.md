@@ -1,6 +1,6 @@
 ---
 name: skill-installer
-description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a .zip/.skill/.tar.gz archive, a skill directory page, or a folder on this computer, such as a clone the user made. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into .agents/skills only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
+description: Install a new agent skill into fsh from a link the user pastes — a GitHub repo, folder or SKILL.md URL, an owner/repo@skill shorthand, a .zip/.skill/.tar.gz archive, a skill directory page, or a folder on this computer, such as a clone the user made. It downloads into quarantine without running anything, validates the agentskills.io format, scans for unsafe code and hidden instructions, has you read and review every file, shows the user a safety report, and installs into skills/ only after the user says yes. Also lists, updates, checks for upstream changes and removes installed skills. Use for "install this skill", "add this skill <link>", /finsocnet:install-skill, "update/remove skill <name>", "which skills are installed".
 license: MIT
 compatibility: Requires the fsh repository with uv; web-reader only for links to web pages that are not GitHub or archive URLs.
 metadata:
@@ -14,7 +14,7 @@ metadata:
 
 # Skill Installer
 
-Installs third-party skills into `.agents/skills/<name>/` (the system skills every harness sees) and records them in `config/skills.lock.json`. Core fsh skills are never touched by this skill.
+Installs third-party skills into `skills/<name>/` (the system skills every harness sees) and records them in `config/skills.lock.json`. Core fsh skills are never touched by this skill.
 
 ## Hard rules
 
@@ -28,7 +28,7 @@ Installs third-party skills into `.agents/skills/<name>/` (the system skills eve
 ## Commands
 
 ```bash
-S=.agents/skills/skill-installer/scripts/skill_installer.py
+S=skills/skill-installer/scripts/skill_installer.py
 uv run $S resolve <link>                                    # candidates (skills found), pinned commit, conflicts
 uv run $S fetch <link> [--skill <name|path>]                # → staging_id; files in data/skill-staging/<id>/skill/
 uv run $S check <staging_id> [--as <new-name>]              # validation + scanner findings + files_to_read (sha256)
@@ -53,7 +53,7 @@ uv run $S discard <staging_id>                              # delete a staging f
 5. Read every file in `files_to_read` (Read tool on `data/skill-staging/<id>/skill/<path>`). Follow `references/review_checklist.md` §2: purpose match, instruction safety, data flow, each high finding, your own findings, overlap with existing fsh skills.
 6. Write `data/skill-staging/<id>/review.json` (`references/review_checklist.md` §3).
 7. Show the report (`references/review_checklist.md` §4) and ask: install / don't / install under another name. For `reject`, say it is not installed and why; do not offer a way around the checks.
-8. On yes: `install <staging_id> --review …/review.json --user-confirmed [--as …] --run R`. The script re-hashes every file against the review, copies to `.agents/skills/<name>/`, writes the lock entry, deletes staging.
+8. On yes: `install <staging_id> --review …/review.json --user-confirmed [--as …] --run R`. The script re-hashes every file against the review, copies to `skills/<name>/`, writes the lock entry, deletes staging.
 9. `uv run fsh install all` (idempotent) so harnesses that link skills one by one see the new one.
 10. `kb run end --run R --outcome success --stats '{"installed": "<name>", "commit": "<sha7>"}'`.
 11. Tell the user: where it is, that it is not committed (`git status` shows the new folder and `config/skills.lock.json`; review and commit), any dependencies they must install themselves (M2), and that some harnesses load skills only at session start.

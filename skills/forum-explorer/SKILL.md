@@ -27,7 +27,7 @@ Engine adapters: Discourse via its JSON API, XenForo/vBulletin/phpBB via HTML se
 ## Commands
 
 ```bash
-S=.agents/skills/forum-explorer/scripts/forum.py
+S=skills/forum-explorer/scripts/forum.py
 uv run $S detect <url>
 uv run $S search "<query>" --host <host> [--limit 50]
 uv run $S profile <user url> [--ingest]

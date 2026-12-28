@@ -13,11 +13,11 @@ fsh is an agent-operated knowledge network. **You are the only model in it**: sc
 
 ## Rules you must follow
 
-**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, take a login out of a browser, ask the user for one or read their export of it, or add username/password login (ADR-010) · run `fsh site on|import|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · let anything of fsh post, follow, like, send or change something at a site: it only reads (ADR-011) · look for a way to words that a command withholds (`TEXT_LOCKED`), or start an agent program for fsh but with `fsh agent` (ADR-015) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · link a text to a person because the name is equal, or imitate a terminal for `fsh review decide`; run `fsh persons review`, which is the user's alone · create per-person folders under `.agents/skills/` · delete contents, segments, citations or decisions; `fsh forget` (it deletes a text or a person for good) is for the user alone · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
+**Never:** add a separate vector database or a torch stack (ADR-001/009); detect languages or translate in a script (the agent does, skill `translator`) · call an LLM API from a script (ADR-002) · start a browser anywhere but in `fsh/browser/`, or without its sandbox, or with an open port (ADR-011) · print, log or store cookie values or tokens, take a login out of a browser, ask the user for one or read their export of it, or add username/password login (ADR-010) · run `fsh site on|import|logout|resume|allow|add`, imitate a terminal for them or write `sites.db`: only the user does (ADR-007) · let anything of fsh post, follow, like, send or change something at a site: it only reads (ADR-011) · look for a way to words that a command withholds (`TEXT_LOCKED`), or start an agent program for fsh but with `fsh agent` (ADR-015) · send a request past `fsh/core/http.py`, or look for a way around a limit, a robots.txt or a check · link a text to a person because the name is equal, or imitate a terminal for `fsh review decide`; run `fsh persons review`, which is the user's alone · create per-person folders under `skills/` · delete contents, segments, citations or decisions; `fsh forget` (it deletes a text or a person for good) is for the user alone · open `knowledge.db` from a script or write to it with raw SQL (read with `kb query`/`kb schema`, write with the typed `kb` commands) · change the schema without a numbered migration and a backup · install, update or remove a skill without `skill-installer`'s review and the user's yes · edit an installed third-party skill in place · commit to `main` from the self-improver.
 
 **Always:** start a workflow with `kb run start` and pass `--run <id>` to every write · validate agent-written JSON with `kb card validate` before committing · read `error.hint` before retrying · keep SKILL.md in step with the CLI.
 
-## Skills (`.agents/skills/`)
+## Skills (`skills/`)
 
 | Group | Skills |
 |---|---|
@@ -41,7 +41,7 @@ S=uv run fsh kb
 $S run start --skill market-idea-miner --goal "mine youtube:abc123def45" --harness claude-code --model <m>   # -> run id R
 
 # 1. fetch content (any platform skill; --ingest stores it)
-uv run .agents/skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
+uv run skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run R
 # 2. mine it (skill: market-idea-miner)
 $S content claim <content_id> --run R                  # yours until 30 minutes after your last write; CONFLICT: another run has it
 $S person match --file mentions.json --run R           # who speaks (skill: person-matcher): linked with proof; the rest waits for the user
@@ -59,7 +59,7 @@ Exploration: `fsh explore add <url|@handle|person|query> [--person]` (`--person`
 
 ## How to work (read `docs/agent-guide.md`)
 
-Evidence over claims. **Never** write a script that holds names, texts, quotes or URLs from memory; never write content text yourself (a citation to a content without `fetch_method` is refused); never report "complete" without `fsh kb audit` numbers. Use the platform skills to fetch, judge what you read, store with `kb … --run R`. Playbooks for lists of people, channels, books, papers, executives: `.agents/skills/source-explorer/references/playbooks.md`.
+Evidence over claims. **Never** write a script that holds names, texts, quotes or URLs from memory; never write content text yourself (a citation to a content without `fetch_method` is refused); never report "complete" without `fsh kb audit` numbers. Use the platform skills to fetch, judge what you read, store with `kb … --run R`. Playbooks for lists of people, channels, books, papers, executives: `skills/source-explorer/references/playbooks.md`.
 
 ## Sessions and browsing
 

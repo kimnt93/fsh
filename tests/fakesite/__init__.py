@@ -39,7 +39,7 @@ def post(n: int, by: str = "ana", more: str = "") -> str:
             f"<p>Post {n}: rates and what they do to bonds, part {n}.</p>{more}<button>Like</button><button>Reply</button></article>")
 
 
-# A page of steps for this site, as `.agents/skills/fsh-read/sites/<site>.md` has it. No `article` in it: the general rule finds nothing on these pages.
+# A page of steps for this site, as `skills/fsh-read/sites/<site>.md` has it. No `article` in it: the general rule finds nothing on these pages.
 STEPS = """---
 version: 1
 state: draft

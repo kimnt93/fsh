@@ -31,7 +31,7 @@ One SQLite file, `data/knowledge.db`, holds everything: relational tables plus F
 
 ## Commands
 
-All commands: `uv run fsh kb <group> <command> …` (same as `uv run .agents/skills/knowledge-db/scripts/kb.py …`). W = write, needs `--run`.
+All commands: `uv run fsh kb <group> <command> …` (same as `uv run skills/knowledge-db/scripts/kb.py …`). W = write, needs `--run`.
 
 | Group | Commands |
 |---|---|

@@ -27,7 +27,7 @@ Public API, no login for profiles, feeds and threads. There is no search: find t
 ## Commands
 
 ```bash
-S=.agents/skills/bluesky-explorer/scripts/bluesky.py
+S=skills/bluesky-explorer/scripts/bluesky.py
 uv run $S profile <handle> [--ingest]
 uv run $S list <handle> [--limit 100] [--save-cursor] [--enqueue]
 uv run $S fetch <post url|at uri> [--ingest]

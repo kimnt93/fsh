@@ -194,7 +194,7 @@ def test_saved_support_answers():
 
 def test_no_text_calls_the_support_a_measure_of_truth():
     word = re.compile(r"\b(chances?|probabilit\w+|probable|likelihood|likely)\b", re.I)
-    texts = [*(ROOT / "docs").rglob("*.md"), *(ROOT / "specs").glob("*.md"), *(ROOT / ".agents/skills").rglob("*.md"),
+    texts = [*(ROOT / "docs").rglob("*.md"), *(ROOT / "specs").glob("*.md"), *(ROOT / "skills").rglob("*.md"),
              *(ROOT / "commands").glob("*.md"), *(ROOT / "fsh").rglob("*.py"), *(ROOT / "migrations").glob("*.sql"), ROOT / "AGENTS.md", ROOT / "README.md"]
     assert len(texts) > 100
     said = [f"{path.relative_to(ROOT)}:{n}" for path in texts for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)

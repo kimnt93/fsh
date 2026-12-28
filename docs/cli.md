@@ -1,6 +1,6 @@
 # CLI reference
 
-Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `.agents/skills/*/scripts/` with the same conventions. **The CLI is the only interface**: `fsh dashboard` serves one [local page](dashboard.md) to its owner, which asks these commands, and there is no API for others. A [helper process](#the-helper-process) makes reading commands fast.
+Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `skills/*/scripts/` with the same conventions. **The CLI is the only interface**: `fsh dashboard` serves one [local page](dashboard.md) to its owner, which asks these commands, and there is no API for others. A [helper process](#the-helper-process) makes reading commands fast.
 
 ## Output
 
@@ -34,7 +34,7 @@ fsh search "why do options lose value" --ui
 fsh kb card get 8 --ui
 fsh kb person get tom-dante --ui
 fsh kb stats --ui
-.agents/skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 5 --ui
+skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 5 --ui
 ```
 
 ## Runs and writes
@@ -124,7 +124,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 Same contract everywhere (details: [Exploring](exploring.md)):
 
 ```bash
-S=.agents/skills/<skill>/scripts/<script>.py
+S=skills/<skill>/scripts/<script>.py
 uv run $S search "<query>" [--limit N] [--since YYYY-MM-DD] [--new-only] [--run R]
 uv run $S profile <handle-or-url> [--ingest --run R]          # avatars are downloaded with --ingest
 uv run $S list <source> [--limit N] [--cursor C] [--save-cursor] [--enqueue] [--catalog] [--new-only] --run R

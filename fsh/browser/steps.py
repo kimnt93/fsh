@@ -1,6 +1,6 @@
 """The steps of a site: by which marks its posts are read, for which pages these marks count, and whether they still fit (contract C10).
 
-A page of steps, `.agents/skills/fsh-read/sites/<site>.md`, is part of fsh and only read. What this computer finds out stands in a file of its own beside
+A page of steps, `skills/fsh-read/sites/<site>.md`, is part of fsh and only read. What this computer finds out stands in a file of its own beside
 `sites.db`: whether the marks were tried here, failures in a row, marks that were learned here, the day of the last check. That file holds no word and no
 address of a page.
 
@@ -173,7 +173,7 @@ def parse(site: str, text: str) -> Steps:
 
 def folder() -> Path:
     """The pages of this package. No setting names another folder."""
-    return config.PACKAGE_ROOT / ".agents" / "skills" / "fsh-read" / "sites"
+    return config.PACKAGE_ROOT / "skills" / "fsh-read" / "sites"
 
 
 @lru_cache(maxsize=64)

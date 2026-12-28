@@ -1,5 +1,5 @@
 """Harness registration (specs/07 §2–§3): renders the slash commands in `commands/` for every harness and links the system
-skills from `.agents/skills/` (symlinks, never copies). Everything created is recorded in `~/.config/finsocnet/installed.json`
+skills from `skills/` (symlinks, never copies). Everything created is recorded in `~/.config/finsocnet/installed.json`
 so `fsh install --uninstall <harness>` removes exactly that. Nothing person-specific is exported (private_source persons stay out)."""
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def _with_paths(text: str) -> str:
     """`$FINSOCNET_HOME` resolved. An installed package is no uv project, so its commands run without `uv run --project`."""
     if config.CHECKOUT is None:
         python = shlex.quote(sys.executable)
-        for a, b in (("fsh ", "fsh "), (".agents/", f"{python} {REPO_ROOT}/.agents/"), ("…", "fsh …")):
+        for a, b in (("fsh ", "fsh "), ("skills/", f"{python} {REPO_ROOT}/skills/"), ("…", "fsh …")):
             text = text.replace(f"uv run --project $FINSOCNET_HOME {a}", b)
     return text.replace("$FINSOCNET_HOME", str(REPO_ROOT))
 
@@ -47,7 +47,7 @@ def load_commands() -> dict[str, dict[str, str]]:
 
 
 def system_skills() -> list[Path]:
-    d = REPO_ROOT / ".agents" / "skills"
+    d = REPO_ROOT / "skills"
     return sorted(p for p in d.iterdir() if p.is_dir() and (p / "SKILL.md").exists())
 
 
@@ -128,7 +128,7 @@ export default function (harness: unknown): void {{
 
 
 def render_bridge_skill() -> str:
-    src = (REPO_ROOT / ".agents" / "skills" / "finsocnet" / "SKILL.md").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "skills" / "finsocnet" / "SKILL.md").read_text(encoding="utf-8")
     cmds = load_commands()
     table = "\n".join(f"| `/finsocnet:{k}` {v['argument_hint']} | {v['description']} |" for k, v in cmds.items() if k != "finsocnet")
     return _with_paths(src) + f"\n\n## Installed commands (generated)\n\n| Command | What it does |\n|---|---|\n{table}\n\nFINSOCNET_HOME = `{REPO_ROOT}`; run commands with `" + _with_paths("uv run --project $FINSOCNET_HOME …") + "`.\n"

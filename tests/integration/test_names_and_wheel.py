@@ -138,7 +138,7 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
 @one_worker
 def test_installed_wheel_holds_every_migration_setting_command_and_skill(installed):
     bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle"))
-    for part in ("migrations", "config", "commands", ".agents/skills"):
+    for part in ("migrations", "config", "commands", "skills"):
         tracked = subprocess.run(["git", "ls-files", part], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
         assert tracked and [f for f in tracked if (bundle / f).read_bytes() != (ROOT / f).read_bytes()] == []
 

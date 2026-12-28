@@ -85,7 +85,7 @@ def _root() -> Path | None:
 
 
 def repo_root() -> Path:
-    """The folder with migrations/, config/, commands/ and .agents/skills/. A checkout can use those under `FINSOCNET_ROOT`."""
+    """The folder with migrations/, config/, commands/ and skills/. A checkout can use those under `FINSOCNET_ROOT`."""
     root = _root()
     return root if CHECKOUT and root and (root / "migrations").is_dir() else PACKAGE_ROOT
 
