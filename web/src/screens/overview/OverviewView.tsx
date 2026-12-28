@@ -1,4 +1,4 @@
-import type { Audit, Gap, ImproveStatus, ReviewType, Run, Sites, Stats, StatsGap } from "../../contract/fsh";
+import type { Gap, ImproveStatus, Run, Sites, Stats, Waiting } from "../../contract/fsh";
 import {
   Badge,
   Button,
@@ -21,13 +21,12 @@ import { paths } from "../paths";
 import { Loaded } from "../shared";
 
 export interface OverviewData {
-  stats: Stats & StatsGap;
-  audit: Audit;
+  stats: Stats;
   runs: Run[];
   gaps: Gap[];
   sites: Sites;
   improve: ImproveStatus;
-  waiting: Record<ReviewType, number>;
+  waiting: Waiting;
 }
 
 export interface OverviewProps {
@@ -54,8 +53,12 @@ export function OverviewView({ load, onRetry, text, onText, onSearch }: Overview
   );
 }
 
+const VERDICTS: Record<Gap["verdict"], string> = { no_answer: "Nothing found", weak_answer: "Only a weak answer", conflicting: "Answers that do not agree" };
+
 function Full({ data }: { data: OverviewData }) {
-  const { stats, runs, gaps, audit } = data;
+  const { stats, runs, gaps } = data;
+  const { open, explained } = data.waiting.contradictions;
+  const estimate = stats.support_estimate;
   const table = (name: string) => count(stats.tables[name] ?? 0);
   return (
     <Columns
@@ -64,6 +67,9 @@ function Full({ data }: { data: OverviewData }) {
           <Waits data={data} />
           <Section title="Where the claims stand" note={`${table("knowledge_cards")} cards by their support today`}>
             <SupportHistogram label="Cards by support" bins={stats.cards_by_support} />
+            {estimate ? (
+              <Text variant="small" tone="muted">{`Worked out from ${count(estimate.looked_at)} of ${count(estimate.of)} cards.`}</Text>
+            ) : null}
             <Text variant="small" tone="muted">
               Support says how well this store backs a claim, not whether it is true. 50 is the middle: nobody has spoken, or both sides weigh the same.
             </Text>
@@ -80,7 +86,7 @@ function Full({ data }: { data: OverviewData }) {
                   }
                 >
                   <Text variant="small" tone="muted">
-                    {gap.verdict === "no_answer" ? "Nothing found" : "Only a weak answer"}
+                    {VERDICTS[gap.verdict]}
                   </Text>
                 </ListRow>
               ))}
@@ -97,7 +103,7 @@ function Full({ data }: { data: OverviewData }) {
                 { label: "Quotes", value: table("card_citations") },
                 { label: "People", value: <TextLink to={paths.people} label={table("persons")} /> },
                 { label: "Texts read", value: table("contents") },
-                { label: "Contradictions", value: <TextLink to={paths.review("contradictions")} label={`${count(audit.contradictions.open)} open, ${count(audit.contradictions.explained)} explained`} /> },
+                { label: "Contradictions", value: <TextLink to={paths.review("contradictions")} label={`${count(open)} open, ${count(explained)} explained`} /> },
               ]}
             />
           </Section>
@@ -105,7 +111,7 @@ function Full({ data }: { data: OverviewData }) {
           <Section title="Last runs">
             <List label="Last runs">
               {runs.slice(0, 5).map((run) => (
-                <ListRow key={run.id} title={<Text lines={3}>{run.goal}</Text>} trailing={<Outcome run={run} />}>
+                <ListRow key={run.id} title={<Text lines={3}>{run.goal ?? "Without a goal"}</Text>} trailing={<Outcome run={run} />}>
                   <Text variant="small" tone="muted">{`${moment(run.started_at)} · ${run.skill}`}</Text>
                 </ListRow>
               ))}
@@ -118,7 +124,8 @@ function Full({ data }: { data: OverviewData }) {
 }
 
 function Waits({ data }: { data: OverviewData }) {
-  const { waiting, sites, improve } = data;
+  const { sites, improve } = data;
+  const waiting = data.waiting.for_the_owner;
   const stopped = sites.sites.filter((site) => site.state === "stopped");
   const rows = [
     waiting.person > 0

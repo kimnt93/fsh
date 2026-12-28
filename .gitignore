@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 dist/
+!web/dist/
 *.log
 
 # Runtime data (specs/00-conventions.md §8): everything under data/ except the placeholder

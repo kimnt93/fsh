@@ -1,11 +1,12 @@
 {
-  "name": "fsh-design",
+  "name": "fsh-web",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 3000 --strictPort",
+    "build": "npm run typecheck && vite build --config vite.live.config.ts",
+    "build:gallery": "vite build",
+    "preview": "vite preview --outDir .gallery --host 127.0.0.1 --port 3000 --strictPort",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "lint": "eslint .",
     "lint:report": "eslint . -f json -o .design/lint.json; eslint --print-config src/app/App.tsx > .design/lint-config.json",

@@ -1,4 +1,4 @@
-import type { CardGap, CardLink, CardLinkGap, CardWhy, Contradiction, ContradictionGap, SupportPart, Timeline, Why, WhyGap } from "../../contract/fsh";
+import type { CardLink, CardWhy, Contradiction, SupportPart, Timeline, Why } from "../../contract/fsh";
 import {
   Badge,
   Balance,
@@ -27,9 +27,9 @@ import { paths } from "../paths";
 import { Loaded, WhoLink } from "../shared";
 
 export interface CardData {
-  card: CardWhy & CardGap;
+  card: CardWhy;
   timeline: Timeline;
-  contradictions: (Contradiction & ContradictionGap)[];
+  contradictions: Contradiction[];
 }
 
 export interface CardProps {
@@ -101,7 +101,7 @@ function ClaimPart({ card }: { card: CardWhy }) {
     card.invalidation ? { label: "Wrong when", value: card.invalidation } : null,
     card.conditions.length > 0 ? { label: "Holds when", value: card.conditions.join("; ") } : null,
     card.instruments.length > 0 ? { label: "For", value: card.instruments.map(plain).join(", ") } : null,
-    { label: "Horizon", value: plain(card.horizon) },
+    card.horizon ? { label: "Horizon", value: plain(card.horizon) } : null,
     card.terms.length > 0
       ? {
           label: "Terms",
@@ -125,7 +125,7 @@ function ClaimPart({ card }: { card: CardWhy }) {
 
 const partName = (part: SupportPart) => part.person?.name ?? "Voices not settled yet";
 
-function SupportPartView({ card }: { card: CardWhy & CardGap }) {
+function SupportPartView({ card }: { card: CardWhy }) {
   const { support, parts } = card;
   return (
     <Section title="Support" note={support.value === null ? undefined : people(support)}>
@@ -172,13 +172,18 @@ function Quotes({ card, shown, onMore }: { card: CardWhy; shown: number; onMore:
   );
 }
 
-function QuoteRow({ why }: { why: Why & WhyGap }) {
+function QuoteRow({ why }: { why: Why }) {
   const { counts, person } = why;
   const place = placeOf(why.place);
+  const title = why.title ?? "A text without a title";
   const about = [
-    counts.evidence_level,
-    counts.side === null ? "counts nothing" : `weighs ${counts.weight}`,
-    counts.age_share < 100 ? `${counts.age_share} % because it is old` : null,
+    ...(counts === null
+      ? ["counts nothing"]
+      : [
+          counts.evidence_level,
+          counts.side === null ? "counts nothing" : `weighs ${counts.weight}`,
+          counts.age_share < 100 ? `${counts.age_share} % because it is old` : null,
+        ]),
     why.quote_verified ? null : "not found word for word in the text",
   ].filter(Boolean);
   return (
@@ -192,13 +197,13 @@ function QuoteRow({ why }: { why: Why & WhyGap }) {
       trailing={why.taken_back ? <Badge label="Taken back" tone="outline" /> : <Badge label={why.stance === "supports" ? "for" : "against"} tone={why.stance === "supports" ? "for" : "against"} />}
     >
       <Stack gap={2}>
-        <Quote struck={why.taken_back !== null}>{why.quote}</Quote>
+        {why.quote === "" ? <Text tone="muted">The words of this page stay hidden.</Text> : <Quote struck={why.taken_back !== null}>{why.quote}</Quote>}
         <Stack direction="row" gap={2} align="baseline" wrap>
-          <TextLink source={why.link} label={place ? `${why.title}, ${place}` : why.title} />
+          <TextLink source={why.link} label={place ? `${title}, ${place}` : title} />
           <Text variant="small">{day(why.day_said)}</Text>
         </Stack>
         <Text variant="small" tone="muted">
-          {why.taken_back ? `Taken back on ${day(why.taken_back.at)}: ${why.taken_back.reason}` : about.join(" · ")}
+          {why.taken_back ? `Taken back on ${day(why.taken_back.at)}${why.taken_back.reason ? `: ${why.taken_back.reason}` : ""}` : about.join(" · ")}
         </Text>
       </Stack>
     </ListRow>
@@ -228,7 +233,7 @@ function Months({ timeline }: { timeline: Timeline }) {
   );
 }
 
-function Contradictions({ id, all, open }: { id: number; all: (Contradiction & ContradictionGap)[]; open: number }) {
+function Contradictions({ id, all, open }: { id: number; all: Contradiction[]; open: number }) {
   return (
     <Section title={some(all.length, "contradiction")} note={open === 0 ? "all explained" : `${open} open: whoever says the other one counts against this one`}>
       <Stack gap={4}>
@@ -271,7 +276,7 @@ const RELATIONS: Record<CardLink["relation"], [string, string]> = {
   example_of: ["An example of", "Has the example"],
 };
 
-function Links({ id, links }: { id: number; links: (CardLink & CardLinkGap)[] }) {
+function Links({ id, links }: { id: number; links: CardLink[] }) {
   return (
     <Section title="Linked cards">
       {links.length === 0 ? (

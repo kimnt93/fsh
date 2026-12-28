@@ -1,6 +1,9 @@
-import type { Site, SiteGap } from "../../contract/fsh";
+import type { Site } from "../../contract/fsh";
 
-export type Row = Site & SiteGap;
+export type Row = Site;
+
+/** So many calls has one session of the reading agent (`CALLS` in fsh/agent/launch.py). */
+export const CALLS = 40;
 
 export interface NextCommand {
   note: string;

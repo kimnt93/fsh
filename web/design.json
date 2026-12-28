@@ -37,7 +37,11 @@
         "slow": "After 3 seconds: a line says that it is still working.",
         "large": "198,412 cards, 3,000 waiting questions, very long goals and questions.",
         "realtime": "none: nothing sends changes; the screen asks again when it is opened",
-        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower."
+        "helper-off": "The helper process is not running: a strip says that the answers are the same and slower.",
+        "estimate": "A store of 200,000 cards: the numbers of the scale are worked out from some of them, and a line says so.",
+        "no-key": "The server does not know this page: how to get a new link.",
+        "used-link": "The link was opened before: how to get a new one.",
+        "by-a-program": "A program has started the dashboard: a strip says that words of pages stay hidden."
       }
     },
     "search": {

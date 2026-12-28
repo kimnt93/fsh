@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import css from "./controls.module.css";
 import { Anchor } from "./navigation";
+import { Text } from "./text";
 
 export interface ButtonProps {
   label: string;
@@ -19,8 +20,14 @@ export function Button({ label, onPress, variant = "primary", size = "normal", d
   );
 }
 
-/** A link: to a place in the app (`to`), or to the source of a quote (`source`, opens a new tab). */
-export function TextLink(props: { label: string; weight?: "regular" | "bold"; quiet?: boolean } & ({ to: string } | { source: string })) {
+/** An address that a link may lead to: http or https, whatever else the text of a stranger says. */
+export function webAddress(source: string | null | undefined): string | null {
+  const url = source && URL.canParse(source) ? new URL(source) : null;
+  return url && (url.protocol === "https:" || url.protocol === "http:") ? url.href : null;
+}
+
+/** A link: to a place in the app (`to`), or to the source of a quote (`source`, opens a new tab). A source that is no web address is plain text. */
+export function TextLink(props: { label: string; weight?: "regular" | "bold"; quiet?: boolean } & ({ to: string } | { source: string | null })) {
   const look = { className: css.link, "data-weight": props.weight ?? "regular", "data-quiet": props.quiet || undefined, dir: "auto" };
   if ("to" in props) {
     return (
@@ -29,8 +36,12 @@ export function TextLink(props: { label: string; weight?: "regular" | "bold"; qu
       </Anchor>
     );
   }
+  const address = webAddress(props.source);
+  if (address === null) {
+    return <Text weight={props.weight ?? "regular"}>{props.label}</Text>;
+  }
   return (
-    <a {...look} href={props.source} target="_blank" rel="noreferrer noopener">
+    <a {...look} href={address} target="_blank" rel="noreferrer noopener">
       {props.label}
       <span aria-hidden="true">{"\u00a0↗"}</span>
       <span className={css.hidden}> (opens the source in a new tab)</span>

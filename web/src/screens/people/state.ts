@@ -1,6 +1,6 @@
-import type { GraphEdge, PersonRow, PersonRowGap } from "../../contract/fsh";
+import type { GraphEdge, PersonRow } from "../../contract/fsh";
 
-export type Row = PersonRow & PersonRowGap;
+export type Row = PersonRow;
 
 export interface Other {
   id: string;

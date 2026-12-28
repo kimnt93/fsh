@@ -15,13 +15,13 @@ export function People({ api, id }: { api: FshApi; id: string | null }) {
         if (id === null) {
           return new Promise<never>(() => undefined);
         }
-        const [found, cards, books, around, timeline, reviews] = await Promise.all([
+        const [found, cards, books, around, timeline, questions] = await Promise.all([
           api.person(id, signal),
           api.personCards(id, signal),
           api.rulebook(id, signal),
           api.graph({ node: `person:${id}`, depth: 1, limit: 500 }, signal),
           api.timeline(`person:${id}`, signal),
-          api.reviews(signal),
+          api.questionsAbout(id, signal),
         ]);
         return {
           person: found.data,
@@ -29,7 +29,7 @@ export function People({ api, id }: { api: FshApi; id: string | null }) {
           rulebooks: books.data.skills,
           around: around.data,
           timeline: timeline.data,
-          questions: reviews.data.persons.filter((row) => row.status === "owner" && row.candidates.some((one) => one.who === id)),
+          questions: questions.data,
         };
       },
       [api, id],
