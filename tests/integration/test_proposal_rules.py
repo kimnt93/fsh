@@ -225,6 +225,7 @@ SAID = [
     {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7", "registry": {"orcid": OTHER_ORCID}}, {"name": "Ada Example", "platform": "x", "handle": "ada_new", "account_id": "7"},
     {"name": "A. Example", "platform": "x", "handle": "ada_two"}, {"name": "Ada Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": ORCID}},
     {"name": "Ben Sample", "platform": "x", "handle": "ben_old", "account_id": "9"}, {"name": "Ben Sample", "platform": "x", "handle": "ben_s", "account_id": "9"}]
+TWO = {"platform": "x", "handle": "ada_two", "name": "Ada Example"}
 ANSWER = st.tuples(st.sampled_from(["same", "same", "new", "new", "not-same", "no-person", "owner"]), st.sampled_from(RECORDS))
 HAND = st.sampled_from(["alias", "link", "not their link", "appearance", "not their appearance", "owner", "source", "update", "citation", "new alias", "new link"])
 ANY = (st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("agent"), st.integers(0, 5), ANSWER), st.tuples(st.just("owner"), st.integers(0, 5), ANSWER | st.just(("reopen", ""))),
@@ -243,7 +244,15 @@ def histories(draw: st.DrawFn) -> list[tuple]:
     said = st.sampled_from(draw(st.lists(some, min_size=2, max_size=4, unique_by=json.dumps)))
     where = st.sampled_from(draw(st.lists(st.sampled_from(TEXTS), min_size=1, max_size=4, unique=True)))
     who, text = draw(st.sampled_from(RECORDS)), st.tuples(st.just("text"), where, said)
-    if draw(st.integers(0, 3)) == 0:  # a text that says only the name, and later an account, and then the account with another name
+    kind = draw(st.integers(0, 4))
+    if kind == 0:  # a text that proves itself whose it is, and what it states becomes hers: no answer is behind it
+        who, own = "ada-example", {"name": "Ada Example", "platform": "x", "handle": "ada_two", "registry": {"orcid": ORCID}}
+        text = st.tuples(st.just("text"), where, st.sampled_from([own, TWO, {"name": "A. Example", "platform": "x", "handle": "ada_two"}, {"name": "Ada Example"}]))
+        hand = st.tuples(st.just("by hand"), st.sampled_from(["alias", "link", "not their link", "appearance"]), st.just(who))
+        return [("text", draw(where), own), *draw(st.lists(st.one_of(text, hand), min_size=1, max_size=4)), ("by hand", "appearance", who),
+                ("owner", draw(st.integers(1, 2)), draw(st.sampled_from([("not-same", who), ("no-person", ""), ("same", "ben-sample"), ("same", who)]))),
+                *draw(st.lists(st.one_of(text, hand, st.tuples(st.just("owner"), st.integers(1, 2), st.sampled_from([("reopen", ""), ("not-same", who)]))), max_size=2))]
+    if kind == 1:  # a text that says only the name, and later an account, and then the account with another name
         where = st.sampled_from(draw(st.lists(st.sampled_from(TEXTS[:2]), min_size=1, max_size=2, unique=True)))
         text = st.tuples(st.just("text"), where, st.sampled_from([m for m in SAID if m.get("handle") == "ada_two" and set(m) <= {"name", "platform", "handle"}]))
         first = [("text", draw(where), {"name": "Ada Example"}), ("owner", 1, ("same", who))]
@@ -338,7 +347,6 @@ def play(empty: sqlite3.Connection, steps: list[tuple]) -> None:
         db.close()
 
 
-TWO = {"platform": "x", "handle": "ada_two", "name": "Ada Example"}
 ACCOUNT = ("text", TEXTS[2], TWO)
 
 
@@ -402,6 +410,51 @@ def test_ppl_r4_a_link_that_follows_an_answer_goes_with_it(db, doubted, answer):
     owner(db, rid, answer[0], answer[1] or None)
     assert db.execute("SELECT match_status FROM person_links WHERE url = ?", (page["url"],)).fetchone()[0] != "confirmed", "PPL-R4: nothing speaks for it any more"
     assert db.execute("SELECT 1 FROM person_aliases WHERE alias_key = 'ada_two'").fetchone() is None
+
+
+# A text that proves itself whose it is: no answer is behind it, nor behind what it brings.
+PROVEN = ("text", TEXTS[1], {**TWO, "registry": {"orcid": ORCID}})
+SPEAKS, NOT_THEM = ("by hand", "appearance", "ada-example"), ("owner", 1, ("not-same", "ada-example"))
+GOES = {
+    "an account that the text states": [PROVEN, ("by hand", "alias", "ada-example"), SPEAKS, NOT_THEM],
+    "a page of that account": [PROVEN, ("by hand", "link", "ada-example"), SPEAKS, NOT_THEM],
+    "that page, doubted since": [PROVEN, ("by hand", "link", "ada-example"), ("by hand", "not their link", "ada-example"), SPEAKS, NOT_THEM],
+    "another text with that account": [PROVEN, ("text", TEXTS[3], {**TWO, "name": "A. Example"}), SPEAKS, NOT_THEM],
+    "all of it, when the text is nobody's": [PROVEN, ("by hand", "link", "ada-example"), SPEAKS, ("owner", 1, ("no-person", ""))],
+    "all of it, when the text is somebody else's": [PROVEN, ("text", TEXTS[0], {"name": "Ada Example"}), ("by hand", "link", "ada-example"), ("owner", 1, ("same", "ben-sample"))],
+    "all of it, and it comes back only with proof": [PROVEN, ("by hand", "link", "ada-example"), SPEAKS, NOT_THEM, ("owner", 1, ("reopen", ""))],
+    "a page that an answer about its account has confirmed, doubted since": [("by hand", "not their link", "ben-sample"), ("by hand", "alias", "ben-sample"), ("owner", 2, ("same", "ben-sample")),
+                                                                            ("by hand", "not their link", "ben-sample"), ("owner", 2, ("reopen", ""))],
+    "a text that only the first of two equal answers explains": [("text", TEXTS[1], {"name": "Ada Example"}), SAYS_YES, ("text", TEXTS[0], {"name": "Ada Example", "platform": "x", "account_id": "7"}),
+                                                                 ("text", TEXTS[0], {"name": "Ada Example", "registry": {"orcid": OTHER_ORCID}}), SAYS_YES]}
+
+
+@pytest.mark.parametrize("what", GOES)
+def test_ppl_r4_what_a_text_has_brought_goes_with_it(empty, what):
+    play(empty, GOES[what])
+
+
+@pytest.mark.parametrize("who, own, other", [("ada-example", TWO, {**TWO, "name": "A. Example", "registry": {"orcid": ORCID}}), ("ben-sample", {"name": "Ben Sample", "platform": "x", "handle": "ben_s"}, None)], ids=["another text proves it", "it is in the record"])
+def test_ppl_r4_what_a_text_did_not_bring_alone_stays(empty, who, own, other):
+    """Another text that proves itself states the account, too, or the record had it before: only the text goes."""
+    db = copy_of(empty)
+    try:
+        one, page = tell(db, TEXTS[1], **{**own, **({"registry": {"orcid": ORCID}} if other else {})}), f"https://x.com/{own['handle']}"
+        assert one["person_id"] == who
+        added = persons.link_add(db, {"person_id": who, "url": page, "kind": "social", "match_status": "confirmed", "evidence": "they say so", "quote": own["handle"], "ground": "page"}, 1)
+        assert added["match_status"] == "confirmed"
+        two = tell(db, TEXTS[3], **other) if other else None
+        rid = persons.add_appearance(db, {"person_id": who, "content_id": TEXTS[0], "role": "guest", "evidence": "they say so"}, 1)["review_id"]
+        owner(db, rid, "not-same", who)
+        whose = dict(db.execute("SELECT id, person_id FROM mentions").fetchall())
+        assert whose == {one["mention_id"]: None, **({two["mention_id"]: who} if two else {})}
+        assert db.execute("SELECT match_status FROM person_links WHERE url = ?", (page,)).fetchone()[0] == "confirmed"
+        assert db.execute("SELECT person_id FROM person_aliases WHERE platform = 'x' AND alias = ?", (own["handle"],)).fetchone()[0] == who
+        if two:  # and from now on it goes with the other one
+            owner(db, persons.add_appearance(db, {"person_id": who, "content_id": TEXTS[3], "role": "guest", "match_status": "rejected", "evidence": "they say so", "quote": "A. Example", "ground": "name"}, 1)["review_id"], "not-same", who)
+            assert db.execute("SELECT match_status FROM person_links WHERE url = ?", (page,)).fetchone()[0] != "confirmed" and not db.execute("SELECT 1 FROM person_aliases WHERE alias = 'ada_two'").fetchone()
+    finally:
+        db.close()
 
 
 # What holds without the answer that is taken back: `who` is still linked to the texts named here.
