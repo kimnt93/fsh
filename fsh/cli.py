@@ -74,13 +74,9 @@ def caller(argv: list[str], ui: bool) -> Ctx:
 
 
 def asks() -> str:
-    """Who asks. The dashboard runs commands for the person who looks at it and has no terminal: it says so with `FSH_ASKS=person`. That stands for the
-    terminal alone, so below an agent program, or with the mark of one, it is still an agent."""
+    """Who asks: a person in a terminal, a locked session, or an agent."""
     from fsh.core import caller as who
-    seen = who.look()
-    if os.environ.get("FSH_ASKS") == "person":
-        seen = seen._replace(terminal=True, leader_above=True)
-    return who.judge(seen)[0]
+    return who.judge(who.look())[0]
 
 
 def kb(argv: list[str]) -> None:

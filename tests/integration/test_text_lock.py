@@ -489,17 +489,16 @@ def test_agt_r3_a_context_without_a_caller_is_an_agent(world):
     assert Ctx._field_defaults["caller"] == "agent"
 
 
-def test_agt_r3_the_dashboard_asks_for_a_person_but_not_below_an_agent(monkeypatch):
+def test_agt_r3_only_a_terminal_that_no_agent_has_opened_is_a_person(monkeypatch):
     from fsh import cli
     from fsh.core import caller
-    shell, agent = caller.Process(1, "node", ("node", "server.js"), "/usr/bin/node"), caller.Process(1, "claude", ("claude",), "/usr/bin/claude")
-    def asks(marks: tuple[str, ...], above: list[caller.Process] | None, said: str | None) -> str:
-        monkeypatch.setattr(caller, "look", lambda: caller.Seen(marks, above, False, False))
-        monkeypatch.setenv("FSH_ASKS", said) if said is not None else monkeypatch.delenv("FSH_ASKS", raising=False)
+    shell, agent = caller.Process(1, "bash", ("bash",), "/usr/bin/bash"), caller.Process(1, "claude", ("claude",), "/usr/bin/claude")
+    def asks(marks: tuple[str, ...], above: list[caller.Process] | None, own: bool = True, terminal: bool = True) -> str:
+        monkeypatch.setattr(caller, "look", lambda: caller.Seen(marks, above, own, terminal))
         return cli.asks()
-    assert asks((), [shell], "person") == "person"
-    assert [asks((), [shell], None), asks((), [shell], ""), asks((), [shell], "session"), asks(("CLAUDECODE",), [shell], "person"), asks((), [agent, shell], "person"), asks((), None, "person")] == ["agent"] * 6
-    assert 'FSH_ASKS: "person"' in (ROOT / "web/src/lib/cli.ts").read_text(encoding="utf-8")
+    monkeypatch.setenv("FSH_ASKS", "person")  # the setting of the web app that is gone says nothing any more
+    assert asks((), [shell]) == "person"
+    assert [asks(("CLAUDECODE",), [shell]), asks((), [agent, shell]), asks((), None), asks((), [shell], own=False), asks((), [shell], terminal=False)] == ["agent"] * 5
 
 
 def test_agt_r3_the_helper_process_never_gives_one_the_answer_of_the_other():
