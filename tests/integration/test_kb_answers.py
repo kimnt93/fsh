@@ -79,7 +79,7 @@ def old_parser() -> argparse.ArgumentParser:
 
 
 # A usage error of argparse is compared by its kind and by all that fsh gives it: the argument, the value, each choice in its order. Python 3.14.4 writes
-# the choices without quotes, and 3.14.7 with them.
+# the choices without quotes, 3.14.7 with them, and 3.12 a number that is the wrong value without them, too.
 SAYS = {"wrong choice": r"argument (\S+): invalid choice: (.*?) \(choose from (.*)\)", "wrong type": r"argument (\S+): invalid (\w+) value: (.*)", "no value": r"argument (\S+): expected (one argument|at least one argument|\d+ arguments)",
         "missing": r"the following arguments are required: (.*)", "unknown": r"unrecognized arguments: (.*)"}
 
@@ -87,13 +87,13 @@ SAYS = {"wrong choice": r"argument (\S+): invalid choice: (.*?) \(choose from (.
 def kind_of(message: str) -> tuple[str, ...]:
     for kind, form in SAYS.items():
         if m := re.fullmatch(form, message, re.S):
-            return (kind, *m.groups()[:2], *(c.strip("'") for c in m[3].split(", "))) if kind == "wrong choice" else (kind, *m.groups())
+            return (kind, m[1], *(c.strip("'") for c in (m[2], *m[3].split(", ")))) if kind == "wrong choice" else (kind, *m.groups())
     raise AssertionError(f"argparse says something else here: {message}")
 
 
 def test_a_usage_error_is_the_same_only_with_the_same_argument_value_and_choices():
     said = "argument --rating: invalid choice: '5' (choose from '-1', '0', '1')"
-    assert kind_of(said) == kind_of(said.replace("'-1', '0', '1'", "-1, 0, 1")) == ("wrong choice", "--rating", "'5'", "-1", "0", "1")
+    assert kind_of(said) == kind_of(said.replace("'-1', '0', '1'", "-1, 0, 1")) == kind_of(said.replace("'", "")) == ("wrong choice", "--rating", "5", "-1", "0", "1")
     for old, new in (("--rating", "--rate"), ("'5'", "'6'"), ("'0', ", ""), ("'0', '1'", "'1', '0'"), ("invalid choice: '5' (choose from '-1', '0', '1')", "expected one argument")):
         assert kind_of(said) != kind_of(said.replace(old, new)), new
     with pytest.raises(AssertionError):
