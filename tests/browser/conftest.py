@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -87,6 +88,30 @@ def net_site(monkeypatch) -> Iterator[fakesite.Site]:
 def invented(**change: object) -> Entry:
     """The entry of the list; `change` as a test needs it. Many steps, because one test walks through many pages."""
     return sites.of_entry(sources.entries()["invented"])._replace(**{"steps": sources.MOST_STEPS, **change})
+
+
+def until_it_leads_on(site: fakesite.Site, monkeypatch: pytest.MonkeyPatch, longest: float = 30) -> None:
+    """For a test whose `/page` leads on: `Guard.settle` ends when a page has been quiet for a moment, and on a busy computer Firefox may need longer until it goes where the
+    page leads. From now on it waits until the guard has heard of that."""
+    real = guard.Guard.settle
+
+    def settle(self: guard.Guard, *how: float) -> None:
+        until = time.monotonic() + longest
+        real(self, *how)
+        while self.wanted is None and not self.stopped and [h.path for h in site.hits[-1:]] == ["/page"] and time.monotonic() < until:
+            real(self, *how)
+    monkeypatch.setattr(guard.Guard, "settle", settle)
+
+
+def arrived(r: Reader, site: fakesite.Site, many: int, longest: float = 30, after: float = 1) -> list[str]:
+    """What arrived at the site, in its order: waits until so many requests have come, and then looks for a while whether one more does. Meanwhile the browser goes on, so
+    that the guard judges what the page still asks for."""
+    assert r._browser.guard.page
+    until = time.monotonic() + longest
+    while len(site.at()) < many and time.monotonic() < until:
+        r._browser.guard.page.wait_for_timeout(20)
+    r._browser.guard.page.wait_for_timeout(after * 1000)
+    return site.at()
 
 
 Open = Callable[..., Reader]
