@@ -1,4 +1,4 @@
-import { at, expect, live, settled, terminal, test, watch } from "./live";
+import { at, expect, live, settled, terminal, test, watch, withKey, type Board } from "./live";
 
 // The link, the key, and whoever else tries: another browser, a foreign page, a foreign name for this computer.
 
@@ -38,6 +38,16 @@ test("the link opens the page once, in one browser", async ({ page, browser }) =
   await other.goto(link);
   await settled(other);
   await other.context().close();
+  await terminal("stop", { port: board.port });
+});
+
+test("who has no store yet hears how to make one", async ({ page }) => {
+  const board = await terminal<Board>("key", { who: "new" });
+  await withKey(page, board);
+  await page.goto(`${at(board)}/search?q=breakout`);
+  await expect(page.getByRole("alert")).toContainText("fsh kb init");
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("alert").first()).toContainText("fsh kb init");
   await terminal("stop", { port: board.port });
 });
 

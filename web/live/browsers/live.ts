@@ -22,7 +22,7 @@ const own = <T,>(boards: T[]) => boards[Number(process.env["TEST_PARALLEL_INDEX"
 export const live = { ...told, person: own(told.person), agent: own(told.agent) };
 export const at = ({ port }: { port: number }) => `http://127.0.0.1:${port}`;
 
-/** Does something in the terminal of a dashboard: `start`, `link`, `stop`. */
+/** Does something in the terminal of a dashboard: `start`, `key`, `link`, `stop`. */
 export async function terminal<T = { port: number; link: string }>(what: string, values: Record<string, string | number> = {}): Promise<T> {
   const answer = await fetch(`${live.control}/${what}?${new URLSearchParams(Object.entries(values).map(([name, value]) => [name, String(value)]))}`);
   expect(answer.status).toBe(200);

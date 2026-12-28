@@ -1,7 +1,7 @@
 import type { FshApi } from "../../src/contract/fsh";
 import { createClient } from "../client";
 import { answers, Walk } from "../types";
-import { at, expect, live, test, type Board } from "./live";
+import { at, expect, live, terminal, test, type Board } from "./live";
 
 // The answers of the client on the real commands, compared with the types that the screens are written
 // against. The store has every row twice, once full and once with everything missing that may be missing.
@@ -76,6 +76,9 @@ test("every answer is as the contract says, for the owner and for a program", as
     });
     expect([...asksAs]).toEqual([who]);
   }
+  const alone = await terminal<Board>("key", { who: "new" }); // where no helper runs, whatever the other tests do
+  both.look("helper", (await clientOf(alone, new Set()).helper()).data);
+  await terminal("stop", { port: alone.port });
   expect([...new Set(both.wrong)]).toEqual([]);
   // A field that nobody has seen with a value is one of which nothing is known.
   expect(unseenIn(both).filter((path) => ![...NOT_YET, ...NOT_HERE].some((one) => one.test(path)))).toEqual([]);
