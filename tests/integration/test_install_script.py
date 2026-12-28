@@ -75,14 +75,14 @@ def test_a_checkout_installs_itself(home, tmp_path):
         shutil.copy(ROOT / f, checkout / f)
     r = install(home, script=checkout / "install.sh")
     assert r.returncode == 0, r.stderr
-    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh --editable {checkout}"]
+    assert log(home, "uv.log") == [f"tool install --quiet --python >=3.12 --reinstall-package fsh --editable {checkout}"]
     assert log(home, "fsh.log") == ["install all", "home --ui"]
 
 
 def test_without_a_checkout_the_package_comes_from_github_and_no_code_goes_into_the_data_folder(home):
     r = install(home)
     assert r.returncode == 0, r.stderr
-    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh fsh @ git+{GITHUB}"]
+    assert log(home, "uv.log") == [f"tool install --quiet --python >=3.12 --reinstall-package fsh fsh @ git+{GITHUB}"]
     assert log(home, "fsh.log") == ["install all", "home --ui"]
     assert not (home / ".local/share").exists()
 
@@ -99,7 +99,7 @@ def test_an_old_clone_is_updated_and_its_data_stays_in_use(home):
     r = install(home)
     assert r.returncode == 0, r.stderr
     assert 'name = "fsh"' in (clone / "pyproject.toml").read_text() and files(clone / "data") == before
-    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh --editable {clone}"]
+    assert log(home, "uv.log") == [f"tool install --quiet --python >=3.12 --reinstall-package fsh --editable {clone}"]
     assert sorted(p.name for p in (home / ".local/bin").iterdir()) == ["finsocnet", "fsh"]
     assert "exec uv run" not in (home / ".local/bin/finsocnet").read_text()
 
@@ -138,4 +138,4 @@ def test_code_is_never_cloned_into_the_data_folder(home):
     assert r.returncode == 1 and "is the data folder" in r.stderr and not (home / ".local/share/fsh").exists()
     r = install(home, FSH_DIR=str(home / "code"))
     assert r.returncode == 0 and 'name = "fsh"' in (home / "code/pyproject.toml").read_text()
-    assert log(home, "uv.log") == [f"tool install --quiet --reinstall-package fsh --editable {home / 'code'}"]
+    assert log(home, "uv.log") == [f"tool install --quiet --python >=3.12 --reinstall-package fsh --editable {home / 'code'}"]
