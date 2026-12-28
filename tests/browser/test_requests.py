@@ -12,6 +12,7 @@ from fsh.browser import firefox, guard
 from fsh.core import sites
 from fsh.core.output import CliError
 from tests import fakesite
+from tests.browser.conftest import arrived, invented, until_it_leads_on
 
 SOCKETS = """
   const o = 'ws://' + location.host;
@@ -126,7 +127,7 @@ def test_brw_r2_nothing_goes_to_a_foreign_host(reader, net_site):
 
 @pytest.mark.parametrize("how", ["redirect", "meta", "header", "script", "replace", "form", "link"])
 @pytest.mark.parametrize("to,arrives", [("/follow?id=1", False), ("/f%6Fllow", False), ("FOREIGN/x", False), ("/messages", False), ("/feed?page=2", True)])
-def test_brw_r2_where_a_page_leads_is_judged_first(reader, net_site, how, to, arrives):
+def test_brw_r2_where_a_page_leads_is_judged_first(reader, net_site, monkeypatch, how, to, arrives):
     """1 request at the site, and at the target only when it may open."""
     to = to.replace("FOREIGN", net_site.url("", fakesite.FOREIGN))
     net_site.pages["/page"] = {
@@ -135,16 +136,26 @@ def test_brw_r2_where_a_page_leads_is_judged_first(reader, net_site, how, to, ar
         "form": f'<form id=f action="{to.partition("?")[0]}"><input name=page value=2></form><script>document.getElementById("f").submit()</script>',
         "link": f'<a id=a href="{to}">x</a><script>document.getElementById("a").click()</script>'}[how]
     r = reader(open=())
+    until_it_leads_on(net_site, monkeypatch)
     said = r.call("open", {"address": "/page"})
-    assert net_site.at() == ["GET /page"] + ["GET /feed?page=2"] * arrives and net_site.at(fakesite.FOREIGN) == []
+    assert arrived(r, net_site, 1 + arrives) == ["GET /page"] + ["GET /feed?page=2"] * arrives and net_site.at(fakesite.FOREIGN) == []
     assert ("Post 1:" in said) == arrives and not net_site.changes
 
 
 def test_a_site_that_leads_on_for_ever(reader, net_site):
     n = iter(range(1000))
     net_site.pages["/page"] = lambda hit: (302, {"Location": f"/page?n={next(n)}"}, "")
-    assert "again and again" in reader(open=()).call("open", {"address": "/page"})
-    assert len(net_site.hits) == guard.HOPS + 1
+    r = reader(open=())
+    assert "again and again" in r.call("open", {"address": "/page"})
+    assert arrived(r, net_site, guard.HOPS + 1) == ["GET /page"] + [f"GET /page?n={i}" for i in range(guard.HOPS)]
+
+
+def test_a_request_that_comes_late_is_counted(reader, net_site):
+    """`arrived` looks for a while whether one more comes than a test expects."""
+    net_site.pages["/page"] = "<p>text</p><script>setTimeout(() => { new Image().src = '/late.png' }, 700)</script>"
+    r = reader(open=())
+    r.call("open", {"address": "/page"})
+    assert arrived(r, net_site, 1) == ["GET /page", "GET /late.png"]
 
 
 def test_a_download_brings_nothing(reader, net_site):
@@ -175,7 +186,6 @@ def test_brw_r1_a_guard_that_fails_lets_nothing_through(reader, net_site, monkey
 
 
 def start(home):
-    from tests.browser.conftest import invented
     return firefox.start(sites.private_folder(firefox.site_folder(invented()).parent) / "invented", invented())
 
 
