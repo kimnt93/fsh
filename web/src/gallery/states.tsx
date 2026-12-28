@@ -3,7 +3,7 @@ import type { HelperStatus, ReviewQueue, SearchQuery } from "../contract/fsh";
 import { broken } from "../mocks/scenarios";
 import { emptyWorld, largeWorld, readyWorld } from "../mocks/sets";
 import { createStore, type Store, type World } from "../mocks/store";
-import { TODAY } from "../mocks/world";
+import { address, TODAY } from "../mocks/world";
 import { CommandError } from "../contract/fsh";
 import { QUOTES } from "../screens/card/Card";
 import { CardView, type CardProps } from "../screens/card/CardView";
@@ -196,7 +196,7 @@ const aboutPage = (): ReviewQueue => {
     ...row,
     about: "link" as const,
     mention: { platform: "x", handle: "i_verhoorn" },
-    page: "https://verhoorn.example/",
+    page: address("verhoorn"),
     passage: null,
     examples: [],
     texts: 0,
