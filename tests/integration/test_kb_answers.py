@@ -78,6 +78,28 @@ def old_parser() -> argparse.ArgumentParser:
     return built
 
 
+# A usage error of argparse is compared by its kind and by all that fsh gives it: the argument, the value, each choice in its order. Python 3.14.4 writes
+# the choices without quotes, and 3.14.7 with them.
+SAYS = {"wrong choice": r"argument (\S+): invalid choice: (.*?) \(choose from (.*)\)", "wrong type": r"argument (\S+): invalid (\w+) value: (.*)", "no value": r"argument (\S+): expected (one argument|at least one argument|\d+ arguments)",
+        "missing": r"the following arguments are required: (.*)", "unknown": r"unrecognized arguments: (.*)"}
+
+
+def kind_of(message: str) -> tuple[str, ...]:
+    for kind, form in SAYS.items():
+        if m := re.fullmatch(form, message, re.S):
+            return (kind, *m.groups()[:2], *(c.strip("'") for c in m[3].split(", "))) if kind == "wrong choice" else (kind, *m.groups())
+    raise AssertionError(f"argparse says something else here: {message}")
+
+
+def test_a_usage_error_is_the_same_only_with_the_same_argument_value_and_choices():
+    said = "argument --rating: invalid choice: '5' (choose from '-1', '0', '1')"
+    assert kind_of(said) == kind_of(said.replace("'-1', '0', '1'", "-1, 0, 1")) == ("wrong choice", "--rating", "'5'", "-1", "0", "1")
+    for old, new in (("--rating", "--rate"), ("'5'", "'6'"), ("'0', ", ""), ("'0', '1'", "'1', '0'"), ("invalid choice: '5' (choose from '-1', '0', '1')", "expected one argument")):
+        assert kind_of(said) != kind_of(said.replace(old, new)), new
+    with pytest.raises(AssertionError):
+        kind_of("give a query")
+
+
 def expected(name: str, old_parser: argparse.ArgumentParser) -> list[dict[str, Any]]:
     """The recorded answers of a scenario, with the wanted difference and with help and usage errors in the words of this Python."""
     out = copy.deepcopy(kb.answers(name))
@@ -97,7 +119,9 @@ def expected(name: str, old_parser: argparse.ArgumentParser) -> list[dict[str, A
                 want["out"] = want["out"].replace(*(json.dumps(t, ensure_ascii=False) for t in (then, text)))
             else:  # drawn for a person
                 continue
-            if sys.version_info[:2] == (3, 14):  # recorded with it: the parser built again speaks as the old one did
+            if kind == "error":  # the parser built again says the same as the old one did
+                assert kind_of(then) == kind_of(text), want["argv"]
+            elif sys.version_info[:2] == (3, 14):  # recorded with it
                 assert then == text, want["argv"]
     return out
 

@@ -203,11 +203,17 @@ def test_a_pdf_that_unpacks_to_gigabytes(tmp_path):
     assert refused(tmp_path, pdf(LINE * 2, content=bomb), ".pdf").code == "VALIDATION_ERROR"
 
 
-@pytest.mark.parametrize("limit, value", [("MEMORY", 60 * 1024 ** 2), ("SECONDS", 1)])
-def test_a_file_that_takes_more_than_it_gets_ends_with_its_own_process(tmp_path, monkeypatch, limit, value):
+# What a file gets, and one that takes far more: 25,000 pages of their own, and one page of a hundred lines that stands there 25,000 times, which is minutes of work.
+TOO_MUCH = {"MEMORY": (60 * 1024 ** 2, lambda: pdf(LINE * 25_000)), "SECONDS": (1, lambda: pdf(["\n".join(LINE * 100)], kids="6 0 R " * 25_000, count=25_000))}
+
+
+@pytest.mark.parametrize("limit", TOO_MUCH)
+def test_a_file_that_takes_more_than_it_gets_ends_with_its_own_process(tmp_path, monkeypatch, limit):
+    value, file = TOO_MUCH[limit]
     monkeypatch.setattr(document, limit, value)
-    monkeypatch.setattr(document, "PAGES", 10 ** 6)  # not the pages end it
-    e = refused(tmp_path, pdf(LINE * 25_000), ".pdf")  # so many that a fast computer needs more than a second too
+    monkeypatch.setattr(document, "PAGES", 10 ** 6)  # neither the pages nor the text end it
+    monkeypatch.setattr(document, "TEXT", 10 ** 12)
+    e = refused(tmp_path, file(), ".pdf")
     assert e.code == "LIMIT_REACHED" and "more memory or time" in e.message
 
 
