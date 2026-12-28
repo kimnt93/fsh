@@ -106,7 +106,8 @@ os.kill(os.getppid(), signal.SIGKILL)
 if os.fork() == 0:
     os.setsid()
     if os.fork() == 0:
-        open({str(note)!r}, 'w').write(str(os.getpid()))
+        open({str(note)!r} + '.new', 'w').write(str(os.getpid()))
+        os.replace({str(note)!r} + '.new', {str(note)!r})
         os.execve('/usr/bin/sleep', ['sleep', '60'], {{}})
     os._exit(0)
 os.wait()
