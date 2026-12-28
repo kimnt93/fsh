@@ -50,21 +50,37 @@ page: {class: open, hosts: ["*"], per: host, robots: true, steps: 200, fast: {mi
 
 # --- sites with a warning -----------------------------------------------------------------------------------------------------------------
 # Quotes word for word from the accepted plan, which read the pages on the day of `read_on`. Nobody has tried these sites with fsh.
+#
+# YouTube, Reddit, Substack, X, LinkedIn and Facebook have a page of steps (`.agents/skills/fsh-read/sites/`). Their `session`, `find`, `open`,
+# `controls` and `never` are guesses until a first run: from the public source of yt-dlp (read on 2026-12-27), from second-hand pages (the cookies of
+# Substack and Facebook), and from memory. None of them allows more than the rules of the guard. Lists that load with POST stand in no `reads`: the user
+# sees them in `fsh site steps <site>` and allows them with `fsh site allow`.
 
-x: {class: own, hosts: [x.com], also: [twitter.com, t.co, twimg.com, pscp.tv, periscope.tv], login: needed, steps: 60, open: [], controls: [], reads: [],
+# Guesses. `auth_token` from yt-dlp; the pages and the parts under `never` from memory. "Show more" is a general name already, so `controls` needs none.
+x: {class: own, hosts: [x.com], also: [twitter.com, t.co, twimg.com, pscp.tv, periscope.tv], login: needed, steps: 60, session: [auth_token], find: "https://x.com/search?q={words}&f=live",
+  open: ["/{name}", "/{name}/status/{id}", "/{name}/with_replies", "/{name}/article/{id}", "/i/article/{id}"], controls: [], reads: [],
+  never: ["/messages", "/notifications", "/i/chat", "/i/bookmarks", "/settings", "[data-testid='DMDrawer']", "[data-testid='SideNav_AccountSwitcher_Button']"],
   terms: "https://x.com/en/tos", read_on: 2026-12-25,
   quote: "crawling or scraping the Services in any form, for any purpose without our prior written consent is expressly prohibited",
   account: "X \"may suspend or terminate your account\"."}
-reddit: {class: own, hosts: [reddit.com], also: [redd.it, redditmedia.com, redditstatic.com, redditinc.com], login: if asked, steps: 60, open: [], controls: [], reads: [],
+# Guesses. `reddit_session` from yt-dlp; the rest from memory. Which pages are needed is not sure, so `open` is empty: every page whose address neither acts nor is private.
+reddit: {class: own, hosts: [reddit.com], also: [redd.it, redditmedia.com, redditstatic.com, redditinc.com], login: if asked, steps: 60, session: [reddit_session], find: "https://www.reddit.com/search/?q={words}",
+  open: [], controls: [], reads: [], never: ["/chat", "/message", "/notifications", "/settings", "#user-drawer-content"],
   terms: "https://redditinc.com/policies/user-agreement", read_on: 2026-12-25, quote: "scraping the Services without Reddit's prior written consent is prohibited",
   says: "Its robots.txt closes every path to programs (`Disallow: /`).", account: "Reddit may suspend or terminate your account \"at any time for any or no reason\"."}
+# Guesses, from memory. No login, so no `session`. That its lists load with three POST addresses is from yt-dlp; they are in its page of steps, not here. `open` is empty, as for Reddit.
 youtube: {class: own, hosts: [youtube.com], also: [youtu.be, youtube-nocookie.com, ytimg.com, googlevideo.com, ggpht.com, yt3.googleusercontent.com, youtubei.googleapis.com, youtube.googleapis.com],
-  login: none, steps: 60, open: [], controls: [], reads: [], terms: "https://www.youtube.com/static?template=terms&hl=en", read_on: 2026-12-25,
+  login: none, steps: 60, find: "https://www.youtube.com/results?search_query={words}", open: [], controls: ["...more"], reads: [], never: ["/live_chat", "/live_chat_replay", "/feed/history"],
+  terms: "https://www.youtube.com/static?template=terms&hl=en", read_on: 2026-12-25,
   quote: "access the Service using any automated means (such as robots, botnets or scrapers) except", says: "Nobody may do this; the exceptions are search engines, or a permission."}
-linkedin: {class: own, hosts: [linkedin.com], also: [lnkd.in, licdn.com], login: needed, steps: 20, open: [], controls: [], reads: [],
+# Guesses. `li_at` from yt-dlp; the rest from memory. `open` is empty, as for Reddit.
+linkedin: {class: own, hosts: [linkedin.com], also: [lnkd.in, licdn.com], login: needed, steps: 20, session: [li_at], find: "https://www.linkedin.com/search/results/content/?keywords={words}",
+  open: [], controls: ["…more"], reads: [], never: ["/messaging", "/notifications", "/mynetwork", "/me", "#msg-overlay"],
   terms: "https://www.linkedin.com/legal/user-agreement", read_on: 2026-12-25, quote: "Use bots or other unauthorized automated methods to access the Services",
   says: "Its agreement forbids this.", account: "Its pages say that it can suspend or close your account."}
-facebook: {class: own, hosts: [facebook.com], also: [fb.com, fb.me, fb.watch, fbcdn.net, fbsbx.com, facebook.net], login: needed, steps: 20, open: [], controls: [], reads: [],
+# Guesses. `c_user` and `xs` from second-hand pages; the rest from memory. `open` is empty, as for Reddit.
+facebook: {class: own, hosts: [facebook.com], also: [fb.com, fb.me, fb.watch, fbcdn.net, fbsbx.com, facebook.net], login: needed, steps: 20, session: [c_user, xs], find: "https://www.facebook.com/search/posts/?q={words}",
+  open: [], controls: [], reads: [], never: ["/messages", "/notifications", "/friends", "/settings", "[aria-label='Messenger']", "[aria-label='Notifications']"],
   terms: "https://www.facebook.com/robots.txt", read_on: 2026-12-25, quote: "through automated means is prohibited unless you have express written permission", says: "Its robots.txt says this of collecting data."}
 instagram: {class: own, hosts: [instagram.com], also: [instagr.am, ig.me, cdninstagram.com], login: needed, steps: 20, open: [], controls: [], reads: [],
   terms: "https://www.instagram.com/robots.txt", read_on: 2026-12-25, quote: "through automated means is prohibited unless you have express written permission", says: "Its robots.txt says this of collecting data."}
@@ -76,7 +92,9 @@ discord: {class: own, hosts: [discord.com], also: [discord.gg, discordapp.com, d
 telegram: {class: own, hosts: [t.me], also: [telegram.org, telegram.me, telegram.dog, telesco.pe, cdn-telegram.org], login: none, steps: 60, open: [], controls: [], reads: [],
   terms: "https://telegram.org/tos/content-licensing", read_on: 2026-12-25, quote: "firmly prohibits the scraping, indexing, harvesting, aggregation or use of data",
   says: "It says this of the use for artificial intelligence. fsh reads only the public pages `t.me/s/…`."}
-substack: {class: own, hosts: [substack.com], also: [substackcdn.com], login: for paid texts, steps: 60, open: [], controls: [], reads: [],
+# Guesses. `substack.sid` from second-hand pages; the rest from memory. Every writer has a host of their own below substack.com. `open` is empty, as for Reddit.
+substack: {class: own, hosts: [substack.com], also: [substackcdn.com], login: for paid texts, steps: 60, session: [substack.sid], find: "https://substack.com/search/{words}",
+  open: [], controls: [], reads: [], never: ["/chat", "/inbox", "/activity", "/account", "/settings"],
   terms: "https://substack.com/tos", read_on: 2026-12-25, quote: "any page, data, or portion of Substack (through use of manual or automated means)", says: "Its terms forbid to crawl, scrape or spider this.",
   account: "Its pages say that it can suspend or close your account."}
 tradingview: {class: own, hosts: [tradingview.com], login: if asked, steps: 60, open: [], controls: [], reads: [],

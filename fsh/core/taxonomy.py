@@ -76,7 +76,7 @@ SKILL_GROUP_ORDER = ["Knowledge core", "People", "Access", "Loop", "Video & audi
 SKILL_GROUP = {
     **{s: "Knowledge core" for s in ("knowledge-db", "knowledge-transformer", "knowledge-dedup", "knowledge-search", "market-idea-miner", "translator")},
     **{s: "People" for s in ("people-discoverer", "person-explorer", "person-profiler", "person-matcher", "person-skill-synthesizer", "person-skills-explorer")},
-    **{s: "Access" for s in ("session-bridge", "agent-browser")},
+    **{s: "Access" for s in ("session-bridge", "agent-browser", "fsh-read")},
     **{s: "Loop" for s in ("source-explorer", "self-improver", "skill-installer", "platform-skill-builder", "finsocnet")},
     **{s: "Video & audio" for s in ("youtube-extractor", "audio-transcriber", "podcast-explorer", "tiktok-explorer")},
     **{s: "Social" for s in ("x-explorer", "reddit-explorer", "bluesky-explorer", "threads-explorer", "instagram-explorer", "facebook-explorer", "linkedin-explorer",

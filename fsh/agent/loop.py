@@ -29,7 +29,7 @@ PROMPTS = Path(__file__).with_name("prompts")
 TASK = 500  # letters
 SHORTEST = 60  # seconds: with less than that left the loop begins no session
 LATER = 3600  # seconds until an item that was begun and not finished is handed out again
-LEAVE_OUT = frozenset("SITE_OFF SITE_STOPPED SITE_BUSY LOGIN_REQUIRED LOGIN_EXPIRED LIMIT_REACHED".split())  # what holds for the site, not for the one page
+LEAVE_OUT = frozenset("SITE_OFF SITE_STOPPED SITE_BUSY LOGIN_REQUIRED LOGIN_EXPIRED LIMIT_REACHED LAYOUT_CHANGED".split())  # what holds for the site, not for the one page
 
 
 # --- the agent program that the user has chosen -----------------------------------------------------------

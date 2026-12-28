@@ -5,6 +5,9 @@ Every step is judged first (`guard.py`, `clicks.py`), then counted (`fsh/core/si
 agent: words of the page stand between two marks (`outline.py`), everything outside is from fsh, and a refusal is an answer too. `read` stores posts from
 the page itself; the agent names their numbers, never a word of them (BRW-R5).
 
+A site with steps (`steps.py`) is read by its marks: `read` stores only complete posts, and only when enough of the page is complete (LAY-R1). When the
+marks no longer fit it says so (`LAYOUT_CHANGED`) and stores nothing. Every other site is read by the general rule for every page.
+
 A sign-in page, a check for robots, or an answer that says "too much" ends the session and stops the site for everybody (SES-R5, SIT-R5)."""
 
 from __future__ import annotations
@@ -13,9 +16,9 @@ import hashlib
 import re
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Callable, Mapping, NamedTuple, Sequence
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlsplit
 
-from fsh.browser import clicks, firefox, guard
+from fsh.browser import clicks, firefox, guard, steps
 from fsh.browser.outline import Look, Post
 from fsh.core import sites, sources
 from fsh.core.output import CliError
@@ -24,7 +27,7 @@ from fsh.core.sites import Site
 if TYPE_CHECKING:
     from fsh.core.cookies import Cookie
 
-STEPS_VERSION = 0  # how a site is read: 0 is the general rule for every page; entries with steps of their own count up
+GENERAL = 0  # the version of the steps of a text that was read by the general rule for every page
 SIGN_IN = frozenset("login signin signup register oauth authorize password account".split())
 HANGS = 60  # seconds; then a page counts as hanging, and its browser is ended
 NUMBERS = {"type": "array", "items": {"type": "integer", "minimum": 0}, "uniqueItems": True}
@@ -52,6 +55,12 @@ def trouble(browser: firefox.Browser, look: Look | None, refused: str | None) ->
     if look and look.captcha:
         return Trouble("SITE_STOPPED", "the site asks whether a person is there")
     return None
+
+
+def cookie_notice(browser: firefox.Browser, look: Look | None, refused: str | None) -> bool:
+    """Has the site led to its question about cookies instead of the page? Such a page has a host of its own that says so."""
+    at = look.address if look else browser.guard.stopped[-1].url if refused and browser.guard.stopped else ""
+    return (urlsplit(at).hostname or "").startswith("consent.")
 
 
 def session_end(browser: firefox.Browser, site: Site) -> float | None:
@@ -122,6 +131,8 @@ class Reader:
                       result={"enum": ["found", "nothing_new", "not_readable"]}, next={**NUMBERS, "maxItems": 20}),
     }
 
+    LEARNS = False  # `learn.py` works on a site whose steps are broken, too
+
     def __init__(self, site: Site, run: int, store: Callable[[dict[str, Any]], str | None]) -> None:
         """Takes the folder of the site and starts its browser; no page opens yet. `store` keeps a ContentRecord and says its id, or None when it was
         there already (`fsh.core.content.add_read`)."""
@@ -135,7 +146,12 @@ class Reader:
         self._shown: dict[int, str] = {}  # the numbers of this session that have an address
         self._before: list[str] = []
         self._address = ""
+        self._answered = 200  # what the site answered to the page that stands there
         self._closed = False
+        self.steps = steps.of(site.name)
+        self._whole: set[str] = set()  # the complete posts that this session has stored or found stored
+        if self.steps and self.steps.state == "broken" and not self.LEARNS:  # before a step and before a word to a model
+            raise steps.broken(self.steps)
         with sites.opened(make=False) as db:
             state, why = sites.state(sites._row(db, site.name), site)
             self._login = sites.login(db, site) if site.own else None
@@ -159,6 +175,15 @@ class Reader:
         until = self._login.until / 1000 if self._login else float("inf")
         self._browser.guard.rules = guard.Rules(site, reads, until)
         self._browser.guard.note = self._note
+        if self.steps:
+            self.TOOLS = self._told(self.steps)
+
+    def _told(self, s: steps.Steps) -> dict[str, dict[str, Any]]:
+        """The forms of the tools with what this site needs: how it is read, and only what the list allows of it (LAY-R3). No word of a page is in it."""
+        tips = steps.allowed(s, self._rules())
+        how = "; ".join(filter(None, [f"posts are read on {', '.join(tips.pages)}" if tips.pages else "", f"buttons that only show more: {', '.join(tips.controls)}" if tips.controls else ""]))
+        return {**self.TOOLS, "open": {**self.TOOLS["open"], "description": f"{self.TOOLS['open']['description']} About {s.site}: {how}. {s.words}"},
+                "read": {**self.TOOLS["read"], "description": "Store posts by their numbers in the last look; only complete ones are stored, and not the page itself. Loads nothing."}}
 
     # --- the tools
 
@@ -178,7 +203,7 @@ class Reader:
         except CliError as e:
             if e.code not in ("CLICK_REFUSED", "URL_REFUSED", "NOT_FOUND"):
                 self._stopped = e.code
-            return self._no(e.code, e.message)
+            return self._no(e.code, e.message + (f". To the user: {e.hint}" if e.code == "LAYOUT_CHANGED" and e.hint else ""))
         except Exception:  # noqa: BLE001 - its text could hold words of the page
             self._stopped = "BROWSER_UNAVAILABLE"
             return self._no("BROWSER_UNAVAILABLE", "the browser does not answer any more: the page hangs, or it has ended")
@@ -194,6 +219,8 @@ class Reader:
             return
         self._closed = True
         try:
+            if self.steps and self._stopped in (None, "LIMIT_REACHED") and len(self._whole) >= self.steps.least:
+                steps.tried(self.steps)
             if self._login and self._stopped not in ("LOGIN_EXPIRED", "BROWSER_UNAVAILABLE"):
                 with self._browser.within(10):
                     try:
@@ -293,11 +320,17 @@ class Reader:
             look = self._see() if browser.guard.there else None
             if found := trouble(browser, look, refused):
                 self._end(found)
+            if cookie_notice(browser, look, refused):
+                raise CliError("LOGIN_REQUIRED", f"{self.site.name} asks about cookies before it shows anything, and fsh answers no such question")
         if kind in ("open", "find", "click") and was and look and look.address != was:
             self._before.append(was)
         self._address = look.address if look else ""
         self._keep_login()
         said = [f"step {taken.number} of {taken.limit} in 24 hours"]
+        if browser.guard.status is not None:
+            self._answered = browser.guard.status
+            if self._answered >= 400:
+                said.append(f"the site answered with HTTP {self._answered}: there may be no such page")
         if refused:
             said.append(f"the page wanted to go on, and that was not opened: {refused}")
         if (more := len(browser.guard.stopped) - blocked) > 0:
@@ -306,7 +339,8 @@ class Reader:
 
     def _see(self) -> Look:
         page = self._on_a_page()
-        look = Look(page, self.site.never, self._number + 1, self._login.account if self._login else "")
+        kind = self.steps.kind(page.url) if self.steps else None
+        look = Look(page, self.site.never, self._number + 1, self._login.account if self._login else "", kind, lambda a: self._rules().page(a) is None)
         self._number, self._last = look.last, look
         self._shown[look.whole] = look.address
         for n, p in look.number.items():
@@ -366,31 +400,67 @@ class Reader:
             if n != look.whole and (piece is None or piece.kind != "post"):
                 raise CliError("NOT_FOUND", f"no post of the last look has the number {n}")
             texts.append(look.posts[piece.post] if piece else Post(look.page_text(), "", "", look.address))
+        if self.steps:
+            if why := self._judge(self.steps, look):
+                return why
+            texts = [t._replace(missing=("the page itself is not stored here",)) if n == look.whole else t for n, t in zip(ids, texts)]
         for n, post in zip(ids, texts):
+            if post.missing:
+                said.append(f"{n}: not stored, " + (post.missing[0] if n == look.whole else f"it has no {', no '.join(post.missing)}"))
+                continue
             if not post.text:
                 said.append(f"{n}: it has no text")
                 continue
+            record = self._record(post, n == look.whole)
             try:
-                kept = self._store(self._record(post, n == look.whole))
+                kept = self._store(record)
             except CliError as e:  # such as one that the user has forgotten
                 said.append(f"{n}: not stored ({e.code})")
                 continue
+            self._whole.add(record["id"])
             if kept:
                 self._items.append(kept)
             said.append(f"{n}: stored" if kept else f"{n}: known already")
         return "\n".join(said)
+
+    def _judge(self, s: steps.Steps, look: Look) -> str | None:
+        """LAY-R1 and LAY-R2, before anything is stored: all items of the page count, not only those that the agent has named. Why nothing is, or None."""
+        if look.kind is None:
+            return self._no("NOT_FOUND", f"nothing was stored: fsh knows how to read posts of {s.site} only on {', '.join(steps.allowed(s, self._rules()).pages) or 'no page'}")
+        if self._answered >= 400:  # an error page says nothing about the marks
+            return self._no("NOT_FOUND", f"nothing was stored: the site answered with HTTP {self._answered}")
+        if steps.enough([p.missing for p in look.posts], look.kind.least):
+            now = steps.fitted(s)
+        else:
+            why = self._too_few(look, look.kind)
+            now = steps.failed(s, steps.identity(look.kind, look.address), why)
+            if now.state != "broken" and now.version == s.version:
+                return self._no("LAYOUT_CHANGED", f"nothing was stored: {why}. Try another page; a second one like this breaks the steps of {s.site}")
+        if now.state == "broken" or now.version != s.version:
+            raise steps.broken(now) if now.state == "broken" else CliError("LAYOUT_CHANGED", f"the steps of {s.site} were changed meanwhile: nothing was stored")
+        return None
+
+    def _too_few(self, look: Look, kind: steps.Kind) -> str:
+        """In numbers and fields, with whatever else can be the reason."""
+        lacks = [f for p in look.posts for f in p.missing]
+        lists = sum(s.method == "POST" for s in self._browser.guard.stopped)
+        return "; ".join(filter(None, [
+            f"{sum(not p.missing for p in look.posts)} of {len(look.posts)} posts on this page are complete, and it takes {steps.ENOUGH} % of at least {kind.least}",
+            ", ".join(f"{lacks.count(f)} have no {f}" for f in steps.FIELDS if f in lacks),
+            f"{look.under} more stand in a part of the page that `never` in config/sources.yaml leaves out" if look.under else "",
+            f"{lists} requests of its pages that would send something were stopped, so a list may be missing: `fsh site steps {self.site.name}` shows them" if lists else ""]))
 
     def _record(self, post: Post, page: bool) -> dict[str, Any]:
         """A ContentRecord of what stands on the page. Its id comes from the address of the post itself, else from its words."""
         from fsh.core import ids
         own = post.address if post.address and self._rules().page(post.address) is None and not self._last_look().names_user(post.address) else ""
         said = re.fullmatch(r"\d{4}-\d\d-\d\d(T[\d:.]+(Z|[+-]\d\d:?\d\d)?)?", post.time)
-        key = hashlib.sha1("\0".join((self.site.name, post.author, post.time, post.text)).encode()).hexdigest()[:16]
+        key = hashlib.sha1("\0".join((self.site.name, post.author, post.time if said or not self.steps else "", post.text)).encode()).hexdigest()[:16]
         return {"id": ids.web_content_id(own) if own else f"web:{key}", "platform": "web", "content_type": "page" if page else "post", "url": ids.canonical_url(own) if own else None,
                 "author": {"handle": post.author} if post.author else None, "published_at": post.time if said else None,
                 "source": {"id": f"web:site:{self.site.name}", "platform": "web", "kind": "site", "title": self.site.name, "requires_session": self._login is not None},
                 "segments": [{"seq": 0, "kind": "page" if page else "post", "locator": {}, "text": post.text}], "fetch_method": "browser",
-                "extra": {"browser": {"site": self.site.name, "steps_version": STEPS_VERSION}}}
+                "extra": {"browser": {"site": self.site.name, "steps_version": self.steps.version if self.steps else GENERAL}, **({"time_said": post.time} if self.steps and not said else {})}}
 
     def _done(self, result: str, next: Sequence[int] = ()) -> str:  # noqa: A002 - the name in the contract
         rules, found = self._rules(), []

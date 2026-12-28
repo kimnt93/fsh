@@ -11,6 +11,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ROOT / ".agents" / "skills"
+PAGES = "fsh-read"  # the pages of steps of the sites, in a folder beside the skills
 PY = [p for d in ("fsh", ".agents") for p in (ROOT / d).rglob("*.py") if "__pycache__" not in p.parts]
 
 
@@ -42,7 +43,7 @@ def test_only_the_browser_package_starts_a_browser():
 
 def test_every_skill_has_valid_agentskills_frontmatter():
     for d in sorted(SKILLS.iterdir()):
-        if not d.is_dir():
+        if not d.is_dir() or d.name == PAGES:
             continue
         fm = frontmatter(d / "SKILL.md")
         assert fm["name"] == d.name and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", d.name) and len(d.name) <= 64, d.name
@@ -78,9 +79,15 @@ CLOSED = {"agent-browser", "annas-archive-explorer", "discord-explorer", "facebo
           "tiktok-explorer", "tradingview-explorer", "web-searcher", "x-explorer", "youtube-extractor"}
 
 
+def test_the_pages_of_steps_are_no_skill():
+    """They are read by `fsh/browser/steps.py` and by nobody else: no agent finds a skill there, and nothing in the folder can run."""
+    assert {str(p.relative_to(SKILLS / PAGES).parent) for p in (SKILLS / PAGES).rglob("*") if p.is_file()} == {"sites"} == {p.name for p in (SKILLS / PAGES).iterdir()}
+    assert {p.suffix for p in (SKILLS / PAGES / "sites").iterdir()} == {".md"}
+
+
 def test_closed_skills_say_so_and_can_do_nothing():
     """Until 2027-06-30 an old link or queue item still finds the skill, and in it the answer that the way is closed."""
-    assert {d.name for d in SKILLS.iterdir() if frontmatter(d / "SKILL.md")["metadata"].get("status") == "closed"} == CLOSED
+    assert {d.name for d in SKILLS.iterdir() if d.name != PAGES and frontmatter(d / "SKILL.md")["metadata"].get("status") == "closed"} == CLOSED
     for name in CLOSED:
         assert [p.name for p in (SKILLS / name).rglob("*")] == ["SKILL.md"], name
         assert frontmatter(SKILLS / name / "SKILL.md")["description"].startswith("Closed."), name
