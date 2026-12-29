@@ -1,80 +1,49 @@
-# Skills and platforms
+# Skills
 
-Every capability is a skill in [`skills/`](../skills/) (the open [Agent Skills](https://agentskills.io) format). `fsh install` links them into your agent program ([INSTALL.md](../INSTALL.md)). The skills for changing fsh itself are not among them; [`AGENTS.md`](../AGENTS.md#developing-fsh) lists those. Platform skills share one contract (`search`, `profile`, `list`, `fetch`, `--ingest`, `--enqueue`, `--save-cursor`, `--new-only`; see [Exploring](exploring.md)); their code is in `fsh/adapters/`. This page was generated from the skills' own descriptions on 2026-10-28; the SKILL.md of a skill is always the source of truth.
+A skill is a page that tells an agent how to do one kind of work with fsh. There are **six**, in [`skills/`](../skills/); together their names and descriptions take less than 3,000 characters of what an agent always has in mind. The code stands in `fsh/`; a skill holds no script.
 
-## Knowledge core
-
-| Skill | What it does |
+| Skill | For |
 |---|---|
-| [`knowledge-db`](../skills/knowledge-db/SKILL.md) | The fsh database CLI (`fsh kb`) over the one database of fsh |
-| [`knowledge-transformer`](../skills/knowledge-transformer/SKILL.md) | Rewrite financial and trading knowledge from any text (video transcripts, podcasts, posts, comments, chat messages, articles, books, papers, filings, Pine Script or code) into canonical Know |
-| [`knowledge-dedup`](../skills/knowledge-dedup/SKILL.md) | Decide whether a new Knowledge Card is the same as, refines, relates to, or contradicts existing cards, and commit the decision atomically so the knowledge base keeps exactly one card per id |
-| [`knowledge-search`](../skills/knowledge-search/SKILL.md) | Answer trading and finance questions from the fsh knowledge base with cited Knowledge Cards |
-| [`market-idea-miner`](../skills/market-idea-miner/SKILL.md) | Mine one stored content item (video, podcast episode, thread, chat window, article, book, paper, filing, code) end to end |
-| [`translator`](../skills/translator/SKILL.md) | Detect the language of stored content and of user questions, and translate everything that is not English into English so it can be embedded and searched. Use whenever a content has no langu |
+| [`fsh`](../skills/fsh/SKILL.md) | start here: search, answer with card numbers, names and links, note what is missing, and which skill does what |
+| [`fsh-read`](../skills/fsh-read/SKILL.md) | bring new texts in and look after the queue; one page of steps for each source |
+| [`fsh-cards`](../skills/fsh-cards/SKILL.md) | start the sessions that make cards; put a card, a quote, a contradiction or a term right |
+| [`fsh-people`](../skills/fsh-people/SKILL.md) | find people with their accounts and sources, and whom a text means |
+| [`fsh-answer`](../skills/fsh-answer/SKILL.md) | a rulebook, a comparison, both sides of a dispute, how an opinion has changed |
+| [`fsh-improve`](../skills/fsh-improve/SKILL.md) | what is due next, a sample of past decisions, taking something back, lessons |
 
-## People
+`fsh install <claude|codex|hermes|openclaw|shared|all>` copies them into the folder of your agent program ([Operations](operations.md#harnesses)). The skills for *developing* fsh stand in `.agents/skills/` and are never installed.
 
-| Skill | What it does |
+## Versions: what a session follows
+
+Three of the skills have a folder `session/`. Its pages are all that a [locked session](sessions.md#an-agent-reads-for-you) is told: `cards.md`, `read.md` and `learn.md`, `people.md` and `review.md`. They decide what gets into your store, so fsh keeps them in the database, with a version: the first 12 characters of a SHA-256 over the pages.
+
+```bash
+fsh skill list                       # the skills, the version their sessions follow, and whether another one waits
+fsh skill show fsh-cards             # all versions, with their state and the reason
+fsh skill activate fsh-cards         # you alone, in a terminal: follow the pages that came with this fsh from now on
+```
+
+- **A changed page changes nothing by itself.** The first version ever seen becomes active. Every later one waits as a draft, whoever changed the page: an update of fsh, you, or an agent that has written into the folder. The commands that start a session say so.
+- **Every new card names its version.** `fsh card get <id> --why` shows it for each quote. What a person writes by hand in a terminal says `by-hand`.
+- **A session keeps the version with which it began** only as long as that one is active. When you activate another one meanwhile, the old session stores nothing any more (`CONFLICT`).
+
+## Where the skills of before went
+
+Until migration 020 there were about fifty. Nothing leads from the old names to the new ones but this list; `fsh install` replaces what it had put there.
+
+| Before | Now |
 |---|---|
-| [`people-discoverer`](../skills/people-discoverer/SKILL.md) | Discover and create the people who publish markets and economics knowledge (traders, PMs, investors, CEOs, economists, professors, authors, regulators) before crawling their content, then find and queue their channels, accounts, sites and papers |
-| [`person-explorer`](../skills/person-explorer/SKILL.md) | Start from one profile URL of a person and complete everything: identify and match the person, find and verify all their places, list every long and short video/post/paper, mine the best content, report what is complete and what is blocked |
-| [`person-profiler`](../skills/person-profiler/SKILL.md) | Build the full profile of one person: find and verify website, social accounts, newsletters, podcasts, courses, books, code, papers and scholar/Wikipedia pages, match each with evidence and confidence, store them as links, aliases and sources |
-| [`person-matcher`](../skills/person-matcher/SKILL.md) | Resolve who is speaking or writing — match channel owners, podcast hosts and guests, authors, commenters and handles across YouTube, X, Reddit, Discord, Substack, forums, books and papers to |
-| [`person-skill-synthesizer`](../skills/person-skill-synthesizer/SKILL.md) | Build or rebuild a person's trading rulebook (overview, setup and screening, entry and execution, trade management, risk and sizing, psychology and review, checklists) from the Knowledge Car |
-| [`person-skills-explorer`](../skills/person-skills-explorer/SKILL.md) | Read, list and compare people's rulebooks stored in the fsh database |
+| `finsocnet`, `knowledge-db`, `knowledge-search` | `fsh` |
+| `source-explorer`, `audio-transcriber`, `podcast-explorer`, `rss-explorer`, `forum-explorer`, `stackexchange-explorer`, `hackernews-explorer`, `bluesky-explorer`, `web-reader`, `document-reader`, `paper-code-explorer`, `research-explorer`, `github-explorer` | `fsh-read` |
+| `knowledge-transformer`, `knowledge-dedup`, `market-idea-miner` | `fsh-cards`; the work itself is done in a session (`fsh agent cards`) |
+| `translator` | a session finds the language and gives the English of a text; how to ask in another language stands in `fsh` |
+| `people-discoverer`, `person-explorer`, `person-profiler`, `person-matcher` | `fsh-people`; the open questions are answered in a session (`fsh agent people`), then by you |
+| `person-skill-synthesizer`, `person-skills-explorer` | `fsh-answer` |
+| `self-improver` | `fsh-improve`. How to change a skill stands in `.agents/skills/`, because that is work on fsh |
+| `skill-installer` | none: fsh installs no skills of others any more. Those that you have stay where they are |
+| `youtube-extractor`, `x-explorer`, `reddit-explorer`, `linkedin-explorer`, `facebook-explorer`, `substack-explorer` | `fsh agent read <site>`, once you have turned the site on ([Sessions](sessions.md#sites-with-a-warning)) |
+| `annas-archive-explorer`, `discord-explorer`, `google-searcher`, `instagram-explorer`, `medium-explorer`, `sec-edgar-explorer`, `seekingalpha-explorer`, `stocktwits-explorer`, `telegram-explorer`, `threads-explorer`, `tiktok-explorer`, `tradingview-explorer`, `web-searcher` | none: they were closed, and only said so |
+| `agent-browser`, `session-bridge` | `fsh site import`, which only you type |
+| `platform-skill-builder`, `reverse-anything` | none; a site of your own: `fsh site add` |
 
-## Loop and growth
-
-| Skill | What it does |
-|---|---|
-| [`source-explorer`](../skills/source-explorer/SKILL.md) | Run the fsh exploration loop — take the next items from the explore queue (user seeds, knowledge gaps, people and books mentioned in content, browser history, cross-platform links, sea |
-| [`self-improver`](../skills/self-improver/SKILL.md) | Improve fsh from its own run history |
-| [`skill-installer`](../skills/skill-installer/SKILL.md) | Install a new agent skill into fsh from a link the user pastes |
-| [`finsocnet`](../skills/finsocnet/SKILL.md) | Entry point to fsh, the financial social intelligence system |
-
-## Video and audio
-
-| Skill | What it does |
-|---|---|
-| [`audio-transcriber`](../skills/audio-transcriber/SKILL.md) | Transcribe speech to timestamped text with local Whisper (openai/whisper-large-v3-turbo, int8) from a local audio/video file or the address of an audio file |
-| [`podcast-explorer`](../skills/podcast-explorer/SKILL.md) | Find and ingest podcasts on any topic (finance examples such as Chat With Traders, Market Wizards-style interviews, macro shows) |
-
-## Social networks
-
-| Skill | What it does |
-|---|---|
-| [`bluesky-explorer`](../skills/bluesky-explorer/SKILL.md) | Explore Bluesky (fintwit traders who moved from X) |
-
-## Writing and communities
-
-| Skill | What it does |
-|---|---|
-| [`rss-explorer`](../skills/rss-explorer/SKILL.md) | Follow any RSS or Atom feed on any topic — trader blogs, Ghost/WordPress/Beehiiv newsletters, news sites (CafeF, Vietstock, Reuters sections), YouTube channel feeds — discover a site's feeds |
-| [`forum-explorer`](../skills/forum-explorer/SKILL.md) | Read forums of any engine and any topic — finance examples Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (Vietnam), and any Discourse, XenForo, vBulletin or phpBB forum |
-| [`stackexchange-explorer`](../skills/stackexchange-explorer/SKILL.md) | Search and read Stack Exchange Q&A — Quantitative Finance (quant), Personal Finance & Money (money), Stack Overflow (backtesting, pandas, trading APIs), Economics, Cross Validated (stats) an |
-| [`hackernews-explorer`](../skills/hackernews-explorer/SKILL.md) | Search Hacker News stories and read full comment trees on any topic (quant, market structure, fintech and trading-system discussions included) via the Algolia HN API, and store them as FinSo |
-
-## Web
-
-| Skill | What it does |
-|---|---|
-| [`web-reader`](../skills/web-reader/SKILL.md) | Read a public web page over plain HTTP and extract clean article text, tables and comments; discover a site's RSS feeds and outbound links |
-| [`document-reader`](../skills/document-reader/SKILL.md) | Read local or downloaded documents — PDF books and papers (with OCR for scanned pages), EPUB, DOCX, HTML, Markdown and text, including chat exports from Zalo/WhatsApp/Telegram saved as text |
-
-## Research and code
-
-| Skill | What it does |
-|---|---|
-| [`paper-code-explorer`](../skills/paper-code-explorer/SKILL.md) | Search Hugging Face Papers and read arXiv papers (q-fin, stat.ML, cs.LG) by their number for papers on any topic with open-source code (quantitative finance and trading included), read abstracts and AI summ |
-| [`research-explorer`](../skills/research-explorer/SKILL.md) | Search academic and practitioner research on any topic beyond arXiv |
-| [`github-explorer`](../skills/github-explorer/SKILL.md) | Explore GitHub repositories on any topic (trading strategies, backtests and quant research included) |
-
-## Closed
-
-These ways are closed. The sites warn against automated reading or need a login, or the skill belonged to the earlier way of logging in. Each of the skills only says so, until 2027-06-30, so that an old link or queue item gets a clear answer. What was stored of these platforms stays: it is listed, searched, cited and mined as before. `fsh site list` shows the sites; you can turn one on yourself, and then [a locked session](sessions.md#an-agent-reads-for-you) reads it, with none of these skills.
-
-- **Sites:** `annas-archive-explorer`, `discord-explorer`, `facebook-explorer`, `google-searcher`, `instagram-explorer`, `linkedin-explorer`, `medium-explorer`, `reddit-explorer`, `sec-edgar-explorer`, `seekingalpha-explorer`, `stocktwits-explorer`, `substack-explorer`, `telegram-explorer`, `threads-explorer`, `tiktok-explorer`, `tradingview-explorer`, `web-searcher`, `x-explorer`, `youtube-extractor`
-- **Tools:** `agent-browser`, `session-bridge` (now `fsh site import`, which only the user types, see [Sessions](sessions.md)), `platform-skill-builder`, `reverse-anything`
-
-Skills from other people go through `skill-installer` (quarantine, scan, review of every file, your confirmation, lock file `config/skills.lock.json`); see [Operations](operations.md#installing-third-party-skills).
+Their scripts became verbs of one command: `skills/<name>/scripts/<script>.py fetch …` is `fsh read <source> fetch …`, and so for `search`, `profile` and `list`. The few that only one of them had are `fsh read document scan`, `fsh read forum detect`, `fsh read github tree`, `fsh read arxiv trending`, `fsh read feed discover`, `fsh read page discover` and `fsh read podcast transcribe`. The old `kb` script is `fsh` itself.

@@ -1,8 +1,8 @@
-# 05 — Platform and Content Skills
+# 05 — Platforms and Content
 
-Every platform skill turns a platform into `ItemRef`, `ProfileRecord` and `ContentRecord` objects (00 §7). Platform skills never write knowledge cards; they only fetch and store content.
+Each source has one reader in `fsh/adapters/`, behind `fsh read <source>`; the headings below give its name there. The skill `fsh-read` has a page for each. A reader turns a platform into `ItemRef`, `ProfileRecord` and `ContentRecord` objects (00 §7). It never writes knowledge cards; it only fetches and stores content.
 
-> **Closed (ADR-010).** fsh does not read these any more, and their code is removed; the sections stay as the record of the design: 2.1, 2.4 to 2.9, 2.12, 3.1, 3.2, 3.5, 3.6, 3.8 and all of section 4 except `hackernews-explorer`. The readers that stay use public APIs, feeds and plain HTTP: where a section below says "agent browser" or `cookies.txt`, that way is gone.
+> **Closed (ADR-010).** fsh does not read these any more, and their code is removed; the sections stay as the record of the design: 2.1, 2.4 to 2.9, 2.12, 3.1, 3.2, 3.5, 3.6, 3.8 and all of section 4 except `hackernews`. The readers that stay use public APIs, feeds and plain HTTP: where a section below says "agent browser" or `cookies.txt`, that way is gone.
 
 ---
 
@@ -29,10 +29,10 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 ### 1.2 Standard CLI
 
 ```
-<script>.py search  "<query>" [--limit 20] [--since YYYY-MM-DD] [platform opts]
-<script>.py profile <handle|url>  [--ingest]           # --ingest: kb source upsert + person candidates in output
-<script>.py list    <source>      [--limit 50] [--cursor C] [--since D] [--save-cursor] [--enqueue] [--catalog]
-<script>.py fetch   <item>        [--ingest] [platform opts]
+fsh read <source> search  "<query>" [--limit 20] [--since YYYY-MM-DD] [platform opts]
+fsh read <source> profile <handle|url>  [--ingest]           # --ingest: kb source upsert + person candidates in output
+fsh read <source> list    <target>      [--limit 50] [--cursor C] [--since D] [--save-cursor] [--enqueue] [--catalog]
+fsh read <source> fetch   <item>        [--ingest] [platform opts]
 ```
 
 - `--ingest` on `fetch` calls `kb content add` (requires `--run`) and returns its result inside `data.ingest`.
@@ -51,22 +51,15 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, Callable] | None
 - Fixture of a page that wants a login → exit 3.
 - One `@pytest.mark.live` smoke test per subcommand.
 
-### 1.4 Directory per skill
+### 1.4 Where a source stands
 
-```
-skills/<skill>/
-  SKILL.md                      # 00 §9 template
-  scripts/<platform>.py         # adapter + run_platform_cli
-  references/platform_notes.md  # endpoints, selectors, known breakages (updated by self-improver)
-```
-
-Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.py`, `search_x.py`, `read_thread.py`, `explore_community.py`, `search_reddit.py`, `explore_tag.py`, `explore_author.py`, `read_article.py`, `read_page.py`, `inspect_video.py`, `search_web.py`) are kept as thin wrappers that call the new subcommands until Phase 8, then removed.
+`fsh/adapters/<source>.py` has the reader, `skills/fsh-read/references/<source>.md` what an agent has to know of it: ids, limits, known breakages. What only one reader can do is a verb of its own (`document scan`, `forum detect`, `github tree`, `arxiv trending`, `feed discover`, `page discover`, `podcast transcribe`). There are no scripts in a skill.
 
 ---
 
 ## 2. Priority 1 Skills
 
-### 2.1 `youtube-extractor` — refactor
+### 2.1 `youtube` — refactor
 
 | | |
 |---|---|
@@ -76,14 +69,14 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | search | yt-dlp `ytsearch<N>:<query>` (flat) → ItemRef; `--type video|channel` |
 | profile | yt-dlp channel metadata (`https://www.youtube.com/@h/about` or `/channel/UC…`): title, description, links, subscriber count, channel id |
 | list | yt-dlp `--flat-playlist` on `/videos`, `/shorts`, `/streams` (`--tab videos|shorts|streams|all`), newest first; cursor = last seen video id; `--since` by upload date |
-| fetch | metadata via yt-dlp `-J`; captions via `youtube-transcript-api` (order: manual in original language → manual en → auto original → auto en); if none → `audio-transcriber` (Whisper) |
+| fetch | metadata via yt-dlp `-J`; captions via `youtube-transcript-api` (order: manual in original language → manual en → auto original → auto en); if none → `recording` (Whisper) |
 | content_type | `video`, `short`, `stream` |
 | segments | merge caption lines into windows ≤ 45 s and ≤ 600 chars; `kind=transcript`, `locator={start_sec,end_sec}` |
 | extra | `{"caption_source": "manual|auto|whisper", "caption_lang": "en", "chapters": [...]}`; chapters also become `links`-free metadata |
 | mentions | from description: URLs (→ `links`), `@handles`, `$TICKERS` |
 | notes | Live streams > 3 h: still fully transcribed (nothing ignored); mark `extra.long_form = true` |
 
-### 2.2 `audio-transcriber` — refactor
+### 2.2 `recording` — refactor
 
 | | |
 |---|---|
@@ -96,7 +89,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Output use | caller builds segments (≤ 45 s windows) into its own ContentRecord |
 | `--diarize` | optional later (whisperX/pyannote); fills `speaker_hint`; not required in v2 |
 
-### 2.3 `podcast-explorer` — new
+### 2.3 `podcast` — new
 
 | | |
 |---|---|
@@ -105,13 +98,13 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | search | none: the robots.txt of itunes.apple.com closes it (`Disallow: /search*`, read 2026-12-27). `UNSUPPORTED` says so and what to do: find the show with a web search, give its feed or its page at Apple |
 | profile | show metadata from the RSS channel (title, author, description, links, image) |
 | list | `feedparser` on the feed URL (a page at podcasts.apple.com: its number → `https://itunes.apple.com/lookup?id=` → `feedUrl`); items newest first; only what is new with `--save-cursor` (§1.2) |
-| fetch | 1) Podcasting 2.0 `<podcast:transcript>` (VTT/SRT/JSON) if present → segments; 2) else the notes, with `needs_audio` and the enclosure for `audio-transcriber` |
+| fetch | 1) Podcasting 2.0 `<podcast:transcript>` (VTT/SRT/JSON) if present → segments; 2) else the notes, with `needs_audio` and the enclosure for `recording` |
 | content_type | `episode`; segments `transcript` |
 | people | `<podcast:person>` with the role host or guest, a host when it names none (as the standard says); those of the episode, else of the show → the mention of 02, never a guess |
 | extra | `{"guests_hint": [...names parsed by regex from title/description: "with X", "ft. X", "feat. X"], "show": "…"}` — hints only; the agent confirms persons |
 | notes | Spotify-exclusive shows are DRM-protected → out of scope; record the show as a source with `status='blocked'` and a note |
 
-### 2.4 `x-explorer` — refactor
+### 2.4 `x` — refactor
 
 | | |
 |---|---|
@@ -125,10 +118,10 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | fetch | `https://x.com/<handle>/status/<id>` → `TweetDetail`; build the **author's self-thread** (consecutive replies by the same author) as segments; other people's replies as `reply` segments (cap `--max-replies 100`, sorted by likes) |
 | content_type | `post` (single) or `thread` |
 | segments | each tweet: `kind=post|reply`, `locator={tweet_id}`, author per segment; long-form "note tweets" full text; quoted tweet text appended in `extra.quoted` and as a separate `reply`-kind segment with `locator.quoted_id` |
-| media | images/videos URLs; videos with speech → optional `audio-transcriber` when `--transcribe-video` |
+| media | images/videos URLs; videos with speech → optional `recording` when `--transcribe-video` |
 | budget | `x` in budgets.yaml |
 
-### 2.5 `reddit-explorer` — refactor
+### 2.5 `reddit` — refactor
 
 | | |
 |---|---|
@@ -144,7 +137,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | segments | post: `kind=post`, `locator={comment_id:"t3_<id>"}`; comments: `kind=comment`, `locator={comment_id:"t1_<id>", parent_id, score, depth}`, author per segment; deleted/removed comments kept with text `[deleted]` (not quotable) |
 | links | outbound URLs from post/comments → `links` |
 
-### 2.6 `medium-explorer` — refactor
+### 2.6 `medium` — refactor
 
 | | |
 |---|---|
@@ -158,7 +151,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | content_type | `article`; segments `paragraph` `{para}`; code blocks `code` |
 | extra | `{"member_only": true|false, "claps": N, "reading_time_min": N}`; if member-only and not logged in → warning `truncated: true` (still stored) |
 
-### 2.7 `substack-explorer` — new
+### 2.7 `substack` — new
 
 | | |
 |---|---|
@@ -166,22 +159,22 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | IDs | content `substack:<pub_subdomain>:<post_id>`; source `substack:publication:<subdomain>` (custom domains map to the subdomain from the API's `publication.subdomain`) |
 | Session | optional (`substack`; paid posts need a subscribed account) |
 | Method | Substack JSON endpoints via the agent browser (`page.request` shares cookies). Endpoints are unofficial — verify in Phase 4 and record in `references/platform_notes.md`. |
-| search | publications: `https://substack.com/api/v1/publication/search?query=<q>&page=0&limit=<n>`; posts: `https://substack.com/api/v1/post/search?query=<q>` (verify) or Google `site:substack.com` fallback via `google-searcher` |
+| search | publications: `https://substack.com/api/v1/publication/search?query=<q>&page=0&limit=<n>`; posts: `https://substack.com/api/v1/post/search?query=<q>` (verify) or Google `site:substack.com` fallback via `google` |
 | profile | `https://substack.com/api/v1/user/<handle>/public_profile` (author) or `https://<pub>/api/v1/publication` (verify) |
 | list | `https://<pub>/api/v1/archive?sort=new&offset=<cursor>&limit=50` |
-| fetch | `https://<pub>/api/v1/posts/<slug>` → `body_html` (markdownify → paragraphs); `audience` field: `everyone|only_paid|founding`; if paid and body truncated → warning `truncated: true`; comments `https://<pub>/api/v1/post/<id>/comments?all_comments=true&sort=best_first` → `comment` segments; podcast posts (`podcast_url`) → `audio-transcriber` |
+| fetch | `https://<pub>/api/v1/posts/<slug>` → `body_html` (markdownify → paragraphs); `audience` field: `everyone|only_paid|founding`; if paid and body truncated → warning `truncated: true`; comments `https://<pub>/api/v1/post/<id>/comments?all_comments=true&sort=best_first` → `comment` segments; podcast posts (`podcast_url`) → `recording` |
 | content_type | `article` (or `episode` for podcast posts) |
 | notes | Substack Notes (`--notes`): `https://substack.com/api/v1/reader/feed/profile/<user_id>` (verify) → each note a `post` content |
 
-### 2.8 `web-searcher` — keep
+### 2.8 `web search` — keep
 
 | | |
 |---|---|
 | Script | `scripts/web_search.py` |
 | search | `ddgs` text search: `--region`, `--timelimit d|w|m|y`, `--site <domain>` (adds `site:`), `--news` |
-| Output | ItemRef with `id = web:<sha1(canonical_url)[:16]>`; no `fetch` (use `web-reader`) |
+| Output | ItemRef with `id = web:<sha1(canonical_url)[:16]>`; no `fetch` (use `page`) |
 
-### 2.9 `google-searcher` — new
+### 2.9 `google` — new
 
 | | |
 |---|---|
@@ -190,9 +183,9 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | search | agent browser `https://www.google.com/search?q=<q>&num=<n≤50>&hl=en` (`--news` → `tbm=nws`, `--since` → `tbs=cdr:1,cd_min:MM/DD/YYYY`); parse organic results (title, url, snippet, date if shown); ignore ads; support all operators in the query |
 | Checkpoint | `/sorry/` or "unusual traffic" → exit 3 `CHECKPOINT` |
 | Budget | strict (`google` in budgets.yaml) |
-| fetch | not supported (use `web-reader`) |
+| fetch | not supported (use `page`) |
 
-### 2.10 `web-reader` — refactor
+### 2.10 `page` — refactor
 
 | | |
 |---|---|
@@ -200,10 +193,10 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | IDs | content `web:<sha1(canonical_url)[:16]>`; source `web:site:<host>` |
 | fetch | agent browser → wait `networkidle` (cap `BROWSER_TIMEOUT_MS`) → `trafilatura.extract(html, output_format="markdown", include_comments=True, include_tables=True)` → paragraphs; fallback to readability-style DOM extraction when trafilatura returns < 200 chars |
 | discover | `discover <url>`: RSS/Atom links, sitemap, outbound links, embedded media (YouTube/Vimeo iframes, `<video>`, `.vtt/.srt` tracks), PDF links → returned as ItemRefs for the agent to enqueue |
-| PDFs | URLs ending in `.pdf` or with `Content-Type: application/pdf` → download to `data/papers/` and delegate to `document-reader` |
+| PDFs | URLs ending in `.pdf` or with `Content-Type: application/pdf` → download to `data/papers/` and delegate to `document` |
 | content_type | `page` |
 
-### 2.11 `document-reader` — new
+### 2.11 `document` — new
 
 | | |
 |---|---|
@@ -214,37 +207,37 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | EPUB | `zipfile` and `lxml` → chapters in the order of the spine → paragraphs `{chapter, para}`; a chapter's name and the numbers of its paragraphs do not change |
 | Not trusted | a file is read in a process of its own (`document.child`) with limits: 300 s, 3 GB of memory, 10,000 pages, 500 MB unpacked, 100 MB and 20,000 parts; no outside entity, no network, no file it names. What breaks a limit, or is broken or locked, is one clear error |
 | DOCX / HTML / MD / TXT | paragraphs `{para}` |
-| Audio / video (mp3, m4a, wav, mp4, mkv, webm…) | `audio-transcriber transcribe <path>` → `transcript` segments `{start_sec,end_sec}` (≤ 45 s windows); `content_type` `recording` — so a webinar or course recording the user drops is never ignored |
+| Audio / video (mp3, m4a, wav, mp4, mkv, webm…) | `recording transcribe <path>` → `transcript` segments `{start_sec,end_sec}` (≤ 45 s windows); `content_type` `recording` — so a webinar or course recording the user drops is never ignored |
 | Metadata | title/author from file metadata or args; `content_type`: `book` (> 80 pages or EPUB), `paper`, `recording`, `file` |
 | notes | Large books are fine (nothing ignored); the miner uses 8000-char chunks |
 
-### 2.12 `annas-archive-explorer` — keep, extend
+### 2.12 `annas-archive` — keep, extend
 
 | | |
 |---|---|
 | Script | `scripts/annas.py` (wraps existing `search_archive.py`, `get_book_details.py`, `session_manager.py` logic) |
 | search | existing search with `--ext pdf|epub`, `--lang`; ItemRef `id = book:<md5>` |
 | fetch | details by md5 (title, author, year, description, mirrors) → `metadata_only` content (description as one paragraph segment) |
-| download | new subcommand `download <md5> [--mirror N]` → `data/books/<md5>.<ext>` → `document-reader fetch` |
+| download | new subcommand `download <md5> [--mirror N]` → `data/books/<md5>.<ext>` → `document fetch` |
 | Session | DDoS-Guard clearance is now handled by the agent browser profile (remove separate `session_manager.py` storage once the browser path works) |
 | notes | Downloading copyrighted books may be illegal in the user's jurisdiction; the skill downloads only on explicit `download` calls. |
 
-### 2.13 `paper-code-explorer` — keep, align
+### 2.13 `arxiv` — keep, align
 
 | | |
 |---|---|
 | Script | `scripts/papers.py` |
 | IDs | `arxiv:<id>` (no version suffix; version in `extra.version`) |
 | search | HF Papers; `--has-code` filters to papers with repos. The interface of arXiv is closed by its robots.txt |
-| fetch | the page `https://arxiv.org/abs/<number>`: title, authors, first day, category, version and abstract from its marks; a page without them is an error. New and old numbers (`2401.01234`, `math/0211159`). `--pdf` → `document-reader` |
+| fetch | the page `https://arxiv.org/abs/<number>`: title, authors, first day, category, version and abstract from its marks; a page without them is an error. New and old numbers (`2401.01234`, `math/0211159`). `--pdf` → `document` |
 | trending | `trending [--limit] [--has-code]` (existing) |
-| links | GitHub repo URLs → `links` (picked up by `github-explorer` via the queue) |
+| links | GitHub repo URLs → `links` (picked up by `github` via the queue) |
 
 ---
 
 ## 3. Priority 2 Skills
 
-### 3.1 `discord-explorer` — new
+### 3.1 `discord` — new
 
 | | |
 |---|---|
@@ -261,7 +254,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | incremental | re-fetch appends new messages (01 §3.1) |
 | visibility | persons created from Discord authors get `visibility='private_source'` unless also public elsewhere |
 
-### 3.2 `telegram-explorer` — new
+### 3.2 `telegram` — new
 
 | | |
 |---|---|
@@ -269,11 +262,11 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | IDs | public channel posts: content `telegram:<channel>:<msg_id>`; groups/private chats (browser mode): `telegram:<chat_id>:<YYYY-MM-DD>`; source `telegram:channel:<name>` |
 | Public mode (no login) | `https://t.me/s/<channel>` HTML preview; paginate with `?before=<msg_id>`; parse `.tgme_widget_message` (text, date, views, media, forwarded-from) |
 | Browser mode | Telegram Web (`https://web.telegram.org/k/`) with imported localStorage session; DOM scroll; for groups and private channels |
-| search | public: `https://t.me/s/<channel>?q=<q>`; global channel discovery via `web-searcher --site t.me` |
+| search | public: `https://t.me/s/<channel>?q=<q>`; global channel discovery via `web search --site t.me` |
 | profile | channel title, description, subscriber count from the preview header |
 | segments | `kind=post|message`, `locator={msg_id}` |
 
-### 3.3 `stackexchange-explorer` — new (covers Stack Overflow)
+### 3.3 `stackexchange` — new (covers Stack Overflow)
 
 | | |
 |---|---|
@@ -288,7 +281,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | segments | question `kind=question` `{post_id}`; answers `kind=answer` `{post_id, score, accepted}`; code blocks inside bodies kept as `code` segments `{post_id, block}`; HTML → markdown (markdownify) |
 | persons | high-reputation answerers become persons only when they state knowledge (normal miner rules) |
 
-### 3.4 `forum-explorer` — new (generic trading forums)
+### 3.4 `forum` — new (generic trading forums)
 
 | | |
 |---|---|
@@ -296,12 +289,12 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Config | `config/forums.yaml`: `{host, name, engine, language, requires_session, notes}`; initial entries (engines to verify): `elitetrader.com` (xenforo), `forums.babypips.com` (discourse), `futures.io` (custom/generic), `forexfactory.com` (custom/generic, Cloudflare), `trade2win.com` (xenforo), `f319.com` (xenforo, vi) |
 | IDs | content `forum:<host>:<thread_id>`; source `forum:board:<host>:<board_id>` / `forum:user:<host>:<user_id>` |
 | detect | `detect <url>` → engine by `<meta name="generator">`, HTML markers (`data-template` XenForo, `discourse` meta, vBulletin/phpBB markers) |
-| Engines | **discourse**: JSON — `/latest.json`, `/c/<slug>/<id>.json`, `/t/<id>.json` (+ `/t/<id>/posts.json?post_ids[]=…` for > 20 posts), `/search.json?q=`, `/u/<user>.json`. **xenforo**: HTML — `/forums/<slug>.<id>/page-N`, `/threads/<slug>.<id>/page-N`, posts `article.message` (`data-content="post-<id>"`, `data-author`), `.bbWrapper` body, quotes stripped into `extra`. **vbulletin/phpbb**: HTML selectors in `references/engines.md`. **generic**: `web-reader` per page + agent-guided pagination. |
+| Engines | **discourse**: JSON — `/latest.json`, `/c/<slug>/<id>.json`, `/t/<id>.json` (+ `/t/<id>/posts.json?post_ids[]=…` for > 20 posts), `/search.json?q=`, `/u/<user>.json`. **xenforo**: HTML — `/forums/<slug>.<id>/page-N`, `/threads/<slug>.<id>/page-N`, posts `article.message` (`data-content="post-<id>"`, `data-author`), `.bbWrapper` body, quotes stripped into `extra`. **vbulletin/phpbb**: HTML selectors in `references/engines.md`. **generic**: `page` per page + agent-guided pagination. |
 | fetch | all pages of a thread (nothing ignored), cap `--max-pages 200` with warning |
 | segments | each post `kind=post|reply`, `locator={post_id, page}`, author per post |
 | Method | agent browser for every engine (Cloudflare-protected sites need it); Discourse JSON loaded through the browser too |
 
-### 3.5 `tradingview-explorer` — new
+### 3.5 `tradingview` — new
 
 | | |
 |---|---|
@@ -314,7 +307,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | fetch script | description → paragraphs; open-source Pine code (when visible) → `code` segments split by ~60 lines `{line_start, line_end}`; protected/invite-only scripts → description only, `extra.code_visible=false` |
 | content_type | `idea`, `script` |
 
-### 3.6 `facebook-explorer` — new
+### 3.6 `facebook` — new
 
 | | |
 |---|---|
@@ -328,18 +321,18 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | segments | post `kind=post`; comments `kind=comment` `{comment_id, parent_id?}`; video posts with speech → `--transcribe-video` uses yt-dlp with `cookies.txt` + Whisper |
 | visibility | authors in private groups → `private_source` |
 
-### 3.7 `rss-explorer` — new
+### 3.7 `feed` — new
 
 | | |
 |---|---|
 | Script | `scripts/rss.py` |
-| IDs | source `rss:feed:<sha1(feed_url)[:12]>`; items use `web:<sha1(canonical_url)[:16]>` (same id as `web-reader`, so content dedup is natural) |
+| IDs | source `rss:feed:<sha1(feed_url)[:12]>`; items use `web:<sha1(canonical_url)[:16]>` (same id as `page`, so content dedup is natural) |
 | discover | `discover <site_url>` → `<link rel="alternate" type="application/rss+xml|atom+xml">`, common paths (`/feed`, `/rss`, `/atom.xml`, `/index.xml`) |
 | list | feedparser on the loaded bytes, `ETag`/`Last-Modified` (`SRC-R7`); only what is new with `--save-cursor` (§1.2). An entry without an address is `<feed>#<guid>`; an address that is not of the web is none |
-| fetch | entry with full `content:encoded` → use it; else `web-reader fetch` on the link |
+| fetch | entry with full `content:encoded` → use it; else `page fetch` on the link |
 | Use | blogs, Ghost/WordPress/Beehiiv newsletters, news sites (CafeF, Vietstock, Reuters sections), YouTube channel feeds (`/feeds/videos.xml?channel_id=`) for cheap new-upload checks |
 
-### 3.8 `sec-edgar-explorer` — new
+### 3.8 `sec` — new
 
 | | |
 |---|---|
@@ -352,7 +345,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | fetch | primary document HTML/TXT → paragraphs (`{section?, para}`); 13F: `informationTable` XML → `extra.holdings` + a generated paragraph per top-20 holding (quotable) |
 | Use | fund manager persons: 13F holdings as `verified_records` evidence; fund letters (N-CSR) as knowledge; `evidence_level: audited` for filed numbers |
 
-### 3.9 `research-explorer` — new
+### 3.9 `openalex` — new
 
 | | |
 |---|---|
@@ -360,10 +353,10 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | IDs | `paper:doi:<doi>` or `paper:openalex:<W…>`; arXiv papers keep `arxiv:<id>`; SSRN `paper:ssrn:<abstract_id>` |
 | search | OpenAlex `https://api.openalex.org/works?search=<q>&filter=…`, no mail address; Semantic Scholar `https://api.semanticscholar.org/graph/v1/paper/search?query=<q>&fields=title,abstract,authors,year,openAccessPdf,externalIds`; `--ssrn` → SSRN search via browser |
 | profile | author: OpenAlex `/authors/<id>` / S2 `/author/<id>` |
-| fetch | metadata + abstract → `metadata_only`; `--pdf` when an open-access PDF exists → `document-reader` |
+| fetch | metadata + abstract → `metadata_only`; `--pdf` when an open-access PDF exists → `document` |
 | Use | academic evidence for cards (`evidence_level: backtested` when a paper tests the claim) |
 
-### 3.10 `github-explorer` — new
+### 3.10 `github` — new
 
 | | |
 |---|---|
@@ -377,7 +370,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | fetch | `fetch <repo>` → README as paragraphs; `fetch <repo>:<path>` → file as `code` segments (≤ 60 lines each) |
 | Use | strategy logic in code → `setup`/`rule` cards (`evidence_level: claimed`, or `backtested` if the repo includes reproducible backtest results) |
 
-### 3.11 `bluesky-explorer` — new
+### 3.11 `bluesky` — new
 
 | | |
 |---|---|
@@ -390,7 +383,7 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 | | |
 |---|---|
-| Module | `fsh/adapters/books.py`; no skill of its own, `research-explorer` names it |
+| Module | `fsh/adapters/books.py`; `fsh read crossref`, `openlibrary` |
 | IDs | `book:isbn:<13 digits>`, `book:doi:<doi>`, `book:ol:<OL…M>` |
 | search | by title or author: Crossref `/works?query.bibliographic=…&filter=type:book,…` (books only), `--author`. By ISBN: Open Library. The search of Open Library is closed by its robots.txt (`Disallow: /search`) |
 | fetch | ISBN or Open Library number: `/isbn/<ISBN>.json` → `/books/OL…M.json`, then up to 5 `/authors/OL…A.json`; DOI: Crossref `/works/<doi>` |
@@ -400,11 +393,11 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 | | |
 |---|---|
-| Module | `fsh/adapters/wikidata.py`; `person-explorer` names it |
+| Module | `fsh/adapters/wikidata.py` |
 | fetch | `Q80` or its address → `/wiki/Special:EntityData/Q80.json`, one request. Only a person (`P31` is `Q5`) |
 | search | none: the robots.txt closes `/w/`. A name gets one sentence that says how to find the number |
 | Mention | one, role `mentioned` (the record is about them, they say nothing there): name, ORCID iD, OpenAlex id, and accounts and pages only as `links`. Values that the record calls wrong or ended are left out |
-| Not proof | anybody can edit Wikidata. No account of the record stands in the mention as an account or among the links of the content, and an ORCID iD counts only when the record states exactly one. So what is proof stays `PPL-R1`: an account in a wrong record proves nothing for a later text. `web-reader` does not read these pages |
+| Not proof | anybody can edit Wikidata. No account of the record stands in the mention as an account or among the links of the content, and an ORCID iD counts only when the record states exactly one. So what is proof stays `PPL-R1`: an account in a wrong record proves nothing for a later text. `page` does not read these pages |
 
 ---
 
@@ -412,13 +405,13 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 
 | Skill | Script | IDs | Method | Notes |
 |---|---|---|---|---|
-| `stocktwits-explorer` | `stocktwits.py` | `stocktwits:<message_id>`; source `stocktwits:symbol:<SYM>`, `stocktwits:user:<name>` | `https://api.stocktwits.com/api/2/streams/symbol/<SYM>.json` and `/streams/user/<name>.json` (verify public access; else browser) | High noise: content is stored per message; most yield no cards, which is expected |
-| `tiktok-explorer` | `tiktok.py` | `tiktok:<video_id>`; source `tiktok:user:<handle>` | list via browser profile scroll; fetch via yt-dlp with `cookies.txt` → `audio-transcriber`; caption from description | Session optional |
-| `instagram-explorer` | `instagram.py` | `instagram:<shortcode>`; source `instagram:user:<handle>` | browser (session required); reels via yt-dlp with `cookies.txt` → Whisper; captions + comments as segments | Strict budget |
-| `threads-explorer` | `threads.py` | `threads:<post_id>`; source `threads:user:<handle>` | browser; capture GraphQL where possible | |
-| `linkedin-explorer` | `linkedin.py` | `linkedin:<activity_urn>`; articles `linkedin:article:<slug>` | browser (session required); only profiles of known persons (`profile`, `list` their posts, `fetch` post/article) | Strictest budget; high ban risk |
-| `seekingalpha-explorer` | `seekingalpha.py` | `seekingalpha:<article_id>`; source `seekingalpha:author:<slug>` | browser (session for premium); PerimeterX "Press & Hold" → exit 3 | Articles + comments |
-| `hackernews-explorer` | `hackernews.py` | `hn:<item_id>` | Algolia `https://hn.algolia.com/api/v1/search?query=&tags=story` and `/items/<id>` (full comment tree); the stories of a user by `search_by_date`, only what is new with `--save-cursor` (§1.2) | No session |
+| `stocktwits` | `stocktwits.py` | `stocktwits:<message_id>`; source `stocktwits:symbol:<SYM>`, `stocktwits:user:<name>` | `https://api.stocktwits.com/api/2/streams/symbol/<SYM>.json` and `/streams/user/<name>.json` (verify public access; else browser) | High noise: content is stored per message; most yield no cards, which is expected |
+| `tiktok` | `tiktok.py` | `tiktok:<video_id>`; source `tiktok:user:<handle>` | list via browser profile scroll; fetch via yt-dlp with `cookies.txt` → `recording`; caption from description | Session optional |
+| `instagram` | `instagram.py` | `instagram:<shortcode>`; source `instagram:user:<handle>` | browser (session required); reels via yt-dlp with `cookies.txt` → Whisper; captions + comments as segments | Strict budget |
+| `threads` | `threads.py` | `threads:<post_id>`; source `threads:user:<handle>` | browser; capture GraphQL where possible | |
+| `linkedin` | `linkedin.py` | `linkedin:<activity_urn>`; articles `linkedin:article:<slug>` | browser (session required); only profiles of known persons (`profile`, `list` their posts, `fetch` post/article) | Strictest budget; high ban risk |
+| `seekingalpha` | `seekingalpha.py` | `seekingalpha:<article_id>`; source `seekingalpha:author:<slug>` | browser (session for premium); PerimeterX "Press & Hold" → exit 3 | Articles + comments |
+| `hackernews` | `hackernews.py` | `hn:<item_id>` | Algolia `https://hn.algolia.com/api/v1/search?query=&tags=story` and `/items/<id>` (full comment tree); the stories of a user by `search_by_date`, only what is new with `--save-cursor` (§1.2) | No session |
 
 ---
 
@@ -427,17 +420,17 @@ Old script names (`explore_channel.py`, `extract_transcript.py`, `explore_user.p
 | Source | Reason | Workaround |
 |---|---|---|
 | Spotify-exclusive podcasts | DRM audio | none; record as blocked source |
-| Zalo groups, WhatsApp groups | no web reader, closed apps | user exports chats to a file → `document-reader` (TXT) |
-| Paid courses / Patreon videos | membership + DRM in many cases | if accessible in the browser with the user's session, `web-reader` + `audio-transcriber` on downloadable media |
-| Email newsletters | inbox access | forward to a feed (Kill the Newsletter / Substack RSS) → `rss-explorer`, or save as files → `document-reader` |
+| Zalo groups, WhatsApp groups | no web reader, closed apps | user exports chats to a file → `document` (TXT) |
+| Paid courses / Patreon videos | membership + DRM in many cases | if accessible in the browser with the user's session, `page` + `recording` on downloadable media |
+| Email newsletters | inbox access | forward to a feed (Kill the Newsletter / Substack RSS) → `feed`, or save as files → `document` |
 
 ---
 
 ## 6. Adding a New Platform (checklist for implementing agents)
 
 1. Add the platform key to 00 §4 and its entry to `config/sources.yaml`: hosts, gap, daily limit, the page of its terms and the day it was read. Only a source that may be read by a program is `open` (ADR-007). Every request goes through `fsh/core/http.py` (04 §7).
-2. Create `skills/<platform>-explorer/` from the template (§1.4) with a SKILL.md whose description contains the platform name and typical user phrases.
+2. Write `skills/fsh-read/references/<source>.md`: what it takes, what it gives, what to do with its errors. Name it in the table of `skills/fsh-read/SKILL.md`.
 3. Implement the adapter: at least `fetch`; `list`/`search`/`profile` when the platform supports them.
 4. Record fixtures and write tests (§1.3).
-5. Add the skill to specs/README.md §5.2 and to this document.
-6. Add a `source-explorer` dispatch rule (06 §1.3) mapping URL patterns to the new skill.
+5. Add it to `READERS` in `fsh/commands/read.py`, to specs/README.md §5.2 and to this document.
+6. Add a rule to `fsh/core/dispatch.py` (06 §1.3) that leads its addresses to it.

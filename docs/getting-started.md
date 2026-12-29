@@ -43,16 +43,14 @@ Everything else works without them. `./install.sh` and the Docker image come wit
 Every workflow starts with a **run** (an audit record) and passes it to every write.
 
 ```bash
-R=$(uv run fsh kb run start --skill market-idea-miner --goal "mine one episode" --harness claude-code --model <model> | jq -r .data.run_id)
+R=$(uv run fsh run start --skill fsh-read --goal "one episode" --harness claude-code --model <model> | jq -r .data.run_id)
 
-# 1. fetch and store (any platform skill; --ingest stores it)
-uv run skills/podcast-explorer/scripts/podcast.py fetch "<feed address>#<episode id>" --ingest --run $R
+# 1. fetch and store
+uv run fsh read podcast fetch "<feed address>#<episode id>" --ingest --run $R
 
-# 2. tell the system what language it is (agent: skill translator) and mine it (agent: skill market-idea-miner)
-#    -> Knowledge Cards written as JSON, validated, deduplicated, committed
-uv run fsh kb card validate --file cards.json
-uv run fsh kb card candidates --file cards.json
-uv run fsh kb card commit --file decisions.json --run $R
+# 2. choose the agent program for the sessions, once, and let one turn the text into Knowledge Cards
+uv run fsh agent use claude
+uv run fsh agent cards <content id> --run $R
 
 # 3. make it searchable by meaning and ask
 uv run fsh kb embed sync

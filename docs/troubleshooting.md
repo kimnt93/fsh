@@ -6,7 +6,7 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 |---|---|---|
 | exit 2 `RUN_REQUIRED` | a write without a run | `kb run start …`, pass `--run <id>` (or `FSH_RUN_ID`) |
 | exit 3 `LOGIN_REQUIRED`, `LOGIN_EXPIRED` | the site shows nothing without a login, or the login has ended | tell the user; only they type `fsh site import <site>` ([Sessions](sessions.md#bring-your-login)) |
-| `TEXT_LOCKED` | the browser has read this text, and an agent asks for its words | an agent uses `fsh agent cards <content id>`; you see the text in your own terminal and in the dashboard |
+| `TEXT_LOCKED` | an agent asks for the words of a stored text | an agent uses `fsh agent cards <content id>`; you see the text in your own terminal and in the dashboard |
 | `AGENT_REFUSED` | this version of the agent program still had a tool of its own when fsh tried it | `fsh agent check <program>` names it; take another program with `fsh agent use` |
 | `AGENT_MISSING` | no agent program is chosen, it is not in the `PATH`, or the variable of its key is empty | `fsh agent use <program>` |
 | "only the user does this, in a terminal" | the command is for the user, and an agent program stands above this terminal, or it is none | the user types it in a terminal that they have opened themselves |

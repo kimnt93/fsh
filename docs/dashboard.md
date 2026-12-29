@@ -63,7 +63,7 @@ An answer counts only for the question as you saw it. `31af580e307d` is the mark
 
 ## Who sees what
 
-The page shows what the one who has started it may see. You see everything in a terminal of your own. Started by an agent program, the page says so and shows what that program sees: the words that the browser has read stay hidden ([Sessions](sessions.md#an-agent-reads-for-you)). This is found out once, at the start, and nothing in the page can change it.
+The page shows what the one who has started it may see. You see everything in a terminal of your own. Started by an agent program, the page says so and shows what that program sees: the words of stored texts stay hidden ([Sessions](sessions.md#an-agent-reads-for-you)). This is found out once, at the start, and nothing in the page can change it.
 
 **What stands before it** (ADR-016):
 

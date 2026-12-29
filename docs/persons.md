@@ -4,7 +4,7 @@ Knowledge belongs to **people**, not channels. A person has one canonical record
 
 ## Who counts, and discovering them first
 
-A person is anyone who publishes knowledge about markets or economics: **traders, portfolio managers, investors, CEOs and founders, economists, central bankers and regulators, professors and researchers, analysts, strategists, authors, journalists, educators**. Each person has a `profession`, an `affiliation`, `domains`, a `homepage`, a one-sentence `relevance` (the evidence they are in scope) and `external_ids` (OpenAlex, ORCID, Google Scholar, SSRN, Wikipedia). Skill [`people-discoverer`](../skills/people-discoverer/SKILL.md) finds and creates them *before* their content is crawled, links their channels, accounts, sites and papers, and queues them; `fsh kb person list --profession academic` filters. Skill [`person-profiler`](../skills/person-profiler/SKILL.md) then builds the profile: it finds and verifies the person's website, social accounts, newsletters, podcasts, courses, books, code and scholar pages, and stores each as a link with confidence and a line of evidence (`kb person link add|list`; unsure ones wait as `needs_review`). Design: [`specs/16`](../specs/16-people-first-discovery.md); scholar databases (Google Scholar, SSRN authors, RePEc, ORCID) are the next step.
+A person is anyone who publishes knowledge about markets or economics: **traders, portfolio managers, investors, CEOs and founders, economists, central bankers and regulators, professors and researchers, analysts, strategists, authors, journalists, educators**. Each person has a `profession`, an `affiliation`, `domains`, a `homepage`, a one-sentence `relevance` (the evidence they are in scope) and `external_ids` (OpenAlex, ORCID, Google Scholar, SSRN, Wikipedia). Skill [`fsh-people`](../skills/fsh-people/SKILL.md) finds and creates them *before* their content is crawled, links their channels, accounts, sites and papers, and queues them; `fsh kb person list --profession academic` filters. It then builds the profile: it finds and verifies the person's website, social accounts, newsletters, podcasts, courses, books, code and scholar pages, and stores each as a link with confidence and a line of evidence (`kb person link add|list`; unsure ones wait as `needs_review`). Design: [`specs/16`](../specs/16-people-first-discovery.md); scholar databases (Google Scholar, SSRN authors, RePEc, ORCID) are the next step.
 
 ## Matching
 
@@ -23,18 +23,19 @@ A text is linked to a person by itself only when **proof** stands in the data. E
 - **The OpenAlex author id is a hint** because it was right for only 480 of 500 authors of real papers (96.0 %); a proof needs 98 %. The 40 points are a choice of this project.
 - "Similar" is a short form (Ted, Theodore: a list in `fsh/core/evidence.py`), an initial, a missing middle name or another spelling. Accents, titles and the order of the words make no difference.
 
-Readers store the people whom a source states as data (authors with their ids, the accounts of a thread). For all others, skill [`person-matcher`](../skills/person-matcher/SKILL.md) lets the agent read who speaks and hand it to `kb person match`. A card is stored with its speaker also while the question about the text waits.
+Readers store the people whom a source states as data (authors with their ids, the accounts of a thread). Whom only a title names, an agent hands in with `fsh person match` (skill [`fsh-people`](../skills/fsh-people/SKILL.md)). A card is stored with its speaker also while the question about the text waits.
 
 ### The review list
 
-**An agent answers first, and you decide.** On its own an agent settles only one thing: that somebody is **new**. That takes effect at once when nobody we know is tied to them (by proof, by a page that links to or from the account, or by the same OpenAlex author id) and nobody has answered the question before. Such a person gets a record of their own. Every other answer of an agent is a **proposal**: it changes no link, no account and no record, and the question waits for you.
+**An agent answers first, and you decide.** The questions show words of the texts, so the agent is one in a [locked session](sessions.md#an-agent-reads-for-you): `fsh agent people` answers up to 15 of them, and `fsh agent run` takes some in turn. To every other agent `fsh review list --type person` says `TEXT_LOCKED`. On its own an agent settles only one thing: that somebody is **new**. That takes effect at once when nobody we know is tied to them (by proof, by a page that links to or from the account, or by the same OpenAlex author id) and nobody has answered the question before. Such a person gets a record of their own. Every other answer of an agent is a **proposal**: it changes no link, no account and no record, and the question waits for you.
 
 Why: agents reviewed the sets of the [score](../evals/README.md) on 2026-12-26, and too many of their links were wrong. A wrong link puts the words of one person into the mouth of another. A question that waits harms nothing: the card is stored, and its speaker is marked as not confirmed.
 
 ```bash
 fsh persons review                            # you, in a terminal: question after question
 fsh persons review --answers '…'              # what you have answered on the page of fsh dashboard, up to 20 at once
-fsh review list --type person                 # what still waits for an agent; --status owner: for you; settled
+fsh review list --type person                 # you, in a terminal: what still waits for an agent; --status owner: for you; settled
+fsh agent people                              # a session answers up to 15 questions
 fsh review decide 12 --as same --person jane-professor --reason "…"   # one question, typed by you
 ```
 
@@ -58,7 +59,7 @@ fsh review decide 12 --as same --person jane-professor --reason "…"   # one qu
 
 A record that comes with `new` is refused like one of `person upsert`: with `CONFLICT` when the data tie it to a known person, and with `GONE` when it names somebody whom you have [forgotten](forget.md).
 
-**The answers** are `same`, `not-same` (not this person; for an agent only about one appearance or one link), `new`, `no-person` (a firm, a channel) and `owner` (left to you). What you type is stored as `by: owner`, also when an agent said the same, and needs no quote. An agent's answer needs a reason, a quote that stands word for word in the question or a stored text, and a **ground**: the word for what settles it, from the [page for reviewers](../skills/person-matcher/references/review.md). An agent cannot decide what is settled or waits for you.
+**The answers** are `same`, `not-same` (not this person; for an agent only about one appearance or one link), `new`, `no-person` (a firm, a channel) and `owner` (left to you). What you type is stored as `by: owner`, also when an agent said the same, and needs no quote. An agent's answer needs a reason, a quote that stands word for word in the question or a stored text, and a **ground**: the word for what settles it, from the [page for reviewers](../skills/fsh-people/session/review.md). An agent cannot decide what is settled or waits for you.
 
 **Your "not the same person" holds** for that account or id, else for that name in its source, on every way to a link, also when proof comes later. A question keeps the name that it was asked with, whatever later texts call the same account. A text that gives only the new name is a question of its own. It stays when you then say who it is (`same`, `new`) or that it is nobody (`no-person`). Only you take it back, in a terminal: `fsh review decide 12 --as same` with that very person takes back the one about them, and `--as reopen --reason "…"` opens the question again without any of its answers. Its texts are open again, too, and an account that only this decision gave the person is taken away. That holds also when, since your answer, the account got another handle, the name in a text changed, a text got a source, or you had another text forgotten. What has proof links itself again, and what another answer of yours has linked stays. The same goes for a text that was linked by proof: when you say that it means somebody else or nobody, what the person has only because of that text goes with it, such as an account that it states, the page of that account and other texts with it.
 
@@ -121,7 +122,7 @@ To remove a person or a text for good: [Forgetting](forget.md).
 
 ## Rulebooks
 
-Skill [`person-skill-synthesizer`](../skills/person-skill-synthesizer/SKILL.md) rewrites a person's cards into seven sections (overview, setup and screening, entry and execution, trade management, risk and sizing, psychology and review, checklists) stored in `person_skills`. They live in the database, **not** in skill folders:
+Skill [`fsh-answer`](../skills/fsh-answer/SKILL.md) rewrites a person's cards into seven sections (overview, setup and screening, entry and execution, trade management, risk and sizing, psychology and review, checklists) stored in `person_skills`. They live in the database, **not** in skill folders:
 
 ```bash
 fsh strategy tom-dante                    # rendered markdown
@@ -136,7 +137,7 @@ Each person can have pictures stored **as files** (`data/media/persons/<id>/<has
 
 ```bash
 # 1. a platform profile gives the picture URL; --ingest stores the source and downloads its icon
-uv run skills/github-explorer/scripts/github.py profile <name> --ingest --run $R
+fsh read github profile <name> --ingest --run $R
 # 2. link the source to the person (the agent does this when matching); without proof it waits for you
 echo '{"person_id": "<person id>", "source_id": "<source id of the answer>", "role": "owner", "evidence": "…"}' > app.json
 fsh kb person appearance add --file app.json --run $R

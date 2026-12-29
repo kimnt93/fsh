@@ -1,6 +1,6 @@
 # CLI reference
 
-Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. Platform skills are scripts in `skills/*/scripts/` with the same conventions. **The CLI is the only interface**: `fsh dashboard` serves one [local page](dashboard.md) to its owner, which asks these commands, and there is no API for others. A [helper process](#the-helper-process) makes reading commands fast.
+Entry point: `fsh` (`uv run fsh …` in a checkout); `finsocnet` is the old name of the same program, until 2027-06-30. **The CLI is the only interface**: `fsh dashboard` serves one [local page](dashboard.md) to its owner, which asks these commands, and there is no API for others. A [helper process](#the-helper-process) makes reading commands fast.
 
 ## Output
 
@@ -17,13 +17,13 @@ Logs go to stderr. Read `error.hint` before retrying; `error.details` lists ever
 |---|---|
 | 0 | ok |
 | 1 | internal error: record a `script_bug` lesson |
-| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` · `URL_REFUSED`: fsh does not read this address, and the message says why · `CLICK_REFUSED`: fsh does not press this |
+| 2 | usage, `RUN_REQUIRED`, `UNSUPPORTED` · `TEXT_LOCKED`: an agent asks for [words of a stored text](sessions.md#an-agent-reads-for-you) · `URL_REFUSED`: fsh does not read this address, and the message says why · `CLICK_REFUSED`: fsh does not press this |
 | 3 | `LOGIN_REQUIRED` / `LOGIN_EXPIRED` / `CHECKPOINT`: the site wants a login, the login has ended, or it wants a check; stop that platform and tell the user · `SITE_OFF` / `SITE_STOPPED`: only the user turns a site on or goes on after a stop |
 | 4 | `RATE_LIMITED`: the source said slow down · `BUDGET_EXHAUSTED`: its requests of the hour or day are used · `LIMIT_REACHED`: the steps of 24 hours on a site are used · `SITE_BUSY`: another run has its page, or three are open. Wait `retry_after_sec` |
 | 5 | not found (also: host does not resolve) |
 | 6 | validation failed (cards, recipes, translations…); `LAYOUT_CHANGED`: a site looks different, and nothing was stored |
 | 7 | `BROWSER_MISSING`, `BROWSER_UNAVAILABLE`: `fsh browser doctor` names what is missing · `GUARD_OFF`: the check of the requests failed its test, and no page was opened |
-| 8 | conflict (merged target, existing skill folder, …) |
+| 8 | conflict (merged target, another version of the instructions is active, …) |
 
 ## `--ui`: a terminal view for people
 
@@ -34,7 +34,7 @@ fsh search "why do options lose value" --ui
 fsh kb card get 8 --ui
 fsh kb person get tom-dante --ui
 fsh kb stats --ui
-skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 5 --ui
+fsh read hackernews search "pairs trading" --limit 5 --ui
 ```
 
 ## Runs and writes
@@ -43,7 +43,7 @@ skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 
 
 ## The commands of the database
 
-`fsh <group> <verb>` and `fsh kb <group> <verb>` are the same command with the same answer: `fsh card get 8`, `fsh kb card get 8`. Two names differ: a person's rulebook is `fsh rulebook …` (`fsh kb skill …` still works, `fsh skill` is not a command), and `fsh feedback <type> <id> <+1|-1>` is the short form, while `fsh feedback add|list|handle` is the group.
+`fsh <group> <verb>` and `fsh kb <group> <verb>` are the same command with the same answer: `fsh card get 8`, `fsh kb card get 8`. Two names differ: a person's rulebook is `fsh rulebook …` (`fsh kb skill …` still works; `fsh skill` is about [the skills of fsh](skills.md#versions-what-a-session-follows)), and `fsh feedback <type> <id> <+1|-1>` is the short form, while `fsh feedback add|list|handle` is the group.
 
 | Group | Commands |
 |---|---|
@@ -65,6 +65,8 @@ skills/hackernews-explorer/scripts/hackernews.py search "pairs trading" --limit 
 | `lesson`, `feedback` | the improvement loop ([Operations](operations.md)) |
 
 Use `fsh <group> --help` for flags. Files passed with `--file` may be `-` for stdin; nothing else reads stdin. `--db <file>` names another database than the one `fsh home` shows.
+
+**For an agent outside a session** `content view`, `chunks` and `search`, `translate` and all below it, `card validate`, `candidates` and `commit`, and `review … --type person` answer `TEXT_LOCKED`, before anything is opened. The hint names the session that does the work. Every other command answers without the words of a text ([Sessions](sessions.md#an-agent-reads-for-you)).
 
 ### How fast they start
 
@@ -92,7 +94,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 - **Only reading commands** go to it (`READS` in `fsh/run.py`); every write runs in the command itself. The helper embeds new cards, people and rulebooks of `knowledge.db` in the home folder a few seconds after they were written, and it recounts the common words. It writes nothing else, and it opens no network connection.
 - **One per home folder:** `<home>/run/fsh.sock`, and one of its own for each server, `fsh-<number>.sock`; it answers only a command with the same settings of the database, and no file, name or message of it holds a password. Folder 0700, socket 0600. It answers only processes of the same user, whatever the mode of the socket is. There is none on macOS and Windows, and none when the path of the socket is longer than 100 bytes.
 - **It ends** after 30 minutes without a question (`FSH_DAEMON_IDLE_SEC` names other seconds), when the code or the home folder changes, and with `fsh daemon stop`. A killed one leaves nothing that has to be tidied up. A command tries to start one at most every 30 seconds.
-- **It is told who asks.** What the browser has read goes to you and not to an agent, whoever has started the helper ([Sessions](sessions.md#an-agent-reads-for-you)).
+- **It is told who asks.** The words of stored texts go to you and not to an agent, whoever has started the helper ([Sessions](sessions.md#an-agent-reads-for-you)).
 - **Not longer than 10 s:** the command connects within 100 ms or not at all, waits 10 s for the answer, and then does the work itself.
 - **Without it, though they read:** a relative time such as `--since 7d`, `query` with a date or time function of SQL, a `--db` that is shortened to `--d`, and everything while the old `FINSOCNET_ROOT` points to another folder: the helper has another clock reading and environment.
 
@@ -102,33 +104,37 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 |---|---|---|
 | `fsh eval prepare|score|run` | server | golden sets: `eval score search --search-mode lexical|semantic|hybrid`; `eval prepare people`, `eval score people [--check]` measure who is linked to whom ([how](../evals/README.md)) |
 | `fsh audit [--limit N]` | server | completeness and provenance report (cards without a fetched source or a live quote, open contradictions, thin links, people without cards, per-person backlog, todo list; how many questions about people wait, your minutes for them, and how often agents were right) |
-| `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `person-explorer` completes everything about them); the right skill is chosen by `core/dispatch.py` |
+| `fsh explore add <url|@handle|person|query> [--person]` | server | seed the exploration queue (`--person`: the URL is a person's profile, skill `fsh-people` completes everything about them); `core/dispatch.py` says which source it belongs to |
 | `fsh persons review`, `fsh feedback` | server | you decide whom a text means, question after question, in a terminal (`--list` only shows them; `--answers '…'` stores what you have answered on the [page Review](dashboard.md#answering-in-review); [People](persons.md#the-review-list)); rate an answer or card |
 | `fsh forget content:<id>|person:<id>` | the user, in a terminal | delete a text or a person for good, and never read them again ([Forgetting](forget.md)) |
 | `fsh dashboard [--port N]` | the computer of the user | your knowledge in the browser, on this computer alone; it prints a link that works once and runs until Ctrl-C ([Dashboard](dashboard.md)) |
 | `fsh daemon status|stop` | server | the [helper process](#the-helper-process) that answers reading commands fast |
-| `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with the options of the [skill scripts](#platform-skill-scripts); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
+| `fsh read <source> search|profile|list|fetch <what> [--ingest]` | server | the readers of the open sources, with [these options](#the-readers); `fsh read` alone names the sources ([Exploring](exploring.md#respectful-by-default)) |
 | `fsh site list|steps|warning|off` | where the browser runs | the sites with a warning: which are on, the steps used, what the site says, and under `layout` whether fsh still finds its posts; `off` turns one off ([Sessions](sessions.md#sites-with-a-warning)) |
 | `fsh site learn <site> [--run N]` | where the browser runs | a locked session in which an agent program points at posts, and fsh works out the marks of a site that looks different; it stores nothing ([Sessions](sessions.md#when-a-site-looks-different)) |
 | `fsh site on|import|logout|resume|allow|add` | the user, in a terminal of their own | turn a site on under its warning, bring a login or delete it, go on after a stop, allow one more list, add a site; each wants the name of the site typed, and none runs below an agent program |
-| `fsh agent read <site> "<what>"|read --item <id>|cards <content id>|run --for 30m` | where the browser runs | an agent program without a shell reads a page or a stored text and stores posts and cards; the answer holds numbers and codes ([Sessions](sessions.md#an-agent-reads-for-you)) |
+| `fsh agent read <site> "<what>"|read --item <id>|cards <content id>|people|run --for 30m` | where the browser runs | an agent program without a shell reads a page or a stored text and stores posts and cards; the answer holds numbers and codes ([Sessions](sessions.md#an-agent-reads-for-you)) |
 | `fsh agent check [program]|use <program> [--model m] [--key-from VARIABLE]|sessions` | where the browser runs | try whether a program can be locked, choose one, see the last sessions |
 | `fsh browser install [--yes]` | where the browser runs | loads the Firefox of fsh once, after a yes ([Sessions](sessions.md#the-browser)) |
 | `fsh browser doctor` | where the browser runs | starts it once in an empty folder, names what is missing and what earlier versions left; changes nothing |
-| `fsh install <harness|all> [--uninstall]` | where a harness runs | slash commands and skill links |
+| `fsh install <harness|all> [--uninstall] [--replace <skill>|all]` | where a harness runs | a copy of the six skills, and the slash commands ([Operations](operations.md#harnesses)) |
+| `fsh skill list|show <skill>` | server | the skills, and the version of its instructions that a session follows ([Skills](skills.md#versions-what-a-session-follows)); `fsh skills` is the old name of the first |
+| `fsh skill activate <skill> [version]` | the user, in a terminal of their own | the version that the sessions follow from now on |
 | `fsh stats` | server | counts and distributions, as JSON like every command; for people `fsh stats --ui`, or `fsh` alone for a short summary |
-| `fsh skills`, `strategy <person>`, `tui` | server | the installed skills, a person's rulebook as text, a Textual TUI |
+| `fsh strategy <person>` | server | a person's rulebook as text |
 
-## Platform skill scripts
+## The readers
 
 Same contract everywhere (details: [Exploring](exploring.md)):
 
 ```bash
-S=skills/<skill>/scripts/<script>.py
-uv run $S search "<query>" [--limit N] [--since YYYY-MM-DD] [--new-only] [--run R]
-uv run $S profile <handle-or-url> [--ingest --run R]          # avatars are downloaded with --ingest
-uv run $S list <source> [--limit N] [--cursor C] [--save-cursor] [--enqueue] [--catalog] [--new-only] --run R
-uv run $S fetch <url-or-id> [--ingest --run R] [--full]
+fsh read <source> search "<query>" [--limit N] [--since YYYY-MM-DD] [--new-only] [--run R]
+fsh read <source> profile <handle-or-url> [--ingest --run R]          # avatars are downloaded with --ingest
+fsh read <source> list <what> [--limit N] [--cursor C] [--save-cursor] [--enqueue] [--catalog] [--new-only] --run R
+fsh read <source> fetch <url-or-id> [--ingest --run R] [--full]       # --full: the whole text, for you alone
+fsh read --item <number> [--ingest --run R]                           # an item of the queue, by the reader that fits
 ```
+
+Some sources have a word of their own: `feed discover`, `page discover`, `forum detect`, `github tree`, `arxiv trending`, `document scan`, `podcast transcribe`.
 
 `--save-cursor` with `--enqueue` or `--catalog` makes the next `list` bring only what is new ([Exploring](exploring.md#only-what-is-new)). `--no-track` leaves the visited table alone; `--format text` pretty-prints the JSON.

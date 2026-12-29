@@ -1,11 +1,11 @@
 # 10 — Semantic search, translation and unified search
 
-Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skills: `translator`, `knowledge-search`. Migrations `004` (`embeddings`, `segment_translations`) and `008` (`embeddings.seq`, `vector_log`, `common_words`).
+Normative for ADR-009. Code: `fsh/core/embed.py`, `translate.py`, `search.py`, `cards.py` (`retrieve`, `search_cards`). Skill: `fsh`; the pages of the sessions write the translations. Migrations `004` (`embeddings`, `segment_translations`) and `008` (`embeddings.seq`, `vector_log`, `common_words`).
 
 ## 1. Principles
 
 1. **Everything searchable is English.** Cards are English by contract (02). Segments and persons are embedded through English text only: a content in English as is, anything else through its translation. A content whose language is unknown is not embedded.
-2. **The agent detects and translates.** No language-detection library, no heuristic, no translation API in scripts (ADR-002, ADR-009). The `translator` skill reads samples and writes verdicts; `kb translate …` stores them.
+2. **The agent detects and translates.** No language-detection library, no heuristic, no translation API in scripts (ADR-002, ADR-009). A locked session gives the language and the English of a segment (04 §9); a person can store both with `kb translate …`.
 3. **Vectors live in SQLite.** One table, float32 BLOBs, brute-force cosine with numpy. No second database, no extension, no torch.
 4. **Hybrid by default, lexical when there is nothing to fuse.** Search never fails because embeddings are missing; it degrades to the BM25 search of 03 §2 and says so.
 5. **A similarity score never decides a duplicate.** Candidate retrieval for dedup uses the same fusion; the decision remains the agent's (ADR-004).
@@ -53,7 +53,7 @@ Original text in `content_segments` is **never** replaced; quotes in cards keep 
 
 ## 5. Search
 
-**Query flow:** question → (translator: English statement) → Query Card → embedded as `subject. Also said as: aliases. Topics: terms` → `kb card search`. Free `--text` is the caller's English text.
+**Query flow:** question → (the agent: an English statement) → Query Card → embedded as `subject. Also said as: aliases. Topics: terms` → `kb card search`. Free `--text` is the caller's English text.
 
 **`kb card search [--mode auto|lexical|semantic|hybrid]`:** BM25 sub-queries (03 §2) and the cosine ranking of the query are fused with RRF (`k = 60`); the vector ranking has weight 2. `auto` = hybrid when card vectors exist for the current model, else lexical. `semantic` and `hybrid` without vectors fall back to lexical with a warning naming `kb embed sync`.
 

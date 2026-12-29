@@ -51,17 +51,27 @@ fsh eval score search --outputs <dir> --search-mode hybrid      # embeds the fix
 
 Targets: transform validity 100 %, recall ≥ 0.80, precision ≥ 0.75; dedup accuracy ≥ 0.85, wrong-merge ≤ 0.03; search recall@10 ≥ 0.80; attribution ≥ 0.85. Baseline outputs and scores of 2026-10-28 are in `evals/baseline/` and `specs/improvements/eval-2026-10-28/`; they were produced by the author of the cases, so they are a regression baseline, not independent evidence.
 
-## Self-improvement
+## Looking after the store
 
-Skill `self-improver` (`/finsocnet:improve`): collects signals (failed runs, lessons, feedback, gaps, vocabulary health), re-judges a sample of dedup decisions, applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`; `kb card quote`, undone by the opposite call) and turns instruction lessons into **git branches** `self-improve/<date>-<topic>` with before/after evaluation tables. It never commits to `main` and never merges its own branches: you review them.
-
-## Installing third-party skills
-
-Only through skill `skill-installer` and only when you ask: fetch into quarantine, validate the format, scan for unsafe code and hidden instructions, read every file, show you a report, install after your "yes" into `skills/<name>/`, record source commit and hashes in `config/skills.lock.json`. Nothing staged is executed; installed third-party skills are never edited in place. `fsh install all` then links skills for harnesses that need it. One that you installed into a checkout before the skills moved to `skills/` stays where it was; `fsh install` and `skill_installer.py list` name its folder, and its next update moves it.
+Skill [`fsh-improve`](../skills/fsh-improve/SKILL.md) (`/finsocnet:improve`): says what is due next, looks at failed runs, lessons, feedback, gaps and the vocabulary, judges a sample of dedup decisions again, and applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`; `kb card quote`, undone by the opposite call) What should be otherwise in a skill or a script it writes down as a **lesson** (`fsh lesson list`). It changes no skill: that is work on fsh itself, on a branch of the repository ([how](../.agents/skills/fsh-contributing/changing-a-skill.md)). Which [version of its instructions](skills.md#versions-what-a-session-follows) a session follows, only you decide.
 
 ## Harnesses
 
-`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` registers the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`, `:install-skill`) rendered per harness from `commands/*.md`, and links the skills. Some harnesses load skills only at session start. `fsh install` keeps a list of what it made (`~/.config/finsocnet/installed.json`) and changes only that: links of an older version are led to the skills of today, a link to a skill that is gone is removed, and a file or a link of yours with the same name stays, with a line that says so.
+`fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` gives an agent program two things: a copy of the six [skills](skills.md), and the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`) in its own form, from `commands/*.md`. OMP and Pi get the commands alone. Some programs load skills only when a session begins.
+
+Give it again after every update of fsh. fsh keeps a list of what it made (`~/.config/finsocnet/installed.json`), and each copy holds `.fsh.json` with a checksum for every file. So it knows its own files, and changes only those:
+
+| It finds under the name of a skill | It does |
+|---|---|
+| nothing | puts the copy there |
+| its own copy, unchanged | brings it to the version of today |
+| its own copy, in which you have changed a file | leaves all of it, and names the files and the command that replaces it: `fsh install claude --replace fsh-cards`. That one moves your files to `~/.config/finsocnet/replaced/` first |
+| a link of an earlier version of fsh | takes it away, also when it leads nowhere any more. One line names all of them |
+| a file, a folder or a link that fsh did not make | leaves it, and says so |
+
+`--uninstall` takes away what is on the list and unchanged. An install that was broken off is finished by the next one.
+
+**Skills of others.** Until migration 020 fsh could install skills of other people into its own checkout. It does not any more: an agent program has its own way. Those that you have stay where they are, their links too, and `config/skills.lock.json` still names them, so that `fsh install` leaves them alone.
 
 ## Backups and the legacy data
 
