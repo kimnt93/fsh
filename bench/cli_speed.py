@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import runpy
 import shutil
 import statistics
 import subprocess
@@ -66,14 +67,19 @@ def answer(cmd: list[str], env: dict[str, str], cwd: str) -> bytes:
 
 
 def invented_home(fsh: str, folder: str) -> dict[str, str]:
-    """A home folder with people, a video and cards that are made up, written by the commands of fsh. Returns the environment to use it."""
+    """A home folder with people, a video and cards that are made up, written by the commands of fsh. Returns the environment to use it.
+
+    Only a session or a person writes a card, and who runs this may be neither: this set-up runs as a person, as the tests do it (`tests/as_person.py`). What is
+    measured afterwards runs as whoever has started it."""
+    python = Path(fsh).parent / "python"
+    program = [str(python), "-c", runpy.run_path(str(ROOT / "tests/as_person.py"))["AS"], fsh] if python.exists() else [fsh]
     env = {"PATH": "/usr/bin:/bin", "HOME": folder, "LANG": "C.UTF-8", "FSH_HOME": f"{folder}/home", "FSH_EMBED_PROVIDER": "hashing", "FSH_NO_DAEMON": "1",
            **{n: "" for n in ("FSH_DB", "FSH_RUN_ID", "FSH_UI", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH")}}  # an empty value also beats a `.env`
 
     def write(*words: str, data: object = None) -> dict:
         file = Path(folder, "data.json")
         file.write_text(json.dumps(data), encoding="utf-8")
-        return json.loads(answer([fsh, "kb", *words, *(["--file", str(file), "--run", "1"] if data else [])], env, folder))["data"]
+        return json.loads(answer([*program, "kb", *words, *(["--file", str(file), "--run", "1"] if data else [])], env, folder))["data"]
 
     write("init")
     write("run", "start", "--skill", "benchmark", "--goal", "invented data")
