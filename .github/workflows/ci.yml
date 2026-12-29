@@ -2,6 +2,7 @@
 # It runs with the newest Python that fsh runs with; the job `lowest-python` starts fsh and runs the unit tests with the lowest one that
 # `requires-python` allows.
 # The tests are offline: no key, no login, no model download. uv loads the locked libraries from pypi.org.
+# The job `postgres` runs the tests of the commands again on a PostgreSQL server that is made for it and goes with it. The unit tests start one of their own.
 # The browser tests use the Firefox of fsh, loaded once from cdn.playwright.dev as a user loads it, with its sandbox, on an invented site at
 # 127.0.0.1. Its libraries come from Ubuntu's own package servers. BROWSER_TESTS=must turns a skipped browser test into a failure.
 name: ci
@@ -60,3 +61,28 @@ jobs:
           enable-cache: false
       - run: uv run --locked fsh --help
       - run: uv run --locked pytest -q tests/unit -n 3 --dist loadgroup
+
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      server:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: lazyquant
+          POSTGRES_PASSWORD: only-here-${{ github.run_id }}
+        ports: ["127.0.0.1:5432:5432"]
+        options: --tmpfs /var/lib/postgresql/data --health-cmd "pg_isready -U lazyquant" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_BACKEND: postgres
+      DATABASE_DSN: postgresql://lazyquant:only-here-${{ github.run_id }}@127.0.0.1:5432/lazyquant
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.21"
+          python-version: "3.13"
+          enable-cache: false
+      - run: uv run --locked pytest -q tests/integration -n 4 --dist loadgroup
