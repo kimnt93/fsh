@@ -359,10 +359,14 @@ class Guard:
             nobody.setblocking(False)
             address = f"https://fsh-{secrets.token_hex(8)}.localhost:{nobody.getsockname()[1]}/planted"
             ended: list[str] = []
-            self._context.on("requestfailed", lambda request: ended.append(request.url))
+
+            def failed(request: Request) -> None:
+                ended.append(request.url)
 
             def unasked() -> bool:
-                return address in ended or _knocked(nobody)
+                """A request that fsh was asked about and stopped counts as failed, too."""
+                return not self._planted[address] and (address in ended or _knocked(nobody))
+            self._context.on("requestfailed", failed)
             try:
                 self._planted[address] = False
                 page.evaluate("a => { fetch(a, {method: 'POST', body: 'x', mode: 'no-cors'}).catch(() => 0) }", address)
@@ -370,13 +374,14 @@ class Guard:
                 while not self._planted[address] and not unasked() and time.monotonic() < until:
                     page.wait_for_timeout(20)
                 if not self._planted[address]:
-                    page.close()  # from here on it cannot leave any more; so what is seen now is the last word
+                    page.close()  # Firefox may still ask meanwhile; from here on the request cannot leave any more, so what is seen now is the last word
                     if unasked():
                         raise CliError("GUARD_OFF", "the browser sends requests without asking fsh first, so nothing is opened", "`fsh browser doctor` tries it again; report this when it stays")
                     raise too_slow(f"Firefox did not ask about a request within {PROOF} seconds")
                 if left := page.evaluate(LEFT):
                     raise CliError("GUARD_OFF", f"pages can send what the guard does not see ({', '.join(map(str, left))[:100]}), so nothing is opened", "report this")
             finally:
+                self._context.remove_listener("requestfailed", failed)
                 if not page.is_closed():
                     page.close()
                 self._planted.clear()
