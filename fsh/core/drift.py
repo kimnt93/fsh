@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-from typing import Any, Iterable, Mapping, NamedTuple, Sequence
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from fsh.core import evidence, runs, versions
 from fsh.core.db import Connection, Row, dumps, has, loads, savepoint, transaction
@@ -26,6 +27,7 @@ NEW_CARDS, DAYS, SAMPLE = 100, 7, 20
 OWNERS, NEWS = 10, 5  # of a week: cards for the owner, and answers about people that come before them again
 MOST, FEWEST = 100, 20  # judged cards that count for a version
 BOTH, BOTH_FEWEST = 50, 10  # cards that both have judged
+WEEKS = 8  # that are shown of the owner's minutes
 BARREN = 20  # texts in a row without a new card
 MADE = ("new", "related", "contradicts")  # the decisions that make a card
 ANSWERS, CAUSES = ("right", "unclear", "wrong"), ("quote", "condition", "person", "worthless")
@@ -179,6 +181,7 @@ def draw_people(conn: Connection, run_id: int | None) -> int:
 # --- what is shown of a card (SMP-R2) ----------------------------------------------------------------------
 
 SAYS = ("subject", "claim", "conditions", "numbers", "invalidation")  # what a card says
+AROUND, NEAR = 600, 40  # letters of the text on each side of a quote, and in how many segments they are looked for
 
 
 def _made(conn: Connection, number: int) -> tuple[Row, dict[str, Any]] | None:
@@ -186,10 +189,14 @@ def _made(conn: Connection, number: int) -> tuple[Row, dict[str, Any]] | None:
     return (r, loads(r["new_card_json"], {})) if r and r["new_card_json"] != "{}" else None
 
 
-def _speaker(conn: Connection, card: Mapping[str, Any]) -> str | None:
+def _name(conn: Connection, person: str) -> str | None:
     from fsh.core import persons
+    return persons.name_of(conn, persons.resolve_id(conn, person))
+
+
+def _speaker(conn: Connection, card: Mapping[str, Any]) -> str | None:
     who = card["citation"].get("speaker") or {}
-    return persons.name_of(conn, persons.resolve_id(conn, who["person_id"])) if who.get("person_id") else who.get("handle")
+    return _name(conn, who["person_id"]) if who.get("person_id") else who.get("handle")
 
 
 def shown(conn: Connection, number: int) -> dict[str, Any] | None:
@@ -206,6 +213,23 @@ def shown(conn: Connection, number: int) -> dict[str, Any] | None:
     return {**out, "mark": sha256(json.dumps([out, list(now) if now else None], sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:12]}
 
 
+def passage(conn: Connection, number: int) -> dict[str, Any] | None:
+    """A card of a sample as a judge session sees it: what it says, the quote with the text on both sides of it, and who speaks. Not its id either, by which it could be
+    known again."""
+    if (there := _made(conn, number)) is None:
+        return None
+    card, quoted = there[1], there[1]["citation"]
+    c = conn.execute("SELECT author_handle FROM contents WHERE id = ?", (quoted["content_id"],)).fetchone()
+    at = quoted.get("segment_seq")
+    rows = conn.execute("SELECT seq, speaker_hint, person_id, author_handle, text FROM content_segments WHERE content_id = ? AND seq BETWEEN ? AND ? ORDER BY seq", (quoted["content_id"], at - NEAR, at + NEAR)).fetchall() if c and at is not None else []
+    before, after = "\n".join(r["text"] for r in rows if r["seq"] < at), "\n".join(r["text"] for r in rows if r["seq"] >= at)
+    found = re.search(r"\W+".join(map(re.escape, re.findall(r"\w+", quoted["quote"]))) or "$", after, re.I)  # word for word, as the quote was checked
+    start, end = found.span() if found else (0, 0)
+    here = next((r for r in rows if r["seq"] == at), None)
+    named = here and (here["person_id"] and _name(conn, here["person_id"]) or here["speaker_hint"] or here["author_handle"]) or (c["author_handle"] if c else None)
+    return {"card": {k: card[k] for k in SAYS if card.get(k)}, "speaks": _speaker(conn, card), "named_by_the_text": named, "before": f"{before}\n{after[:start]}"[-AROUND:].lstrip("\n"), "quote": quoted["quote"], "after": after[end:end + AROUND]}
+
+
 def _numbers(conn: Connection, where: str) -> list[int]:
     return [r[0] for r in conn.execute(f"SELECT s.number FROM sample_cards s JOIN dedup_decisions d ON d.id = s.decision_id WHERE d.new_card_json <> '{{}}' AND {where} ORDER BY s.number")]
 
@@ -217,6 +241,11 @@ def _answered(by: str) -> str:
 def for_owner(conn: Connection, answered: bool = False) -> list[int]:
     """The cards that wait for the owner, or those that they have judged. Their order says nothing, because their numbers were drawn, too."""
     return _numbers(conn, f"s.for_owner = 1 AND {'' if answered else 'NOT '}{_answered('owner')}")
+
+
+def owner_said(conn: Connection, number: int) -> dict[str, Any]:
+    r = conn.execute("SELECT answer, cause, created_at FROM sample_answers WHERE number = ? AND by = 'owner' ORDER BY id DESC LIMIT 1", (number,)).fetchone()
+    return {"answer": r["answer"], "cause": r["cause"], "answered_at": r["created_at"]} if r else {}
 
 
 def for_judge(conn: Connection) -> list[int]:
@@ -340,11 +369,19 @@ def goes_on(conn: Connection, skill: str, version: str, was: str) -> None:
         conn.execute("INSERT INTO judged_from (skill, version, after, at) VALUES (?, ?, ?, ?) ON CONFLICT (skill, version) DO UPDATE SET after = excluded.after, at = excluded.at", (skill, version, last, utc_now()))
 
 
+class Frozen(versions.Follows):
+    """A frozen version whose sessions go on."""
+
+    @property
+    def warnings(self) -> list[str]:
+        return [f"version {self.version} of {self.skill} is frozen: whatever its sessions say waits for the user, a `new`, too, until they type `fsh skill activate {self.skill} {self.version}`"]
+
+
 def frozen_people(conn: Connection) -> versions.Follows | None:
     """While no version of `fsh-people` is active because it was frozen, its sessions go on with that one, and all that they say is a proposal."""
     rows = versions.look(conn, "fsh-people")[0]
     now = versions.in_use(rows)
-    return versions.Follows("fsh-people", now, versions.pages_of(rows[now])) if now and rows[now]["state"] == "frozen" and versions.whole("fsh-people", versions.pages_of(rows[now])) else None
+    return Frozen("fsh-people", now, versions.pages_of(rows[now])) if now and rows[now]["state"] == "frozen" and versions.whole("fsh-people", versions.pages_of(rows[now])) else None
 
 
 # --- the cards that the owner has marked wrong --------------------------------------------------------------
@@ -376,6 +413,43 @@ def last_sample(conn: Connection) -> dict[str, Any] | None:
     return {"drawn_at": s["drawn_at"], "judged": len(counted), "wrong": dict(sorted(causes.items())), "last_wrong_at": last or None}
 
 
+# --- what the owner sees of it -------------------------------------------------------------------------------
+
+def periods(conn: Connection) -> list[dict[str, Any]]:
+    """For each version and month the judged cards and how many were right, with the interval in percent. The oldest first."""
+    out = []
+    for skill in ("fsh-cards", "fsh-people"):
+        for version, said in judged_cards(conn, skill, told=True).items():
+            months: dict[str, list[Said]] = {}
+            for a in said:
+                months.setdefault(a.day[:7], []).append(a)
+            for of in months.values():
+                low, high = interval(right := sum(a.right for a in of), len(of))
+                days = sorted(a.day[:10] for a in of)
+                out.append({"skill": skill, "version": version, "from": days[0], "to": days[-1], "judged": len(of), "right": right, "low": round(100 * low, 1), "high": round(100 * high, 1)})
+    return sorted(out, key=lambda p: (p["skill"], p["from"], p["to"], p["version"]))
+
+
+def owner_minutes(conn: Connection, now: str) -> tuple[list[dict[str, Any]], float]:
+    """The minutes of the owner in each of the last weeks, from the seconds that a question or a card stood before them, and how many that makes for 100 new cards of
+    these weeks."""
+    from fsh.core import persons
+    weeks = [_later(monday(now), -7 * i) for i in range(WEEKS)][::-1]
+    took = dict.fromkeys(weeks, 0)
+    for table in ("person_decisions", "sample_answers")[0 if persons.has_proposals(conn) else 1:]:
+        for at, seconds in conn.execute(f"SELECT created_at, seconds FROM {table} WHERE by = 'owner' AND seconds IS NOT NULL AND created_at >= ?", (weeks[0],)):
+            if (week := monday(at)) in took:
+                took[week] += seconds
+    first = next((i for i, w in enumerate(weeks) if took[w]), len(weeks))
+    cards = conn.execute("SELECT COUNT(*) FROM dedup_decisions WHERE decision IN ('new','related','contradicts') AND created_at >= ?", (weeks[0],)).fetchone()[0]
+    return [{"week": w[:10], "minutes": round(took[w] / 60, 1)} for w in weeks[first:]], round(sum(took.values()) / 60 * 100 / cards, 1) if cards else 0
+
+
+def made_by(conn: Connection) -> dict[str, int]:
+    """How many new cards each version has made."""
+    return {r[0]: r[1] for r in conn.execute("SELECT transformer_version, COUNT(*) FROM dedup_decisions WHERE decision IN ('new','related','contradicts') AND transformer_version IS NOT NULL GROUP BY transformer_version")}
+
+
 # --- the take-back (DRF-R2) --------------------------------------------------------------------------------
 
 class Taken(NamedTuple):
@@ -404,21 +478,19 @@ def taken(text: str) -> Taken:
     raise CliError("USAGE", "say what to take back: fsh-cards:<version>, or fsh-read/<site>:<version>", "`fsh skill show fsh-cards` lists the versions; `fsh site steps <site>` names that of a site")
 
 
-def _state(conn: Connection, what: Taken) -> str | None:
+def _state(conn: Connection, what: Taken, in_use: bool) -> str | None:
     """The state of the version that is taken back: for a site `active` when its steps are those in use."""
     if what.site:
-        from fsh.browser import steps
-        now = steps.of(what.site)
-        there = conn.execute("SELECT 1 FROM browser_texts WHERE site = ? AND steps_version = ?", what.quotes[1]).fetchone()
-        return "active" if now and now.version == int(what.version) and now.state != "broken" else "retired" if there or now and now.version == int(what.version) else None
+        return "active" if in_use else "retired" if conn.execute("SELECT 1 FROM browser_texts WHERE site = ? AND steps_version = ?", what.quotes[1]).fetchone() else None
     r = conn.execute("SELECT state FROM skill_versions WHERE skill = ? AND version = ?", (what.skill, what.version)).fetchone()
     return r[0] if r else None
 
 
-def before(conn: Connection, what: Taken) -> dict[str, Any]:
-    """What a take-back would do now: how many quotes and cards it touches, and what becomes of the version."""
+def before(conn: Connection, what: Taken, in_use: bool = False) -> dict[str, Any]:
+    """What a take-back would do now: how many quotes and cards it touches, and what becomes of the version. `in_use`: for a site, that its steps of this version
+    are those by which it is read now (`fsh/browser/steps.py` knows)."""
     must_have(conn)
-    if (state := _state(conn, what)) is None or state == "draft":
+    if (state := _state(conn, what, in_use)) is None or state == "draft":
         raise CliError("NOT_FOUND", f"nothing was stored by {what}", "`fsh skill show fsh-cards` lists the versions; `fsh site steps <site>` names that of a site")
     where, args = what.quotes
     quotes, cards = conn.execute(f"SELECT COUNT(*), COUNT(DISTINCT c.card_id) FROM card_citations c WHERE c.withdrawn_at IS NULL AND {where}", args).fetchone()
@@ -427,13 +499,16 @@ def before(conn: Connection, what: Taken) -> dict[str, Any]:
     return {"what": str(what), "state": state, "quotes": quotes, "cards": cards, "suspended": suspended, "stay": cards - suspended}
 
 
-def take_back(conn: Connection, what: Taken, run_id: int) -> dict[str, Any]:
+def take_back(conn: Connection, what: Taken, run_id: int, in_use: bool = False, breaks: Callable[[], None] = lambda: None, said: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """DRF-R2: the live quotes of this version are withdrawn, and exactly the cards that have no other live quote are suspended, in one transaction. In the same one the
-    version is frozen, so that no open session goes on storing its cards."""
+    version is frozen, so that no open session goes on storing its cards. `breaks` makes the steps of a site count as broken when they are `in_use`; when it fails, nothing is taken back.
+    `said`: what `before` has told the owner, who has typed the name for this and nothing else."""
     from fsh.core.cards import _settle_cards
     where, args = what.quotes
     with transaction(conn):
-        now, told = utc_now(), before(conn, what)
+        now, told = utc_now(), before(conn, what, in_use)
+        if said is not None and said != told:
+            raise CliError("CONFLICT", "the store has changed since these numbers were shown: nothing was taken back", "type the command again")
         quotes = [(r["id"], r["card_id"]) for r in conn.execute(f"SELECT c.id, c.card_id FROM card_citations c WHERE c.withdrawn_at IS NULL AND {where} ORDER BY c.id", args)]
         ids, cards = dumps([q for q, _ in quotes]), sorted({c for _, c in quotes})
         was = {r["id"]: r["updated_at"] for r in conn.execute(f"SELECT id, updated_at FROM knowledge_cards WHERE id {AMONG}", (dumps(cards),))}
@@ -447,23 +522,28 @@ def take_back(conn: Connection, what: Taken, run_id: int) -> dict[str, Any]:
         still = sorted(set(cards) - set(gone))
         if what.site is None:
             versions.freeze(conn, what.skill, what.version, "its cards were taken back", "owner")
-        elif told["state"] == "active":
-            from fsh.browser import steps
-            steps.taken_back(what.site, int(what.version))
         runs.renew(conn, run_id)
         changed_by = _changed_by(conn, what, still)
+        if what.site and in_use:
+            breaks()  # last: that is another file, and what fails after it would leave broken steps with their cards
     return {"what": str(what), "quotes": len(quotes), "suspended": len(gone), "stay": len(still), "version": "broken" if what.site and told["state"] == "active" else "frozen" if what.site is None else told["state"], "changed": changed_by}
+
+
+def last_take_back(conn: Connection, what: Taken) -> Row:
+    """The one that an undo brings back."""
+    must_have(conn)
+    row = conn.execute("SELECT * FROM take_backs WHERE skill = ? AND site IS ? AND version = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1", what).fetchone()
+    if row is None:
+        raise CliError("NOT_FOUND", f"no take-back of {what} is left to undo", "each one is undone once, the last one first")
+    return row
 
 
 def undo(conn: Connection, what: Taken, run_id: int) -> dict[str, Any]:
     """Brings back what the last take-back of this version has taken, and nothing else: not a quote that somebody has brought back and withdrawn again since. The
     version stays frozen."""
     from fsh.core.cards import _settle_cards
-    must_have(conn)
     with transaction(conn):
-        row = conn.execute("SELECT * FROM take_backs WHERE skill = ? AND site IS ? AND version = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1", what).fetchone()
-        if row is None:
-            raise CliError("NOT_FOUND", f"no take-back of {what} is left to undo", "each one is undone once, the last one first")
+        row = last_take_back(conn, what)
         quotes = [(r["id"], r["card_id"]) for r in conn.execute(
             "SELECT c.id, c.card_id FROM take_back_rows t JOIN card_citations c ON c.id = t.key WHERE t.take_back_id = ? AND t.tab = 'card_citations' AND c.withdrawn_at = t.after "
             "AND NOT EXISTS (SELECT 1 FROM quote_states s WHERE s.citation_id = c.id AND s.id > t.state AND s.live = 1) ORDER BY c.id", (row["id"],))]
@@ -590,8 +670,8 @@ class Paused:
     def _names(self, item: Mapping[str, Any], target: str) -> bool:
         from urllib.parse import urlsplit
 
-        from fsh.browser.steps import name_in
         from fsh.core import sites, sources
+        from fsh.core.queue import name_in
         if item["target_kind"] == "handle":
             return self.author(item["platform"], target)
         if not (who := name_in(target)):
@@ -637,11 +717,20 @@ def paused_sources(conn: Connection) -> list[dict[str, Any]]:
 
 # --- the steps of a site -------------------------------------------------------------------------------------
 
+def tried_today(conn: Connection, site: str) -> bool:
+    """Whether somebody has begun to learn the steps of this site within the last 24 hours, however that ended."""
+    last = conn.execute("SELECT MAX(begun_at) FROM learn_tries WHERE site = ?", (site,)).fetchone()[0]
+    return bool(last) and _later(last, 1) > utc_now()
+
+
+def tries_to_learn(conn: Connection, site: str, run_id: int) -> None:
+    conn.execute("INSERT INTO learn_tries (site, begun_at, run_id) VALUES (?, ?, ?)", (site, utc_now(), run_id))
+
+
 def may_learn(conn: Connection, site: str, run_id: int) -> bool:
     """Takes the one try of a day to learn the steps of this site. It counts from its beginning, so one that broke off is over, too, and of two loops one gets it."""
     with transaction(conn):
-        last = conn.execute("SELECT MAX(begun_at) FROM learn_tries WHERE site = ?", (site,)).fetchone()[0]
-        if last and _later(last, 1) > (now := utc_now()):
+        if tried_today(conn, site):
             return False
-        conn.execute("INSERT INTO learn_tries (site, begun_at, run_id) VALUES (?, ?, ?)", (site, utc_now(), run_id))
+        tries_to_learn(conn, site, run_id)
     return True

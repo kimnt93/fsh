@@ -167,7 +167,7 @@ def test_skl_4_every_command_of_fsh_in_install_md_works_in_an_empty_home(tmp_pat
         elif command == "fsh home":
             assert '"home":' in p.stdout and '"package":' in p.stdout
         elif command == "fsh skill list":
-            assert {s for s in SIX if f'"{s}"' in p.stdout} == SIX and p.stdout.count('"waits":null') == 3
+            assert {s for s in SIX if f'"{s}"' in p.stdout} == SIX and p.stdout.count('"waits":null') == 4
         elif command == "fsh install claude":
             assert {p.name for p in (tmp_path / ".claude/skills").iterdir()} == SIX and (tmp_path / ".claude/commands/finsocnet.md").is_file()
     assert not (tmp_path / ".claude/skills").exists() and (tmp_path / ".config/finsocnet/installed.json").is_file()

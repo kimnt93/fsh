@@ -22,11 +22,12 @@ from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from fsh.browser import clicks, guard
 from fsh.core import budgets, config, sites
 from fsh.core.output import CliError
+from fsh.core.queue import WORDS, name_in  # noqa: F401 - `name_in` belongs to the marks of an author
 
 FIELDS = ("text", "author", "time", "link")
 ENOUGH = 80  # of 100 items have to be complete
@@ -39,8 +40,6 @@ PAGE = "page"  # as the mark of the link: the page shows one post, and its own a
 
 ROLES = "article|listitem|list|feed|heading|link|main|region|row|cell|group|note|comment|document|figure|text|paragraph|time|complementary|contentinfo"
 PROPERTIES = "author|creator|name|headline|text|articleBody|description|commentText|datePublished|dateCreated|uploadDate|url|mainEntityOfPage"
-PEOPLE = frozenset("user users u in profile company channel c author a".split())  # in an address a name stands behind these
-WORDS = PEOPLE | frozenset("status post posts p r t watch shorts video videos comment comments item abs pub feed update permalink groups thread story article articles news note notes archive".split())
 _TAG = r"[a-z][a-z0-9]{0,30}(?:-[a-z0-9]{1,30}){0,5}"
 _PART = rf"""(?:\.[A-Za-z_][\w-]{{0,60}}|\[[a-z][a-z-]{{0,40}}\]|\[role='(?:{ROLES})'\]|\[itemprop='(?:{PROPERTIES})'\]|\[rel~='(?:author|bookmark)'\]
 |\[href[\^*]='/(?:@|(?:{"|".join(sorted(WORDS))})/?)?'\]|:nth-of-type\([1-9]\))""".replace("\n", "")
@@ -225,22 +224,6 @@ def identity(kind: Kind, url: str) -> str:
     named = {n for p in kind.addresses if _fits(p, url) for n in parse_qs(urlsplit(p).query)}
     said = [".".join(_host(u.hostname or "")), guard.decoded(u.path).rstrip("/"), *(f"{n}={parse_qs(u.query)[n][0]}" for n in sorted(named))]
     return hashlib.sha256("\n".join(said).encode()).hexdigest()[:16]
-
-
-NOBODY = frozenset("home search explore hashtag tags tag topics i login about".split())
-
-
-def name_in(address: str) -> str:
-    """The name of an author in the address of their page or of one of their posts, or ""."""
-    try:
-        parts = [p for p in unquote(urlsplit(address).path).split("/") if p]
-    except ValueError:
-        return ""
-    if parts and parts[0].lower() in PEOPLE:
-        name = parts[1] if len(parts) > 1 else ""
-    else:
-        name = parts[0] if parts and (len(parts) == 1 or parts[1].lower() in WORDS) else ""
-    return "" if name.lower() in WORDS | NOBODY or re.search(r"\s", name) or len(name) > 100 else name
 
 
 # --- the time of a post -----------------------------------------------------------------------------------
@@ -442,6 +425,24 @@ def learned(steps: Steps, kinds: Iterable[Kind]) -> Steps:
         assert page
         return now._replace(state="draft", kinds=kinds, version=version(kinds, page), checked=None, why="")
     return _change(steps, how)
+
+
+def wants(site: str) -> str | None:
+    """Why the marks of a site should be worked out again: `broken`, or their check is `due`. None also when its page of steps cannot be read, which no session repairs."""
+    try:
+        now = of(site)
+    except CliError:
+        return None
+    return None if now is None else "broken" if now.state == "broken" else "due" if now.due is not None and now.due <= sites._now() else None
+
+
+def broken_since(site: str) -> str | None:
+    """Since when the steps of a site do not count any more. They change no more after that but by a try that is right."""
+    if (page := shipped(site)) is None:
+        return None
+    with opened(make=False) as db:
+        row = db.execute("SELECT at FROM steps WHERE site = ? AND base = ? AND state = 'broken'", (site, page.version)).fetchone() if db else None
+    return sites.day_of(row["at"]) if row else None
 
 
 def taken_back(site: str, number: int) -> None:

@@ -28,7 +28,7 @@ def everything(c: sqlite3.Connection) -> dict[str, list[str]]:
     return {t: sorted(map(repr, map(tuple, c.execute(f"SELECT * FROM {t}")))) for t in tables}
 
 
-@pytest.mark.parametrize("without", [("019", "020"), ("016", "019", "020")])
+@pytest.mark.parametrize("without", [("019", "020", "022"), ("016", "019", "020", "022")])
 def test_it_comes_once_and_no_row_changes(tmp_path, without):
     d = folder(tmp_path, *without)
     c = connect(tmp_path / "home" / "knowledge.db")

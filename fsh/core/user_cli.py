@@ -6,9 +6,9 @@ import re
 import sys
 import time
 from statistics import median
-from typing import Any
+from typing import Any, Callable
 
-from fsh.core import caller, config, dispatch, output, outside, persons, queue, runs
+from fsh.core import caller, config, dispatch, drift, output, outside, persons, queue, runs
 from fsh.core.ids import parse_since
 from fsh.core.output import CliError, Result
 from fsh.commands._script import _Parser, _run
@@ -196,18 +196,30 @@ MOST_ANSWERS = 20
 ONE_ANSWER = re.compile("([1-9][0-9]{0,17})[.]([0-9a-f]{12})=(?:(same|not-same):([a-z0-9]+(?:-[a-z0-9]+)*)|(new|no-person))(?:/(0|[1-9][0-9]{0,2}))?")
 
 
+ONE_CARD = re.compile(f"([1-9][0-9]{{0,17}})[.]([0-9a-f]{{12}})=(?:(right|unclear)|(wrong):({'|'.join(drift.CAUSES)}))(?:/(0|[1-9][0-9]{{0,2}}))?")
+
+
 def answers_of(text: str) -> list[persons.Answer]:
     """A list as the page writes it: `12.31af580e307d=same:ada-example/34 13.d8d19246a395=new/9`. With one part in another form, a question twice or more than 20
     nothing of it counts (DSH-R10)."""
+    return _listed(text, ONE_ANSWER, lambda m, n, seconds: persons.Answer(n, m[2], m[3] or m[5], m[4], seconds))
+
+
+def cards_of(text: str) -> list[drift.Answer]:
+    """The same for the cards of the samples: `4711.31af580e307d=right/40 4712.d8d19246a395=wrong:quote` (contract C19, DSH-R12)."""
+    return _listed(text, ONE_CARD, lambda m, n, seconds: drift.Answer(n, m[2], m[3] or m[4], m[5], seconds))
+
+
+def _listed(text: str, form: re.Pattern[str], made: Callable[[re.Match[str], int, int | None], Any]) -> list[Any]:
     parts, out, wrong = text.split(" "), [], []
     for i, part in enumerate(parts[:MOST_ANSWERS + 1]):
-        m = ONE_ANSWER.fullmatch(part)
+        m = form.fullmatch(part)
         if not m or m[6] and int(m[6]) > persons.MOST_SECONDS:
             wrong.append({"path": f"/{i}", "problem": "not in the form <number>.<mark>=<answer>[/<seconds>], with one space between two answers"})
-        elif int(m[1]) in {a.review_id for a in out}:
+        elif int(m[1]) in {a[0] for a in out}:
             wrong.append({"path": f"/{i}", "problem": f"question {m[1]} stands there twice"})
         else:
-            out.append(persons.Answer(int(m[1]), m[2], m[3] or m[5], m[4], int(m[6]) if m[6] else None))
+            out.append(made(m, int(m[1]), int(m[6]) if m[6] else None))
     if len(parts) > MOST_ANSWERS:
         wrong.append({"path": "/", "problem": f"more than {MOST_ANSWERS} answers"})
     if wrong:
@@ -245,9 +257,28 @@ def _forget_what_was_typed() -> None:
 
 
 def _store_answers(text: str) -> dict[str, Any]:
-    """The order is what protects the owner: the form first, then who sits there, and only then a word of the store (DSH-R8, DSH-R10)."""
-    from fsh.commands.site import person_only, typed
     answers = answers_of(text)
+    return _confirmed(answers, "people", "answer{s} about people", "persons review --answers", lambda conn, a: _in_words(conn, a, persons.as_it_was(conn, a)), persons.has_proposals,
+                      lambda conn, there, rid: persons.decide_all(conn, there, "answered on the page of fsh dashboard", rid), lambda conn: persons.review_list(conn, limit=0)["waiting"]["owner"])
+
+
+CARD_SAYS = {"right": "is right", "unclear": "cannot be judged by its quote", "quote": "is wrong: the quote does not say it", "condition": "is wrong: a condition is missing or was added",
+             "person": "is wrong: it names the wrong person", "worthless": "is wrong: nobody can use it"}
+
+
+def _card_in_words(conn: Any, a: drift.Answer) -> str:
+    card = drift.as_it_was(conn, a)["card"]
+    return f"{a.number}  {_words(card['subject'])}: {_words(card['claim'], 120)}  {CARD_SAYS[a.cause or a.answer]}"
+
+
+def store_cards(text: str) -> dict[str, Any]:
+    """`fsh review decide --type sample --answers`: what the owner has said of the cards of a sample (contract C19)."""
+    return _confirmed(cards_of(text), "cards", "answer{s} about cards", "review decide --type sample", _card_in_words, lambda conn: True, drift.answer_all, lambda conn: len(drift.for_owner(conn)))
+
+
+def _confirmed(answers: list[Any], word: str, about: str, goal: str, in_words: Callable[[Any, Any], str], can: Callable[[Any], bool], store: Callable[[Any, list[Any], int], dict[str, Any]], left: Callable[[Any], int]) -> dict[str, Any]:
+    """The order is what protects the owner: the form first, then who sits there, and only then a word of the store (DSH-R8, DSH-R10, DSH-R12)."""
+    from fsh.commands.site import person_only, typed
     person_only()
     conn = _conn()
     try:
@@ -255,21 +286,21 @@ def _store_answers(text: str) -> dict[str, Any]:
         _show()
         for a in answers:
             try:
-                q = persons.as_it_was(conn, a)
-                _show(_in_words(conn, a, q))
+                _show(in_words(conn, a))
                 there.append(a)
             except CliError as e:
-                if e.code != "CONFLICT" or not persons.has_proposals(conn):
+                if e.code != "CONFLICT" or not can(conn):
                     raise
-                _show(f"{a.review_id}  is not stored: {e.message}")
-                failed.append({"id": a.review_id, "code": e.code, "message": e.message})
+                _show(f"{a[0]}  is not stored: {e.message}")
+                failed.append({"id": a[0], "code": e.code, "message": e.message})
         if not there:
             raise CliError("CONFLICT", "none of these answers can be stored", "the page Review of `fsh dashboard` shows these questions as they are now", details=failed)
         _forget_what_was_typed()
-        typed("people", f"You decide as the owner: {len(there)} answer{'' if len(there) == 1 else 's'} about people. {'It holds' if len(there) == 1 else 'They hold'} until you take {'it' if len(there) == 1 else 'them'} back.")
-        rid = _user_run(conn, "finsocnet-cli", "persons review --answers")
+        one = len(there) == 1
+        typed(word, f"You decide as the owner: {len(there)} {about.format(s='' if one else 's')}. {'It holds' if one else 'They hold'} until you {'take' if word == 'people' else 'change'} {'it' if one else 'them'}{' back' if word == 'people' else ''}.")
+        rid = _user_run(conn, "finsocnet-cli", goal)
         try:
-            out = persons.decide_all(conn, there, "answered on the page of fsh dashboard", rid)
+            out = store(conn, there, rid)
         except BaseException:
             runs.end_run(conn, rid, "failed")
             raise
@@ -277,7 +308,7 @@ def _store_answers(text: str) -> dict[str, Any]:
         failed += out["failed"]
         if not out["answered"]:
             raise CliError("CONFLICT", f"nothing was stored: {failed[0]['message']}", "the page Review of `fsh dashboard` shows these questions as they are now", details=failed)
-        return {"answered": out["answered"], "failed": failed, "left": persons.review_list(conn, limit=0)["waiting"]["owner"]}
+        return {"answered": out["answered"], "failed": failed, "left": left(conn)}
     finally:
         conn.close()
 

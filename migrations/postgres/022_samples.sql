@@ -157,5 +157,5 @@ DO $$ DECLARE it record; BEGIN
         ('source_pauses', 'resumed_after', 'INTEGER'),
         ('learn_tries', 'id', 'INTEGER 1'), ('learn_tries', 'site', 'TEXT!'), ('learn_tries', 'begun_at', 'TEXT!'), ('learn_tries', 'run_id', 'INTEGER')) x(tab, col, said) LOOP
         EXECUTE format('COMMENT ON COLUMN %I.%I IS %L', it.tab, it.col, it.said);
-        IF it.said LIKE 'TEXT%' AND it.col NOT IN ('skill', 'why', 'by', 'answer', 'cause', 'tab', 'resumed_by') THEN EXECUTE format('ALTER TABLE %I ALTER COLUMN %I SET STATISTICS 0', it.tab, it.col); END IF;
+        IF it.said LIKE 'TEXT%' AND (it.tab = 'judged_from' OR it.col NOT IN ('skill', 'why', 'by', 'answer', 'cause', 'tab', 'resumed_by')) THEN EXECUTE format('ALTER TABLE %I ALTER COLUMN %I SET STATISTICS 0', it.tab, it.col); END IF;
     END LOOP; END $$;

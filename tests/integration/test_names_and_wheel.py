@@ -142,7 +142,7 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     assert said["home"] == str(home) and said["db_exists"] and Path(said["package"]).is_relative_to(installed.parent)
     code, out = of_the_wheel([str(installed / "fsh"), "skill", "list"], empty)
     said = json.loads(out)["data"]["skills"]
-    assert code == 0 and {s["name"] for s in said} == SIX and len([s for s in said if s.get("active")]) == 3
+    assert code == 0 and {s["name"] for s in said} == SIX and len([s for s in said if s.get("active")]) == 4
     code, out = of_the_wheel([str(installed / "fsh"), "kb", "doctor"], empty)
     assert code == 0 and json.loads(out)["data"]["integrity"] == "ok"
 

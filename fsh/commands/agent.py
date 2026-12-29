@@ -37,6 +37,7 @@ def seconds(text: str) -> int:
 
 def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | None, work: Callable[[int], dict[str, Any]], skills: tuple[str, ...]) -> Result:
     """`work` in a run of its own, or in the one that the caller names. A warning says when other pages of its `skills` wait for the user."""
+    from fsh.agent import loop
     rid = runs.resolve_run(conn, run) if run is not None else runs.start_run(conn, "fsh-agent", goal, program, model or "default")
     outcome, stats = "failed", None
     try:
@@ -44,7 +45,7 @@ def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | 
         done = answer.get("sessions", [answer])
         outcome = "success" if all(a["stopped"] is None for a in done) else "partial"
         stats = {"sessions": len(done), "items": sum(a["items"] for a in done)}
-        return Result(answer, [w for s in skills if s not in answer.get("left_out", ()) for w in versions.follow(conn, s).warnings])
+        return Result(answer, [w for s in skills if s not in answer.get("left_out", ()) for w in loop.follow(conn, s).warnings])
     finally:
         if run is None:
             runs.end_run(conn, rid, outcome, stats)
@@ -83,6 +84,23 @@ def people(args: Any) -> Result:
     try:
         agent = loop.chosen()
         return _with_run(conn, "answer questions about people", agent.program, agent.model, args.run, lambda run: loop.people(conn, agent, run), ("fsh-people",))
+    finally:
+        conn.close()
+
+
+def judge(run: int | None) -> Result:
+    """For `fsh improve judge`: a session judges the cards of the samples."""
+    from fsh.agent import loop
+    from fsh.core import drift
+    conn = _conn()
+    try:
+        drift.must_have(conn)
+        agent = loop.chosen()
+
+        def work(rid: int) -> dict[str, Any]:
+            loop.draw(conn, rid)
+            return loop.judge(conn, agent, rid)
+        return _with_run(conn, "judge the cards of the samples", agent.program, agent.model, run, work, ("fsh-improve",))
     finally:
         conn.close()
 
@@ -146,7 +164,7 @@ def main(argv: list[str] | None = None) -> None:
     e = sub.add_parser("people", help="answer up to 15 open questions of the review list: whom does a text mean? What it says waits for the user, but for somebody new to whom nobody is tied")
     for q in (r, c, e):
         q.add_argument("--run", type=int, help="work under this run; without it the session gets one of its own")
-    w = sub.add_parser("run", help="one after the other, while nobody watches, in turn: a text without cards, an item of the queue, questions about people")
+    w = sub.add_parser("run", help="one after the other, while nobody watches, in turn: the cards of a sample, a text without cards, an item of the queue, questions about people; before a site whose marks are broken or due for a check it works them out again, once a day")
     w.add_argument("--for", dest="span", required=True, metavar="30m", help="how long, 1m to 24h")
     k = sub.add_parser("check", help="try whether a program can be locked, against a stand-in on this computer; no text and no key goes to a provider")
     k.add_argument("program", nargs="?")

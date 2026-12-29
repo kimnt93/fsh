@@ -32,8 +32,9 @@ def tools() -> dict[str, dict[str, Any]]:
 class People:
     """Questions of one run. Nothing is held meanwhile: an answer to a question that somebody else has settled is refused."""
 
-    def __init__(self, conn: Connection, run: int, follows: Follows | None = None) -> None:
-        self.conn, self.run, self.follows = conn, run, follows
+    def __init__(self, conn: Connection, run: int, follows: Follows | None = None, proposes: bool = False) -> None:
+        """`proposes`: the version of the pages is frozen, so a `new` waits for the user, too."""
+        self.conn, self.run, self.follows, self.proposes = conn, run, follows, proposes
         self.TOOLS = tools()
         self._left = [r["id"] for r in persons.review_list(conn, "open", QUESTIONS)["reviews"]]
         self._labels: dict[int, dict[str, str]] = {}  # question -> label -> person
@@ -80,7 +81,7 @@ class People:
         return persons.question(self.conn, number)
 
     def _keep(self, number: int, as_: str, reason: str, quote: str, person: str | None, ground: str | None) -> str:
-        said = persons.decide(self.conn, number, as_, reason, quote, person=person, ground=ground, run_id=self.run, made_by=self.follows)
+        said = persons.decide(self.conn, number, as_, reason, quote, person=person, ground=ground, run_id=self.run, made_by=self.follows, proposes=self.proposes)
         return "stored: it waits for the user" if said["status"] == "owner" else "stored: it holds"
 
     def _done(self) -> str:

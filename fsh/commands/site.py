@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Iterator
 from fsh.commands import browser
 from fsh.commands._script import _Parser, _run
 from fsh.core import sites, sources
+from fsh.core.db import has, transaction
 from fsh.core.output import CliError, Result
 from fsh.core.sites import Site
 
@@ -93,10 +94,9 @@ def _marks(name: str) -> dict[str, Any]:
 def learn(name: str, run: int | None) -> Result:
     """New marks from an agent that points at posts, in the locked session as it is. The caller gets numbers, a state and codes."""
     from fsh.agent import loop
-    from fsh.agent.launch import SECONDS
     from fsh.browser import steps
-    from fsh.browser.learn import Learner
     from fsh.commands import agent as sessions
+    from fsh.core import drift
     from fsh.core.caller import caller
     site = _site(name)
     if steps.of(name) is None:
@@ -104,22 +104,12 @@ def learn(name: str, run: int | None) -> Result:
     conn = sessions._conn()
 
     def work(rid: int) -> dict[str, Any]:
-        prompt, follows = loop._prompt(conn, "learn", site=name)
-        tools, ended, stopped, row = Learner(site, rid), None, "INTERRUPTED", None
-        try:
-            row = loop._Row(conn, rid, "learn", agent, follows, site=name, task="learn the marks of its posts; nothing is stored")
-            try:
-                with tools._browser.within(SECONDS + 1):
-                    ended = loop._start(agent, tools, prompt, SECONDS)
-                stopped = loop._stopped(tools.report(), ended)
-            finally:
-                row.end(tools.report(), ended, stopped)
-        finally:
-            tools.close()
-        report, now = tools.report(), steps.of(name)
-        assert now
-        return {"session": row.id, "site": name, "items": 0, **report["learned"], "layout": dict(steps.shown(now)), "stopped": stopped, "calls": ended.calls if ended else 0, "blocked": report["blocked"],
-                **({"marks": {k.name: k.marks() for k in now.kinds}} if caller() == "person" else {})}
+        if has(conn, "learn_tries"):  # `fsh agent run` begins none of its own today
+            with transaction(conn):
+                drift.tries_to_learn(conn, name, rid)
+        done = loop.learn(conn, site, agent, rid)
+        return {**done, **({"marks": {k.name: k.marks() for k in now.kinds}} if caller() == "person" and (now := steps.of(name)) else {})}
+
     try:
         agent = loop.chosen()
         done = sessions._with_run(conn, f"learn the marks of {name}", agent.program, agent.model, run, work, ("fsh-read",))
@@ -130,6 +120,36 @@ def learn(name: str, run: int | None) -> Result:
     elif done.data["outcome"] == "learned":
         done.warnings.append(f"the new marks are a draft until a session has stored something by them: `fsh agent read {name} \"new posts\"`")
     return done
+
+
+def to_learn() -> dict[str, str]:
+    """The sites that are on and whose marks should be worked out again: `broken`, or `due` for their check."""
+    from fsh.browser import steps
+    with sites.opened(make=False) as db:
+        on = [s.name for s in sites.every(sites.added_hosts()) if sites.state(sites._row(db, s.name), s)[0] == "on"] if db else []
+    return {name: why for name in on if (why := steps.wants(name))}
+
+
+def broken() -> list[dict[str, str]]:
+    """The sites that are not off and by whose marks nothing is read any more, since when and why. A mark or an address is not among it."""
+    from fsh.browser import steps
+    with sites.opened(make=False) as db:
+        there = [s.name for s in sites.every(sites.added_hosts()) if sites.state(sites._row(db, s.name), s)[0] != "off"] if db else []
+    return [{"site": name, "since": steps.broken_since(name) or sites.day_of(sites._now()) or "", "what": now.why or "its marks cannot be read"}
+            for name in there if steps.wants(name) == "broken" and (now := steps.of(name))]
+
+
+def steps_in_use(name: str, number: int) -> bool:
+    """Whether the posts of this site are read by this version of its marks now."""
+    from fsh.browser import steps
+    _site(name)
+    now = steps.of(name)
+    return now is not None and now.version == number and now.state != "broken"
+
+
+def steps_taken_back(name: str, number: int) -> None:
+    from fsh.browser import steps
+    steps.taken_back(name, number)
 
 
 def show_warning(name: str) -> Result:

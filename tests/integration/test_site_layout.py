@@ -14,7 +14,7 @@ from fsh.agent import loop
 from fsh.browser import reader as real
 from fsh.browser import steps
 from fsh.commands import site as command
-from fsh.core import sites, sources
+from fsh.core import drift, sites, sources
 from fsh.core.output import CliError
 from tests import fakesite
 from tests.agent.conftest import user_home  # noqa: F401 - a fixture: a short path for the socket of a session
@@ -75,7 +75,7 @@ def test_learning_is_refused_like_every_reading(user_home, monkeypatch, conn, na
 
 
 def test_a_site_with_broken_steps_is_left_out_and_its_items_wait(user_home, monkeypatch, tmp_path, agent, seeded, run_id):  # noqa: F811
-    """The loop goes on with the other sites. Of the broken one no page opens, no program starts, and its items are handed out again later."""
+    """Its marks were tried today already (`tests/agent/test_improves.py` has the day before). The loop goes on with the other sites. Of the broken one no page opens, no program starts, and its items are handed out again later."""
     pages = tmp_path / "pages"
     pages.mkdir()
     (pages / "invented.md").write_text(fakesite.STEPS, encoding="utf-8")
@@ -92,6 +92,7 @@ def test_a_site_with_broken_steps_is_left_out_and_its_items_wait(user_home, monk
     monkeypatch.setattr(real, "Reader", lambda site, run, store: (product if site.name == "invented" else Reader)(site, run, store))
     monkeypatch.setattr(Reader, "refuse", {})
     seeded.execute("UPDATE contents SET process_status = 'processed'")  # no text waits for cards
+    drift.tries_to_learn(seeded, "invented", run_id)
     waits = [item(seeded, run_id), item(seeded, run_id, "https://invented.localhost/bob")]
     read = item(seeded, run_id, "https://t.me/s/ana", "telegram", 0.2)
     answer = loop.go(seeded, 600, lambda: agent("fsh.call('done', result='nothing_new')"), run_id)

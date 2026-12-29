@@ -118,7 +118,7 @@ def test_lck_r2_the_pair_is_one_that_a_person_tells_apart(two):
     """Else the test above would hold for a store without words. And the helper process answers these commands, it does not send them back."""
     seen, answered = set(), 0
     for name, make in COMMANDS.items():
-        guess = word(*(("card_citations", "quote") if name == "in SQL" else ("content_segments", "text")))
+        guess = word(*{"in SQL": ("card_citations", "quote"), "of people": ("person_skills", "content_markdown")}.get(name, ("content_segments", "text")))  # one that stands where this command looks
         argv = make(guess, f"quotes : {word('card_citations', 'quote')}")
         assert reads(argv), name
         for helper in (False, True):

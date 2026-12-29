@@ -63,7 +63,7 @@ def test_dmn_r5_only_site_and_browser_load_the_launcher():
     found = {str(p.relative_to(ROOT)) for p in (ROOT / "fsh").rglob("*.py") if "browser" != p.parent.name and loads_it(ast.parse(p.read_text(encoding="utf-8")))}
     assert found == STARTERS | WORDS_ONLY, f"DMN-R5: expected only {sorted(STARTERS | WORDS_ONLY)}, got {sorted(found)}"
     users = {str(p.relative_to(ROOT)) for p in (ROOT / "fsh").rglob("*.py") if p.parent.name != "agent" and re.search(r"(from|import) fsh\.agent", p.read_text(encoding="utf-8"))}
-    assert users == {"fsh/commands/agent.py", "fsh/commands/site.py"}, f"DMN-R5: a session starts only in the process of `fsh agent` or `fsh site learn`, not from {sorted(users)}"
+    assert users == {"fsh/commands/agent.py", "fsh/commands/site.py", "fsh/commands/skill.py"}, f"DMN-R5: a session starts only in the process of `fsh agent`, `fsh site learn` or `fsh skill gate`, not from {sorted(users)}"
     of_site = ast.parse((ROOT / "fsh/commands/site.py").read_text(encoding="utf-8"))
     assert {f.name for f in of_site.body if "fsh.agent" in ast.unparse(f)} == {"learn"}, "DMN-R5: of `fsh site` only `learn` starts a session"
     assert "import guard" in (ROOT / "fsh/core/sites.py").read_text(encoding="utf-8") and "firefox" not in (ROOT / "fsh/core/sites.py").read_text(encoding="utf-8")

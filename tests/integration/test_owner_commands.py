@@ -145,7 +145,7 @@ NEW = {"person_merges", "person_merge_rows", "forgotten", "forget_salt", "forget
 def test_migration_012_adds_its_tables_and_changes_nothing_else(tmp_path):
     conn = connect(old_database(tmp_path / "knowledge.db"))
     folder = tmp_path / "migrations"
-    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "020*", "__pycache__"))
+    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "020*", "022*", "__pycache__"))
     migrations.migrate(conn, folder)
     run = runs.start_run(conn, "test", "g", "manual", "none")
     persons.upsert(conn, {"id": "ada-example", "canonical_name": "Ada Example"}, run)

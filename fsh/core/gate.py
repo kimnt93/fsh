@@ -764,6 +764,21 @@ def has_passed(skill: str, old: str | None, new: str) -> bool:
         return False
 
 
+def in_form(r: Any) -> bool:
+    """Whether a record can be shown: each field in its form, and no word in it that fsh has not written. It says nothing about whether the version counts."""
+    return (_has(r, RECORD) and r["skill"] in SKILLS and all(re.fullmatch("[0-9a-f]{12}", r[k]) for k in ("old", "new")) and re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", r["at"]) is not None
+            and r["mistake"].keys() == {"runs", "old", "new"} and all(type(n) is int and n >= 0 for n in (r["cases"], r["wins"], r["losses"], *r["mistake"].values())))
+
+
+def has_failed(skill: str, old: str | None, new: str) -> bool:
+    """Whether this fsh holds a record that these two versions were compared and the new one did not pass."""
+    try:
+        r = json.loads(_record_at(skill, new).read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return False
+    return in_form(r) and (r["skill"], r["old"], r["new"], r["passed"]) == (skill, old, new, False)
+
+
 # --- the results on the open cases, which are kept --------------------------------------------------------
 
 class Open(NamedTuple):

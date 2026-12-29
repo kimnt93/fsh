@@ -15,8 +15,8 @@ from urllib.parse import urlsplit
 from fsh.agent import check, launch
 from fsh.agent.launch import CALLS, SECONDS, Ended
 from fsh.agent.programs import PROGRAMS, Start
-from fsh.core import content, persons, queue, runs, sites, sources, versions
-from fsh.core.db import Connection, Row, transaction
+from fsh.core import content, drift, persons, queue, runs, sites, sources, versions
+from fsh.core.db import Connection, Row, has, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from fsh.core import embed
     from fsh.core.sites import Site
 
-PAGES = {"read": ("fsh-read", "read.md"), "learn": ("fsh-read", "learn.md"), "cards": ("fsh-cards", "cards.md"), "people": ("fsh-people", "people.md", "review.md")}  # kind -> its skill and what it reads there
+PAGES = {"read": ("fsh-read", "read.md"), "learn": ("fsh-read", "learn.md"), "cards": ("fsh-cards", "cards.md"), "people": ("fsh-people", "people.md", "review.md"), "judge": ("fsh-improve", "judge.md")}  # kind -> its skill and what it reads there
 TASK = 500  # letters
 SHORTEST = 60  # seconds: with less than that left the loop begins no session
 LATER = 3600  # seconds until an item that was begun and not finished is handed out again
@@ -75,9 +75,19 @@ def chosen() -> Agent:
 
 # --- one session ------------------------------------------------------------------------------------------
 
+def follow(conn: Connection, skill: str) -> versions.Follows:
+    """The version whose pages a session gets (VER-R1). Questions about people go on with a frozen one, and then every answer is a proposal."""
+    try:
+        return versions.follow(conn, skill)
+    except CliError as e:
+        if e.code == "CONFLICT" and skill == "fsh-people" and (frozen := drift.frozen_people(conn)):
+            return frozen
+        raise
+
+
 def _prompt(conn: Connection, kind: str, **words: str) -> tuple[str, versions.Follows]:
     """The instructions as the store keeps them for the active version (VER-R1)."""
-    follows = versions.follow(conn, PAGES[kind][0])
+    follows = follow(conn, PAGES[kind][0])
     text = instructions(kind, follows.pages)
     for name, word in words.items():
         text = text.replace("{" + name + "}", word)
@@ -130,6 +140,8 @@ def read(conn: Connection, site: Site, task: str, agent: Agent, run: int, addres
     row: _Row | None = None
 
     def store(record: dict[str, Any]) -> str | None:
+        if drift.Paused(conn).author(site.name, (record.get("author") or {}).get("handle")):  # also when its page came up on the way to another one
+            raise CliError("CONFLICT", "this author is paused")
         kept = content.add_read(conn, record, run, session=row.id if row else None)
         if kept:
             new.append(kept)
@@ -184,6 +196,7 @@ def cards(conn: Connection, content_id: str, agent: Agent, run: int, seconds: fl
         tools.close()
         if row:
             row.end(tools.report(), ended, stopped)
+    draw(conn, run)
     report = tools.report()
     return {"session": row.id, "site": None, "content": content_id, "items": report["items"], "result": report["result"], "next": [], "stopped": stopped, "calls": ended.calls, "blocked": 0}
 
@@ -192,8 +205,19 @@ def people(conn: Connection, agent: Agent, run: int, seconds: float = SECONDS) -
     """One session for the open questions about people, best hints first."""
     from fsh.agent.people import People
     prompt, follows = _prompt(conn, "people")
-    tools, ended, stopped = People(conn, run, follows), None, "INTERRUPTED"
-    row = _Row(conn, run, "people", agent, follows)
+    return _answers(conn, "people", People(conn, run, follows, isinstance(follows, drift.Frozen)), prompt, follows, agent, run, seconds)
+
+
+def judge(conn: Connection, agent: Agent, run: int, seconds: float = SECONDS) -> dict[str, Any]:
+    """One session that says of the cards of the samples whether they are right."""
+    from fsh.agent.judge import Judge
+    prompt, follows = _prompt(conn, "judge")
+    return _answers(conn, "judge", Judge(conn, run, follows), prompt, follows, agent, run, seconds)
+
+
+def _answers(conn: Connection, kind: str, tools: launch.Tools, prompt: str, follows: versions.Follows, agent: Agent, run: int, seconds: float) -> dict[str, Any]:
+    ended, stopped = None, "INTERRUPTED"
+    row = _Row(conn, run, kind, agent, follows)
     try:
         ended = _start(agent, tools, prompt, seconds)
         stopped = _stopped(tools.report(), ended)
@@ -201,6 +225,34 @@ def people(conn: Connection, agent: Agent, run: int, seconds: float = SECONDS) -
         row.end(tools.report(), ended, stopped)
     report = tools.report()
     return {"session": row.id, "site": None, "items": report["items"], "result": report["result"], "next": [], "stopped": stopped, "calls": ended.calls, "blocked": 0}
+
+
+def draw(conn: Connection, run: int) -> None:
+    """The samples that are due (SMP-R1). A database of before has none."""
+    if has(conn, "samples"):
+        drift.draw(conn, run)
+        drift.draw_people(conn, run)
+
+
+def learn(conn: Connection, site: Site, agent: Agent, run: int, seconds: float = SECONDS) -> dict[str, Any]:
+    """One session that works out the marks of a site again; it stores no text."""
+    from fsh.browser import steps
+    from fsh.browser.learn import Learner
+    prompt, follows = _prompt(conn, "learn", site=site.name)
+    tools, ended, stopped, row = Learner(site, run), None, "INTERRUPTED", None
+    try:
+        row = _Row(conn, run, "learn", agent, follows, site=site.name, task="learn the marks of its posts; nothing is stored")
+        try:
+            with tools._browser.within(seconds + 1):
+                ended = _start(agent, tools, prompt, seconds)
+            stopped = _stopped(tools.report(), ended)
+        finally:
+            row.end(tools.report(), ended, stopped)
+    finally:
+        tools.close()
+    report, now = tools.report(), steps.of(site.name)
+    assert now
+    return {"session": row.id, "site": site.name, "items": 0, **report["learned"], "layout": dict(steps.shown(now)), "stopped": stopped, "calls": ended.calls if ended else 0, "blocked": report["blocked"]}
 
 
 # --- an item of the queue ---------------------------------------------------------------------------------
@@ -219,9 +271,10 @@ def site_of(item: Mapping[str, Any]) -> Site:
 
 def take(conn: Connection, item: int, run: int) -> dict[str, Any]:
     """One item by its number, by the rules of every hand-out (QUE-R1 to QUE-R3). A run that has it already keeps it."""
-    row = conn.execute("SELECT status FROM explore_queue WHERE id = ?", (item,)).fetchone()
+    row = conn.execute("SELECT * FROM explore_queue WHERE id = ?", (item,)).fetchone()
     if row is None:
         raise CliError("NOT_FOUND", f"queue item {item} not found")
+    drift.pass_over(conn, row)
     if row["status"] in ("done", "failed", "skipped"):
         queue.update(conn, item, "pending")  # asked for once more: new work
     with transaction(conn):
@@ -288,7 +341,7 @@ def fetch_item(conn: Connection, item: Mapping[str, Any], run: int) -> dict[str,
 
 # --- the loop ---------------------------------------------------------------------------------------------
 
-TURNS = ("cards", "read", "people")
+TURNS = ("judge", "cards", "read", "people")
 
 
 def _host(item: Mapping[str, Any]) -> str | None:
@@ -304,6 +357,7 @@ class _Loop:
         self.fetched: list[dict[str, Any]] = []
         self.left_out: dict[str, str] = {}  # a site, a source or a skill -> why
         self.tried: set[str] = set()
+        self._tried_steps: set[str] = set()  # sites whose marks this loop has looked after
         self._busy: set[str | None] = set()  # hosts of open sources; the caller gets no name of one, because a page may have named it
         self._where: dict[tuple[str | None, str | None], tuple[str, bool] | None] = {}
 
@@ -312,17 +366,28 @@ class _Loop:
         skill = PAGES[kind][0]
         if skill not in self.left_out:
             try:
-                versions.follow(self.conn, skill)
+                follow(self.conn, skill)
             except CliError as e:
                 self.left_out[skill] = e.code  # no version of it is active: the other kinds go on
+        if kind == "judge":
+            draw(self.conn, self.run)  # somebody may judge them although no session does
         if kind == "read":
             return self._read(seconds)
-        return skill not in self.left_out and (self._cards if kind == "cards" else self._people)(seconds)
+        return skill not in self.left_out and {"judge": self._judge, "cards": self._cards, "people": self._people}[kind](seconds)
+
+    def _judge(self, seconds: float) -> bool:
+        if "judge" in self.tried or not has(self.conn, "samples") or not drift.for_judge(self.conn):
+            return False
+        self.did.append(judge(self.conn, self.agent(), self.run, seconds))
+        if not self.did[-1]["items"]:
+            self.tried.add("judge")  # the same cards would come again
+        return True
 
     def _cards(self, seconds: float) -> bool:
-        """A text that has no cards yet, the newest first: also one that an earlier loop could not finish."""
+        """A text that has no cards yet, the newest first: also one that an earlier loop could not finish. Those of a paused source wait (DRF-R3)."""
+        paused = drift.Paused(self.conn)
         for (text,) in self.conn.execute("SELECT id FROM contents WHERE process_status IN ('new', 'processing') ORDER BY fetched_at DESC, id").fetchall():
-            if text in self.tried:
+            if text in self.tried or paused.text(text):
                 continue
             self.tried.add(text)
             ready = self.agent()  # before anything is taken: a program that changed or was put away begins no session
@@ -356,6 +421,28 @@ class _Loop:
                     self._where[key] = None
         return self._where[key]
 
+    def _learn(self, on: set[str], ready: Agent, seconds: float) -> bool:
+        """The marks of a site are worked out again before an item of it is taken, when they are broken or their check is due, and at most once a day. After that
+        its items are taken as always: while the marks are broken nothing is read by them, so the first item puts itself off and the site is left out."""
+        from fsh.browser import steps
+        looks = {name for name in on - set(self.left_out) - self._tried_steps if steps.wants(name)}
+        waits: list[str] = []
+        if looks:
+            queue.next_items(self.conn, 1, None, self.run, only=lambda r: bool((there := self._belongs(r)) and there[1] and there[0] in looks and waits.append(there[0])))  # takes none, and says for which one an item waits
+        if not waits:
+            return False
+        name = waits[0]
+        self._tried_steps.add(name)
+        did = has(self.conn, "learn_tries") and drift.may_learn(self.conn, name, self.run)
+        if did:
+            try:
+                self.did.append(learn(self.conn, sites.find(name, sites.added_hosts()), ready, self.run, seconds))
+            except CliError as e:
+                if e.code not in LEAVE_OUT:
+                    raise
+                self.left_out[name] = e.code
+        return did
+
     def _wanted(self, on: set[str]) -> Callable[[Row], bool]:
         def wanted(r: Row) -> bool:
             there = self._belongs(r)
@@ -371,6 +458,8 @@ class _Loop:
         with sites.opened(make=False) as db:
             on = {s.name for s in sites.every(sites.added_hosts()) if sites.state(sites._row(db, s.name), s)[0] == "on"}
         ready = self.agent() if on else None
+        if ready and "fsh-read" not in self.left_out and self._learn(on, ready, seconds):
+            return True
         items = queue.next_items(self.conn, 1, None, self.run, only=self._wanted(on))
         if not items:
             return False
@@ -397,7 +486,7 @@ class _Loop:
 
 
 def go(conn: Connection, seconds: float, agent: Callable[[], Agent], run: int, clock: Callable[[], float] = time.monotonic, vectors: embed.Vectors | None = None) -> dict[str, Any]:
-    """One after the other until the time is up or nothing waits, in turn: a text without cards, an item of the queue, questions about people. A kind of which nothing
+    """One after the other until the time is up or nothing waits, in turn: the cards of a sample, a text without cards, an item of the queue, questions about people. A kind of which nothing
     waits is passed over. A stopped site is left out, the others go on. Two programs in a row that end without `done` end the loop, because the third would, too."""
     until, empty = clock() + seconds, 0
     work, ended = _Loop(conn, run, agent, vectors), "TIME"

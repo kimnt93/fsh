@@ -44,7 +44,7 @@ class Store:
         cid = f"web:text-{self.n}"
         self.conn.execute("INSERT INTO contents (id, source_id, platform, content_type, title, url, author_handle, published_at, fetch_method, fetched_at, duplicate_of) VALUES (?, ?, 'web', 'post', ?, ?, ?, '2026-11-20', 'http', ?, ?)",
                           (cid, source, f"Text {self.n}", f"https://pages.example/{self.n}", author, self.now, copy))
-        self.conn.execute("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, 0, 'text', '{}', ?)", (cid, f"{SAID}, note {self.n}."))
+        self.conn.execute("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, 0, 'post', '{}', ?)", (cid, f"{SAID}, note {self.n}."))
         if site:
             self.conn.execute("INSERT INTO browser_texts (content_id, site, steps_version, read_at) VALUES (?, ?, ?, ?)", (cid, site, steps, self.now))
         return cid
