@@ -35,7 +35,7 @@ def package(root: Path, place: str = "skills", names: tuple[str, ...] = SKILLS, 
         skill(root / place, name, words)
     (root / "commands").mkdir(parents=True)
     for name in ("finsocnet", "search"):
-        (root / "commands" / f"{name}.md").write_text(f'---\ndescription: "{name}"\nargument-hint: ""\n---\n\nRun `uv run --project $FINSOCNET_HOME fsh {name}`.\n')
+        (root / "commands" / f"{name}.md").write_text(f'---\ndescription: "{name}"\nargument-hint: ""\n---\n\nRun `uv run --project $FINSOCNET_HOME fsh {name}`.\n{words}')
     (root / "config").mkdir()
     (root / "config/skills.lock.json").write_text(json.dumps({"version": 1, "skills": {n: {"source": {"url": "https://example.invalid/x"}, "files": {}} for n in locked}}))
     return root
@@ -263,6 +263,199 @@ def test_skl_7_a_file_of_the_user_is_not_written_over(harness, file, linked, wor
     assert before.items() <= stands(home).items() and any(str(path) in w for w in r["warnings"])
     installer.uninstall_one(harness)
     assert stands(home) == before
+
+
+COMMANDS = {"claude": {"finsocnet": ".claude/commands/finsocnet.md", "finsocnet:search": ".claude/commands/finsocnet/search.md"},
+            "omp": {"finsocnet": ".omp/agent/extensions/finsocnet.ts"}, "pi": {"finsocnet": ".pi/agent/extensions/finsocnet.ts"}}
+EACH_COMMAND = [(h, name, file) for h, files in COMMANDS.items() for name, file in files.items()]
+
+
+def as_before_the_sums() -> None:
+    """The list as an older fsh wrote it."""
+    listed = json.loads(installer.MANIFEST.read_text())
+    installer.MANIFEST.write_text(json.dumps({h: {k: v for k, v in e.items() if k != "sums"} for h, e in listed.items()}))
+
+
+def lies_elsewhere(tmp_path: Path) -> dict[str, bytes]:
+    """What `replaced/` holds, without the folder of the run."""
+    there = tmp_path / "list/replaced"
+    return {"/".join(p.relative_to(there).parts[1:]): p.read_bytes() for p in there.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize(("harness", "name", "file"), EACH_COMMAND)
+def test_skl_7_a_command_that_the_user_has_changed_stays_until_they_ask_for_the_one_of_today(harness, name, file, world, tmp_path):
+    one, new = package(tmp_path / "one"), package(tmp_path / "new", words="new\n")
+    home = world(one)
+    installer.install_one(harness)
+    path, of_fsh = home / file, (home / file).read_text()
+    path.write_text(of_fsh + "MY OWN LINE\n")
+    for root in (one, one, new, new):  # the same fsh again, and a newer one
+        world(root)
+        for replace in (None, "alpha", "finsocnet:other"):  # another name is no yes for this one
+            r = installer.install_one(harness, replace)
+            assert path.read_text() == of_fsh + "MY OWN LINE\n", "SKL-R7: the line of the user is gone"
+            assert [w for w in r["warnings"] if str(path) in w and f"`fsh install {harness} --replace {name}`" in w] and len(r["warnings"]) == 1
+    assert lies_elsewhere(tmp_path) == {}
+    r = installer.install_one(harness, name)
+    assert path.read_bytes() == installer._own_files(harness)[path] and lies_elsewhere(tmp_path) == {file[1:].split("/", 1)[1]: (of_fsh + "MY OWN LINE\n").encode()}
+    assert len(r["warnings"]) == 1 and str(path) in r["warnings"][0] and str(tmp_path / "list/replaced") in r["warnings"][0]
+    assert installer.install_one(harness)["warnings"] == []
+    path.write_text("mine")
+    installer.install_one(harness, "all")
+    assert path.read_bytes() == installer._own_files(harness)[path]
+    assert sorted(p.read_text() for p in (tmp_path / "list/replaced").rglob("*") if p.is_file()) == sorted(["mine", of_fsh + "MY OWN LINE\n"]), "the second one is written over the first"
+
+
+@pytest.mark.parametrize(("harness", "name", "file"), EACH_COMMAND)
+def test_skl_7_uninstall_leaves_a_command_that_the_user_has_changed(harness, name, file, world, tmp_path):
+    home = world(package(tmp_path / "fsh"))
+    installer.install_one(harness)
+    (home / file).write_text("mine")
+    for _ in range(2):
+        r = installer.uninstall_one(harness)
+        assert {k: v[1] for k, v in stands(home).items()} == {file: b"mine"} and lies_elsewhere(tmp_path) == {}
+        assert [w for w in r["warnings"] if str(home / file) in w and f"`fsh install {harness} --replace {name}`" in w] and len(r["warnings"]) == 1
+    assert [w for w in installer.install_one(harness)["warnings"] if "you have changed it" in w] and (home / file).read_text() == "mine"  # fsh still knows that it was its own
+    installer.install_one(harness, name)
+    assert (home / file).read_bytes() == installer._own_files(harness)[home / file] and list(lies_elsewhere(tmp_path).values()) == [b"mine"]
+    installer.uninstall_one(harness)
+    assert stands(home) == {} and harness not in json.loads(installer.MANIFEST.read_text())
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_skl_7_a_command_that_fsh_has_no_more_goes_only_when_it_is_unchanged(changed, world, tmp_path):
+    old = package(tmp_path / "old")
+    (old / "commands/gone.md").write_text((old / "commands/search.md").read_text())
+    home = world(old)
+    installer.install_one("claude")
+    gone = home / ".claude/commands/finsocnet/gone.md"
+    if changed:
+        gone.write_text("mine")
+    world(package(tmp_path / "new", words="new\n"))
+    for lines in (1, int(changed)):  # one that is gone is named once, one that stays each time
+        r = installer.install_one("claude")
+        assert gone.exists() is changed and len([w for w in r["warnings"] if str(gone) in w]) == len(r["warnings"]) == lines
+    installer.uninstall_one("claude")
+    assert {k: v[1] for k, v in stands(home).items()} == ({".claude/commands/finsocnet/gone.md": b"mine"} if changed else {}) and lies_elsewhere(tmp_path) == {}
+
+
+@pytest.mark.parametrize("how", ["install", "uninstall"])
+@pytest.mark.parametrize("harness", ["claude", "omp", "pi", *(h for h in LINKING if h != "claude")])
+def test_skl_7_a_file_of_an_older_install_goes_elsewhere_when_it_is_not_that_of_today(harness, how, world, tmp_path):
+    """It has no sum, so nobody can tell whether the user has changed it. One line says so for all."""
+    home = world(package(tmp_path / "fsh"))
+    if harness in LINKING:
+        old_install(home, tmp_path / "fsh", harness, names=())
+        files = [".claude/commands/finsocnet.md", ".claude/commands/finsocnet/search.md", ".claude/commands/finsocnet/gone.md"] if harness == "claude" else [f"{LINKING[harness]}/finsocnet-bridge/SKILL.md"]
+    else:
+        installer.install_one(harness)
+        as_before_the_sums()
+        files = [COMMANDS[harness]["finsocnet"]]
+    for f in files:
+        (home / f).write_text(f"mine, {f}")
+    r = (installer.install_one if how == "install" else installer.uninstall_one)(harness)
+    assert lies_elsewhere(tmp_path) == {f[1:].split("/", 1)[1]: f"mine, {f}".encode() for f in files}, "SKL-R7: a file that may be the user's is gone"
+    assert len(r["warnings"]) == 1 and r["warnings"][0].startswith(f"{len(files)} file(s) of an older fsh lie in {tmp_path / 'list/replaced'}")
+    assert not any(b"mine" in v[1] for v in stands(home).values() if v[0] == "file") and not (home / LINKING.get(harness, "x") / "finsocnet-bridge").exists()
+    if how == "install":
+        assert all((home / f).read_bytes() == installer._own_files(harness)[home / f] for f in COMMANDS.get(harness, {}).values())
+        assert installer.install_one(harness)["warnings"] == []
+    else:
+        assert stands(home) == {}
+
+
+@pytest.mark.parametrize("harness", COMMANDS)
+def test_skl_7_a_file_of_an_older_install_that_is_that_of_today_moves_nowhere(harness, world, tmp_path):
+    home = world(package(tmp_path / "fsh"))
+    installer.install_one(harness)
+    for again in (installer.install_one, installer.uninstall_one):
+        as_before_the_sums()
+        assert again(harness)["warnings"] == [] and not (tmp_path / "list/replaced").exists()
+    assert stands(home) == {}
+
+
+OF_A_FILE = ("nothing", "of fsh", "changed", "older", "older, that of today", "never of fsh")
+
+
+@every(st.tuples(st.lists(st.sampled_from(OF_A_FILE), min_size=3, max_size=3), st.booleans(), st.sampled_from([None, "all", "finsocnet", "finsocnet:search"]), st.integers(0, 10), st.booleans()), at_once=5)
+def test_skl_7_no_command_of_the_user_is_ever_lost(states, newer, replace, broken_off_at, uninstall):
+    """Three commands, each in one state; the third one is gone in the newer fsh. What fsh did not write itself, or cannot know, stands there afterwards or lies elsewhere, and a line
+    has named it. An install may break off before, and the one after it may be of an fsh that is newer again."""
+    with tempfile.TemporaryDirectory() as t, pytest.MonkeyPatch.context() as m:
+        tmp = Path(t).resolve()
+        home = tmp / "home"
+        home.mkdir()
+        m.setenv("FSH_INSTALL_HOME", str(home))
+        m.setattr(installer, "CONFIG", tmp / "list")
+        m.setattr(installer, "MANIFEST", tmp / "list/installed.json")
+        old, new, last = (package(tmp / v, names=("alpha",), words=f"{v}\n") for v in ("old", "new", "last"))
+        (old / "commands/gone.md").write_text((old / "commands/search.md").read_text())
+        m.setattr(installer, "REPO_ROOT", old)
+        paths = [home / ".claude/commands" / f for f in ("finsocnet.md", "finsocnet/search.md", "finsocnet/gone.md")]
+        installer.install_one("claude")
+        now = new if newer else old
+        m.setattr(installer, "REPO_ROOT", now)
+        today, listed = installer._own_files("claude"), json.loads(installer.MANIFEST.read_text())
+        for n, (path, state) in enumerate(zip(paths, states)):
+            if state in ("changed", "older", "never of fsh"):
+                path.write_text(f"mine {n}")
+            elif state == "older, that of today" and path in today:
+                path.write_bytes(today[path])
+            elif state == "nothing":
+                path.unlink()
+            if state.startswith("older"):
+                del listed["claude"]["sums"][str(path)]
+            elif state == "never of fsh":
+                del listed["claude"]["sums"][str(path)]
+                listed["claude"]["files"].remove(str(path))
+        installer.MANIFEST.write_text(json.dumps(listed))
+        mine = {path: f"mine {n}".encode() for n, (path, state) in enumerate(zip(paths, states)) if state in ("changed", "older", "never of fsh")}
+        lines: list[str] = []
+
+        def nothing_is_lost() -> None:
+            away = lies_elsewhere(tmp)
+            for path, words in mine.items():
+                assert path.is_file() and path.read_bytes() == words or away.get(str(path.relative_to(home / ".claude"))) == words, f"SKL-R7: {path.name} of the user is gone"
+
+        if broken_off_at:
+            real, n = os.replace, 0
+
+            def full(a, b, **k):
+                nonlocal n
+                n += 1
+                if n >= broken_off_at:
+                    raise OSError(28, "No space left on device")
+                real(a, b, **k)
+            with m.context() as b:
+                b.setattr(installer.os, "replace", full)
+                try:
+                    installer.install_one("claude", replace, lines)
+                except OSError:
+                    pass
+            nothing_is_lost()
+            if newer:
+                m.setattr(installer, "REPO_ROOT", last)
+                today = installer._own_files("claude")
+        installer.uninstall_one("claude", lines) if uninstall else installer.install_one("claude", replace, lines)
+        nothing_is_lost()
+        asked = {"finsocnet": paths[:1], "finsocnet:search": paths[1:2], "all": paths}.get(replace or "", [])
+        for path, state in zip(paths, states):
+            stays = state == "never of fsh" or state == "changed" and (path not in today or path not in asked or uninstall and not broken_off_at)
+            if stays:
+                assert path.read_bytes() == mine[path], f"SKL-R7: {path.name} does not stand there any more"
+            elif not uninstall:
+                assert path.read_bytes() == today[path] if path in today else not path.exists(), path.name
+            if state == "changed" or state == "never of fsh" and path in today and not uninstall:
+                assert [w for w in lines if str(path) in w], f"SKL-R7: no line names {path.name}"
+            elif state in ("of fsh", "older, that of today"):
+                assert not [w for w in lines if str(path) in w and "you have changed" in w], f"{path.name}: fsh wrote it itself"
+        assert len([w for w in lines if "of an older fsh lie in" in w]) >= ("older" in states)
+        if not uninstall:
+            before = {**stands(home), **stands(tmp / "list")}
+            installer.install_one("claude")
+            assert {**stands(home), **stands(tmp / "list")} == before, "a second run changed something"
+        else:
+            assert {p for p in home.rglob("*.md")} == {p for p, s in zip(paths, states) if s == "never of fsh" or s == "changed" and p.exists()}
 
 
 def test_skl_7_a_skill_of_somebody_else_that_an_older_fsh_installed_keeps_its_link(world, tmp_path):

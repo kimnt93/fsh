@@ -262,12 +262,20 @@ def test_skl_7_installed_over_an_older_fsh_the_six_stand_there_and_the_user_lose
     the_six_stand(tmp_path)
     changed = tmp_path / ".openclaw/skills/fsh-read/SKILL.md"
     changed.write_text("mine")
+    command, extension = tmp_path / ".claude/commands/finsocnet/search.md", tmp_path / ".omp/agent/extensions/finsocnet.ts"
+    of_fsh = command.read_text(), extension.read_text()
+    command.write_text(of_fsh[0] + "MY OWN LINE\n")
+    extension.write_text("// mine")
     code, out = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
     assert code == 0 and changed.read_text() == "mine" and "`fsh install openclaw --replace fsh-read`" in out
+    assert command.read_text() == of_fsh[0] + "MY OWN LINE\n" and "`fsh install claude --replace finsocnet:search`" in out and extension.read_text() == "// mine" and "`fsh install omp --replace finsocnet`" in out
+    for harness, name in (("claude", "finsocnet:search"), ("omp", "finsocnet")):
+        assert of_the_wheel([str(installed / "fsh"), "install", harness, "--replace", name], tmp_path)[0] == 0
+    assert (command.read_text(), extension.read_text()) == of_fsh
     the_six_stand(tmp_path, but=".openclaw/skills/fsh-read")
     assert of_the_wheel([str(installed / "fsh"), "install", "openclaw", "--replace", "fsh-read"], tmp_path)[0] == 0
     the_six_stand(tmp_path)
-    assert [p.read_text() for p in (tmp_path / ".config/finsocnet/replaced").rglob("SKILL.md")] == ["mine"]
+    assert [p.read_text() for p in (tmp_path / ".config/finsocnet/replaced").rglob("SKILL.md")] == ["mine"] and len([p for p in (tmp_path / ".config/finsocnet/replaced").rglob("*") if p.is_file()]) == 3
     assert of_the_wheel([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0
     assert {p for p in what_stands(tmp_path) if "/replaced/" not in p} == {".config/finsocnet/installed.json", ".codex/skills/notes/SKILL.md"}
 

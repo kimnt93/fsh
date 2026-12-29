@@ -117,7 +117,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh agent check [program]|use <program> [--model m] [--key-from VARIABLE]|sessions` | where the browser runs | try whether a program can be locked, choose one, see the last sessions |
 | `fsh browser install [--yes]` | where the browser runs | loads the Firefox of fsh once, after a yes ([Sessions](sessions.md#the-browser)) |
 | `fsh browser doctor` | where the browser runs | starts it once in an empty folder, names what is missing and what earlier versions left; changes nothing |
-| `fsh install <harness|all> [--uninstall] [--replace <skill>|all]` | where a harness runs | a copy of the six skills, and the slash commands ([Operations](operations.md#harnesses)) |
+| `fsh install <harness|all> [--uninstall] [--replace <name>|all]` | where a harness runs | a copy of the six skills, and the slash commands ([Operations](operations.md#harnesses)) |
 | `fsh skill list|show <skill>` | server | the skills, and the version of its instructions that a session follows ([Skills](skills.md#versions-what-a-session-follows)); `fsh skills` is the old name of the first |
 | `fsh skill activate <skill> [version]` | the user, in a terminal of their own | the version that the sessions follow from now on |
 | `fsh stats` | server | counts and distributions, as JSON like every command; for people `fsh stats --ui`, or `fsh` alone for a short summary |
