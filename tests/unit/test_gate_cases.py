@@ -13,7 +13,6 @@ from fsh.core import eval_cli, gate
 from fsh.core.output import CliError
 from tests.agent import invented_gate as inv
 
-ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -133,9 +132,9 @@ def test_the_checksum_is_over_every_file_and_its_name(at):
 
 def test_the_folder_keeps_a_secret(tmp_path, monkeypatch):
     home, good = tmp_path / "home", tmp_path / "good"
-    for p in (home, home / "in", good):
+    for p in (home, home / "in", good, tmp_path / "checkout", tmp_path / "checkout" / ".git", tmp_path / "checkout" / "evals"):
         p.mkdir(mode=0o700)
-    for given, why in (("", "is not set"), (str(tmp_path / "none"), "there is no such folder"), (str(home / "in"), "does not keep"), (str(ROOT / "evals"), "does not keep")):
+    for given, why in (("", "is not set"), (str(tmp_path / "none"), "there is no such folder"), (str(home / "in"), "does not keep"), (str(tmp_path / "checkout" / "evals"), "does not keep")):
         monkeypatch.setenv("FSH_SEALED_DIR", given)
         with pytest.raises(CliError, match=why):
             gate.folder(home)
