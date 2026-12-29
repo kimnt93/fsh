@@ -6,8 +6,10 @@ text stood there. No word of the page is printed."""
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 import pytest
@@ -25,8 +27,9 @@ SEEN = "() => (document.body ? document.body.innerText : '').trim().length"
 PAINTED = "() => { const p = performance.getEntriesByName('first-contentful-paint')[0]; return [document.readyState, p ? Math.round(p.startTime) : null]; }"
 
 
-def load(r: Reader, address: str, words: str) -> tuple[bool, str]:
-    """Opens one page. Were the words in the answer, and the report: numbers, addresses without their query, and rules."""
+def load(r: Reader, address: str, words: str, counted: Callable[[], None] = lambda: None) -> tuple[bool, str]:
+    """Opens one page. Were the words in the answer, and the report: numbers, addresses without their query, and rules. `counted` is called when it knows how
+    much text was there with the answer."""
     g, page = r._browser.guard, r._browser.guard.page
     assert page
     answers: Counter[str] = Counter()
@@ -37,6 +40,7 @@ def load(r: Reader, address: str, words: str) -> tuple[bool, str]:
     said = r.call("open", {"address": address})
     opened = time.monotonic() - began
     at_once = length = page.evaluate(SEEN)
+    counted()
     while not length and time.monotonic() - began < opened + PATIENCE:
         page.wait_for_timeout(200)
         length = page.evaluate(SEEN)
@@ -72,13 +76,14 @@ def test_the_browser_reads_one_page(name, user_home, monkeypatch, tmp_path):
 def test_the_report_of_a_page_says_what_was_stopped_and_when_a_text_came(reader, net_site, monkeypatch, late):
     """The same on the invented site: a text that comes only after the answer is told apart from one that never comes, and no word of the page is told."""
     monkeypatch.setattr(guard, "LATE", 0 if late else guard.LATE)
+    answered = threading.Event()
 
     def script(hit):
-        time.sleep(1.5)
+        answered.wait(PATIENCE) if late else time.sleep(1.5)  # on a busy computer fsh looks at the page later than after any time that stands here
         return (200, {"Content-Type": "text/javascript"}, "document.querySelector('main').innerHTML = '<p>built by the script</p>'")
     net_site.pages["/ana"] = '<link rel="stylesheet" href="/static/ReactCrop-718b.css?v=secret"><main></main><script src="/static/app.js" defer></script>'
     net_site.pages["/static/app.js"] = script
-    found, told = load(reader(), "/ana", "built by the script")
+    found, told = load(reader(), "/ana", "built by the script", answered.set)
     assert found is not late, told
     assert "2 allowed, 1 stopped" in told and f"{fakesite.HOST}:{net_site.port}/static/ReactCrop-718b.css: `react` in it acts" in told and "HTTP 200" in told
     assert ("0 characters then, 19 after " in told) is late and "built" not in told and "secret" not in told, told
