@@ -29,6 +29,7 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 8 "this database cannot say yet who works on what" | database not migrated | `fsh kb migrate` (backup is taken first) |
 | exit 5 "no connection to postgresql://…" | the server is not running, or the settings do not name it; the message says what the server or the driver answered, without the password | start it, look at `DATABASE_DSN` or `POSTGRES_…` ([Configuration](configuration.md#postgresql)); `fsh kb doctor` tries again |
 | exit 5 "there is no store of fsh on …" | the server is there, and fsh has made nothing on it yet | `fsh kb init` |
+| the container ends at once, or starts again and again | `fsh kb init` and `fsh kb migrate` both failed, so its command was not started | `docker compose logs worker`: the first error is that of `fsh kb init`, mostly the server or its settings |
 | "an agent cannot ask this server in SQL" | the login for it is not there, or your password has changed | the hint says what helps, mostly `fsh kb migrate`; every other command works |
 | an old store seems empty | another file is used, for example a new `~/.lazyquant/db/fsh.db` | `fsh home` and `fsh kb doctor` name both; set `FSH_DB` to the one that you want |
 | search finds nothing by meaning | no embeddings yet, or the content has no language | `kb embed status`; `kb embed sync`; `kb translate detect-pending --by-source` |

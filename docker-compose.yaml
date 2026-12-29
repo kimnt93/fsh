@@ -11,6 +11,7 @@
 #   docker compose exec worker uv run fsh kb init
 #
 # At its start the worker does the same `fsh kb init`: it makes the schema `fsh` and the login `fsh_reader_<database>` for the questions of an agent.
+# `docker compose logs worker` shows what it made, or why it could not; then the command of the container does not start.
 #
 # data/ is a bind mount, never part of the image (and is git-ignored).
 x-fsh: &fsh

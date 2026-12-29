@@ -64,6 +64,8 @@ fsh kb init
 | **Backups** | are yours to make: `pg_dump --schema=fsh --format=custom --file=<file>`. `fsh kb backup` answers `UNSUPPORTED`, and `fsh kb migrate` makes no copy there and says so ([Operations](operations.md#a-store-on-a-server)) |
 | **Speed** | a command in a new process needs about a quarter of a second more, and the [helper process](cli.md#the-helper-process) saves it for reading ones. With SQLite nothing of this is loaded |
 
+**In a container** the start does the same `fsh kb init`, and `fsh kb migrate` when that fails. What they answer, with the login that is made, or the reason why not, stands in `docker compose logs worker`, without a password. When both fail, the container does not start its command.
+
 **The login for the questions of an agent.** `fsh query` takes SQL. On a server the only sure way to keep [locked texts](sessions.md#an-agent-reads-for-you) out of the answer to an agent is a login that cannot read them. So `fsh kb init` and `fsh kb migrate` make `fsh_reader_<database>`; they say so before they do it and again in the answer. It may read the views `fsh.fsh_ask_…` and the tables without such texts, it writes nothing, makes nothing and inherits nothing. Its password comes from yours by calculation and is stored nowhere.
 
 - It needs a user that may make logins (`CREATEROLE`) and a password in the settings. With `~/.pgpass`, `trust`, `peer` or a certificate fsh makes no login. Then an agent's `fsh query` is refused with the reason, and everything else works.
