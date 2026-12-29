@@ -92,7 +92,7 @@ def test_from_the_command_to_the_marks(ready, net_site, monkeypatch, capfd):
     assert "section.card" not in json.dumps(said) and "Card" not in "".join(capfd.readouterr()) and "fsh agent read invented" in done.warnings[0]
     conn = connect(config.db_path())
     row = dict(conn.execute("SELECT * FROM agent_sessions").fetchone())
-    assert (row["kind"], row["site"], row["task"], row["result"], row["items"], row["stopped"]) == ("read", "invented", "learn the marks of its posts; nothing is stored", "found", 0, None)
+    assert (row["kind"], row["site"], row["task"], row["result"], row["items"], row["stopped"]) == ("learn", "invented", "learn the marks of its posts; nothing is stored", "found", 0, None)
     assert conn.execute("SELECT count(*) FROM contents").fetchone()[0] == 0 and conn.execute("SELECT count(*) FROM agent_runs WHERE skill = 'fsh-agent' AND outcome = 'success'").fetchone()[0] == 1
     conn.close()
     monkeypatch.setattr(caller, "caller", lambda: "person")
