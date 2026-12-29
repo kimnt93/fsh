@@ -651,6 +651,29 @@ def lead_there() -> None:
     for name in ("state", "identity"):
         there = getattr(pg, name)
         setattr(lite, name, lambda path, there=there: there(str(database(path))) if _key(path) in _THERE else None)
+    wait_for_other_tests()
+
+
+def wait_for_other_tests() -> None:
+    """The tests beside this one write on the same server, some of them for a minute in one transaction (50,000 rows). `VACUUM FULL` keeps a deleted row until
+    that ends, and `fsh forget` gives up after ten seconds. So where it finds such rows, this process first waits for whoever writes in the databases of other
+    tests, and looks again. For anybody else, who uses the same store or writes on the server, the ten seconds count as for a user."""
+    from fsh.core import pg
+    kept, writers = pg._kept, "SELECT pid, backend_xid::text FROM pg_stat_activity WHERE datname LIKE 'ft\\_%' AND datname <> current_database() AND backend_xid IS NOT NULL"
+
+    def look(conn: Any, table: str) -> bool:
+        before = {tuple(r) for r in conn.raw(writers).fetchall()}
+        if not kept(conn, table):
+            return False
+        until = time.monotonic() + 300
+        while before & {tuple(r) for r in conn.raw(writers).fetchall()} and time.monotonic() < until:
+            time.sleep(0.05)
+        return kept(conn, table)
+    pg._kept = look
+
+
+# For `terminal.fsh`: a command in a process of its own, which waits for the other tests as this one does.
+FORGETS = ("from tests import stores; stores.wait_for_other_tests(); " if POSTGRES else "") + "from fsh.cli import main; main()"
 
 
 atexit.register(end_of_run)

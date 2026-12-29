@@ -60,7 +60,7 @@ def test_fgt_r1_the_user_types_the_id_and_the_word_is_nowhere(home):
     for option in ("--yes", "--force", "--id", "--run"):
         got = terminal.fsh(folder, "forget", f"content:{TEXT}", option, types="\n")
         assert got["ok"] is False and got["error"]["code"] == "USAGE", f"FGT-R1: no option takes the place of the typed id: {got}"
-    got = terminal.fsh(folder, "forget", f"content:{TEXT}", types=f"content:{TEXT}\n")
+    got = terminal.fsh(folder, "forget", f"content:{TEXT}", types=f"content:{TEXT}\n", code=stores.FORGETS)
     assert got["ok"] and got["data"]["forgotten"] == f"content:{TEXT}", got
     assert places(folder, WORD) == 0, "FGT-R1"
     assert terminal.fsh(folder, "forget", f"content:{TEXT}", types="\n")["error"]["code"] == "GONE"
@@ -81,7 +81,7 @@ def test_fgt_r1_the_helper_process_knows_nothing_of_it_any_more():
         before = h.pid()
         ask = ("search", WORD, "--types", "contents", "--mode", "hybrid")
         assert before and TEXT in h.fsh(*ask).stdout
-        got = terminal.fsh(Path(h.home), "forget", f"content:{TEXT}", types=f"content:{TEXT}\n", **{k: v for k, v in h.env().items() if k.startswith(("FSH_", "XDG_", "EMBED")) and k != "FSH_HOME"})
+        got = terminal.fsh(Path(h.home), "forget", f"content:{TEXT}", types=f"content:{TEXT}\n", code=stores.FORGETS, **{k: v for k, v in h.env().items() if k.startswith(("FSH_", "XDG_", "EMBED")) and k != "FSH_HOME"})
         assert got["ok"], got
         assert h.pid() != before, "FGT-R1: the helper process ends first"
         h.up()
