@@ -107,9 +107,8 @@ def success(command: str, res: Result, look: Look, elapsed: int) -> str:
 
 
 def failure(command: str, e: CliError, look: Look, elapsed: int) -> str:
-    if e.code == "USAGE":  # it repeats what was typed, and that can be an address with its password (DB-7)
-        from fsh.core.server import no_password
-        e = CliError(e.code, no_password(e.message), e.hint and no_password(e.hint), e.retry_after_sec, e.details)
+    from fsh.core.server import no_password  # an error can repeat what was typed, and that can be an address with its password (DB-7)
+    e = CliError(e.code, no_password(e.message), e.hint and no_password(e.hint), e.retry_after_sec, e.details)
     if look.ui:
         return _draw(_failure_parts(command, e), look.width)
     error: dict[str, Any] = {"code": e.code, "message": e.message, "hint": e.hint, "retry_after_sec": e.retry_after_sec}
@@ -168,8 +167,10 @@ def answer(command: str, func: Callable[[], Result | Any], look: Look, started: 
         return EXIT_CODES.get(e.code, 1), failure(command, e, look, elapsed()), ""
     except Exception as e:  # noqa: BLE001 - last resort: still answer with an envelope
         import traceback
+
+        from fsh.core.server import no_password
         internal = CliError("INTERNAL", f"{type(e).__name__}: {e}", "see traceback on stderr")
-        return EXIT_CODES["INTERNAL"], failure(command, internal, look, elapsed()), traceback.format_exc()
+        return EXIT_CODES["INTERNAL"], failure(command, internal, look, elapsed()), no_password(traceback.format_exc())
 
 
 # --- one command per process ----------------------------------------------------------------------------

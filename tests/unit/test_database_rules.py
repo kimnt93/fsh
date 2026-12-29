@@ -237,12 +237,30 @@ def test_db_r7_a_usage_error_is_the_same_for_every_password(password, user, sche
     assert said(password) == said("other") and "***@h.example:1/d" in said(password), "DB-R7"
 
 
-def test_db_r7_an_answer_with_data_keeps_every_address(tmp_path):
-    """Only a usage error is cleaned: what somebody has published stays as it is (FPG-1, FPG-5)."""
-    from fsh.core.output import Look, Result, failure, success
+def test_db_r7_an_answer_with_data_keeps_every_address():
+    """Only errors are cleaned: what somebody has published stays as it is (FPG-1, FPG-5)."""
+    from fsh.core.output import Look, Result, success
     link = "postgresql://u:word@h/d and password=word"
-    assert link in success("kb.x", Result({"link": link}), Look(), 0) and link in failure("kb.x", CliError("QUOTE_NOT_FOUND", link), Look(), 0)
-    assert "word@" not in failure("kb.x", CliError("USAGE", link, link), Look(), 0)
+    assert link in success("kb.x", Result({"link": link}, [link]), Look(), 0)
+
+
+def test_db_r7_every_kind_of_error_and_its_traceback():
+    from fsh.core import output
+    for code, look in itertools.product(output.EXIT_CODES, (output.Look(), output.Look("text"), output.Look(ui=True, width=200))):
+        said = output.failure("kb.x", CliError(code, f"no {ADDRESS} here", f"not {ADDRESS}"), look, 0)
+        assert not re.search("PL@|nt ed", said) and said.count("***@127.0.0.1") == 2, f"DB-R7: {code}"
+
+    def broken() -> None:
+        raise ValueError(ADDRESS)
+    code, out, err = output.answer("kb.x", broken, output.Look(), 0)
+    assert code == 1 and "ValueError" in out and "Traceback" in err and "***@127.0.0.1" in err and not re.search("PL|nt ed", out + err), "DB-R7"
+
+
+@pytest.mark.parametrize("option", ["--from", "--to"])
+def test_db_r7_a_move_to_or_from_an_address(option, tmp_path):
+    other = {"--from": "--to", "--to": "--from"}[option]
+    for words in ([option, ADDRESS], [f"{option}={ADDRESS}"], [option, ADDRESS, other, "x"]):
+        assert refused(at(tmp_path, "home", "move", *words), tmp_path) == f"{option} holds the address of a server, which belongs in DATABASE_DSN together with DATABASE_BACKEND=postgres"
 
 
 def test_db_r7_a_start_loads_nothing_for_it(tmp_path):

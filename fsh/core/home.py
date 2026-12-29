@@ -166,7 +166,7 @@ def _is_there(e: Entry, source: Path, target: Path) -> bool:
 
 def _places(source: str | None, target: str | None) -> tuple[Path, Path, dict[str, str]]:
     """From where to where, and the settings with which the old folder was used. Without --to: into the folder that FSH_HOME names, else the default one."""
-    config.refuse_address(os.environ, *config.PATHS)
+    config.refuse_address({**os.environ, "--from": source or "", "--to": target or ""}, *config.PATHS, "--from", "--to")
     env, user = dict(os.environ), Path.home()
     if target is None and env.get("FSH_HOME"):
         to = config.find_home(env, config.CHECKOUT, user).path
