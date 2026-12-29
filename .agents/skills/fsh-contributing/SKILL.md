@@ -9,7 +9,7 @@ metadata:
 
 # From a change to a pull request
 
-- Work on a branch, never on `main`. Branches of planned work are called `fsh-<number>/<words>`, those of the skill `self-improver` `self-improve/<date>-<topic>`; it commits to `main` never.
+- Work on a branch, never on `main`. Branches of planned work are called `fsh-<number>/<words>`, those that come from a lesson `self-improve/<date>-<topic>`.
 - The title of a commit is `<type>(<area>): <what changes>`, such as `fix(fsh-34): a page that ends late takes no hop from the next one`. The types in use are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`.
 - A pull request goes to `main`, closes its issue with `Closes #<number>`, and its author does not merge it.
 
@@ -24,7 +24,7 @@ No data, database, collected content, credential, cookie, key, personal path, ma
 | a command, its options or its answer | [`docs/cli.md`](../../../docs/cli.md), the SKILL.md that names it, the table in [`AGENTS.md`](../../../AGENTS.md), the recorded answers |
 | behaviour that a spec describes | the spec, first; if code and spec disagree, the spec wins |
 | the schema | a new numbered migration, [`specs/01-database.md`](../../../specs/01-database.md), the list in [`docs/operations.md`](../../../docs/operations.md) |
-| a skill for users | its folder in `skills/`, its group in `fsh/core/taxonomy.py`, [`docs/skills.md`](../../../docs/skills.md) |
+| a skill for users | [the steps for it](changing-a-skill.md) |
 | how somebody installs, upgrades or removes fsh | [`INSTALL.md`](../../../INSTALL.md); other pages only name the shortest way and link to it |
 | `web/` | `web/dist`, with `make web-build` |
 | a line that a planted fault in `logic.json` names | the fault |

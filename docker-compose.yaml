@@ -2,7 +2,7 @@
 #
 #   docker compose up -d --build
 #   docker compose exec worker uv run fsh kb stats
-#   docker compose exec worker uv run skills/podcast-explorer/scripts/podcast.py list "<feed address>"
+#   docker compose exec worker uv run fsh read podcast list "<feed address>"
 #
 # The database is data/knowledge.db. With a PostgreSQL server instead (docs/configuration.md): set DATABASE_BACKEND=postgres and POSTGRES_PASSWORD
 # in your shell or in .env, which is git-ignored. The server below is off until you ask for it, and only the containers here reach it:
