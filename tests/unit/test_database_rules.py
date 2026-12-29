@@ -24,6 +24,7 @@ from fsh.core import config, lite, server
 from fsh.core.db import backup, backup_new, connect, default_backup_path
 from fsh.core.output import CliError
 from tests.conftest import clean_env, old_database
+from tests.integration import terminal
 
 CASES = int(os.getenv("LOGIC_CASES", "300"))
 ROOT = Path(__file__).resolve().parents[2]
@@ -223,6 +224,10 @@ def test_db_r7_a_usage_error_repeats_no_password(words, tmp_path):
             with contextlib.closing(sqlite3.connect(tmp_path / ".lazyquant/db/fsh.db", isolation_level=None)) as conn:
                 conn.execute("INSERT INTO persons (id, canonical_name) VALUES (?, ?)", (f"p-{people} {ADDRESS}", ADDRESS))
         p = at(tmp_path, *words)
+        if people:  # an agent sees no such name; the person in their terminal does (LCK-R1)
+            assert p.returncode == 5 and "No person matches" in p.stderr and not re.search("PL|nt ed", p.stdout + p.stderr), f"DB-R7: {p.stdout}{p.stderr}"
+            code, text = terminal.run(tmp_path, *words, FSH_HOME="", DATABASE_BACKEND="sqlite")
+            p = subprocess.CompletedProcess(words, code, "", text)
         assert p.returncode in (2, 5), p.stdout + p.stderr
         assert (p.stdout or "error: " in p.stderr or said and said in p.stderr) and not re.search("PL|nt ed", p.stdout + p.stderr) and "Traceback" not in p.stderr, f"DB-R7: {p.stdout}{p.stderr}"
 

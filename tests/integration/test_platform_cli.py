@@ -45,6 +45,7 @@ def call(adapter, capsys, *argv):
     return code, json.loads(out[0])
 
 
+@pytest.mark.usefixtures("person")
 def test_search_marks_known_and_passes_platform_options(conn, run_id, reddit, capsys):
     from fsh.core import content
     content.add_content(conn, reddit(), run_id)  # reddit:1xg9xq1 exists, aaa111 does not
@@ -112,6 +113,7 @@ def test_visited_items_are_tracked_per_run_and_new_only_hides_them(conn, run_id,
     assert conn.execute("SELECT times_seen FROM seen_items WHERE key = 'reddit:aaa111'").fetchone()[0] == before
 
 
+@pytest.mark.usefixtures("person")
 def test_list_catalog_stores_every_item_as_metadata_only_content(conn, run_id, capsys):
     code, env = call(Fake(), capsys, "list", "r/test", "--catalog")
     assert code == 2 and env["error"]["code"] == "RUN_REQUIRED"  # a write needs a run

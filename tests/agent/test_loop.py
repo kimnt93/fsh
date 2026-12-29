@@ -16,7 +16,7 @@ import pytest
 
 from fsh.agent import launch, loop
 from fsh.browser import reader as real
-from fsh.core import queue, runs, sites, sources
+from fsh.core import content, persons, queue, runs, sites, sources
 from fsh.core.output import CliError
 from tests.agent.conftest import RELAY
 from tests.agent.programs import program
@@ -144,10 +144,78 @@ def test_the_loop_reads_and_makes_cards_until_nothing_waits(site, agent, seeded,
     ready = agent(BOTH.replace("next=[7, 8]", "next=[7, 8] if not any('x' == x for x in sys.argv) else []"))
     answer = loop.go(seeded, 600, lambda: ready, run_id)
     kinds = [(s["site"], s["items"], s["result"]) for s in answer["sessions"]]
-    assert kinds[0] == ("invented", 2, "found") and answer["ended"] == "EMPTY" and len(kinds) == 5, kinds  # the page, its two texts, and the two pages that it named, which bring nothing new
-    assert [k[0] for k in kinds] == ["invented", None, None, "invented", "invented"] and Reader.opened[0] == "https://invented.localhost/ana"
+    assert kinds[1] == ("invented", 2, "found") and answer["ended"] == "EMPTY" and len(kinds) == 6, kinds  # the page, its two texts, and the two pages that it named, which bring nothing new
+    assert [k[0] for k in kinds] == [None, "invented", None, "invented", None, "invented"] and Reader.opened[0] == "https://invented.localhost/ana"
     assert "PLANTED" not in json.dumps(answer) and seeded.execute("SELECT count(*) FROM browser_texts").fetchone()[0] == 2
     assert {r[0] for r in seeded.execute("SELECT status FROM explore_queue")} == {"done"}
+
+
+def asked(conn, run_id, *names: str) -> None:
+    for i, name in enumerate(names):
+        cid = f"web:{i + 100:016x}"
+        conn.execute("INSERT INTO contents (id, platform, content_type, title, process_status) VALUES (?, 'web', 'post', 'One', 'processed')", (cid,))
+        persons.upsert(conn, {"id": name.lower().replace(" ", "-"), "canonical_name": name}, run_id)
+        assert persons.match(conn, run_id, given=[{"content_id": cid, "role": "guest", "name": name}])[0]["status"] == "review"
+
+
+PEOPLE = """while 'no more: call' not in (q := fsh.call('question')):
+    fsh.call('answer', id=int(q.split()[1]), **{'as': 'owner'}, reason='a name alone')
+fsh.call('done')"""
+ALL = f"if 'question' in fsh.tools:\n    " + PEOPLE.replace("\n", "\n    ") + "\nelif 'look' in fsh.tools:\n    fsh.call('done', result='nothing_new')\nelse:\n    " + CARDS.replace("\n", "\n    ")
+
+
+def test_the_loop_takes_each_kind_in_turn_and_passes_over_what_has_nothing(site, agent, seeded, run_id, monkeypatch):
+    """A text, an item, questions, and so on; an item of an open source is fetched by its reader and starts no program."""
+    from fsh.commands import read as readers
+    order: list[str] = []
+    real_start, texts = loop._start, []
+    monkeypatch.setattr(loop, "_start", lambda ready, tools, prompt, seconds: (order.append(type(tools).__name__), real_start(ready, tools, prompt, seconds))[1])
+
+    def of_item(conn, number, run, ingest, who):
+        assert ingest and who == "session"
+        order.append(f"item {number}")
+        if number == broken:
+            raise CliError("NOT_FOUND", "gone")
+        texts.append(content.add_content(conn, {**record(f"web:{number:016x}"), "extra": {}}, run)["id"])
+    monkeypatch.setattr(readers, "of_item", of_item)
+    asked(seeded, run_id, *(f"Ada Example {n}" for n in "abcdefghijklmnopq"))  # 17: two sessions
+    closed = item(seeded, run_id, priority=0.9)
+    feed = item(seeded, run_id, "https://blog.example.org/feed", "rss", 0.8, action="crawl_source")
+    broken = item(seeded, run_id, "https://blog.example.org/gone", "web", 0.7)
+    find = item(seeded, run_id, "rates", "arxiv", 1.0, target_kind="query", action="search")
+    nobody = item(seeded, run_id, "Ada Example", "web", 1.0, target_kind="person")
+    answer = loop.go(seeded, 600, lambda: agent(ALL), run_id)
+    assert order == ["Cards", "Reader", "People", f"item {feed}", "People", "Cards", f"item {broken}"], order
+    assert answer["ended"] == "EMPTY" and [s["items"] for s in answer["sessions"]] == [0, 0, 15, 2, 0] and answer["left_out"] == {}
+    assert answer["fetched"] == [{"item": feed, "source": "feed", "stopped": None}, {"item": broken, "source": "page", "stopped": "NOT_FOUND"}] and "blog.example" not in json.dumps(answer)
+    assert [seeded.execute("SELECT status FROM explore_queue WHERE id = ?", (n,)).fetchone()[0] for n in (closed, feed, broken, find, nobody)] == ["done", "done", "skipped", "pending", "pending"]
+    assert [r[0] for r in seeded.execute("SELECT kind FROM agent_sessions ORDER BY id")] == ["cards", "read", "people", "people", "cards"]
+
+
+def test_the_loop_ends_at_once_when_nothing_waits(user_home, seeded, run_id):
+    seeded.execute("UPDATE contents SET process_status = 'processed'")
+    assert loop.go(seeded, 600, lambda: pytest.fail("nothing starts"), run_id) == {"sessions": [], "fetched": [], "ended": "EMPTY", "left_out": {}}
+
+
+def test_questions_that_a_session_leaves_come_once(site, agent, seeded, run_id):
+    seeded.execute("UPDATE contents SET process_status = 'processed'")
+    asked(seeded, run_id, "Ada Example")
+    answer = loop.go(seeded, 600, lambda: agent("fsh.call('question'); fsh.call('done')"), run_id)
+    assert [s["result"] for s in answer["sessions"]] == ["no_answers"] and answer["ended"] == "EMPTY"
+
+
+def test_a_busy_host_waits_and_the_others_go_on(site, agent, seeded, run_id, monkeypatch):
+    from fsh.commands import read as readers
+    seeded.execute("UPDATE contents SET process_status = 'processed'")
+
+    def of_item(conn, number, run, ingest, who):
+        if number in busy:
+            raise CliError("RATE_LIMITED", "busy", retry_after_sec=60)
+    monkeypatch.setattr(readers, "of_item", of_item)
+    busy = [item(seeded, run_id, f"https://busy.example.org/{i}", "web") for i in range(3)]
+    other = item(seeded, run_id, "https://calm.example.org/1", "web", 0.1)
+    answer = loop.go(seeded, 600, lambda: agent("pass"), run_id)
+    assert [(f["item"], f["stopped"]) for f in answer["fetched"]] == [(busy[0], "RATE_LIMITED"), (other, None)] and answer["left_out"] == {}
 
 
 def test_a_stopped_site_is_left_out_and_the_others_go_on(site, agent, seeded, run_id):
@@ -158,7 +226,7 @@ def test_a_stopped_site_is_left_out_and_the_others_go_on(site, agent, seeded, ru
     mine, theirs = item(seeded, run_id), item(seeded, run_id, "https://t.me/s/ana", "telegram", 0.2)
     off = item(seeded, run_id, "https://x.com/ana", "x", 1.0)
     answer = loop.go(seeded, 600, lambda: agent("fsh.call('done', result='nothing_new')"), run_id)
-    assert answer["left_out"] == {"invented": "LOGIN_EXPIRED"} and [s["site"] for s in answer["sessions"]] == ["telegram"] and answer["ended"] == "EMPTY"
+    assert answer["left_out"] == {"invented": "LOGIN_EXPIRED"} and [s["site"] for s in answer["sessions"]] == [None, "telegram"] and answer["ended"] == "EMPTY"
     assert [seeded.execute("SELECT status FROM explore_queue WHERE id = ?", (n,)).fetchone()[0] for n in (mine, theirs, off)] == ["pending", "done", "pending"]
 
 
@@ -171,7 +239,7 @@ def test_a_program_that_always_dies_ends_the_loop(site, agent, seeded, run_id):
 
 def test_the_loop_ends_with_its_time(site, agent, seeded, run_id):
     item(seeded, run_id)
-    assert loop.go(seeded, 59, lambda: pytest.fail("nothing starts"), run_id) == {"sessions": [], "ended": "TIME", "left_out": {}}
+    assert loop.go(seeded, 59, lambda: pytest.fail("nothing starts"), run_id) == {"sessions": [], "fetched": [], "ended": "TIME", "left_out": {}}
 
 
 def test_a_page_that_does_not_open_starts_no_program(site, seeded, run_id):

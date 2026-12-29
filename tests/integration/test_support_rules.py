@@ -18,6 +18,7 @@ from fsh.core import audit, cards, contradictions, forget, migrations, person_me
 from fsh.core.db import columns, connect, tables
 from fsh.core.output import CliError
 from logic.every import every
+from tests import as_person
 from tests.conftest import clean_env, make_card, old_database
 from tests.integration import old_answers, terminal
 from tests.integration.support_world import PEOPLE, SAID, World, ready
@@ -449,7 +450,7 @@ NEW = {"quote_states", "contradictions", "contradiction_moves", "card_backing"}
 def before_013(path: Any) -> tuple[Any, Any]:
     conn = connect(old_database(path / "knowledge.db"))
     folder = path / "migrations"
-    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("013*", "__pycache__"))
+    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("013*", "020*", "__pycache__"))
     return conn, folder
 
 
@@ -521,7 +522,7 @@ def test_a_database_without_migration_013_says_what_to_run(tmp_path):
     env = clean_env(HOME=str(tmp_path), FSH_HOME=str(tmp_path), FSH_NO_DAEMON="1")
     for argv, works in ((("card", "get", "1"), False), (("search", "breakout"), False), (("audit",), False), (("review", "list", "--type", "contradiction"), False), (("card", "quote", "1", "--withdraw", "--reason", "x y z", "--run", "1"), False),
                         (("stats",), True), (("person", "list"), True), (("review", "list"), True), (("run", "start", "--skill", "s", "--goal", "g"), True)):
-        p = subprocess.run([sys.executable, "-c", "from fsh.cli import main; main()", *argv], capture_output=True, text=True, env={**env, "PYTHONPATH": f"{env['PYTHONPATH']}:{terminal.ROOT}"}, timeout=60)
+        p = subprocess.run([sys.executable, "-c", as_person.MAIN, *argv], capture_output=True, text=True, env={**env, "PYTHONPATH": f"{env['PYTHONPATH']}:{terminal.ROOT}"}, timeout=60)
         got = json.loads(p.stdout)
         assert got["ok"] is works, (argv, got)
         if not works:

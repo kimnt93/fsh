@@ -19,10 +19,12 @@ import pytest
 
 from fsh import cli, commands
 from fsh.run import READS, Ctx, reads, run
-from tests import stores
+from tests import as_person, stores
 from tests.integration import kb_cases as kb
 
 FSH = str(Path(sys.executable).parent / "fsh")
+# The answers are those of a person: an agent outside a session is told less since FSH-14 (`tests/integration/test_text_lock.py`).
+PERSON = [sys.executable, "-c", as_person.MAIN, "kb"]
 OLD_PARSER = json.loads((kb.ANSWERS / "parsers.json").read_text(encoding="utf-8"))
 # The one wanted difference: `query --db X` read the default database and now reads X, where nobody is stored.
 # Since the three tools share a folder (DB-4), the help of `--db` says something else.
@@ -188,7 +190,7 @@ def assert_same(name: str, got: list[dict[str, Any]], want: list[dict[str, Any]]
 
 @pytest.mark.parametrize("name", kb.SCENARIOS)
 def test_every_command_answers_as_before_the_split(name, old_parser):
-    assert_same(name, kb.replay(name, [FSH, "kb"]), expected(name, old_parser))
+    assert_same(name, kb.replay(name, PERSON), expected(name, old_parser))
 
 
 def state(folder: Path) -> dict[str, Any]:
@@ -228,7 +230,7 @@ def test_calls_in_one_process_answer_the_same_and_reads_change_nothing(name, old
             home = env["FSH_HOME"]
             argv = [a.replace("{dir}", str(folder)) for a in case.argv]
             ctx = Ctx(db=env["FSH_DB"] or env["KNOWLEDGE_DB_PATH"] or f"{home}/knowledge.db", home=home, cwd=str(folder), provider="hashing", model="", run_id=int(env["FSH_RUN_ID"] or 0) or None,
-                      ui="--ui" in argv or env["FSH_UI"] == "1", width=int(env["COLUMNS"]), now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=case.stdin)
+                      ui="--ui" in argv or env["FSH_UI"] == "1", width=int(env["COLUMNS"]), now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), stdin=case.stdin, caller="person")
             words = [a for a in argv if a != "--ui"]
             before = state(folder) if reads(words) else None
             with monkeypatch.context() as m:
@@ -330,7 +332,7 @@ def test_the_short_name_gives_the_same_answer(new, old, tmp_path):
 
 
 def test_stats_is_json_and_text_only_for_people(tmp_path):
-    (code, out, _), (_, drawn, _), (_, bare, _), (_, short, _), (no_skill, _, said) = _both(tmp_path, "stats", "stats --ui", "", "feedback card 1 +1 good", "skill list")
+    (code, out, _), (_, drawn, _), (_, bare, _), (_, short, _), (no_skill, _, said) = _both(tmp_path, "stats", "stats --ui", "", "feedback card 1 +1 good", "nosuch list")
     assert code == 0 and json.loads(out)["command"] == "kb.stats"
     assert not drawn.startswith("{") and "kb.stats" in drawn
     assert "FSH KNOWLEDGE BASE" in bare  # `fsh` alone keeps its summary
@@ -339,11 +341,10 @@ def test_stats_is_json_and_text_only_for_people(tmp_path):
 
 
 def test_the_old_door_still_answers(tmp_path):
-    """`knowledge-db/scripts/kb.py` calls `fsh.core.kb_cli.main`."""
+    """A script outside fsh may call `fsh.core.kb_cli.main`, as the one of the old skill did."""
     import subprocess
     since = time.time()
     kb.prepare(tmp_path, "card")
-    script = kb.ROOT / "skills/knowledge-db/scripts/kb.py"
     say = lambda *cmd: subprocess.run([*cmd], capture_output=True, text=True, cwd=tmp_path, env={**os.environ, **kb.environment(tmp_path, {})}, timeout=60)
-    a, b = say(sys.executable, str(script), "card", "get", "1"), say(FSH, "kb", "card", "get", "1")
+    a, b = say(sys.executable, "-c", "from fsh.core.kb_cli import main; main()", "card", "get", "1"), say(FSH, "kb", "card", "get", "1")
     assert a.returncode == b.returncode == 0 and kb.plain(a.stdout, tmp_path, since) == kb.plain(b.stdout, tmp_path, since)

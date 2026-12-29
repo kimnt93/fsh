@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,10 @@ import pytest
 from fsh.core import content, migrations, vocab
 from fsh.core.db import connect
 from fsh.core.runs import start_run
+from fsh.core.versions import on_disk, version_of
 from tests.agent import invented_claude
 from tests.agent.test_cards import CLAIM, ME, QUOTE, WORDS, decision, record
+from tests.as_person import MAIN
 from tests.conftest import clean_env
 from tests.integration.daemon_home import FSH
 from tests.integration.support_world import SEED
@@ -71,6 +74,32 @@ def test_agt_r1_r3_from_the_choice_to_the_card(shell):
     row = shell("agent", "sessions")[1]["data"]["sessions"][0]
     assert (row["kind"], row["content_id"], row["program"], row["program_version"], row["items"], row["stopped"]) == ("cards", ME, "claude", "1.0.0", 1, None)
     assert shell("run", "list")[1]["data"]["runs"][0]["skill"] == "fsh-agent"
+
+
+def test_a_text_of_a_feed_becomes_a_card_whose_quote_a_person_sees(shell):
+    """The way for every text since FSH-14, also for one that anybody may read: a session writes the card, the agent that started it gets the claim, a person also the quote and what made the card."""
+    feed = "rss:0123456789abcdef"
+    with closing(connect(shell.db)) as db:
+        content.add_content(db, {**record(feed), "platform": "rss", "content_type": "article", "fetch_method": "rss", "extra": {}}, 1)
+    works = f"""
+page = call("text")
+got = call("hand_in", cards=[json.loads({json.dumps(json.dumps(decision(cid=feed)))})])
+call("done", language="en", result="cards")
+"""
+    invented_claude.install(shell.bin, session=works)
+    assert shell("agent", "use", "claude")[0] == 0
+    view = shell("content", "view", feed)[1]["error"]
+    assert view["code"] == "TEXT_LOCKED" and f"`fsh agent cards {feed}`" in view["hint"]
+    assert shell("agent", "cards", feed)[1]["data"]["items"] == 1
+    argv = ("card", "get", "1", "--citations", "--why")
+    seen = shell(*argv)[1]["data"]
+    assert seen["claim"] == CLAIM and [c["quote"] for c in seen["citations"]] == [""]
+    as_a_person = subprocess.run([sys.executable, "-c", MAIN, *argv], capture_output=True, text=True, env=shell.env, cwd=shell.home, stdin=subprocess.DEVNULL, timeout=100)
+    theirs = json.loads(as_a_person.stdout)["data"]
+    assert theirs["claim"] == CLAIM and [c["quote"] for c in theirs["citations"]] == [QUOTE]
+    with closing(connect(shell.db)) as db:
+        version = db.execute("SELECT version FROM skill_versions WHERE skill = 'fsh-cards' AND state = 'active'").fetchone()[0]
+    assert version == version_of(on_disk("fsh-cards")) and version in json.dumps(seen["why"]) and version in json.dumps(theirs["why"]), "which instructions made it"
 
 
 def test_agt_r1_a_version_that_keeps_a_shell_starts_no_session(shell):

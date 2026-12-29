@@ -14,7 +14,7 @@ CLOSED = ["youtube", "x", "reddit", "medium", "substack", "discord", "telegram",
 
 
 @pytest.fixture
-def kb(capsys, tmp_path):
+def kb(capsys, tmp_path, person):
     def call(*argv, data=None):
         if data is not None:
             (tmp_path / "in.json").write_text(json.dumps(data), encoding="utf-8")

@@ -279,9 +279,9 @@ def test_src_r8_what_is_no_position_begins_from_the_start(text):
 # --- each reader, as the command is run -------------------------------------------------------------------
 
 @pytest.fixture
-def run_id(repo, conn):
+def run_id(repo, conn, person):
     from fsh.core import runs
-    return str(runs.start_run(conn, "source-explorer", "read what is new"))
+    return str(runs.start_run(conn, "fsh-read", "read what is new"))
 
 
 def say(capsys, *argv: str) -> dict:

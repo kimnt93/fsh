@@ -91,6 +91,7 @@ def test_a_site_with_broken_steps_is_left_out_and_its_items_wait(user_home, monk
     product = real.Reader
     monkeypatch.setattr(real, "Reader", lambda site, run, store: (product if site.name == "invented" else Reader)(site, run, store))
     monkeypatch.setattr(Reader, "refuse", {})
+    seeded.execute("UPDATE contents SET process_status = 'processed'")  # no text waits for cards
     waits = [item(seeded, run_id), item(seeded, run_id, "https://invented.localhost/bob")]
     read = item(seeded, run_id, "https://t.me/s/ana", "telegram", 0.2)
     answer = loop.go(seeded, 600, lambda: agent("fsh.call('done', result='nothing_new')"), run_id)

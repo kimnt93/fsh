@@ -91,7 +91,7 @@ def test_person_merge_moves_everything(seeded, run_id):
 def test_cli_person_and_skill_flow(repo, capsys, tmp_path):
     import shutil
     from pathlib import Path
-    shutil.copytree(Path(__file__).resolve().parents[2] / "skills/knowledge-transformer", repo / "skills/knowledge-transformer")
+    shutil.copytree(Path(__file__).resolve().parents[2] / "skills/fsh-cards", repo / "skills/fsh-cards", dirs_exist_ok=True)
     db = str(tmp_path / "k.db")
     kb(capsys, "init", "--db", db)
     _, env = kb(capsys, "run", "start", "--db", db, "--skill", "t")

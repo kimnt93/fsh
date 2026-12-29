@@ -44,7 +44,7 @@
    "markdown"
   ],
   "code": 5,
-  "out": "{\"ok\":false,\"command\":\"kb.skill.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no rulebook for example-swing-trader\",\"hint\":\"build it with the person-skill-synthesizer skill\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb.skill.get\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"no rulebook for example-swing-trader\",\"hint\":\"the skill fsh-answer says how to write it\",\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

@@ -17,7 +17,7 @@ import pytest
 
 from fsh.cli import caller
 from fsh.run import Ctx, Reply, run, wants_stdin
-from tests import stores
+from tests import as_person, stores
 from tests.integration import kb_cases as kb
 
 FSH = str(Path(sys.executable).parent / "fsh")
@@ -144,7 +144,7 @@ def test_an_open_pipe_does_not_stop_a_command_that_reads_nothing(argv, tmp_path)
 
 def test_a_closed_standard_input_is_an_empty_one(tmp_path):
     kb.prepare(tmp_path, "card")
-    p = subprocess.run(["/bin/sh", "-c", f'exec "{FSH}" card validate --file - <&-'], capture_output=True, text=True, cwd=tmp_path, env=kb.environment(tmp_path, {}), timeout=60)
+    p = subprocess.run(["/bin/sh", "-c", 'exec "$0" -c "$1" card validate --file - <&-', sys.executable, as_person.MAIN], capture_output=True, text=True, cwd=tmp_path, env=kb.environment(tmp_path, {}), timeout=60)
     assert p.returncode == 6 and "not valid JSON" in p.stdout, p.stderr
 
 

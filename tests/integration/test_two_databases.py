@@ -63,7 +63,7 @@ def settings(env: dict[str, str]) -> Iterator[None]:
         os.environ.update(before)
 
 
-def play(folder: Path, env: dict[str, str], case: kb.Case, now: str) -> tuple[int, Any]:
+def play(folder: Path, env: dict[str, str], case: kb.Case, now: str, who: str) -> tuple[int, Any]:
     """What one command answers, without the times of now."""
     from fsh.core import config
     since = time.time() - 60
@@ -72,7 +72,7 @@ def play(folder: Path, env: dict[str, str], case: kb.Case, now: str) -> tuple[in
     argv = [a.replace("{dir}", str(folder)) for a in case.argv]
     with settings({**env, "FSH_HOME": str(folder), "FSH_EMBED_PROVIDER": "hashing"}):
         where = str(config.db_path())
-        reply = run(["kb", *[a for a in argv if a != "--ui"]], Ctx(db=where, home=str(folder), cwd=str(folder), provider="hashing", model="", run_id=None, ui="--ui" in argv, width=120, now=now, stdin=case.stdin))
+        reply = run(["kb", *[a for a in argv if a != "--ui"]], Ctx(db=where, home=str(folder), cwd=str(folder), provider="hashing", model="", run_id=None, ui="--ui" in argv, width=120, now=now, stdin=case.stdin, caller=who))
     out = re.sub(r" *(\x1b\[2m)?\d+ ms\b", r"\1<ms>", kb.plain(reply.out, folder, since)).replace(where, "<store>").replace(where.replace("/", "\\/"), "<store>")
     try:
         return reply.code, json.loads(out)
@@ -103,32 +103,33 @@ def where_not(a: Any, b: Any, at: str = "") -> str:
     return f"{at}: {str(a)[same:same + 300]!r} on SQLite, {str(b)[same:same + 300]!r} on PostgreSQL"
 
 
-def compare(ready: tuple[Path, str], steps: list[tuple[str, int]]) -> None:
+def compare(ready: tuple[Path, str], steps: list[tuple[str, int]], who: str) -> None:
     folder, now = Path(tempfile.mkdtemp(prefix="fsh-two-")), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     try:
         both = stores.pair(folder, ready)
         for name, i in steps:
             case = kb.SCENARIOS[name][i]
-            a, b = (play(folder, env, case, now) for env in both)
-            assert not (d := where_not([a[1], a[0]], [b[1], b[0]])), f"FPG-R1: {' '.join(case.argv)}: {d}, after {[' '.join(kb.SCENARIOS[n][k].argv) for n, k in steps]}"
+            a, b = (play(folder, env, case, now, who) for env in both)
+            assert not (d := where_not([a[1], a[0]], [b[1], b[0]])), f"FPG-R1: {who}: {' '.join(case.argv)}: {d}, after {[' '.join(kb.SCENARIOS[n][k].argv) for n, k in steps]}"
         a, b = (rows(env) for env in both)
         assert not (d := where_not(a, b)), f"FPG-R1: other rows are left: {d}, after {[' '.join(kb.SCENARIOS[n][k].argv) for n, k in steps]}"
     finally:
         shutil.rmtree(folder)
 
 
+@pytest.mark.parametrize("who", ["person", "agent"])
 @pytest.mark.parametrize("name", STARTS)
-def test_fpg_r1_a_scenario_answers_the_same_on_both(name, ready):
-    compare(ready, [step for step in POOL if step[0] == name])
+def test_fpg_r1_a_scenario_answers_the_same_on_both(name, who, ready):
+    compare(ready, [step for step in POOL if step[0] == name], who)
 
 
 def test_fpg_r1_any_commands_in_any_order(ready):
     writes = [(n, i) for n, i in POOL if "--run" in kb.SCENARIOS[n][i].argv]
     step = st.one_of(st.sampled_from(writes), st.sampled_from(POOL))
 
-    @every(st.tuples(st.lists(step, min_size=4, max_size=10)), at_once=1, steps=5)
-    def check(steps):
-        compare(ready, steps)
+    @every(st.tuples(st.lists(step, min_size=4, max_size=10), st.sampled_from(["person", "agent"])), at_once=1, steps=5)
+    def check(steps, who):
+        compare(ready, steps, who)
     check()
 
 

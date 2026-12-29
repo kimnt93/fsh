@@ -1,4 +1,4 @@
-"""What the page of a card session says about another number for a stored rule, as the skill `knowledge-dedup` says it."""
+"""What the page of a card session says about another number for a stored rule, as `skills/fsh-cards/references/deciding.md` says it."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / "fsh/agent/prompts/cards.md").read_text(encoding="utf-8")
+PAGE = (ROOT / "skills/fsh-cards/session/cards.md").read_text(encoding="utf-8")
 SENTENCE = "A different number for the same rule is `refines` with `notes_append`; the stored number is never overwritten."
 
 

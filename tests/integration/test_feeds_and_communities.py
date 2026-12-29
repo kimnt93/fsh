@@ -36,7 +36,7 @@ def episode(guid: str, more: str = "") -> str:
 # --- closed ways ------------------------------------------------------------------------------------------
 
 def test_each_closed_way_says_why_and_what_to_do_instead_and_sends_nothing(net, repo, capsys):
-    """One sentence, one advice, no request. The clones are in `test_skill_installer.py`, a robots.txt in `test_source_rules.py`."""
+    """One sentence, one advice, no request. A robots.txt in `test_source_rules.py`."""
     for words, why, instead in ((("podcast", "search", "macro"), "robots.txt of itunes.apple.com", "feed address"), (("bluesky", "search", "macro"), "only to accounts that are logged in", "list <handle>")):
         with pytest.raises(SystemExit):
             read.main(list(words))

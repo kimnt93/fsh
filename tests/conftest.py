@@ -138,6 +138,8 @@ def repo(tmp_path, monkeypatch) -> Path:
     root = tmp_path / "repo"
     (root / "data" / "transcripts").mkdir(parents=True)
     shutil.copytree(Path(__file__).resolve().parents[1] / "migrations", root / "migrations")
+    for pages in (Path(__file__).resolve().parents[1] / "skills").glob("*/session"):  # what the sessions follow
+        shutil.copytree(pages, root / "skills" / pages.parent.name / "session")
     shutil.copytree(Path(__file__).resolve().parents[1] / "config", root / "config")
     for f in (FIXTURES / "transcripts").glob("*.json"):
         shutil.copy(f, root / "data" / "transcripts" / f.name)
@@ -153,6 +155,12 @@ def conn(repo):
     migrations.migrate(c)
     yield c
     c.close()
+
+
+@pytest.fixture
+def person(monkeypatch) -> None:
+    """The commands that this test calls are asked by a person: an agent outside a session gets no word of a text. A command in a process of its own: `as_person.py`."""
+    monkeypatch.setattr("fsh.core.caller.judge", lambda *_: ("person", ""))
 
 
 @pytest.fixture
@@ -175,7 +183,7 @@ def reddit():
 def seeded(conn, run_id):
     """DB with the vocabulary seed, a person, and a transcript content to cite."""
     from fsh.core import content, vocab
-    seed = json.loads((Path(__file__).resolve().parents[1] / "skills/knowledge-transformer/references/vocabulary_seed.json").read_text())
+    seed = json.loads((Path(__file__).resolve().parents[1] / "skills/fsh-cards/references/vocabulary_seed.json").read_text())
     vocab.add(conn, seed, run_id)
     conn.execute("INSERT INTO persons (id, canonical_name) VALUES ('example-swing-trader', 'Example Swing Trader')")
     segs = [

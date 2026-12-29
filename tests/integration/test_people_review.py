@@ -223,7 +223,7 @@ OLD = ("persons", "person_aliases", "person_appearances", "person_links", "sourc
 def test_migration_011_changes_no_old_row_and_puts_name_only_links_on_the_list(tmp_path):
     conn = connect(old_database(tmp_path / "knowledge.db"))
     folder = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", folder, ignore=shutil.ignore_patterns("011*", "012*", "013*", "017*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", folder, ignore=shutil.ignore_patterns("011*", "012*", "013*", "017*", "020*", "__pycache__"))
     migrations.migrate(conn, folder)
     shutil.copy(ROOT / "migrations" / "011_who_is_meant.sql", folder)
     conn.execute("INSERT INTO sources (id, platform, kind) VALUES ('x:user:ada', 'x', 'user')")

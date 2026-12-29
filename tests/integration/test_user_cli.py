@@ -38,7 +38,7 @@ def test_known_person_and_forum_hosts(repo):
 def test_explore_add_queues_with_origin_user(conn, run_id, capsys):
     conn.close()
     code, env = run(capsys, explore_main, "add", "https://x.com/Qullamaggie", "--priority", "0.9")
-    assert code == 0 and env["data"]["status"] == "created" and env["data"]["classified_as"]["skill"] == "x-explorer"
+    assert code == 0 and env["data"]["status"] == "created" and env["data"]["classified_as"]["skill"] == "fsh-read"
     code, env = run(capsys, explore_main, "add", "https://x.com/Qullamaggie")
     assert env["data"]["status"] == "existing"
     code, env = run(capsys, explore_main, "show")
