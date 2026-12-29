@@ -45,7 +45,7 @@ class Shell:
 def shell(user_home, tmp_path):
     folder = tmp_path / "bin"
     s = Shell(user_home, folder)
-    s.db.parent.mkdir(parents=True)
+    s.db.parent.mkdir(parents=True, exist_ok=True)
     conn = connect(s.db)
     migrations.migrate(conn)
     rid = start_run(conn, "test", "pytest", "manual", "m")
