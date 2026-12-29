@@ -50,7 +50,7 @@ FTS5 is a part of SQLite. On a server the tables with the same names hold for ea
 | What | SQLite | A server |
 |---|---|---|
 | a text with a zero byte (`\0`) | stored | `VALIDATION_ERROR`: PostgreSQL stores none. Written as `\u0000` inside JSON it is stored, and read as `\ufffd` by a statement |
-| the score of a word search | | may differ behind the ninth digit, so two equal ones may change places. A query with a `NOT` inside an `OR`, or with several words behind the `NOT`, finds the same rows and may order them differently; fsh writes no `NOT` itself |
+| the score of a word search | | may differ behind the ninth digit, so two equal ones may change places. A query with a `NOT` inside an `OR`, or with several words behind the `NOT`, finds the same rows and may order them differently; fsh writes no `NOT` itself. SQLite gives one row two scores when an `AND` inside an `OR` holds an `OR` with a phrase, a `NEAR` or a column: an earlier row with the words, but not in the right place, makes it lose a word that it has read ahead. The server counts that word. fsh orders by no such query of its own; an entry of `fts_queries` can be one |
 | `INSERT OR IGNORE` with a value that a CHECK or NOT NULL refuses | ignored without a word | an error. No statement of fsh relies on it |
 | the hour `24:00`, the year `0000`, a number alone (the Julian day) as a time | read | no time, `NULL`. fsh looks at the form of a day before it reads one |
 | `fsh query`: a number, true or false out of JSON | a number | a text, unless `CAST` makes a number of it |

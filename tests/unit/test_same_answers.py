@@ -309,20 +309,55 @@ def counted_alike(q: str) -> bool:
     return " NOT " not in q or q.count(" NOT ") == 1 and " OR " not in q and " AND " not in q
 
 
-def test_fpg_r1_a_search_for_words_finds_the_same_rows_with_the_same_score(both):
-    """The same words, the same formula: the order of a word search is the same, too, but for two scores that differ behind the ninth digit."""
-    rows = st.lists(st.tuples(*[WORDS] * len(words.INDEXES[CARDS].columns)), min_size=8, max_size=20)
-    weights = "10.0, 5.0, 2.0, 6.0, 6.0, 4.0, 1.0"
+def near(a: float, b: float) -> bool:
+    return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
 
-    @every(st.tuples(rows, st.lists(ASKED, min_size=8, max_size=8)), at_once=1)
+
+SCORED = f"SELECT rowid, bm25({CARDS}, 10.0, 5.0, 2.0, 6.0, 6.0, 4.0, 1.0) AS score FROM {CARDS} WHERE {CARDS} MATCH ? ORDER BY score, rowid"
+
+
+def read_first(conn: Any, rows: list[Any], n: int, q: str) -> float:
+    """The score that FTS5 gives row `n` when it reads it before all others. The words, their numbers and the lengths are the same, so the score should be, too."""
+    fill(conn, [rows[n - 1], *rows[:n - 1], *rows[n:]])
+    score = dict(tuple(r) for r in conn.execute(SCORED, (q,)))[1]
+    fill(conn, rows)
+    return score
+
+
+# FTS5 gives one row two scores. An `AND` inside an `OR` holds an `OR` with two words side by side: at row 1 both words are there, but not side by side. That
+# clears the hits of the whole `AND`, also the "volume" that it has read ahead for row 2, and there the word no longer counts.
+AHEAD = '(("volume" OR "stock gap") AND "stock") OR "stock"'
+READ_AHEAD = [(text, *[""] * 6) for text in ("stock risk gap", "volume stock", *[""] * 6)]
+# What Hypothesis had drawn (seed 152106597001324539813000149012183971754), but with empty rows for those that change nothing. Row 14 scored -4.2e-06 and -3.0 there; here it is -6.8 and -9.8.
+DRAWN = '((("Volume") OR ("stock" + "gap" *)) AND ("stock")) OR ("sto" *)'
+DRAWN_ROWS = [*[("",) * 7] * 10, ("stock stock ß gap", *[""] * 6), *[("",) * 7] * 2,
+              ("Volume stock stock stock", "", "stock", "stock", "Volume stock", "stock", "stock stock stock stock"), *[("",) * 7] * 5]
+
+
+def test_fpg_r1_fts5_loses_a_word_that_it_has_read_ahead_and_the_server_does_not(both):
+    lite, server = both
+    for conn in both:
+        fill(conn, READ_AHEAD)
+    a, b = (dict(tuple(r) for r in conn.execute(SCORED, (AHEAD,))) for conn in both)
+    assert near(a[1], b[1]) and a[2] > b[2] + 1, f"FPG-R1: {a} and {b}: when both are the same, FTS5 has been repaired, and `read_first` and the words on it in specs/01-database.md can go"
+    assert near(read_first(lite, READ_AHEAD, 2, AHEAD), b[2])
+
+
+def test_fpg_r1_a_search_for_words_finds_the_same_rows_with_the_same_score(both):
+    """The same words, the same formula: the order of a word search is the same, too, but for two scores that differ behind the ninth digit, and for a row whose
+    score FTS5 itself changes with what it has read before."""
+    rows = st.lists(st.tuples(*[WORDS] * len(words.INDEXES[CARDS].columns)), min_size=8, max_size=20)
+
+    @every(st.tuples(rows, st.lists(ASKED, min_size=8, max_size=8)), (READ_AHEAD, [AHEAD]), (DRAWN_ROWS, [DRAWN]), at_once=1)
     def check(rows, asked):
         for conn in both:
             fill(conn, rows)
         for q in asked:
-            a, b = ({r[0]: r[1] for r in conn.execute(f"SELECT rowid, bm25({CARDS}, {weights}) AS score FROM {CARDS} WHERE {CARDS} MATCH ? ORDER BY score, rowid", (q,)).fetchall()} for conn in both)
+            a, b = (dict(tuple(r) for r in conn.execute(SCORED, (q,))) for conn in both)
             assert a.keys() == b.keys(), f"FPG-R1: {q}: {sorted(a)} and {sorted(b)}"
             if "NEAR" not in q and "^" not in q and counted_alike(q):
-                assert all(math.isclose(a[n], b[n], rel_tol=1e-9, abs_tol=1e-12) for n in a), f"FPG-R1: the score of {q}: {a} and {b}"
+                other = {n: (a[n], b[n]) for n in a if not near(a[n], b[n])}
+                assert all(near(read_first(both[0], rows, n, q), b[n]) for n in other), f"FPG-R1: the score of {q}: {other}"
     check()
 
 
