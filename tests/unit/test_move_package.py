@@ -73,7 +73,7 @@ def test_moves_the_package_and_renames_only_what_is_a_name(scratch):
     assert t["pyproject.toml"].count('"fsh"') == 2 and '\nfsh = "fsh.cli:main"\nfinsocnet = "fsh.cli:main"\n' in t["pyproject.toml"]
     assert t["README.md"] == ("# fsh\n\nAn fsh host. `uv run fsh kb init`, `fsh explore add`, then /finsocnet:search or `/finsocnet explore`.\n"
                               "The old name `finsocnet` stays. $FINSOCNET_HOME, FSH_RUN_ID, `fsh/core/`, `finsocnet/search.py` (gone since v2).\n"
-                              "curl https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh\n")
+                              "curl https://raw.githubusercontent.com/kimnt93/fsh/main/install.sh\n")  # the address on the day of that move
     assert t["specs/README.md"] == "fsh\n## 3. Architecture Decision Records (ADRs)\n`finsocnet session export`\n## 4. More\n`fsh kb`\n"
     assert t["legacy/notes.md"] == FILES["legacy/notes.md"] and t["evals/baseline/r.json"] == FILES["evals/baseline/r.json"] and t["evals/README.md"] == "`fsh eval run`\n"
 

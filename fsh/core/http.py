@@ -32,7 +32,7 @@ from fsh.core.output import CliError
 from fsh.core.sources import Address, Place
 
 log = logging.getLogger("fsh.http")
-USER_AGENT = "fsh/2.0 (+https://github.com/kimnt93/fsh)"
+USER_AGENT = "fsh/2.0 (+https://github.com/lazyquant-org/fsh)"
 ACCEPT = "application/json, text/html;q=0.9, */*;q=0.8"
 REDIRECTS = 10
 MB = 1024 * 1024

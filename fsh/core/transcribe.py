@@ -14,7 +14,7 @@ from typing import Any, Callable
 from fsh.core import config
 from fsh.core.output import CliError
 
-INSTALL = "in a checkout: `uv sync --extra audio`; for the command alone: `uv tool install --reinstall-package fsh \"fsh[audio] @ git+https://github.com/kimnt93/fsh\"`"
+INSTALL = "in a checkout: `uv sync --extra audio`; for the command alone: `uv tool install --reinstall-package fsh \"fsh[audio] @ git+https://github.com/lazyquant-org/fsh\"`"
 LARGEST_AUDIO = 500 * 1024 * 1024  # about nine hours of a podcast
 AUDIO_TYPES = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/wav": ".wav", "audio/x-wav": ".wav",
                "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/ogg": ".ogg", "audio/opus": ".opus", "application/ogg": ".ogg"}

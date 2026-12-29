@@ -35,7 +35,7 @@ FREE = r"(?<![\w/~.:-])"  # not part of a longer name, a path in the user's home
 
 IMPORT = re.compile(r"(?<=^from )finsocnet\.", re.M)
 RULES = [(re.compile(a, re.M), b) for a, b in [
-    (r"\brecursive-alpha/finsocnet\b", "kimnt93/fsh"),
+    (r"\brecursive-alpha/finsocnet\b", "kimnt93/fsh"),  # where the repository was on the day of this move; today it is lazyquant-org/fsh
     (rf"(?<![\w/~.-])finsocnet\.({MODULES})\b", r"fsh.\1"),
     (r"^(\s*from )finsocnet( import )", r"\1fsh\2"),
     (r'getLogger\("finsocnet\b', 'getLogger("fsh'),
