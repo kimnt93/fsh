@@ -38,7 +38,7 @@ The page shows, the terminal decides. `fsh persons review --answers '<list>'` ta
 
 `<number>.<mark>=<answer>[/<seconds>]`, where `<answer>` is `same:<person>`, `not-same:<person>`, `new` or `no-person`, and `<seconds>` is 0 to 300, left out when the owner saw the proposal first.
 
-- **The mark** is the first 12 hex digits of SHA-256 over the question as `review list --type person --status owner --blind` shows it, without `points`, `mark` and `proposal`. So it says nothing about a proposal, and for an agent it is worked out from what that agent sees.
+- **The mark** is the first 12 hex digits of SHA-256 over the question as `review list --type person --status owner --blind` shows it, without `points`, `mark` and `proposal`. So it says nothing about a proposal, and an agent gets no question of this list and no mark (04 §9).
 - **The order is the safeguard:** the form of the whole list (else exit 6), then who sits there, then each answer in words from the store as it is now, then the word `people`, then one transaction that compares all marks before it stores the first answer. What was typed or pasted before the list stood there is thrown away.
 - **An answer that cannot be stored** stands under `failed` with its reason; the others are stored. An answer that says what an earlier one of the list has settled already is no failure.
 - **The list of the page** is kept in the storage of the browser, one for each home folder. The page finds out by reading, on each focus, what is stored and what has changed; it believes no button.

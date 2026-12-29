@@ -84,6 +84,7 @@ COMMANDS = {
     "the vectors": lambda g, e: ["embed", "query", "--text", g], "of texts": lambda g, e: ["embed", "query", "--text", g, "--kinds", "segment"], "of people": lambda g, e: ["embed", "query", "--text", g, "--kinds", "card,person,skill"], "of quotes": lambda g, e: ["embed", "query", "--text", g, "--kinds", "card,segment"],
     "a name": lambda g, e: ["person", "candidates", "--name", g], "a word of the list": lambda g, e: ["vocab", "lookup", g], "in SQL": lambda g, e: ["query", "--sql", f"SELECT count(*) AS n FROM card_citations WHERE quote LIKE '%{g.replace(chr(39), '')}%'"],
     "the common words": lambda g, e: ["query", "--sql", "SELECT word FROM common_words"], "the quote": lambda g, e: ["card", "get", "2", "--citations", "--why"], "the neighbours": lambda g, e: ["graph", f"content:{READ}", "--depth", "2"], "the person": lambda g, e: ["person", "get", WHO],
+    "the questions": lambda g, e: ["review", "list", "--type=person"], "about somebody": lambda g, e: ["review", "list", "--type=person", "--person", WHO],
 }
 
 

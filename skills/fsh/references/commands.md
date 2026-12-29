@@ -22,6 +22,6 @@
 | locked sessions | `fsh agent read\|cards\|people\|run --for 30m`, `fsh agent check\|sessions`, `fsh site learn <site>` |
 | skills | `fsh skill list`, `fsh skill show <skill>` |
 
-**`TEXT_LOCKED` for you:** `content view`, `chunks` and `search`, everything of `translate`, `card validate`, `candidates` and `commit`, and `review … --type person`. A locked session does this work.
+**`TEXT_LOCKED` for you:** `content view`, `chunks` and `search`, everything of `translate`, `card validate`, `candidates` and `commit`, and `review decide --type person`; `review list --type person` says only how many wait. A locked session does this work.
 
 **Only the user, in a terminal of their own:** `fsh site on|import|logout|resume|allow|add`, `fsh persons review`, `fsh forget`, `fsh skill activate`, and taking a link, an account or a "not the same person" back.

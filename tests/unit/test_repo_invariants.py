@@ -53,7 +53,8 @@ def test_every_package_that_the_code_imports_is_one_that_fsh_asks_for():
         for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             whole = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
             imported |= {m.split(".")[0]: str(p.relative_to(ROOT)) for m in whole}
-    away = {m: p for m, p in imported.items() if m not in sys.stdlib_module_names and m != "fsh" and named.get(m, m.replace("_", "-")) not in known}
+    python = sys.stdlib_module_names | {"compression"}  # since 3.14; an older Python never comes to that line
+    away = {m: p for m, p in imported.items() if m not in python and m != "fsh" and named.get(m, m.replace("_", "-")) not in known}
     assert "rich" in imported and away == {}
 
 
