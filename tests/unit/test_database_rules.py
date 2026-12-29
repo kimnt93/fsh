@@ -208,14 +208,23 @@ def test_db_r7_only_the_address_of_a_server_is_no_path(value, address):
 TYPED = [["--db", ADDRESS, "stats"], ["kb", "init", ADDRESS], ["kb", "stats", "--dsn", ADDRESS], ["kb", "stats", f"--dsn={ADDRESS}"], ["dashboard", "--db", ADDRESS], ["daemon", ADDRESS], ["tui", "--db", ADDRESS], ["eval", ADDRESS],
          ["eval", "score", ADDRESS], ["eval", "run", ADDRESS], ["install", ADDRESS], ["skills", "--type", ADDRESS], [ADDRESS], ["kb", ADDRESS], ["kb", "card", "get", ADDRESS], ["card", "get", ADDRESS, "--ui"], ["stats", "--db", ADDRESS],
          ["home", "--db", ADDRESS], ["home", ADDRESS], ["site", ADDRESS], ["agent", ADDRESS], ["browser", ADDRESS], ["forget", "--db", ADDRESS], ["explore", ADDRESS], ["persons", ADDRESS], ["feedback", ADDRESS], ["read", ADDRESS],
-         ["read", "page", ADDRESS], ["read", "page", "fetch", "https://example.org", "--limit", ADDRESS], ["search", "x", "--limit", ADDRESS], ["search", "x", "--since", ADDRESS], ["graph", ADDRESS], ["review", "list", "--type", ADDRESS]]
+         ["read", "page", ADDRESS], ["read", "page", "fetch", "https://example.org", "--limit", ADDRESS], ["search", "x", "--limit", ADDRESS], ["search", "x", "--since", ADDRESS], ["graph", ADDRESS], ["review", "list", "--type", ADDRESS],
+         ["strategy", ADDRESS]]
 
 
 @pytest.mark.parametrize("words", TYPED, ids=lambda words: " ".join(words).replace(ADDRESS, "ADDRESS"))
 def test_db_r7_a_usage_error_repeats_no_password(words, tmp_path):
-    p = at(tmp_path, *words)
-    assert p.returncode in (2, 5), p.stdout + p.stderr
-    assert (p.stdout or "error: " in p.stderr) and not re.search("PL|nt ed", p.stdout + p.stderr) and "Traceback" not in p.stderr, f"DB-R7: {p.stdout}{p.stderr}"
+    says: list[tuple[int, str]] = [(0, "")]  # how many people have this name, and what the command says then
+    if words[0] == "strategy":  # it looks into the store, and writes to stderr by itself
+        assert at(tmp_path, "kb", "init").returncode == 0
+        says = [(0, "No person matches"), (1, "no rulebook"), (2, "may be one of 2 people")]
+    for people, said in says:
+        if people:
+            with contextlib.closing(sqlite3.connect(tmp_path / ".lazyquant/db/fsh.db", isolation_level=None)) as conn:
+                conn.execute("INSERT INTO persons (id, canonical_name) VALUES (?, ?)", (f"p-{people} {ADDRESS}", ADDRESS))
+        p = at(tmp_path, *words)
+        assert p.returncode in (2, 5), p.stdout + p.stderr
+        assert (p.stdout or "error: " in p.stderr or said and said in p.stderr) and not re.search("PL|nt ed", p.stdout + p.stderr) and "Traceback" not in p.stderr, f"DB-R7: {p.stdout}{p.stderr}"
 
 
 @settings(max_examples=CASES, deadline=None, suppress_health_check=list(HealthCheck))

@@ -148,20 +148,21 @@ def print_skills(skill_type: str | None = None) -> None:
 def print_strategy(name: str) -> int:
     from fsh.core import config, outside, person_skills, persons
     from fsh.core.output import CliError
+    from fsh.core.server import no_password
     conn = outside.opened(config.db_path(), asks())
     try:
         found = persons.named(conn, name)
         if len(found) > 1:  # never the first one: a name says too little
-            print(f"{name!r} may be one of {len(found)} people; give the id:\n" + "\n".join(f"  {p['id']}  {p['name']}" for p in found), file=sys.stderr)
+            print(no_password(f"{name!r} may be one of {len(found)} people; give the id:\n" + "\n".join(f"  {p['id']}  {p['name']}" for p in found)), file=sys.stderr)
             return 2
         pid = found[0]["id"] if found else None
         if not pid:
-            print(f"No person matches {name!r}. List them with: fsh kb person list", file=sys.stderr)
+            print(no_password(f"No person matches {name!r}. List them with: fsh kb person list"), file=sys.stderr)
             return 5
         try:
             print(person_skills.render_markdown(conn, persons.resolve_id(conn, pid)))
         except CliError as e:
-            print(f"{e.message}. {e.hint or ''}", file=sys.stderr)
+            print(no_password(f"{e.message}. {e.hint or ''}"), file=sys.stderr)
             return 5
         return 0
     finally:
