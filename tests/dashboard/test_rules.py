@@ -22,6 +22,7 @@ from fsh.commands import dashboard
 from fsh.core.db import connect
 from fsh.core.output import CliError
 from fsh.run import READS, Ctx, run
+from tests import stores
 from tests.dashboard.serving import SMALL_PAGE, Client, Served, free_port, page, without_time
 from tests.integration.daemon_home import Home
 from tests.integration.terminal import Terminal
@@ -132,7 +133,7 @@ def test_nor_do_they_when_the_helper_answers(monkeypatch, tmp_path):
     h = Home("review").up()
     try:
         before = {k: v for k, v in state(Path(h.home)).items() if "/run/" not in k}
-        with Served(h.ctx(caller="person"), tmp_path / "page") as s:
+        with stores.meant(h.db), Served(h.ctx(caller="person"), tmp_path / "page") as s:
             for name, values in {"stats": {}, "people": {}, "search": {"q": "breakout"}, "card": {"id": "1"}, "person": {"id": "example-swing-trader"}, "questions": {}, "contradictions": {}}.items():
                 assert s.ask(name, **values).status == 200, name
         assert {k: v for k, v in state(Path(h.home)).items() if "/run/" not in k} == before
