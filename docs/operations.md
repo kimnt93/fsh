@@ -11,7 +11,24 @@ fsh home                           # which folder and database are used, and why
 fsh home move --to <folder>        # copies them; the old files stay (Configuration, "Home folder")
 ```
 
-Migrations are numbered files in `migrations/` (`.sql` or `.py`), applied in one transaction with a foreign-key check, never edited after release. The current set: `001`–`003` (v1 → v2 schema and legacy mapping), `004` (embeddings, translations, visited items, person images), `005` (source pictures), `006`–`007` (profile fields and links of people), `008` (search at full size), `010` (leases), `011` (whom a text means, the review list and its decisions: new tables only), `012` (merges with their undo, `forget`), `013` (support), `016` (what the browser has read: one new table), `017` (what an agent proposes about a person: three new columns, no row changed). The v1 data is kept in `legacy_*` tables until you approve dropping them ([`specs/09-checklist.md`](../specs/09-checklist.md) §3).
+### A store on a server
+
+With `DATABASE_BACKEND=postgres` ([Configuration](configuration.md#postgresql)) the same commands do the same, but for these:
+
+| Command | On a server |
+|---|---|
+| `fsh kb init` | makes the schema `fsh` and the login for the questions of agents. It says so first |
+| `fsh kb backup` | `UNSUPPORTED`. `pg_dump --schema=fsh --format=custom --file=<file>` makes a copy, `pg_restore` brings it back; then `fsh kb migrate`, because logins are in no such copy |
+| `fsh kb migrate` | makes no copy first and says so: make one yourself. All steps of one migration are one transaction |
+| `fsh kb doctor` | names the server and its version, and why an agent cannot ask in SQL, when it cannot |
+| `fsh forget` | the same, and [what it cannot reach](forget.md#what-it-cannot-reach) is more |
+| `fsh home move` | copies the files; the database stays |
+| `fsh query` | one SELECT in the words of PostgreSQL; the functions of SQLite that fsh uses are there, too |
+| `fsh eval` | scores in a file of its own in a temporary folder, as always; it touches nothing on your server |
+
+One command writes at a time, as in a file: another one waits up to 10 seconds. Reading waits for nobody. When the server is away, a command says so with exit 5 and changes nothing; when it is back, the next one works, with the helper process and without.
+
+Migrations are numbered files in `migrations/` (`.sql` or `.py`), and those for a server in `migrations/postgres/`, which begins with `019`, applied in one transaction with a foreign-key check, never edited after release. The current set: `001`–`003` (v1 → v2 schema and legacy mapping), `004` (embeddings, translations, visited items, person images), `005` (source pictures), `006`–`007` (profile fields and links of people), `008` (search at full size), `010` (leases), `011` (whom a text means, the review list and its decisions: new tables only), `012` (merges with their undo, `forget`), `013` (support), `016` (what the browser has read: one new table), `017` (what an agent proposes about a person: three new columns, no row changed), `019` (the sessions of agents). The v1 data is kept in `legacy_*` tables until you approve dropping them ([`specs/09-checklist.md`](../specs/09-checklist.md) §3).
 
 ## Health of the knowledge
 

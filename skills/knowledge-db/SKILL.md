@@ -1,6 +1,6 @@
 ---
 name: knowledge-db
-description: The fsh database CLI (`fsh kb`) over the single SQLite file data/knowledge.db — runs, contents and segments, Knowledge Cards, citations, vocabulary, persons, person rulebooks, explore queue, gaps, lessons, feedback, backups, migrations and stats. Use whenever another fsh skill needs to read or write data, to check database health or statistics, to back up or migrate the database, or to start and end an agent run. SQLite only, no vector store.
+description: The fsh database CLI (`fsh kb`) over the one database of fsh — runs, contents and segments, Knowledge Cards, citations, vocabulary, persons, person rulebooks, explore queue, gaps, lessons, feedback, backups, migrations and stats. Use whenever another fsh skill needs to read or write data, to check database health or statistics, to back up or migrate the database, or to start and end an agent run. SQLite only, no vector store.
 license: MIT
 compatibility: Requires the fsh repository with uv, Python ≥ 3.12 and SQLite ≥ 3.38 (FTS5 + JSON1).
 metadata:
@@ -14,7 +14,7 @@ metadata:
 
 # Knowledge DB (`fsh kb`)
 
-One SQLite file, `data/knowledge.db`, holds everything: relational tables plus FTS5 full-text indices. Embeddings of English text live in the `embeddings` table (no Chroma, no second store, ADR-009). Semantic judgment (same / refines / related) is still yours, never a similarity threshold.
+One database holds everything: relational tables plus full-text indices. It is a SQLite file, or a PostgreSQL server that the user has chosen; `fsh home` says which, and the commands are the same. On a server `kb query` takes the words of PostgreSQL, and `kb backup` answers `UNSUPPORTED` with the command that makes a copy. Embeddings of English text live in the `embeddings` table (no Chroma, no second store, ADR-009). Semantic judgment (same / refines / related) is still yours, never a similarity threshold.
 
 ## When to use
 
@@ -24,7 +24,7 @@ One SQLite file, `data/knowledge.db`, holds everything: relational tables plus F
 ## Rules
 
 1. Every workflow starts with `kb run start` and ends with `kb run end`. Every write command needs `--run <run_id>` (or `FSH_RUN_ID`).
-2. Never write to `knowledge.db` with raw SQL or `sqlite3`, and never write a populate script that holds names, texts, quotes or URLs from memory. Read-only `sqlite3` queries for debugging are fine. Report completeness from `kb audit`, not from your own summary (`docs/agent-guide.md`).
+2. Never write to the database with raw SQL, `sqlite3` or `psql`, and never write a populate script that holds names, texts, quotes or URLs from memory. Read-only `sqlite3` queries for debugging are fine. Report completeness from `kb audit`, not from your own summary (`docs/agent-guide.md`).
 3. Never delete contents, segments, citations or decisions. Use statuses (`retire`, `fail`, `merged`). `fsh forget` is for the user alone; `GONE` means that something was forgotten: leave it.
 4. Every command prints one JSON envelope: `{"ok", "command", "data", "warnings", "meta"}` or `{"ok": false, "error": {"code", "message", "hint"}}`. Read `error.hint` before retrying.
 5. Before any migration, a backup is made automatically; still confirm with the user before migrating the real database.
@@ -76,6 +76,6 @@ Full reference with outputs: `specs/01-database.md` §6.
 | 8 | `CONFLICT` | refetch (e.g. rerun candidates) and decide again |
 | 1 | `INTERNAL` | `kb lesson add --kind script_bug` with the error, continue with the next item |
 
-## Why SQLite only
+## Why one store
 
 See `specs/README.md` ADR-001 and ADR-009: one transaction for card + citations + links + index + decision, no second store to drift, the vocabulary-based card format makes lexical search work, and the agent makes the semantic decisions. Do not add Chroma, faiss, a vector extension or torch.

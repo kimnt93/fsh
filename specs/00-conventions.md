@@ -196,7 +196,8 @@ The quote check accepts punctuation and case differences (auto-captions have no 
 | Key | Default | Notes |
 |---|---|---|
 | `FSH_HOME` | first of: `data/` under `FINSOCNET_ROOT`, `data/` of the checkout when it holds a `knowledge.db`, `~/.local/share/fsh` | the home folder: everything fsh writes; `data/…` in this spec and in stored rows stands for it |
-| `FSH_DB` | `KNOWLEDGE_DB_PATH`, else `<home>/knowledge.db` | the one database; `--db` goes first |
+| `DATABASE_BACKEND`, `DATABASE_DSN`, `DATABASE_DIR`, `POSTGRES_*` | `sqlite`, —, `~/.lazyquant/db`, — | which database, shared with dth and hph: `docs/configuration.md`, "The database" |
+| `FSH_DB` | `KNOWLEDGE_DB_PATH`, else as in `docs/configuration.md` | the database file; `--db` goes first |
 | `FINSOCNET_…` | — | old names of the `FSH_…` settings, still read; the new name wins. `FINSOCNET_HOME` names the checkout |
 | `FSH_LOG_LEVEL` | `INFO` | |
 | `FSH_RUN_ID` | — | alternative to `--run` |
@@ -280,7 +281,7 @@ Rules:
 
 ```
 data/
-  knowledge.db (+ -wal, -shm)
+  knowledge.db (+ -wal, -shm)   # when the database is here; a new one is ~/.lazyquant/db/fsh.db
   backups/knowledge-<UTC>.db
   raw/<platform>/…              # original responses
   audio/                        # downloaded audio (cache, may be pruned)

@@ -6,7 +6,7 @@ Every capability is a skill in [`skills/`](../skills/) (the open [Agent Skills](
 
 | Skill | What it does |
 |---|---|
-| [`knowledge-db`](../skills/knowledge-db/SKILL.md) | The fsh database CLI (`fsh kb`) over the single SQLite file data/knowledge.db |
+| [`knowledge-db`](../skills/knowledge-db/SKILL.md) | The fsh database CLI (`fsh kb`) over the one database of fsh |
 | [`knowledge-transformer`](../skills/knowledge-transformer/SKILL.md) | Rewrite financial and trading knowledge from any text (video transcripts, podcasts, posts, comments, chat messages, articles, books, papers, filings, Pine Script or code) into canonical Know |
 | [`knowledge-dedup`](../skills/knowledge-dedup/SKILL.md) | Decide whether a new Knowledge Card is the same as, refines, relates to, or contradicts existing cards, and commit the decision atomically so the knowledge base keeps exactly one card per id |
 | [`knowledge-search`](../skills/knowledge-search/SKILL.md) | Answer trading and finance questions from the fsh knowledge base with cited Knowledge Cards |

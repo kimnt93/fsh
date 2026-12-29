@@ -20,10 +20,10 @@ Copy this and give it to your agent program:
 Install fsh on this computer, or upgrade it when it is already there.
 
 Follow this page step by step:
-https://github.com/kimnt93/fsh/blob/main/INSTALL.md
+https://github.com/lazyquant-org/fsh/blob/main/INSTALL.md
 Begin with "fsh home". If it answers, fsh is installed: do the part "Upgrade". Else do "Install".
 
-- Take fsh only from github.com/kimnt93/fsh. No sudo, and no download that is piped into a shell.
+- Take fsh only from github.com/lazyquant-org/fsh. No sudo, and no download that is piped into a shell.
   If uv or git is missing, tell me and wait.
 - Link the skills only for the agent programs that I name. Ask me which. You are probably one of them.
 - fsh leaves a file or a link of mine alone and says so in a line. Show me these lines, and delete nothing.
@@ -38,7 +38,7 @@ Begin with "fsh home". If it answers, fsh is installed: do the part "Upgrade". E
 **1. The command.**
 
 ```bash
-uv tool install "fsh @ git+https://github.com/kimnt93/fsh"
+uv tool install "fsh @ git+https://github.com/lazyquant-org/fsh"
 ```
 
 The last line says `Installed 2 executables: finsocnet, fsh`. `finsocnet` is the old name of the same program. If your shell does not find `fsh`, run `uv tool update-shell` and open a new terminal.
@@ -49,7 +49,7 @@ The last line says `Installed 2 executables: finsocnet, fsh`. `finsocnet` is the
 fsh kb init
 ```
 
-It makes the one file with all the knowledge in the home folder of fsh, and changes nothing when the file is there.
+It makes the one file with all the knowledge, `~/.lazyquant/db/fsh.db`, and changes nothing when the file is there. A database from an earlier version stays in use where it is. To keep it on a PostgreSQL server of yours instead: [Configuration](docs/configuration.md#postgresql).
 
 **3. The skills and slash commands for your agent program.** Name yours: `claude`, `codex`, `omp`, `pi`, `hermes` or `openclaw`. `shared` is `~/.agents/skills`, which several programs read. `all` writes for each of them, also for those that you do not have.
 
@@ -62,7 +62,7 @@ Then start your agent program anew: some look for skills only at the start.
 **From a checkout instead,** when you want to change fsh or follow its source:
 
 ```bash
-git clone https://github.com/kimnt93/fsh
+git clone https://github.com/lazyquant-org/fsh
 ./fsh/install.sh
 ```
 
@@ -114,7 +114,8 @@ Then do [Check](#check).
 
 | Folder | Holds |
 |---|---|
-| what `fsh home` names as `home` | the database, backups, models and everything else that fsh writes; [Configuration](docs/configuration.md#home-folder) says how to move it |
+| what `fsh home` names as `db` | the database; its backups lie in `backups/` beside it |
+| what `fsh home` names as `home` | models, pictures and everything else that fsh writes, and a database from an earlier version; [Configuration](docs/configuration.md#home-folder) says how to move it |
 | the folders of your agent programs, such as `~/.claude/skills` and `~/.claude/commands` | links to the skills, and the slash commands |
 | `~/.config/finsocnet/installed.json` | the list of what `fsh install` made |
 | `~/.local/state/fsh` | the Firefox of fsh and the logins that you brought, if any |

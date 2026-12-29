@@ -28,7 +28,7 @@ help:
 	@echo "  make docker-ps      - Check status of running containers"
 	@echo ""
 	@echo "Database & Knowledge Engine:"
-	@echo "  make db-init        - Initialize the SQLite database in the home folder (fsh home)"
+	@echo "  make db-init        - Make the database, or bring it up to date (fsh home shows which one)"
 	@echo "  make db-stats       - Display database statistics and metrics"
 	@echo "  make db-doctor      - Run database integrity and health check"
 	@echo "  make clean          - Remove temporary caches and build artifacts"

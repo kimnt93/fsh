@@ -27,6 +27,10 @@ Always read `error.hint` in the JSON envelope first; `--ui` shows it in a red pa
 | exit 8 "lease 2 of run 9 holds it", "nobody was given it" | your 30 minutes were over and another run got the work, or you never claimed it ([Who works on what](exploring.md#who-works-on-what)) | leave it to the other run; else `kb queue next` or `kb content claim` first |
 | "handed out 5 times and never finished" | five runs were given the item or content, and none ended it | look at why (`last_error`, `process_error`); then `kb queue update <id> --status pending`, or `kb content claim <id> --reprocess` |
 | exit 8 "this database cannot say yet who works on what" | database not migrated | `fsh kb migrate` (backup is taken first) |
+| exit 5 "no connection to postgresql://…" | the server is not running, or the settings do not name it; the message says what the server or the driver answered, without the password | start it, look at `DATABASE_DSN` or `POSTGRES_…` ([Configuration](configuration.md#postgresql)); `fsh kb doctor` tries again |
+| exit 5 "there is no store of fsh on …" | the server is there, and fsh has made nothing on it yet | `fsh kb init` |
+| "an agent cannot ask this server in SQL" | the login for it is not there, or your password has changed | the hint says what helps, mostly `fsh kb migrate`; every other command works |
+| an old store seems empty | another file is used, for example a new `~/.lazyquant/db/fsh.db` | `fsh home` and `fsh kb doctor` name both; set `FSH_DB` to the one that you want |
 | search finds nothing by meaning | no embeddings yet, or the content has no language | `kb embed status`; `kb embed sync`; `kb translate detect-pending --by-source` |
 | warning "no card embeddings for model …" | model changed or never synced | `kb embed sync` (the old model's vectors stay) |
 | first semantic query is slow | the model is loaded, which takes under a second | expected; the [helper process](cli.md#the-helper-process) then keeps it in memory for the command line and the dashboard, until 30 minutes without a question |

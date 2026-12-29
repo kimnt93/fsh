@@ -2,30 +2,30 @@
 
 ## Requirements
 
-`uv`, Python ≥ 3.12, SQLite ≥ 3.38. Optional: the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
+`uv`, Python ≥ 3.12, SQLite ≥ 3.38 (part of Python). Optional: a [PostgreSQL server](configuration.md#postgresql) instead of the SQLite file, and the Firefox of fsh for sites that need your login, 0.3 GB, loaded by `fsh browser install` ([Sessions](sessions.md), Linux only). About 0.1 GB of disk for the embedding model.
 
 ## Install
 
 [INSTALL.md](../INSTALL.md) has every step, also for an upgrade and for removing fsh, and a text for your agent. In short, from a checkout:
 
 ```bash
-git clone https://github.com/kimnt93/fsh && cd fsh
+git clone https://github.com/lazyquant-org/fsh && cd fsh
 ./install.sh                      # the command and the harness registration
 # or by hand
 uv sync
-uv run fsh kb init          # creates knowledge.db in the home folder, applies the migrations, loads the vocabulary seed
+uv run fsh kb init          # creates the database (~/.lazyquant/db/fsh.db; one from before stays in use), applies the migrations, loads the vocabulary seed
 uv run fsh install all      # slash commands and skill links for every harness it finds (Claude Code, OMP, Pi, Hermes, Codex, OpenClaw)
 ```
 
 `fsh kb doctor` must print `"ok": true`, and `fsh home` says where your data is and why ([Configuration](configuration.md#home-folder)).
 
-Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`. Migrations, settings and skills are part of the package.
+Without a checkout: `uv tool install "fsh @ git+https://github.com/lazyquant-org/fsh"`. Migrations, settings and skills are part of the package.
 
 ### Two extras
 
 | Extra | What for | In a checkout | The command alone |
 |---|---|---|---|
-| `audio` | speech to text, for recordings without a transcript | `uv sync --extra audio` | `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/kimnt93/fsh"` |
+| `audio` | speech to text, for recordings without a transcript | `uv sync --extra audio` | `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/lazyquant-org/fsh"` |
 | `ocr` | scanned pages in PDF files | `uv sync --extra ocr` | the same with `fsh[ocr]` |
 
 Everything else works without them. `./install.sh` and the Docker image come without them, and a plain `uv sync` takes them out again.

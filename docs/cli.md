@@ -90,7 +90,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 ```
 
 - **Only reading commands** go to it (`READS` in `fsh/run.py`); every write runs in the command itself. The helper embeds new cards, people and rulebooks of `knowledge.db` in the home folder a few seconds after they were written, and it recounts the common words. It writes nothing else, and it opens no network connection.
-- **One per home folder:** `<home>/run/fsh.sock`, folder 0700, socket 0600. It answers only processes of the same user, whatever the mode of the socket is. There is none on macOS and Windows, and none when the path of the socket is longer than 100 bytes.
+- **One per home folder:** `<home>/run/fsh.sock`, and one of its own for each server, `fsh-<number>.sock`; it answers only a command with the same settings of the database, and no file, name or message of it holds a password. Folder 0700, socket 0600. It answers only processes of the same user, whatever the mode of the socket is. There is none on macOS and Windows, and none when the path of the socket is longer than 100 bytes.
 - **It ends** after 30 minutes without a question (`FSH_DAEMON_IDLE_SEC` names other seconds), when the code or the home folder changes, and with `fsh daemon stop`. A killed one leaves nothing that has to be tidied up. A command tries to start one at most every 30 seconds.
 - **It is told who asks.** What the browser has read goes to you and not to an agent, whoever has started the helper ([Sessions](sessions.md#an-agent-reads-for-you)).
 - **Not longer than 10 s:** the command connects within 100 ms or not at all, waits 10 s for the answer, and then does the work itself.

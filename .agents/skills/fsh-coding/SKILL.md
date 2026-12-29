@@ -24,7 +24,8 @@ The hard rules in [`AGENTS.md`](../../../AGENTS.md) and in [`specs/README.md`](.
 
 - A command opens it only with `outside.opened` or `outside.opened_to_read` (`fsh/core/outside.py`): they decide what an agent may see.
 - **A new column that can hold words of a page** goes into `outside.COLUMNS`; a test fails until you decide. Every text column has its place in `forget.COLUMNS`, too.
-- The schema changes only with a numbered migration (`migrations/NNN_*.sql|py`), after a backup. A released migration is never edited.
+- The schema changes only with a numbered migration (`migrations/NNN_*.sql|py`), after a backup. A released migration is never edited. From `019` on it stands in `migrations/postgres/` with the same number, too: [`specs/01-database.md`](../../../specs/01-database.md) §1.4.
+- **One statement for both databases.** Write it once, in the words of SQLite, through `fsh.core.db`; import neither `sqlite3` nor `lite` or `pg` for it. Give every list an ORDER BY that decides alone, name every column of a GROUP BY, make a number of what comes out of JSON with `CAST`, and put a write whose error you catch into `savepoint(conn, …)`. What differs: [`specs/01-database.md`](../../../specs/01-database.md) §1.3.
 - No row of contents, segments, citations or decisions is deleted: use the status. Only `fsh forget`, given by the user, deletes.
 - No script writes to `knowledge.db` with raw SQL; it goes through the functions of `fsh.core` or the `kb` commands.
 

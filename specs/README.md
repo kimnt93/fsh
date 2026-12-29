@@ -53,7 +53,7 @@
 | # | Principle | Meaning in practice |
 |---|---|---|
 | P1 | **Harness-native intelligence** | All reading, judging and writing of knowledge is done by the harness agent (Claude Code, Codex, Hermes, Pi, OMP, OpenClaw) following SKILL.md instructions and few-shot examples. Scripts are deterministic: fetch, transcribe, store, validate, search, score. |
-| P2 | **SQLite only** | One file, `data/knowledge.db`: relational tables + FTS5 + a vectors table. No separate vector database (ADR-001, ADR-009). |
+| P2 | **One store** | One SQLite file, or one schema of a PostgreSQL server (ADR-017): relational tables + word index + a vectors table. No separate vector database (ADR-001, ADR-009). |
 | P3 | **Canonical knowledge form** | Knowledge is stored as Knowledge Cards with a fixed schema, a claim grammar and a controlled vocabulary. Queries are transformed into the same form before searching. |
 | P4 | **Nothing ignored** | Every fetched item is stored. Items without knowledge are kept as `processed` with zero cards. Every open source of finance knowledge is in scope (§5). |
 | P5 | **Agent-judged dedup** | Scripts only retrieve candidates. The agent decides `same / refines / related / contradicts / disputes / new`, with a stored rationale. |
@@ -69,7 +69,7 @@
 
 These decisions are final for v2. Implementing agents must not reverse them. Each ADR says what would justify revisiting it.
 
-### ADR-001 — SQLite only. No Chroma, no vector database. *(embedding part superseded by ADR-009)*
+### ADR-001 — SQLite only. No Chroma, no vector database. *(embedding part superseded by ADR-009; "only" by ADR-017)*
 
 > **Update:** the single-store decision stands. The "no embedding model" part was reversed on request by ADR-009: vectors are stored in the same SQLite file and fused with BM25. `chromadb`, `faiss`, `lancedb`, `qdrant-client` and torch stacks stay out.
 
@@ -197,6 +197,18 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **What it cannot do.** It stops no program that runs under the user's name: that one can read the storage of the browser, imitate a terminal or open the database file (ADR-007).
 **Choices the plan left open.** (1) At most 32 connections. Firefox alone keeps twelve open for one window, so one that rests gives way to a new one; when none rests, the new one is closed without an answer. (2) A page whose server has started anew keeps its old key until a link brings another. (3) Without the helper process a search finds keywords only: the model is never loaded in this process.
 **Revisit when** somebody but the owner should see the page, or it should save something.
+
+### ADR-017 — One interface, two databases. *(owner, issue #46)*
+
+**Context.** `dth`, `hph` and `fsh` read the same settings, so that somebody with a PostgreSQL server keeps all three there, each in its own schema.
+
+**Decision.** The database is SQLite, as ADR-001 says, or PostgreSQL when `DATABASE_BACKEND` asks for it. It stays one store: no second one beside it, no extension, no separate vector database. `fsh/core/db.py` is the one interface. A statement is written once, in the words of SQLite; `fsh/core/wording.py` changes them for a server.
+
+**Why not SQLAlchemy for both.** Loading it takes about 20 times a bare start of Python, and a command on SQLite may take seven times that as a whole (`bench/targets.json`). So only a server loads it, and a test holds that.
+
+**Why a login of its own for a question of an agent.** On SQLite the names of a question lead only to views without the words from outside, and the file has a random name. A server has catalogs, statistics and functions that no list of names covers. A login that may read nothing else leaves the decision to the server.
+
+**Consequences.** Every rule holds on both, and the tests of the rules run on both. A migration stands in two folders ([01 §1.4](01-database.md#14-how-the-next-migration-is-added)). fsh makes no backup of a server: `pg_dump` does.
 
 ### ADR-008 — Self-changes to instructions go through git review.
 
@@ -370,7 +382,8 @@ self-improver:    runs + lessons + feedback + gaps + evals ─► data fixes / b
 `.env` (see `00-conventions.md` §6 for the full list). No credentials.
 
 ```bash
-KNOWLEDGE_DB_PATH=data/knowledge.db
+DATABASE_BACKEND=sqlite
+DATABASE_DIR=~/.lazyquant/db
 WHISPER_MODEL=openai/whisper-large-v3-turbo
 WHISPER_DEVICE=auto
 WHISPER_COMPUTE_TYPE=int8
