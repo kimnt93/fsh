@@ -10,6 +10,7 @@ import hmac
 import re
 import sqlite3
 import sys
+import time
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -32,7 +33,7 @@ OLDEST = 160000
 WAIT = "10s"  # as `busy_timeout` of SQLite
 LOCK = 0x667368  # "fsh": dth and hph share the database, and each tool locks for itself
 MIGRATIONS = "postgres"  # its folder in `migrations/`
-ANEW = "VACUUM FULL needs free space for a second copy of the database on the server and a moment without another reader; then type the same command again"
+ANEW = "VACUUM FULL needs free space for a second copy of the database on the server and a moment in which no other transaction on it is open; then type the same command again"
 NO_COPIES = "fsh makes no copy of a database on a server; `pg_dump --schema=fsh --format=custom --file=<file>` with the address of the server makes one"
 _LEAD = r"(?:\s|--[^\n]*(?:\n|$)|/\*.*?\*/)*"  # what may stand before the first word
 _WRITES = re.compile(_LEAD + r"(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|COMMENT|DO|GRANT|REVOKE|TRUNCATE|WITH\b(?=.*\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b))\b", re.I | re.S)
@@ -832,15 +833,35 @@ def copy(conn: Connection, dest: Path) -> Path:
 # --- what was deleted -------------------------------------------------------------------------------------------------------
 
 def write_anew(conn: Connection) -> None:
-    """Every table without what was deleted, and with new statistics. A name that no text has any more goes first."""
+    """Every table without what was deleted, and with new statistics. A name that no text has any more goes first.
+
+    `VACUUM FULL` keeps a deleted row as long as anybody might still see it: with any transaction that writes on this server, also one of dth or hph, or in another
+    database, and with an older one that reads in this database. So the server is asked how many it has kept, and those tables are written again."""
     conn.execute("DELETE FROM fsh_names WHERE NOT EXISTS (SELECT 1 FROM contents WHERE title = fsh_names.name OR author_handle = fsh_names.name) "
                  "AND NOT EXISTS (SELECT 1 FROM content_segments WHERE author_handle = fsh_names.name OR speaker_hint = fsh_names.name) AND NOT EXISTS (SELECT 1 FROM card_citations WHERE author_handle = fsh_names.name)")
+    todo = [r[0] for r in conn.raw(f"SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '{SCHEMA}' AND c.relkind = 'r' ORDER BY 1").fetchall()]
     conn.raw(f"SET lock_timeout = '{conn._wait}'")
+    until = time.monotonic() + conn.raw("SELECT EXTRACT(epoch FROM current_setting('lock_timeout')::interval)::float8").fetchone()[0]
     try:
-        for (table,) in conn.raw(f"SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '{SCHEMA}' AND c.relkind = 'r' ORDER BY 1").fetchall():
-            conn.raw(f'VACUUM (FULL, ANALYZE) {SCHEMA}."{table}"')
+        while todo := [t for t in todo if _kept(conn, t)]:
+            if time.monotonic() > until:
+                raise sqlite3.OperationalError(f"another transaction on the server is still open, and until it ends the server keeps the deleted rows of {', '.join(todo)}")
+            time.sleep(0.05)
     finally:
         conn.raw("SET lock_timeout = 0")
+
+
+def _kept(conn: Connection, table: str) -> bool:
+    """Writes the table anew. Has the server kept deleted rows? It says so in the language that is set there, with the number first; without a word of it: yes."""
+    said: list[str] = []
+    hear = lambda notice: said.append(notice.message_detail or "")  # noqa: E731
+    conn._driver.add_notice_handler(hear)
+    try:
+        conn.raw(f'VACUUM (FULL, ANALYZE, VERBOSE) {SCHEMA}."{table}"')
+    finally:
+        conn._driver.remove_notice_handler(hear)
+    kept = [int(m[0]) for m in (re.search(r"\d+", d.split("\n", 1)[0]) for d in said) if m]
+    return not kept or max(kept) > 0
 
 
 def empty_log(conn: Connection) -> None:

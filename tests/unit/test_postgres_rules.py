@@ -333,6 +333,50 @@ def test_fpg_r2_a_forgotten_word_is_nowhere_on_the_server(store):
     assert "Open gaps close." in str(conn.execute("SELECT text FROM content_segments").fetchall()[0][0])
 
 
+def bytes_with(where: Any, word: str) -> list[str]:
+    """The files of this database that hold the word, whether a row there can still be read or not."""
+    with psycopg.connect(**pg._given(where), autocommit=True) as conn:
+        conn.execute("CHECKPOINT")
+        files = [r[0] for r in conn.execute("SELECT pg_relation_filepath(oid) FROM pg_class WHERE pg_relation_filepath(oid) IS NOT NULL").fetchall()]
+        return [f for f in files if word.encode() in bytes(conn.execute("SELECT pg_read_binary_file(%s, 0, 1000000000, true)", (f,), binary=True).fetchone()[0] or b"")]
+
+
+OPEN = {"somebody writes in another database": (False, "SELECT pg_current_xact_id()"), "somebody writes in another schema": (True, "SELECT pg_current_xact_id()"),
+        "somebody reads in another schema": (True, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; SELECT COUNT(*) FROM pg_class")}
+
+
+@pytest.mark.parametrize("which", OPEN)
+def test_fpg_r2_it_never_says_forgotten_while_the_server_keeps_the_rows(store, which):
+    """`VACUUM FULL` leaves a deleted row in the file while anybody might still see it. They hold no lock of fsh, so nothing else says so."""
+    where, conn = store
+    here, sql = OPEN[which]
+    stores.impatient(conn)
+    given = {**pg._given(where), **({} if here else {"dbname": "postgres"})}
+    with psycopg.connect(**given) as other:
+        other.execute(sql)
+        with pytest.raises(CliError, match="not finished.*another transaction") as e:
+            forget.forget(conn, forget.Item("content", "web:locked"))
+        assert e.value.code == "CONFLICT" and forget.begun(conn, forget.Item("content", "web:locked")) is False, "FPG-R2"
+        assert bytes_with(where, WORD), "it was right: the bytes are there"
+        other.rollback()
+    assert forget.forget(conn, forget.Item("content", "web:locked"))["forgotten"] == "content:web:locked"
+    assert bytes_with(where, WORD) == [], "FPG-R2: a file of a table still holds it"
+
+
+def test_fpg_r2_it_waits_for_a_transaction_that_ends_soon(store):
+    where, conn = store
+    other = psycopg.connect(**{**pg._given(where), "dbname": "postgres"})
+    other.execute("SELECT pg_current_xact_id()")
+    later = threading.Timer(0.5, other.rollback)
+    later.start()
+    try:
+        assert forget.forget(conn, forget.Item("content", "web:locked"))["forgotten"] == "content:web:locked"
+    finally:
+        later.join()
+        other.close()
+    assert bytes_with(where, WORD) == []
+
+
 def test_fpg_r2_a_column_that_is_checked_only_for_json_is_no_list_of_words(store):
     where, conn = store
     conn.execute("UPDATE contents SET extra_json = ?, links_json = ? WHERE id = 'web:locked'", (json.dumps({"note": WORD}), json.dumps([WORD])))
