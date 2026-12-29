@@ -113,10 +113,10 @@ class Terminal:
 
     def end(self, seconds: float = 60, press: bytes = b"") -> tuple[int, str]:
         """How it ended, and all that the terminal has shown. Python's `input` misses a Ctrl-C that comes between its question and its first look at the
-        keys, and hears the next one: `press` is typed until the end."""
+        keys, and hears the next one: `press` is typed until the answer comes. One more while the program ends would end it by the signal."""
         until, last = time.monotonic() + seconds, time.monotonic()
         while self.ours >= 0 and time.monotonic() < until and self.hear() and not select.select([self._report], [], [], 0)[0]:
-            if press and time.monotonic() > last + 0.5:
+            if press and b'{"ok"' not in self.said and time.monotonic() > last + 0.5:
                 try:
                     self.type(press)
                 except OSError:
