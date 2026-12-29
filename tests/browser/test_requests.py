@@ -4,6 +4,7 @@ host say what has arrived."""
 from __future__ import annotations
 
 import itertools
+import select
 import threading
 import time
 from types import SimpleNamespace
@@ -382,32 +383,37 @@ def test_brw_r7_a_planted_request_that_never_comes_says_that_the_computer_was_to
     assert net_site.hits == []
 
 
-def slow_close(monkeypatch, after: int) -> None:
-    """The planted request comes when the time is up and the page is being closed."""
-    monkeypatch.setattr(guard, "START", guard.START + FETCH % (LATER % after))
+def ask_in_the_close(monkeypatch, seen) -> None:
+    """The planted request comes when the time is up and the page is being closed; the close goes on when `seen` says that it is there, however long that takes."""
+    monkeypatch.setattr(guard, "START", guard.START + FETCH % "new Promise(go => { window.letItGo = go }).then(() => real(...a))")
     monkeypatch.setattr(guard, "PROOF", 0.5)
     real = Page.close
 
     def slowly(self, **how):
-        self.wait_for_timeout(3000)
+        self.evaluate("() => window.letItGo()")
+        until = time.monotonic() + 60
+        while not seen() and time.monotonic() < until:
+            self.wait_for_timeout(20)
         real(self, **how)
     monkeypatch.setattr(Page, "close", slowly)
 
 
-@pytest.mark.parametrize("after", [0, 1500])
-def test_brw_r7_a_planted_request_that_goes_out_unasked_is_named_so(home, net_site, monkeypatch, after):
+@pytest.mark.parametrize("late", [False, True])
+def test_brw_r7_a_planted_request_that_goes_out_unasked_is_named_so(home, net_site, monkeypatch, late):
     """Also one that leaves only after the time is up, while the page is being closed: then it was not the computer that was too slow."""
     monkeypatch.setitem(firefox.SETTINGS, "dom.serviceWorkers.enabled", False)
-    if after:
-        slow_close(monkeypatch, after)
+    if late:
+        ports, knocked = [], guard._knocked
+        monkeypatch.setattr(guard, "_knocked", lambda port: (ports.append(port), knocked(port))[1])
+        ask_in_the_close(monkeypatch, lambda: select.select(ports[-1:], [], [], 0)[0])
     e = refusal(home)
     assert e.code == "GUARD_OFF" and "without asking" in e.message and net_site.hits == []
 
 
 def test_brw_r7_a_planted_request_that_firefox_asks_about_during_the_close_is_too_slow(home, net_site, monkeypatch):
     """It asked, and nothing left. That fsh stops the request, and that it then counts as failed, says nothing against this browser."""
-    slow_close(monkeypatch, 1500)
     asked = []
+    ask_in_the_close(monkeypatch, lambda: asked)
     real = guard.Guard._asked
     monkeypatch.setattr(guard.Guard, "_asked", lambda self, route: (asked.append(route.request.url), real(self, route))[1])
     e = refusal(home)
