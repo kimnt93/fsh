@@ -378,7 +378,7 @@ def _own_files(name: str) -> dict[Path, bytes]:
     if name != "claude":
         return {}
     base = h / ".claude" / "commands"
-    return {base / ("finsocnet.md" if k == "finsocnet" else f"finsocnet/{k}.md"): render_claude_command(k, c).encode() for k, c in cmds.items()}
+    return {base / "finsocnet.md" if k == "finsocnet" else base / "finsocnet" / f"{k}.md": render_claude_command(k, c).encode() for k, c in cmds.items()}
 
 
 def install_one(name: str, replace: str | None = None, warnings: list[str] | None = None) -> dict[str, Any]:
