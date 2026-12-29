@@ -388,7 +388,7 @@ def test_an_endless_command_ends_when_its_caller_has_gone(home):
 
     def worked() -> int:
         if stores.POSTGRES:
-            return 1000 * stores.answering(home.db)  # there the server does the work
+            return 1000 * stores.answering(home.db, str(10**12))  # there the server does the work
         return sum(int(x) for x in Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[11:13])
 
     before = worked()

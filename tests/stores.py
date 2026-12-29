@@ -316,9 +316,9 @@ def is_there(path: str | Path) -> bool:
     return bool(_admin(f"SELECT 1 FROM pg_database WHERE datname = '{_THERE[_key(path)]}'")) if POSTGRES else os.path.exists(path)
 
 
-def answering(path: str | Path) -> int:
-    """How many statements the server works on for this store."""
-    return _admin(f"SELECT COUNT(*) FROM pg_stat_activity WHERE datname = '{_THERE[_key(path)]}' AND state = 'active' AND application_name = 'fsh'")[0][0]
+def answering(path: str | Path, holds: str) -> int:
+    """How many statements with these words the server works on for this store. The helper process also has short ones of its own."""
+    return _admin(f"SELECT COUNT(*) FROM pg_stat_activity WHERE datname = '{_THERE[_key(path)]}' AND state = 'active' AND application_name = 'fsh' AND strpos(query, '{holds}') > 0")[0][0]
 
 
 def put_back(path: str | Path, old: str | Path) -> None:
