@@ -59,17 +59,19 @@ Skill [`fsh-improve`](../skills/fsh-improve/SKILL.md) (`/finsocnet:improve`): sa
 
 `fsh install claude|omp|pi|hermes|codex|openclaw|shared|all [--uninstall]` gives an agent program two things: a copy of the six [skills](skills.md), and the slash commands (`/finsocnet`, `:search`, `:card`, `:person`, `:strategy`, `:compare`, `:explore`, `:explore-step`, `:explore-person`, `:mine`, `:gaps`, `:improve`, `:feedback`, `:skills`) in its own form, from `commands/*.md`. OMP and Pi get the commands alone. Some programs load skills only when a session begins.
 
-Give it again after every update of fsh. fsh keeps a list of what it made (`~/.config/finsocnet/installed.json`), and each copy holds `.fsh.json` with a checksum for every file. So it knows its own files, and changes only those:
+Give it again after every update of fsh. fsh keeps a list of what it made (`~/.config/finsocnet/installed.json`), with a checksum for each slash command, and each copy of a skill holds `.fsh.json` with one for every file. So it knows its own files, and changes only those:
 
-| It finds under the name of a skill | It does |
+| It finds under the name of a skill or a slash command | It does |
 |---|---|
 | nothing | puts the copy there |
 | its own copy, unchanged | brings it to the version of today |
 | its own copy, in which you have changed a file | leaves all of it, and names the files and the command that replaces it: `fsh install claude --replace fsh-cards`. That one moves your files to `~/.config/finsocnet/replaced/` first |
+| its own slash command, or the extension of OMP and Pi, which you have changed | the same: `fsh install claude --replace finsocnet:search`, and `--replace finsocnet` for `/finsocnet` and the extension |
+| a slash command of an earlier version of fsh, which kept no checksums | moves it to `~/.config/finsocnet/replaced/` when it is not the one of today, because nobody can tell whether you have changed it. One line says so for all of them |
 | a link of an earlier version of fsh | takes it away, also when it leads nowhere any more. One line names all of them |
 | a file, a folder or a link that fsh did not make | leaves it, and says so |
 
-`--uninstall` takes away what is on the list and unchanged. An install that was broken off is finished by the next one.
+`--uninstall` takes away what is on the list and unchanged. What you have changed stays, and a line names it; a slash command of an earlier version goes to `replaced/`, as above. An install that was broken off is finished by the next one.
 
 **Skills of others.** Until migration 020 fsh could install skills of other people into its own checkout. It does not any more: an agent program has its own way. Those that you have stay where they are, their links too, and `config/skills.lock.json` still names them, so that `fsh install` leaves them alone.
 

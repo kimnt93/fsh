@@ -207,7 +207,7 @@ def _main() -> None:
     inst = sub.add_parser("install", help="Put the skills and slash commands of fsh into the folders of an agent program")
     inst.add_argument("harness", nargs="?", default="all", choices=["claude", "omp", "pi", "hermes", "codex", "openclaw", "shared", "all"])
     inst.add_argument("--uninstall", action="store_true")
-    inst.add_argument("--replace", metavar="SKILL", help="bring this skill (or `all`) also where you have changed its copy; your files are kept elsewhere, and a line says where")
+    inst.add_argument("--replace", metavar="NAME", help="bring this skill or slash command (`fsh-cards`, `finsocnet:search`, or `all`) also where you have changed it; your files are kept elsewhere, and a line says where")
     args = parser.parse_args()
 
     if args.cmd is None:

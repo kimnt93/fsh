@@ -107,13 +107,13 @@ fsh kb migrate
 ```
 
 - `fsh kb migrate` brings the database to the new version when it needs that, and makes a backup first.
-- `fsh install` with the name that you installed for brings the copies to the skills of the new version. **Run it after every upgrade.** It changes only what it made itself: a file or a link of yours with the same name stays, a skill in which you have changed something too, and a line says so, with the command that replaces it. A second run changes nothing.
+- `fsh install` with the name that you installed for brings the copies to the skills of the new version. **Run it after every upgrade.** It changes only what it made itself: a file or a link of yours with the same name stays, a skill or a slash command in which you have changed something too, and a line says so, with the command that replaces it. A second run changes nothing.
 - `fsh skill list` says when newer instructions for the sessions wait. They count when you type `fsh skill activate <skill>` in a terminal of your own.
 
 **From a version with about fifty skills** (before migration 020):
 
 - `fsh kb migrate` is needed. Until then an agent gets an error instead of an answer from most commands.
-- `fsh install` takes the old links and copies away and puts the six skills there. Until then your agent program still reads the old ones, whose commands are gone. [Where each one went](docs/skills.md#where-the-skills-of-before-went).
+- `fsh install` takes the old links and copies away and puts the six skills there. Until then your agent program still reads the old ones, whose commands are gone. [Where each one went](docs/skills.md#where-the-skills-of-before-went). The old slash commands go to `~/.config/finsocnet/replaced/`, in case you had changed one; delete them when you had not.
 - `fsh agent use <program>`, when you have not chosen one: your chat agent does not read stored texts any more, whoever has fetched them.
 - A skill of somebody else that you had installed into fsh stays where it is; fsh installs and updates such skills no more. `fsh tui` is gone: `fsh dashboard` shows your knowledge.
 
@@ -126,7 +126,7 @@ Then do [Check](#check).
 | what `fsh home` names as `db` | the database; its backups lie in `backups/` beside it |
 | what `fsh home` names as `home` | models, pictures and everything else that fsh writes, and a database from an earlier version; [Configuration](docs/configuration.md#home-folder) says how to move it |
 | the folders of your agent programs, such as `~/.claude/skills` and `~/.claude/commands` | copies of the six skills, and the slash commands |
-| `~/.config/finsocnet/installed.json` | the list of what `fsh install` made; `replaced/` beside it holds files of yours that `--replace` has moved away |
+| `~/.config/finsocnet/installed.json` | the list of what `fsh install` made; `replaced/` beside it holds files of yours that `--replace` has moved away, and slash commands of an earlier version |
 | `~/.local/state/fsh` | the Firefox of fsh and the logins that you brought, if any |
 
 ## Remove
