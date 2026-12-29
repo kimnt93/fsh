@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from fsh.core import home
+from fsh.core import home, lite
 
 EVENTS = {"open", "os.mkdir", "os.rename", "os.remove", "os.rmdir", "os.link", "os.symlink", "os.chmod", "os.utime", "shutil.copyfile", "shutil.copymode", "shutil.copystat", "shutil.rmtree", "sqlite3.connect"}
 
@@ -56,7 +56,7 @@ def main() -> None:
         after = sorted(p.name for p in new.iterdir()) if new.is_dir() else []
         complete = False
         if home.DB in after:
-            complete = home._contents_of(new / home.DB) == home._contents_of(Path(old) / home.DB) and all(home._is_there(e, Path(old), new) for e in home._entries(Path(old), home._left_behind(Path(old))))
+            complete = lite.contents_of(new / home.DB) == lite.contents_of(Path(old) / home.DB) and all(home._is_there(e, Path(old), new) for e in home._entries(Path(old), home._left_behind(Path(old))))
         again = home.move(old, str(new))
         print(json.dumps({"n": n, "event": event, "code": code, "after": after, "complete": complete, "again": again["moved"], "to": str(new)}))
 

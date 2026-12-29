@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from textual.app import App, ComposeResult
@@ -10,28 +9,29 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import DataTable, Footer, Header, Input, Static, TabbedContent, TabPane
 
 from fsh.core import caller, cards, config, outside, person_skills, persons, queue
+from fsh.core.db import Connection, has
 
 
-def open_db() -> sqlite3.Connection | None:
+def open_db() -> Connection | None:
     if not config.db_path().exists():
         return None
     c = outside.opened(config.db_path(), caller.caller())
-    if not c.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
+    if not has(c, "agent_runs"):
         c.close()
         return None
     return c
 
 
-def stats_text(conn: sqlite3.Connection) -> str:
+def stats_text(conn: Connection) -> str:
     t = lambda q: conn.execute(q).fetchone()[0]
     lines = [f"Persons {t('SELECT COUNT(*) FROM persons WHERE status = \'active\'')} · Sources {t('SELECT COUNT(*) FROM sources')} · Contents {t('SELECT COUNT(*) FROM contents')}",
              f"Active cards {t('SELECT COUNT(*) FROM knowledge_cards WHERE status = \'active\'')} · Citations {t('SELECT COUNT(*) FROM card_citations')} · Rulebooks {t('SELECT COUNT(*) FROM person_skills')}",
              f"Open gaps {t('SELECT COUNT(*) FROM knowledge_gaps WHERE status = \'open\'')} · Queue pending {t('SELECT COUNT(*) FROM explore_queue WHERE status = \'pending\'')}", "", "Contents by status"]
-    lines += [f"  {r[0]:<18} {r[1]:>6}" for r in conn.execute("SELECT process_status, COUNT(*) FROM contents GROUP BY 1 ORDER BY 2 DESC")]
+    lines += [f"  {r[0]:<18} {r[1]:>6}" for r in conn.execute("SELECT process_status, COUNT(*) FROM contents GROUP BY 1 ORDER BY 2 DESC, 1")]
     return "\n".join(lines)
 
 
-def card_detail(conn: sqlite3.Connection, card_id: int) -> str:
+def card_detail(conn: Connection, card_id: int) -> str:
     c = cards.get_card(conn, card_id, citations=True, links=True)
     out = [f"#{c['id']} [{c['kind']}] {c['subject']}", "", c["claim"], "", f"terms: {', '.join(c['terms'])}", f"evidence: {c['evidence_level']} · persons {c['stats'].get('persons')} · citations {c['stats'].get('citations')}", ""]
     for ci in c["citations"][:5]:

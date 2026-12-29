@@ -5,13 +5,12 @@ reads it and stands nowhere, so no second copy can be wrong. The second half of 
 
 from __future__ import annotations
 
-import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import Any, NamedTuple
 
-from fsh.core.db import dumps
+from fsh.core.db import Connection, dumps
 from fsh.core.output import CliError
 
 WEIGHTS = {"anecdotal": 5, "claimed": 10, "backtested": 20, "audited": 30}
@@ -122,10 +121,10 @@ def asked_day(text: str | None, today: str) -> int:
 
 AMONG = "IN (SELECT value FROM json_each(?))"
 # The card, and every card that was merged into it.
-FAMILY = "WITH RECURSIVE family(top, id) AS (SELECT value, value FROM json_each(?) UNION SELECT f.top, k.id FROM family f CROSS JOIN knowledge_cards k ON k.merged_into = f.id)"
+FAMILY = "WITH RECURSIVE family(top, id) AS (SELECT CAST(value AS INTEGER), CAST(value AS INTEGER) FROM json_each(?) UNION SELECT f.top, k.id FROM family f CROSS JOIN knowledge_cards k ON k.merged_into = f.id)"
 
 
-def leads(conn: sqlite3.Connection, table: str, ids: Iterable[Any]) -> dict[Any, Any]:
+def leads(conn: Connection, table: str, ids: Iterable[Any]) -> dict[Any, Any]:
     """Whom or what each id leads to after all merges. `table`: `persons` or `knowledge_cards`."""
     out = {i: i for i in ids if i is not None}
     into: dict[Any, Any] = {}
@@ -142,7 +141,7 @@ def leads(conn: sqlite3.Connection, table: str, ids: Iterable[Any]) -> dict[Any,
     return out
 
 
-def _rows(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, list[Said]]:
+def _rows(conn: Connection, cards: Iterable[int]) -> dict[int, list[Said]]:
     rows = conn.execute(f"SELECT c.card_id, s.citation_id, s.at, s.said_on, s.person_id, s.stance, s.evidence_level, s.kind, s.live FROM card_citations c CROSS JOIN quote_states s ON s.citation_id = c.id "
                         f"WHERE c.card_id {AMONG} ORDER BY s.citation_id, s.id", (dumps(sorted(cards)),)).fetchall()
     who = leads(conn, "persons", {r["person_id"] for r in rows})
@@ -152,7 +151,7 @@ def _rows(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, list[Said
     return out
 
 
-def histories(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, tuple[list[Said], list[Contradiction]]]:
+def histories(conn: Connection, cards: Iterable[int]) -> dict[int, tuple[list[Said], list[Contradiction]]]:
     """All that `support` needs about each card, for any day."""
     asked = list(cards)
     pairs = conn.execute(f"{FAMILY} SELECT f.top, x.id, x.card_b AS other FROM family f CROSS JOIN contradictions x ON x.card_a = f.id UNION SELECT f.top, x.id, x.card_a FROM family f CROSS JOIN contradictions x ON x.card_b = f.id",
@@ -169,5 +168,5 @@ def histories(conn: sqlite3.Connection, cards: Iterable[int]) -> dict[int, tuple
     return {c: (rows.get(c, []), against.get(c, [])) for c in asked}
 
 
-def of_cards(conn: sqlite3.Connection, cards: Iterable[int], day: int) -> dict[int, dict[str, int | None]]:
+def of_cards(conn: Connection, cards: Iterable[int], day: int) -> dict[int, dict[str, int | None]]:
     return {c: support(*history, day) for c, history in histories(conn, cards).items()}

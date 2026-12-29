@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
+from fsh.core.db import Connection
 from fsh.core.output import Result
 
 
-def _count_by(conn: sqlite3.Connection, sql: str) -> dict[str, int]:
+def _count_by(conn: Connection, sql: str) -> dict[str, int]:
     return {str(r[0]): r[1] for r in conn.execute(sql)}
 
 

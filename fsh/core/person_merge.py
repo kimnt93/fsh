@@ -7,12 +7,11 @@ to the other one, so it counts for them, too. The record of the person who stays
 
 from __future__ import annotations
 
-import sqlite3
 from collections import defaultdict
 from typing import Any
 
 from fsh.core import evidence, persons, runs
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, Row, dumps, has, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -33,8 +32,8 @@ FOLLOWED: dict[tuple[str, str], str] = {
     ("explore_queue", "target"): "a person to explore is looked up by the id", ("feedback", "target_id"): "what the user has rated"}
 
 
-def _must_have_merges(conn: sqlite3.Connection) -> None:
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'person_merges'").fetchone() is None:
+def _must_have_merges(conn: Connection) -> None:
+    if not has(conn, "person_merges"):
         raise CliError("CONFLICT", "the database keeps no record of merges yet", "run `fsh kb migrate` (a backup is taken first)")
 
 
@@ -90,11 +89,11 @@ def _without_agents_word(known: persons._Known, pid: str) -> tuple[evidence.Pers
     for d in decided:
         if d["by"] == "owner" and d["status"] == "settled":  # asked again, it may say more than the owner has seen
             owner.add(loads(d["said_json"], {}))
-            owner.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE id = ? AND ? = 'link'", (d["subject"], d["kind"]))}
+            owner.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE CAST(id AS TEXT) = ? AND ? = 'link'", (d["subject"], d["kind"]))}
     for d in decided:
         if d["by"] != "owner":
             agent.add(loads(d["said_json"], {}), owner)
-            agent.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE id = ? AND ? = 'link'", (d["subject"], d["kind"]))} - owner.pages
+            agent.pages |= {r[0] for r in conn.execute("SELECT url FROM person_links WHERE CAST(id AS TEXT) = ? AND ? = 'link'", (d["subject"], d["kind"]))} - owner.pages
             if d["answer"] == "new":
                 r = conn.execute("SELECT external_ids FROM persons WHERE id = ?", (d["person_id"],)).fetchone()
                 agent.add({"registry": persons._registry(r[0]) if r else {}}, owner)
@@ -163,7 +162,7 @@ def told_apart(known: persons._Known, a: str, b: str) -> list[int]:
 
 # --- merge ---------------------------------------------------------------------------------------------------------------------
 
-def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int | None, by: str = "agent") -> dict[str, Any]:
+def merge(conn: Connection, src: str, dst: str, run_id: int | None, by: str = "agent") -> dict[str, Any]:
     """`src` becomes `dst`. The same merge again gives the same number and moves nothing."""
     _must_have_merges(conn)
     with transaction(conn):
@@ -200,7 +199,7 @@ def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int | None, by: 
             "note": f"rebuild the rulebook of the target person (`person-skill-synthesizer`); `fsh person merge --undo {mid}` takes the merge back"}
 
 
-def _allowed(conn: sqlite3.Connection, src: str, dst: str, by: str) -> str:
+def _allowed(conn: Connection, src: str, dst: str, by: str) -> str:
     """Why this merge may be made, or an error (MRG-R5)."""
     known = persons._Known(conn)
     if apart := told_apart(known, src, dst):
@@ -217,14 +216,14 @@ def _allowed(conn: sqlite3.Connection, src: str, dst: str, by: str) -> str:
     return "; ".join(for_)
 
 
-def _refresh_names(conn: sqlite3.Connection, *ids: str) -> None:
+def _refresh_names(conn: Connection, *ids: str) -> None:
     """The word index of the names is written by a trigger on the row of the person."""
     conn.executemany("UPDATE persons SET canonical_name = canonical_name WHERE id = ?", [(i,) for i in ids])
 
 
 # --- undo ----------------------------------------------------------------------------------------------------------------------
 
-def undo(conn: sqlite3.Connection, merge_id: int, run_id: int | None, by: str = "agent") -> dict[str, Any]:
+def undo(conn: Connection, merge_id: int, run_id: int | None, by: str = "agent") -> dict[str, Any]:
     """Every row that the merge has moved goes back, wherever later merges took it. A row that was deleted since stays deleted, and one that somebody gave
     to another person stays there: `stays` counts the latter. Everything else about a row is as it is now."""
     _must_have_merges(conn)
@@ -259,7 +258,7 @@ def undo(conn: sqlite3.Connection, merge_id: int, run_id: int | None, by: str = 
             "note": f"what came to {lead} after the merge stays there; rebuild both rulebooks (`person-skill-synthesizer`)"}
 
 
-def _who_it_was(conn: sqlite3.Connection, m: sqlite3.Row, quotes: list[int]) -> None:
+def _who_it_was(conn: Connection, m: Row, quotes: list[int]) -> None:
     """What was written about these quotes since the merge named the person they were merged into: it was the first one."""
     later, step = [], conn.execute("SELECT merged_into FROM persons WHERE id = ?", (m["src"],)).fetchone()[0]
     while step and step not in later:
@@ -273,7 +272,7 @@ def _who_it_was(conn: sqlite3.Connection, m: sqlite3.Row, quotes: list[int]) -> 
                 conn.execute("UPDATE quote_states SET person_id = ? WHERE id = ?", (m["src"], s["id"]))
 
 
-def _on_the_way(conn: sqlite3.Connection, table: str, m: sqlite3.Row) -> tuple[dict[str, str], list[str]]:
+def _on_the_way(conn: Connection, table: str, m: Row) -> tuple[dict[str, str], list[str]]:
     """The rows of this merge that are where it and the later merges have put them, each with its person; and those that somebody has given to another."""
     way: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for r in conn.execute(f"SELECT r.key, g.src, g.dst FROM person_merge_rows o JOIN person_merge_rows r ON r.tab = o.tab AND r.key = o.key AND r.merge_id >= o.merge_id AND r.back = 0 JOIN person_merges g ON g.id = r.merge_id AND g.undone_at IS NULL "
@@ -291,7 +290,7 @@ def _on_the_way(conn: sqlite3.Connection, table: str, m: sqlite3.Row) -> tuple[d
     return mine, away
 
 
-def _taken(conn: sqlite3.Connection, table: str, key: str, src: str) -> bool:
+def _taken(conn: Connection, table: str, key: str, src: str) -> bool:
     """Has the person got the same again meanwhile? Then their own row stays theirs, and this one stays where it is."""
     if table not in SAME:
         return False
@@ -299,7 +298,7 @@ def _taken(conn: sqlite3.Connection, table: str, key: str, src: str) -> bool:
     return conn.execute(f"SELECT 1 FROM {table} x JOIN {table} y ON y.person_id = ? AND {' AND '.join(f'y.{c} IS x.{c}' for c in SAME[table])} WHERE {names}", (src, *loads(key))).fetchone() is not None
 
 
-def _ask_again(conn: sqlite3.Connection, m: sqlite3.Row, lead: str) -> list[int]:
+def _ask_again(conn: Connection, m: Row, lead: str) -> list[int]:
     """What was decided while the two were one named the one for both: about a text that is the first one's again the question opens."""
     known, asked = persons._Known(conn), []
     for d in conn.execute("SELECT d.review_id, d.person_id, r.kind, r.source, r.said_json FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id "
@@ -311,7 +310,7 @@ def _ask_again(conn: sqlite3.Connection, m: sqlite3.Row, lead: str) -> list[int]
     return asked
 
 
-def merges(conn: sqlite3.Connection, person: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def merges(conn: Connection, person: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     """The merges, newest first; those of one person with everybody they were merged with."""
     _must_have_merges(conn)
     only = " WHERE src = ? OR dst = ?" if person else ""

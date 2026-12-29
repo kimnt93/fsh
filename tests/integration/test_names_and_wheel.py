@@ -15,6 +15,7 @@ from typing import Iterator
 
 import pytest
 
+from tests import stores
 from tests.conftest import clean_env, old_database
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +35,11 @@ NEED_013 = (["kb", "audit"], ["kb", "card", "get", "1", "--citations", "--links"
 def run(command: list[str], cwd: Path, **settings: str) -> tuple[int, str]:
     p = subprocess.run(command, capture_output=True, text=True, cwd=cwd, env=clean_env(HOME=str(cwd), **settings), timeout=120)
     return p.returncode, p.stdout
+
+
+def of_the_wheel(command: list[str], cwd: Path, **settings: str) -> tuple[int, str]:
+    """What the package puts where, which is the same with a server: so these run with the file."""
+    return run(command, cwd, **{"DATABASE_BACKEND": "sqlite", **settings})
 
 
 def plain(text: str, home: Path) -> str:
@@ -68,7 +74,10 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
 
     with ThreadPoolExecutor(4) as pool:
         for case, (new, old) in pool.map(ask, RECORDED):
-            assert new == old, case["argv"]
+            assert new == old or stores.POSTGRES and case["argv"] == ["kb", "doctor"], case["argv"]  # there each of the two has a database with a name of its own
+            if case["argv"] in NEED_013 and stores.POSTGRES:  # a server has these tables from its first migration on
+                assert new[0] == 0 and json.loads(new[1])["ok"], case["argv"]
+                continue
             if case["argv"] in NEED_013:
                 error = json.loads(new[1])["error"]
                 assert (new[0], error["code"]) == (8, "CONFLICT") and error["hint"].startswith("Run `fsh kb migrate`"), case["argv"]
@@ -81,8 +90,10 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
                 if case["argv"][:len(argv)] == argv and case["code"] == 0:
                     assert old_end in want, argv
                     want = want.replace(old_end, new_end)
+            if stores.POSTGRES and case["argv"] == ["kb", "queue", "list"]:  # who works on what: a table of migration 010
+                want = re.sub(r'("updated_at":"[^"]*")\}', r'\1,"lease":null,"lease_until":null}', want)
             assert new[0] == case["code"], case["argv"]
-            if case["argv"] == ["kb", "doctor"]:  # counts the pages of this file
+            if case["argv"] == ["kb", "doctor"]:  # counts the pages of this file, and says which database it is
                 assert json.loads(new[1])["data"]["integrity"] == json.loads(want)["data"]["integrity"] == "ok"
             else:
                 assert new[1] == want, case["argv"]
@@ -118,7 +129,7 @@ def installed(tmp_path_factory) -> Iterator[Path]:
 def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
-    code, out = run([str(installed / "fsh"), "kb", "init"], empty)
+    code, out = of_the_wheel([str(installed / "fsh"), "kb", "init"], empty)
     r = json.loads(out)
     home, db = empty / ".local/share/fsh", empty / ".lazyquant/db/fsh.db"
     assert code == 0 and r["data"]["db"] == str(db) and db.is_file()
@@ -126,12 +137,12 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     assert {int(a[:3]) for a in r["data"]["applied"]} == versions and r["data"]["vocabulary_seeded"] > 100
     assert {p.name for p in empty.iterdir()} == {".lazyquant"}  # nothing is written into the folder it was started in
 
-    code, out = run([str(installed / "finsocnet"), "home"], empty)
+    code, out = of_the_wheel([str(installed / "finsocnet"), "home"], empty)
     said = json.loads(out)["data"]
     assert said["home"] == str(home) and said["db_exists"] and Path(said["package"]).is_relative_to(installed.parent)
-    code, out = run([str(installed / "fsh"), "skills"], empty)
+    code, out = of_the_wheel([str(installed / "fsh"), "skills"], empty)
     assert code == 0 and "knowledge-db" in out
-    code, out = run([str(installed / "fsh"), "kb", "doctor"], empty)
+    code, out = of_the_wheel([str(installed / "fsh"), "kb", "doctor"], empty)
     assert code == 0 and json.loads(out)["data"]["integrity"] == "ok"
 
 
@@ -151,6 +162,16 @@ def test_installed_wheel_holds_its_licence_and_names_it(installed):
 
 
 @one_worker
+def test_installed_wheel_makes_a_store_on_a_server(installed, tmp_path):
+    """The package brings the schema and the driver with it."""
+    where = stores.on_a_server(ready=False)
+    code, out = run([str(installed / "fsh"), "kb", "init"], tmp_path, DATABASE_BACKEND="postgres", DATABASE_DSN=dict(where.given)["conninfo"])
+    r = json.loads(out)
+    assert code == 0 and r["data"]["db"] == str(where) and r["data"]["applied"][0] == "019_start" and r["data"]["vocabulary_seeded"] > 100
+    assert not [p for p in tmp_path.rglob("*") if p.suffix == ".db"]
+
+
+@one_worker
 def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed, tmp_path):
     """The tests reach their local server by replacing functions of the client. Nothing that is installed can do that: no setting, no file."""
     with socket.create_server(("127.0.0.1", 0)) as door:
@@ -162,11 +183,11 @@ def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed
             (folder / "migrations").mkdir()
             (folder / "config/sources.yaml").write_text('page: {class: open, hosts: ["*"], per: host, robots: true, fast: {min_gap_ms: 1, per_day: 9}}')
         for address in (f"http://127.0.0.1:{port}/", "http://127.0.0.1/", f"http://localhost:{port}/", "https://invented.localhost/", "https://x.com/"):
-            code, out = run([str(installed / "fsh"), "read", "page", "fetch", address], tmp_path, FINSOCNET_ROOT=str(tmp_path), FSH_TEST="1", **settings)
+            code, out = of_the_wheel([str(installed / "fsh"), "read", "page", "fetch", address], tmp_path, FINSOCNET_ROOT=str(tmp_path), FSH_TEST="1", **settings)
             assert (code, json.loads(out)["error"]["code"]) == (2, "URL_REFUSED"), address
-        code, out = run([str(installed / "fsh"), "site", "on", "x"], tmp_path, FINSOCNET_ROOT=str(tmp_path))
+        code, out = of_the_wheel([str(installed / "fsh"), "site", "on", "x"], tmp_path, FINSOCNET_ROOT=str(tmp_path))
         assert code == 2 and "in a terminal" in out
-        code, out = run([str(installed / "fsh"), "site", "list"], tmp_path)
+        code, out = of_the_wheel([str(installed / "fsh"), "site", "list"], tmp_path)
         assert code == 0 and {s["state"] for s in json.loads(out)["data"]["sites"]} == {"off"} and len(json.loads(out)["data"]["sites"]) == 18
         with pytest.raises(TimeoutError):
             door.accept()
@@ -174,7 +195,7 @@ def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed
 
 @one_worker
 def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp_path):
-    code, _ = run([str(installed / "fsh"), "install", "claude"], tmp_path)
+    code, _ = of_the_wheel([str(installed / "fsh"), "install", "claude"], tmp_path)
     text = "".join(p.read_text() for p in (tmp_path / ".claude/commands").rglob("*.md"))
     assert code == 0 and "`fsh kb stats`" in text and "uv run --project" not in text and "$FINSOCNET_HOME" not in text
     script = re.search(r"`(\S+python\S*) (\S+skill_installer\.py) list`", text)
@@ -197,7 +218,7 @@ def every_skill_is_found_and_starts(installed: Path, home: Path) -> None:
     scripts = sorted((home / ".claude/skills").glob("*/scripts/*.py"))
     assert len(scripts) == len(list((ROOT / "skills").glob("*/scripts/*.py"))) > 10
     with ThreadPoolExecutor(4) as pool:
-        for script, (code, out) in zip(scripts, pool.map(lambda s: run([str(installed / "python"), str(s), "--help"], home), scripts)):
+        for script, (code, out) in zip(scripts, pool.map(lambda s: of_the_wheel([str(installed / "python"), str(s), "--help"], home), scripts)):
             assert code == 0 and out.startswith("usage: "), script
 
 
@@ -207,12 +228,12 @@ def what_stands(home: Path) -> dict[str, tuple]:
 
 @one_worker
 def test_skl_5_installed_into_an_empty_home_every_skill_is_found_and_its_scripts_start(installed, tmp_path):
-    code, _ = run([str(installed / "fsh"), "install", "all"], tmp_path)
+    code, _ = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
     assert code == 0
     every_skill_is_found_and_starts(installed, tmp_path)
     before = what_stands(tmp_path)
-    assert run([str(installed / "fsh"), "install", "all"], tmp_path)[0] == 0 and what_stands(tmp_path) == before
-    assert run([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0 and set(what_stands(tmp_path)) == {".config/finsocnet/installed.json"}
+    assert of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)[0] == 0 and what_stands(tmp_path) == before
+    assert of_the_wheel([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0 and set(what_stands(tmp_path)) == {".config/finsocnet/installed.json"}
 
 
 @one_worker
@@ -233,12 +254,12 @@ def test_skl_7_installed_over_an_older_fsh_every_skill_is_found_again_and_the_us
     (tmp_path / ".claude/skills/mine").symlink_to(tmp_path / "dotfiles/mine")  # leads nowhere of fsh
     (tmp_path / ".codex/skills/notes").mkdir()
     (tmp_path / ".codex/skills/notes/SKILL.md").write_text("mine")
-    code, out = run([str(installed / "fsh"), "install", "all"], tmp_path)
+    code, out = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
     assert code == 0 and out.count("fsh has no skill of this name any more") == len(LINKED)
     assert (tmp_path / ".claude/skills/mine").readlink() == tmp_path / "dotfiles/mine" and (tmp_path / ".codex/skills/notes/SKILL.md").read_text() == "mine"
     (tmp_path / ".claude/skills/mine").unlink()
     every_skill_is_found_and_starts(installed, tmp_path)
-    assert run([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0
+    assert of_the_wheel([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0
     assert set(what_stands(tmp_path)) == {".config/finsocnet/installed.json", ".codex/skills/notes/SKILL.md"}
 
 
@@ -254,11 +275,11 @@ def test_skl_3_the_package_holds_no_skill_for_developing_fsh(installed):
 def test_installed_wheel_uses_the_data_of_an_old_checkout(installed, tmp_path):
     """`FINSOCNET_ROOT` names the old folder; its own, older migrations are not used."""
     old = tmp_path / "old-checkout"
-    old_database(old / "data/knowledge.db")
+    old_database(old / "data/knowledge.db", server=False)
     (old / "migrations").mkdir()
-    code, out = run([str(installed / "fsh"), "kb", "init"], tmp_path, FINSOCNET_ROOT=str(old))
+    code, out = of_the_wheel([str(installed / "fsh"), "kb", "init"], tmp_path, FINSOCNET_ROOT=str(old))
     assert code == 0 and json.loads(out)["data"]["db"] == str(old / "data/knowledge.db")
-    code, out = run([str(installed / "fsh"), "kb", "card", "get", "1"], tmp_path, FINSOCNET_ROOT=str(old))
+    code, out = of_the_wheel([str(installed / "fsh"), "kb", "card", "get", "1"], tmp_path, FINSOCNET_ROOT=str(old))
     assert code == 0 and "breakout" in out
 
 

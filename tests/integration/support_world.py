@@ -9,8 +9,9 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from fsh.core import cards, content, contradictions, embed, forget, migrations, person_merge, persons, support, vocab
+from fsh.core import cards, content, contradictions, embed, forget, person_merge, persons, support, vocab
 from fsh.core.db import connect
+from tests import stores
 from tests.conftest import make_card
 
 SEED = Path(__file__).resolve().parents[2] / "skills/knowledge-transformer/references/vocabulary_seed.json"
@@ -27,9 +28,7 @@ def ready(conn: sqlite3.Connection) -> None:
 
 @functools.cache
 def _empty() -> sqlite3.Connection:
-    conn = sqlite3.connect(":memory:", isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    migrations.migrate(conn)
+    conn = stores.kept(stores.memory(ready=True))
     ready(conn)
     return conn
 
@@ -37,20 +36,13 @@ def _empty() -> sqlite3.Connection:
 class World:
     def __init__(self, monkeypatch: Any, path: Path | None = None) -> None:
         self.day, self.n, self.k = date(2026, 1, 1), 0, 0
-        self.conn = connect(path) if path else sqlite3.connect(":memory:", isolation_level=None)
-        self.conn.row_factory = sqlite3.Row
-        _empty().backup(self.conn)
-        self.conn.execute("PRAGMA foreign_keys = ON")
-        self.plain = sqlite3.connect(":memory:")
-        for name in ("strftime", "date"):  # the clock of the triggers, too
-            self.conn.create_function(name, -1, functools.partial(self._sql, name))
+        if path:
+            stores.copy_to(_empty(), path)
+        self.conn = connect(path) if path else stores.copy_of(_empty())
+        self._moved = stores.with_clock(self.conn, self.now)  # the clock of the triggers, too
         for module in (cards, contradictions, forget, person_merge, persons, embed, content):
             if hasattr(module, "utc_now"):
                 monkeypatch.setattr(module, "utc_now", self.now)
-
-    def _sql(self, name: str, *args: Any) -> Any:
-        values = [self.now() if a == "now" else a for a in args]
-        return self.plain.execute(f"SELECT {name}({', '.join('?' * len(values))})", values).fetchone()[0]
 
     def now(self) -> str:
         return f"{self.day}T12:00:00Z"
@@ -60,10 +52,10 @@ class World:
 
     def wait(self, days: int) -> None:
         self.day += timedelta(days=days)
+        self._moved()
 
     def close(self) -> None:
         self.conn.close()
-        self.plain.close()
 
     def text(self, published: str | None = None) -> str:
         self.n += 1

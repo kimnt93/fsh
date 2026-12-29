@@ -19,6 +19,7 @@ import pytest
 
 from fsh import cli, commands
 from fsh.run import READS, Ctx, reads, run
+from tests import stores
 from tests.integration import kb_cases as kb
 
 FSH = str(Path(sys.executable).parent / "fsh")
@@ -145,8 +146,40 @@ def expected(name: str, old_parser: argparse.ArgumentParser) -> list[dict[str, A
     return out
 
 
+# With a server these answers name other things, and only here: all the rest of each answer is the recorded one. A server has the tables of today from its first
+# migration on (019), no copies that fsh makes, a login for the questions of agents, and an address where SQLite has a file.
+_SAYS_WHERE, _THE_SERVER = {"data.db", "data.made", "data.applied", "data.pending", "data.backups", "data.summaries.003_v2_schema", "warnings"}, {"data.migrations", "data.sqlite_version", "data.postgres_version", "data.server", "warnings"}
+_NO_COPY = {"ok", "data", "error"}
+SERVER_SAYS = {("init",): _SAYS_WHERE, ("init", "--db", "{dir}/new/k.db"): _SAYS_WHERE, ("migrate", "--dry-run"): _SAYS_WHERE, ("migrate",): _SAYS_WHERE, ("doctor",): _THE_SERVER, ("doctor", "--repair-fts"): _THE_SERVER, ("backup",): _NO_COPY, ("backup", "--to", "data/backups/one.db"): _NO_COPY,
+               ("person", "list"): {"error.message"}, ("schema",): {"data.tables"}, ("schema", "--table", "nosuch"): {"error.hint"},
+               ("query", "--sql", "SELECT COUNT(*) AS n FROM persons"): {"error.code", "error.message", "error.hint"},  # SQLite has no words of fsh for a file that is not there
+               ("query", "--db", "{dir}/named.db", "--sql", "SELECT COUNT(*) AS n FROM persons"): {"ok", "data", "error"}}  # `--db` means the file, and `init` made its store on the server
+
+
+def without(said: Any, places: set[str], at: str = "") -> Any:
+    return {k: without(v, places, f"{at}{k}.") for k, v in said.items() if at + k not in places} if isinstance(said, dict) else said
+
+
+def on_a_server(name: str, got: list[dict[str, Any]], want: list[dict[str, Any]]) -> None:
+    """Of the two scenarios that begin with an old file or with none, what stands in `SERVER_SAYS` is left out on both sides."""
+    for g, w in zip(got, want):
+        words = tuple(w["argv"])
+        if "is older than this version of fsh" in w["out"]:
+            assert g["code"] == 0 and json.loads(g["out"])["ok"], words
+            g["code"], g["out"] = w["code"], w["out"]
+        elif words in SERVER_SAYS and g != w:
+            assert g["code"] == w["code"] or words[0] in ("backup", "query"), words
+            assert words[0] != "backup" or (g["code"], json.loads(g["out"])["error"]["code"]) == (2, "UNSUPPORTED")
+            a, b = (without(json.loads(x["out"]), SERVER_SAYS[words]) for x in (g, w))
+            assert a == b, words
+            assert "Traceback" not in g["err"] and "password" not in g["err"].lower()
+            g.update(w)
+
+
 def assert_same(name: str, got: list[dict[str, Any]], want: list[dict[str, Any]]) -> None:
     assert [g["argv"] for g in got] == [w["argv"] for w in want] == [case.argv for case in kb.SCENARIOS[name]]
+    if stores.POSTGRES and name in ("database", "new"):
+        on_a_server(name, got, want)
     for g, w in zip(got, want):
         assert g == w, f"{name}: {w['argv']}"
 
@@ -172,7 +205,7 @@ def state(folder: Path) -> dict[str, Any]:
             conn.close()
         else:
             out[str(f)] = hashlib.sha256(data).hexdigest()
-    return out
+    return {**out, **stores.all_rows(folder)}
 
 
 # `person avatar add|fetch` keep their pictures in the home folder that the environment names: `media.py` takes no other yet.

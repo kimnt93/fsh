@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -14,10 +13,11 @@ from pathlib import Path
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import config, content, forget, migrations, persons, platform, queue, runs, seen
-from fsh.core.db import connect
+from fsh.core import config, content, forget, lite, migrations, persons, platform, queue, runs, seen
+from fsh.core.db import broken_links, connect, health, word_indexes
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 from tests.conftest import old_database
 from tests.integration import forget_world as world
 from tests.integration.forget_world import ITEMS, OTHER, PERSON, SOMEBODY, TEXT, URL
@@ -35,24 +35,19 @@ def built(tmp_path_factory):
 @pytest.fixture
 def home(tmp_path, built, monkeypatch):
     monkeypatch.setenv("FSH_HOME", str(tmp_path))
-    shutil.copy(built, tmp_path / "knowledge.db")
+    stores.copy_file(built, tmp_path / "knowledge.db")
     world.files(tmp_path)
     return tmp_path
 
 
 def times(word: str, path: Path) -> int:
-    """How often it stands in the bytes of the database, its log and its shared memory."""
-    return sum(p.read_bytes().lower().count(word.lower().encode()) + p.read_bytes().count(word.encode()) for p in path.parent.glob(path.name + "*"))
+    """How often it stands in the bytes of the database: of SQLite with its log and its shared memory, of a server every table, index and statistic of it."""
+    return sum(b.lower().count(word.lower().encode()) + b.count(word.encode()) for b in stores.all_bytes(path))
 
 
 def indexed(conn: sqlite3.Connection, start: str) -> list[str]:
     """What the word indexes hold, also as a stem or behind the shared beginning of the word before."""
-    found = []
-    for t in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE sql LIKE 'CREATE VIRTUAL TABLE%fts5%'")]:
-        conn.execute(f"CREATE VIRTUAL TABLE temp.w_{t} USING fts5vocab(main, {t}, row)")
-        found += [f"{t}: {r[0]}" for r in conn.execute(f"SELECT term FROM temp.w_{t} WHERE term LIKE ?", (f"{start}%",))]
-        conn.execute(f"DROP TABLE temp.w_{t}")
-    return found
+    return [f"{t}: {w}" for t in word_indexes(conn) for w in stores.index_words(conn, t) if w.startswith(start)]
 
 
 # --- every place is known -----------------------------------------------------------------------------------------------
@@ -83,7 +78,7 @@ def test_fgt_r1_a_unique_word_in_every_column_is_nowhere(home, kind):
     assert times(WORD, home / "knowledge.db") > len(everywhere) and indexed(conn, WORD[:4])
     done = forget.forget(conn, ITEMS[kind])
     assert indexed(conn, WORD[:4]) == [], "FGT-R1: found in a word index"
-    assert conn.execute("PRAGMA foreign_key_check").fetchall() == [] and conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert broken_links(conn) == [] and health(conn)[1] == "ok"
     conn.close()
     assert times(WORD, home / "knowledge.db") == 0, "FGT-R1: found in the file"
     assert done["took"]["texts"] >= 1
@@ -165,7 +160,7 @@ def test_fgt_r1_any_word_anywhere(kind, word, picks, form):
     import tempfile
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "knowledge.db"
-        shutil.copy(BUILT[0], path)
+        stores.copy_file(BUILT[0], path)
         with closing(connect(path)) as conn, pytest.MonkeyPatch.context() as env:
             env.setenv("FSH_HOME", folder)
             everywhere = world.places(conn, kind)
@@ -350,7 +345,7 @@ def test_fgt_r1_after_a_crash_nothing_is_gone_or_the_same_command_finishes(home,
 
 def test_fgt_r1_who_reads_or_writes_at_the_same_time_stops_it_and_it_says_so(home):
     conn, other = connect(home / "knowledge.db"), connect(home / "knowledge.db")
-    conn.execute("PRAGMA busy_timeout = 50")
+    stores.impatient(conn)
     other.execute("BEGIN IMMEDIATE")
     with pytest.raises(CliError, match="nothing was changed") as e:
         forget.forget(conn, ITEMS["content"])
@@ -392,7 +387,7 @@ def test_fgt_r1_a_full_disk_stops_it_and_the_same_command_finishes(home):
 
 def test_backups_that_hold_it_are_listed_and_left_alone(home):
     (home / "backups").mkdir()
-    shutil.copy(home / "knowledge.db", home / "backups/knowledge-1.db")
+    (home / "backups/knowledge-1.db").write_bytes((home / "knowledge.db").read_bytes() + TEXT.encode())
     (home / "backups/knowledge-2.db").write_bytes(b"another text")
     (home / "work/3").mkdir(parents=True)
     (home / "work/3/cards.json").write_text(json.dumps([{"content_id": TEXT}]))
@@ -410,9 +405,7 @@ def test_the_mark_names_nobody_and_is_another_one_in_another_database(home, tmp_
     marks = [r[0] for r in conn.execute("SELECT mark FROM forgotten")]
     assert len(marks) > 8 and all(len(m) == 40 for m in marks) and not any(word in json.dumps([*r]).lower() for r in conn.execute("SELECT mark, kind, done, at FROM forgotten") for word in (PERSON, *re.findall("[a-z]*[g-z][a-z]*", PERSON)))  # `ada` alone may stand in a random mark
     conn.close()
-    two = sqlite3.connect(":memory:")
-    two.row_factory = sqlite3.Row
-    migrations.migrate(two)
+    two = stores.memory(ready=True)
     assert forget._marks(two, [f"person {PERSON}"])[f"person {PERSON}"] not in marks
 
 
@@ -444,10 +437,10 @@ def test_two_values_that_spell_a_word_by_chance_do_not_stop_it(home):
     conn.execute("INSERT INTO vocabulary (term, label, facet) VALUES ('zzqua', 'glefzz', 'concept')")
     conn.execute("UPDATE content_segments SET text = text || ' quaglef' WHERE content_id = ?", (ITEMS["content"].id,))
     forget.forget(conn, ITEMS["content"])
-    assert forget.found_in(db, ["quaglef"]) and not forget._as_a_word(db, "quaglef")
+    assert forget.found_in(db, ["quaglef"]) and not lite._as_a_word(db, "quaglef")
     conn.execute("INSERT INTO vocabulary (term, label, facet) VALUES ('x1', 'one quaglef', 'concept')")
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    assert forget._as_a_word(db, "quaglef")
+    assert lite._as_a_word(db, "quaglef")
     conn.close()
 
 
@@ -460,6 +453,9 @@ def test_nothing_to_forget_and_an_old_database(home):
         with pytest.raises(CliError, match="say what to forget"):
             forget.item(wrong)
     conn.close()
+
+
+def test_a_database_without_the_marks_refuses_nothing_and_cannot_forget():
     old = sqlite3.connect(":memory:", isolation_level=None)
     old.row_factory = sqlite3.Row
     old.execute("CREATE TABLE contents (id TEXT)")

@@ -1,10 +1,10 @@
 """A worker in a process of its own. It takes its times as arguments, so that no test waits for 30 minutes.
 
-    python lease_worker.py <database> <run> next              each line of standard input is a time: takes items one by one until none is left
-    python lease_worker.py <database> <run> claim             each line is `<time> <content> …`: claims them one by one
-    python lease_worker.py <database> <run> take <time>       takes what there is, says so, and works for ever
-    python lease_worker.py <database> <run> commit <time> <file>    holds `youtube:abc123def45` and commits decisions, but stops before the commit
-    python lease_worker.py <database> <run> done <time> <last>      the same with `content done`"""
+    python lease_worker.py <run> next              each line of standard input is a time: takes items one by one until none is left
+    python lease_worker.py <run> claim             each line is `<time> <content> …`: claims them one by one
+    python lease_worker.py <run> take <time>       takes what there is, says so, and works for ever
+    python lease_worker.py <run> commit <time> <file>    holds `youtube:abc123def45` and commits decisions, but stops before the commit
+    python lease_worker.py <run> done <time> <last>      the same with `content done`"""
 
 import json
 import sys
@@ -15,8 +15,8 @@ from pathlib import Path
 from fsh.core import cards, content, db, queue, runs
 from fsh.core.output import CliError
 
-path, run, what, *more = sys.argv[1], int(sys.argv[2]), sys.argv[3], *sys.argv[4:]
-conn = db.connect(path)
+run, what, *more = int(sys.argv[1]), *sys.argv[2:]
+conn = db.connect()  # that of its environment
 
 
 def say(got: object) -> None:

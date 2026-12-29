@@ -5,14 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from fsh.core import caller, config, content, forget, output, outside, persons, queue, runs, seen
-from fsh.core.db import transaction
+from fsh.core.db import OperationalError, has, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError, Result
 from fsh.core.records import schema_errors
@@ -162,7 +161,7 @@ def _mark_known(conn: Any, items: list[dict[str, Any]]) -> None:
         chunk = ids[i:i + 500]
         try:
             known |= {r[0] for r in conn.execute(f"SELECT id FROM contents WHERE id IN ({','.join('?' * len(chunk))})", chunk)}
-        except sqlite3.OperationalError:  # a database that was never migrated: nothing is known yet
+        except OperationalError:  # a database that was never migrated: nothing is known yet
             return
     for it in items:
         it["known"] = it["id"] in known
@@ -243,7 +242,7 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
             if args.cmd == "profile":
                 prof = adapter.profile(args.target, **_opts(args, skip))
                 data: dict[str, Any] = {"profile": prof}
-                if conn is not None and "persons" in {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}:
+                if conn is not None and has(conn, "persons"):
                     cands = persons.candidates(conn, name=prof.get("display_name"), handle=prof.get("handle"), platform=adapter.platform)
                     data["person_candidates"] = cands
                     if known := persons.known_account(conn, adapter.platform, prof):

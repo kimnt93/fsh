@@ -14,6 +14,7 @@ from fsh.core import content, evidence, migrations, person_merge, persons, runs
 from fsh.core.db import connect
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 from tests.integration import terminal
 from tests.integration.test_owner_commands import not_the_user
 from tests.integration.test_proposal_rules import GROUND, agent, copy_of, owner, stored, tried
@@ -44,9 +45,7 @@ def page(url: str, links: list[str], **more: Any) -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def world():
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
-    migrations.migrate(db)
+    db = stores.memory(ready=True)
     run = runs.start_run(db, "test", "g", "manual", "none")
     db.executemany("INSERT INTO contents (id, platform, content_type, title, process_status) VALUES (?, 'web', 'article', 'A text', 'new')", [(t,) for t in TEXTS])
     persons.upsert(db, {"id": "ada-example", "canonical_name": "Ada Example", "external_ids": {"orcid": ORCID, "openalex": "A1"}, "aliases": [{"platform": "x", "alias": "ada"}]}, run)
@@ -298,15 +297,12 @@ def test_the_record_stays_when_the_owner_takes_its_only_account_away(db):
 
 @pytest.fixture
 def home(world, tmp_path):
-    there = connect(tmp_path / "knowledge.db")
-    world.backup(there)
-    there.close()
+    stores.copy_to(world, tmp_path / "knowledge.db")
     return tmp_path
 
 
 def rows(home) -> dict[str, list[tuple]]:
-    c = sqlite3.connect(home / "knowledge.db")
-    c.row_factory = sqlite3.Row
+    c = connect(home / "knowledge.db")
     try:
         return {**stored(c), **{t: [tuple(r) for r in c.execute(f"SELECT * FROM {t} ORDER BY 1")] for t in ("agent_runs", "leases", "person_reviews", "person_decisions")}}
     finally:

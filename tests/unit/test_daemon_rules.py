@@ -510,3 +510,25 @@ def test_a_deleted_folder_ends_the_daemon_and_leaves_the_next_one_alone(home):
     old.step()
     client._connect(home, ME).close()
     new.kill()
+
+
+# --- a store on a server (issue 46) ---------------------------------------------------------------------------------------------
+
+def test_dmn_r4_two_databases_never_share_a_helper_and_no_name_says_a_password():
+    """One helper for one store: another server, port, user or database is another file; other settings for the same store are told by a hash with a key."""
+    places = ["", *(f"postgresql://{user}@{host}:{port}/{name}" for user in ("a", "b") for host in ("h", "127.0.0.1") for port in (5432, 5433) for name in ("lazyquant", "other"))]
+    names = {place: client.name_of("fsh.sock", place) for place in places}
+    assert len(set(names.values())) == len(places) and names[""] == "fsh.sock" and all(re.fullmatch(r"fsh(-[0-9a-f]{8})?\.sock", n) for n in names.values())
+
+
+@pytest.mark.parametrize("change", [{"DATABASE_DSN": "postgresql://a:other@h/d"}, {"DATABASE_DSN": "postgresql://a:secret@h/d?sslmode=require"}, {"PGPASSFILE": "/x"}, {"PGOPTIONS": "-c role=b"}])
+def test_dmn_r4_other_settings_are_other_settings(change, monkeypatch):
+    for k in [k for k in os.environ if k.startswith(("PG", "DATABASE", "POSTGRES"))]:
+        monkeypatch.delenv(k)
+    monkeypatch.setenv("DATABASE_BACKEND", "postgres")
+    monkeypatch.setenv("DATABASE_DSN", "postgresql://a:secret@h/d")
+    one = client.settings_of("postgresql://a@h:5432/d", "code")
+    assert one == client.settings_of("postgresql://a@h:5432/d", "code") != client.settings_of("postgresql://a@h:5432/d", "other code") and "secret" not in one
+    for k, v in change.items():
+        monkeypatch.setenv(k, v)
+    assert client.settings_of("postgresql://a@h:5432/d", "code") != one

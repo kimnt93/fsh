@@ -14,7 +14,6 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import sqlite3
 import threading
 from collections import OrderedDict
 from contextlib import contextmanager
@@ -26,7 +25,8 @@ from urllib.parse import urljoin, urlsplit
 import numpy as np
 
 from fsh.core import config, fts
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, Cursor, dumps, has, loads, transaction
+from fsh.core.db import moved as moved_by_others
 from fsh.core.output import CliError
 
 if TYPE_CHECKING:
@@ -207,7 +207,7 @@ def _h(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
-def _texts(conn: sqlite3.Connection, kind: str, refs: Sequence[str] | None = None) -> Iterator[tuple[str, str]]:
+def _texts(conn: Connection, kind: str, refs: Sequence[str] | None = None) -> Iterator[tuple[str, str]]:
     """(ref, English text) of every row of `kind` that is to have a vector; `refs`: only of these."""
     def among(column: str, values: Iterable[Any]) -> tuple[str, list[str]]:
         return (f" AND {column} IN (SELECT value FROM json_each(?))", [dumps(sorted(set(values)))]) if refs is not None else ("", [])
@@ -245,30 +245,30 @@ def _texts(conn: sqlite3.Connection, kind: str, refs: Sequence[str] | None = Non
 LIVE = "length(vector) > 0"  # a row that is no longer active stays, with an empty vector
 
 
-def _has_counter(conn: sqlite3.Connection) -> bool:
+def _has_counter(conn: Connection) -> bool:
     """False before migration 008."""
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vector_log'").fetchone() is not None
+    return has(conn, "vector_log")
 
 
-def _plan(conn: sqlite3.Connection, kind: str, model: str) -> tuple[list[str], list[str]]:
+def _plan(conn: Connection, kind: str, model: str) -> tuple[list[str], list[str]]:
     """The refs without an up-to-date vector, and those whose vector must go because they are no longer active."""
     have = {r[0]: r[1] for r in conn.execute(f"SELECT ref, text_hash FROM embeddings WHERE kind = ? AND model = ? AND {LIVE}", (kind, model))}
     todo = [ref for ref, text in _texts(conn, kind) if have.pop(ref, None) != _h(text)]
     return todo, _inactive(conn, kind, list(have))
 
 
-def _inactive(conn: sqlite3.Connection, kind: str, refs: list[str]) -> list[str]:
+def _inactive(conn: Connection, kind: str, refs: list[str]) -> list[str]:
     active = {ref for ref, _ in _texts(conn, kind, refs)} if refs else set()
     return [r for r in refs if r not in active]
 
 
-def drop_vector(conn: sqlite3.Connection, kind: str, ref: str) -> None:
+def drop_vector(conn: Connection, kind: str, ref: str) -> None:
     """The row is no longer active: empty its vectors, of every model, inside the caller's transaction."""
     conn.execute(f"UPDATE embeddings SET vector = x'', text_hash = '' WHERE kind = ? AND ref = ? AND {LIVE}", (kind, ref))
 
 
 @contextmanager
-def _one_view(conn: sqlite3.Connection) -> Iterator[None]:
+def _one_view(conn: Connection) -> Iterator[None]:
     """All reads inside see the same state of the database."""
     if conn.in_transaction:
         yield
@@ -360,7 +360,7 @@ class Vectors:
 
     # --- stored vectors ---
 
-    def search(self, conn: sqlite3.Connection, text: str, kinds: Sequence[str], limit: int, only: Collection[str] | None = None) -> list[dict[str, Any]]:
+    def search(self, conn: Connection, text: str, kinds: Sequence[str], limit: int, only: Collection[str] | None = None) -> list[dict[str, Any]]:
         """Cosine ranking of `text` (English) against the stored vectors, changed rows included: `{kind, ref, score}`, best first.
         `only`: nothing but these refs. Empty when nothing is embedded yet."""
         kinds = [k for k in dict.fromkeys(kinds) if has_vectors(conn, k, self)]
@@ -370,13 +370,13 @@ class Vectors:
         hits = [{"kind": k, "ref": ref, "score": score} for k in kinds for score, ref in self._current(conn, k, len(q)).closest(q, limit, only)]
         return sorted(hits, key=lambda h: -h["score"])[:limit]
 
-    def _current(self, conn: sqlite3.Connection, kind: str, dim: int) -> _Loaded:
-        """The vectors as `conn` sees them now. When neither `data_version` (another connection wrote) nor the newest mark (this one wrote,
-        rolled back, or had a backup restored into it) has moved, nothing has to be looked up. `data_version` counts per connection, so it
+    def _current(self, conn: Connection, kind: str, dim: int) -> _Loaded:
+        """The vectors as `conn` sees them now. When neither `db.moved` (another connection wrote) nor the newest mark (this one wrote,
+        rolled back, or had a backup restored into it) has moved, nothing has to be looked up. `db.moved` counts per connection, so it
         is kept per thread; what has changed, the numbers in the database say, which are the same for all."""
         if not _has_counter(conn):
             return self._read_all(conn, kind, dim, 0, 0)  # nothing tells what has changed, so nothing is kept
-        moved = (conn.execute("PRAGMA data_version").fetchone()[0], conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
+        moved = (moved_by_others(conn), conn.execute("SELECT mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()[0])
         checked = self._checked.__dict__.setdefault("kinds", {})
         with self._kinds_lock:
             have = self._kinds.get(kind)
@@ -389,7 +389,7 @@ class Vectors:
         checked[kind] = (moved, now)
         return now
 
-    def _read(self, conn: sqlite3.Connection, kind: str, dim: int, have: _Loaded | None) -> _Loaded:
+    def _read(self, conn: Connection, kind: str, dim: int, have: _Loaded | None) -> _Loaded:
         """`have` with the rows of a higher number, or everything when `have` is not an earlier state of this database."""
         last, mark = conn.execute("SELECT seq, mark FROM vector_log ORDER BY seq DESC LIMIT 1").fetchone()
         if have is not None:
@@ -402,12 +402,12 @@ class Vectors:
             return self._read_all(conn, kind, dim, last, mark)
         changes = _Changes(dim, have.refs, have.slots, list(have.blocks))
         changes.put([(r[0], b"") for r in conn.execute("SELECT ref FROM vector_log WHERE seq > ? AND kind = ? AND model = ?", (have.last, kind, self.model)) if r[0] in have.slots])
-        return changes.loaded(conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ? AND seq > ?", (self.model, kind, have.last)), last, mark)
+        return changes.loaded(conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ? AND seq > ? ORDER BY seq", (self.model, kind, have.last)), last, mark)
 
-    def _read_all(self, conn: sqlite3.Connection, kind: str, dim: int, last: int, mark: int) -> _Loaded:
-        return _Changes(dim, [], {}, []).loaded(conn.execute("SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ?", (self.model, kind)), last, mark)
+    def _read_all(self, conn: Connection, kind: str, dim: int, last: int, mark: int) -> _Loaded:
+        return _Changes(dim, [], {}, []).loaded(conn.execute(f"SELECT ref, vector FROM embeddings WHERE model = ? AND kind = ? ORDER BY {'seq' if _has_counter(conn) else 'ref'}", (self.model, kind)), last, mark)
 
-    def sync(self, conn: sqlite3.Connection, kinds: Sequence[str], limit: int | None = None) -> dict[str, Any]:
+    def sync(self, conn: Connection, kinds: Sequence[str], limit: int | None = None) -> dict[str, Any]:
         """Embed every row without an up-to-date vector, empty the vectors of rows that are no longer active, and count the common words
         again when that is due. Idempotent; each 256 rows are one transaction, so a sync that was stopped goes on where it was."""
         kinds = list(kinds)
@@ -428,7 +428,7 @@ class Vectors:
         fts.count_common_words(conn)
         return {"model": self.model, "kinds": report}
 
-    def _embed_rows(self, conn: sqlite3.Connection, kind: str, refs: list[str]) -> int:
+    def _embed_rows(self, conn: Connection, kind: str, refs: list[str]) -> int:
         texts = list(_texts(conn, kind, refs))
         vectors = self.embed([t for _, t in texts])
         done = 0
@@ -451,7 +451,7 @@ class _Changes:
         self.dim, self.refs, self.slots, self.blocks = dim, refs, slots, blocks
         self.mine: set[int] = set()
 
-    def loaded(self, rows: sqlite3.Cursor, last: int, mark: int) -> _Loaded:
+    def loaded(self, rows: Cursor, last: int, mark: int) -> _Loaded:
         while part := rows.fetchmany(BLOCK):
             self.put(part)
         return _Loaded(last, mark, self.dim, self.refs, self.slots, len(self.refs), tuple(self.blocks))
@@ -507,12 +507,12 @@ def embed_query(text: str) -> np.ndarray:
     return embed_texts([text], query=True)[0]
 
 
-def sync(conn: sqlite3.Connection, kinds: Iterable[str] = ("card", "person", "skill"), limit: int | None = None, vectors: Vectors | None = None) -> dict[str, Any]:
+def sync(conn: Connection, kinds: Iterable[str] = ("card", "person", "skill"), limit: int | None = None, vectors: Vectors | None = None) -> dict[str, Any]:
     """Embed every row without an up-to-date vector for the current model. Idempotent and resumable."""
     return (vectors or shared()).sync(conn, list(kinds), limit)
 
 
-def status(conn: sqlite3.Connection, vectors: Vectors | None = None) -> dict[str, Any]:
+def status(conn: Connection, vectors: Vectors | None = None) -> dict[str, Any]:
     v = vectors or shared()
     out: dict[str, Any] = {"model": v.model, "provider": v.provider, "kinds": {}}
     for kind in KINDS:
@@ -522,10 +522,10 @@ def status(conn: sqlite3.Connection, vectors: Vectors | None = None) -> dict[str
     return out
 
 
-def vector_search(conn: sqlite3.Connection, query: str, kinds: Iterable[str] = ("card",), limit: int = 50, vectors: Vectors | None = None) -> list[dict[str, Any]]:
+def vector_search(conn: Connection, query: str, kinds: Iterable[str] = ("card",), limit: int = 50, vectors: Vectors | None = None) -> list[dict[str, Any]]:
     """Cosine ranking of `query` (English) against stored vectors of the current model. Empty when nothing is embedded yet."""
     return (vectors or shared()).search(conn, query, list(kinds), limit)
 
 
-def has_vectors(conn: sqlite3.Connection, kind: str = "card", vectors: Vectors | None = None) -> bool:
+def has_vectors(conn: Connection, kind: str = "card", vectors: Vectors | None = None) -> bool:
     return conn.execute(f"SELECT 1 FROM embeddings WHERE kind = ? AND model = ? AND {LIVE} LIMIT 1", (kind, model_id(vectors))).fetchone() is not None

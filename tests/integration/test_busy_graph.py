@@ -11,8 +11,9 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh import run
-from fsh.core import graph, migrations
+from fsh.core import graph
 from logic.every import every
+from tests import stores
 from tests.integration import busy_store
 from tests.integration.test_graph import edges, expected, ids, model
 
@@ -61,9 +62,7 @@ WORDS = ("wide", "broad", "narrow", "lone")
 @pytest.fixture(scope="module")
 def bare():
     """No card yet: 700 texts, three people and four terms. It is not settled that the last of the people speaks in the first texts. Each test takes its cards back."""
-    conn = sqlite3.connect(":memory:", isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    migrations.migrate(conn)
+    conn = stores.memory(ready=True)
     conn.execute("INSERT OR IGNORE INTO agent_runs (id, skill, harness, model) VALUES (1, 'test', 'test', 'none')")
     conn.executemany("INSERT INTO vocabulary (term, label, facet) VALUES (?, ?, 'concept')", [(t, t) for t in WORDS])
     conn.executemany("INSERT INTO persons (id, canonical_name) VALUES (?, ?)", [(p, p) for p in ("p-1", "p-2", "p-3")])
@@ -77,7 +76,7 @@ def bare():
 def test_a_card_shown_for_a_link_in_both_directions_keeps_its_edge_to_a_wide_term(bare):
     """704 cards with one quote each, and the last one stands behind 500 others of its term. Its link counts 2, so it is shown."""
     one = lambda i: [(f"web:{i % 700:05d}", None, "2025-01-01")]  # noqa: E731
-    bare.execute("BEGIN")
+    bare.execute("BEGIN IMMEDIATE")
     try:
         put(bare, {i: (["wide"], one(i)) for i in [*range(1000, 1700), 5000, 5002]} | {5001: (["lone"], one(5001))}, [(5000, 5001, "related"), (5001, 5002, "related"), (5002, 5001, "related")])
         got = graph.graph(bare, "card:5000", 2, 500, graph.Period(), busy_store.TODAY)
@@ -108,7 +107,7 @@ def test_every_edge_is_there_whatever_links_and_terms_there_are(bare):
         with pytest.MonkeyPatch.context() as m:
             m.setattr(graph, "MOST", limit + more)
             m.setattr(graph, "AT_ONCE", 3)
-            bare.execute("BEGIN")
+            bare.execute("BEGIN IMMEDIATE")
             try:
                 put(bare, dict(enumerate(cards, 1)), there)
                 all_ = model(SimpleNamespace(conn=bare), when)
@@ -124,7 +123,7 @@ def test_every_edge_is_there_whatever_links_and_terms_there_are(bare):
 def on_one_term(cards: int) -> sqlite3.Connection:
     """So many cards on one term, all from one text and said by nobody, and one card on a longer word that the word index finds as well."""
     conn = busy_store.store(cards=20)
-    conn.execute("BEGIN")
+    conn.execute("BEGIN IMMEDIATE")
     conn.executemany("INSERT INTO vocabulary (term, label, facet) VALUES (?, ?, 'concept')", [("one_gap", "one gap"), ("one_gaps", "one gaps")])
     new = [(1000 + i, "one_gap" if i < cards else "one_gaps") for i in range(cards + 1)]
     conn.executemany("INSERT INTO knowledge_cards (id, card_version, kind, domain, category, subject, claim, conditions_json, action, horizon, terms_json, evidence_level, transformer_version, produced_by, run_id) "
@@ -147,9 +146,7 @@ def test_the_count_is_exact_up_to_5000(nodes):
 
 def test_the_command_says_more_than_5000(tmp_path, monkeypatch, busy):
     """In the answer for programs `more`, and for both kinds of readers a line in words."""
-    there = sqlite3.connect(tmp_path / "knowledge.db")
-    busy.backup(there)
-    there.close()
+    stores.copy_to(busy, tmp_path / "knowledge.db")
     monkeypatch.setattr(graph, "COUNTED", 1_000)
 
     def ask(*words: str, ui: bool = False) -> str:

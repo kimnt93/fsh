@@ -13,6 +13,7 @@ import math
 import os
 import random
 import sqlite3
+import time
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ from hypothesis import HealthCheck, example, given, settings, strategies as st
 from fsh.core import cards, embed, fts, migrations, search
 from fsh.core.db import connect, dumps
 from fsh.core.runs import start_run
+from tests import stores
 
 CASES = int(os.environ.get("LOGIC_CASES", "300")) // 3
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,7 +55,7 @@ class Base:
             words = r.choices(FILLER, k=r.randint(3, 12)) + [w for w, p in SHARES.items() if r.random() < p]
             r.shuffle(words)
             return " ".join(words)
-        c.execute("BEGIN")
+        c.execute("BEGIN IMMEDIATE")
         # `few` has exactly 200 contents and `many` 201
         owners = ["few"] * 200 + ["many"] * 201 + ["p2"] * 30 + ["p3"] * 5
         for i in range(150):
@@ -172,10 +174,8 @@ def test_srh_r5_r6_contents(base, words, filters, mode, limit, fast):
 def test_srh_r6_the_border_of_200_contents(base, person, contents, found):
     """`market` is in 40 % of the segments and three rarer words remain: looked up in 200 contents, left out for 201."""
     assert sum(r["person_id"] == person for r in base.contents.values()) == contents
-    asked: list[str] = []
-    base.conn.set_trace_callback(asked.append)
-    hits = {h["id"] for h in base.ask("contents", ["market", "gamma", "vega", "carry"], "lexical", {"person_id": [person]}, 5000)}
-    base.conn.set_trace_callback(None)
+    with stores.statements(base.conn) as asked:
+        hits = {h["id"] for h in base.ask("contents", ["market", "gamma", "vega", "carry"], "lexical", {"person_id": [person]}, 5000)}
     assert any("bm25(segments_fts)" in q for q in asked) is not found, "200 contents: the matches of all others must not be scored"
     only_market = {cid for cid, row in base.contents.items() if row["person_id"] == person
                    and any("market" in t.split() for _, c, _, t in base.segments if c == cid)
@@ -281,7 +281,7 @@ def texts(tmp_path_factory):
     def make(name: str = "t") -> sqlite3.Connection:
         c = connect(tmp_path_factory.mktemp(name) / "knowledge.db")
         migrations.migrate(c, ROOT / "migrations")
-        c.execute("PRAGMA synchronous = OFF")
+        stores.quick(c)
         c.execute("INSERT INTO contents (id, platform, content_type, title) VALUES ('web:1', 'web', 'article', 't')")
         return c
     return make
@@ -289,7 +289,7 @@ def texts(tmp_path_factory):
 
 def add(c: sqlite3.Connection, texts_: list[str]) -> None:
     seq = c.execute("SELECT COALESCE(MAX(seq), -1) + 1 FROM content_segments").fetchone()[0]
-    c.execute("BEGIN")
+    c.execute("BEGIN IMMEDIATE")
     c.executemany("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES ('web:1', ?, 'paragraph', '{}', ?)", [(seq + i, t) for i, t in enumerate(texts_)])
     c.execute("COMMIT")
 
@@ -312,7 +312,7 @@ def test_srh_r7_the_counts_are_those_of_the_index(texts, steps, start):
         elif op == "drop":
             c.execute("DELETE FROM content_segments WHERE id IN (SELECT id FROM content_segments ORDER BY id LIMIT ?)", (how[0],))
         else:
-            c.execute("UPDATE common_words SET counted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)", (f"-{how[0]} days".replace("--", "+"),))
+            counted(c, -how[0])
         there = [t[0].split() for t in c.execute("SELECT text FROM content_segments")]
         true = {w: sum(w in t for t in there) for w in "abcdef"}
         counts, total = fts.segment_counts(c, list("abcdef"))
@@ -321,6 +321,11 @@ def test_srh_r7_the_counts_are_those_of_the_index(texts, steps, start):
             assert counts[w] == n or (counts[w] < n and fts.is_common(counts[w], total)), f"SRH-R7: {w} is in {n} of {total}, not {counts[w]}"
         assert fts.leave_out_common(counts, total) == fts.leave_out_common(true, total), "SRH-R7: other words stay than with the true counts"
     c.close()
+
+
+def counted(c: sqlite3.Connection, days: float) -> None:
+    """The list says that it was made so many days from now."""
+    c.execute("UPDATE common_words SET counted_at = ?", (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + days * 86400)),))
 
 
 def test_srh_r7_an_old_or_outgrown_list_is_not_used(texts):
@@ -333,13 +338,13 @@ def test_srh_r7_an_old_or_outgrown_list_is_not_used(texts):
     add(c, ["x"])
     assert fts._listed(c, 106, 7, 20) is None and fts.segment_counts(c, ["a"]) == ({"a": 6}, 106)  # 6 of 106 is above one in twenty; no need to count on
     assert fts.count_common_words(c) and fts._listed(c, 106, 7, 20)
-    c.execute("UPDATE common_words SET counted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-8 days')")
+    counted(c, -8)
     assert fts._listed(c, 106, 7, 20) is None and fts.count_common_words(c)
     # a list with a wrong number shows when it is used: up to a week, and with the newer segments added
     add(c, ["a"] * 2)
     c.execute("UPDATE common_words SET segments = 77 WHERE word = 'a'")
-    for age, count in (("-6.9 days", 79), ("-7.1 days", 6), ("+1 days", 6)):
-        c.execute("UPDATE common_words SET counted_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)", (age,))
+    for age, count in ((-6.9, 79), (-7.1, 6), (1, 6)):
+        counted(c, age)
         assert fts.segment_counts(c, ["a"]) == ({"a": count}, 108), age
     assert fts.count_common_words(c) and fts.segment_counts(c, ["a"]) == ({"a": 12}, 108)
     c.execute("DELETE FROM content_segments WHERE id = 1")

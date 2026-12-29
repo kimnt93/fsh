@@ -19,6 +19,7 @@ OWN_SETTINGS = ("FSH_", "FINSOCNET_", "KNOWLEDGE_DB_PATH", "DATABASE_", "POSTGRE
 
 import pytest
 
+from tests import stores  # reads DATABASE_BACKEND, which goes below
 from fsh.core import config, migrations
 from fsh.core.db import connect
 from fsh.core.runs import start_run
@@ -26,6 +27,7 @@ from tests.net import clock, net, user_home  # noqa: F401 - fixtures
 
 for _name in [n for n in os.environ if n.startswith(OWN_SETTINGS)]:
     del os.environ[_name]
+stores.lead_there()
 
 # No test starts the helper process by accident: it is off here and in `clean_env`, and the tests of the daemon switch it on for themselves
 # (`tests/integration/daemon_home.py`). A daemon keeps the PATH of the command that started it, so this entry names the test run it belongs to.
@@ -58,8 +60,15 @@ def daemons_of(mark: str) -> dict[int, str]:
     return found
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if why := stores.only_sqlite(item.nodeid):
+            item.add_marker(pytest.mark.skip(reason=f"SQLite alone: {why}"))
+
+
 def pytest_sessionfinish(session: pytest.Session) -> None:
     shutil.rmtree(os.environ["HOME"], ignore_errors=True)
+    stores.end_of_run()
     if "PYTEST_XDIST_WORKER" in os.environ:
         return
     mark, until = f"{RUN_MARK}{os.getpid()}", time.monotonic() + 5
@@ -76,16 +85,20 @@ def clean_env(**settings: str) -> dict[str, str]:
     """The environment for a command in a process of its own: no setting of this machine, not even from a `.env` (it never replaces an
     empty value, and an empty value counts as not set)."""
     empty = {n: "" for n in ("FSH_HOME", "FSH_DB", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH", "DATABASE_BACKEND", "DATABASE_DIR", "DATABASE_DSN", "BROWSER_PROFILE_DIR")}
-    return {**{k: v for k, v in os.environ.items() if not k.startswith(OWN_SETTINGS)}, **empty, "FSH_EMBED_PROVIDER": "hashing", "FSH_NO_DAEMON": "1", **settings}
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith((*OWN_SETTINGS, stores.GIVEN))}, **empty, "FSH_EMBED_PROVIDER": "hashing", "FSH_NO_DAEMON": "1", **settings}
+    return {**env, **stores.on_the_server(env, settings)}
 
 
-def old_database(path: Path) -> Path:
-    """The database that the code before the new name wrote (`tests/fixtures/old_home/`)."""
+def old_database(path: Path, server: bool = True) -> Path:
+    """The database that the code before the new name wrote (`tests/fixtures/old_home/`). A server never had that code: there it has every migration.
+    `server=False`: the file itself, whatever this run is for."""
     path.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(path)
     c.executescript((FIXTURES / "old_home" / "knowledge.sql").read_text(encoding="utf-8"))
     c.execute("PRAGMA journal_mode = WAL")
     c.close()
+    if server:
+        stores.settle(path)
     return path
 
 
@@ -102,6 +115,16 @@ def _nothing_leaves_this_machine():
     yield
     if found := left_this_machine():
         pytest.fail(f"this test wanted to leave the machine: {found}")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _no_database_of_a_file_stays():
+    yield from stores.only_here()
+
+
+@pytest.fixture(autouse=True)
+def _no_database_stays(_no_database_of_a_file_stays):
+    yield from stores.only_here()
 
 
 @pytest.fixture(autouse=True)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import time
 from datetime import datetime
 from itertools import count
@@ -11,42 +10,62 @@ from pathlib import Path
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
-from fsh.core import config, migrations
-from fsh.core.db import backup_new, default_backup_path, transaction
+from fsh.core import config, db, migrations
+from fsh.core.db import Connection, DatabaseError, IntegrityError, backup_new, default_backup_path, has, transaction
 from fsh.core.output import CliError, Result
 
-SQLITE_MIN = (3, 38, 0)
 SEED_PATH = "skills/knowledge-transformer/references/vocabulary_seed.json"
 
 
-def load_seed(conn: sqlite3.Connection) -> int:
+def load_seed(conn: Connection) -> int:
     """Load the vocabulary seed into an empty vocabulary table; returns the number of terms added."""
     seed = config.repo_root() / SEED_PATH
     if conn.execute("SELECT COUNT(*) FROM vocabulary").fetchone()[0] or not seed.exists():
         return 0
     from fsh.core import runs, vocab
     run_id = runs.start_run(conn, "init", "load vocabulary seed", "manual")
-    added = len(vocab.add(conn, json.loads(seed.read_text(encoding="utf-8")), run_id)["added"])
+    try:
+        added = len(vocab.add(conn, json.loads(seed.read_text(encoding="utf-8")), run_id)["added"])
+    except (CliError, IntegrityError):
+        if not conn.execute("SELECT COUNT(*) FROM vocabulary").fetchone()[0]:
+            raise
+        added = 0  # another first start was faster, and it loads all terms or none
     runs.end_run(conn, run_id, "success", {"terms": added})
     return added
 
 
 def _init(call: Call) -> Result:
     conn = call.conn(create=True, require_v2=False)
+    _say_before(conn)
     res = migrations.migrate(conn)
+    made, not_made = db.settle(conn)
     seeded = load_seed(conn)
     return Result({"db": str(call.db), "applied": res["applied"], "backups": res["backups"], "summaries": res["summaries"],
-                   "vocabulary_seeded": seeded}, res["warnings"])
+                   "vocabulary_seeded": seeded, **({"made": made} if made else {})}, res["warnings"] + not_made)
+
+
+def _say_before(conn: Connection) -> None:
+    """What else is made on a server, before it is made. On standard error: the answer is one line of JSON."""
+    import sys
+    for line in db.will_make(conn):
+        print(line, file=sys.stderr, flush=True)
 
 
 def _migrate(call: Call) -> Result:
     conn = call.conn(require_v2=False)
-    res = migrations.migrate(conn, dry_run=call.args.dry_run)
-    return Result({"pending": res["pending"], "applied": res["applied"], "backups": res["backups"], "summaries": res["summaries"]}, res["warnings"])
+    if call.args.dry_run:
+        res, made, not_made = migrations.migrate(conn, dry_run=True), [], db.will_make(conn)
+    else:
+        _say_before(conn)
+        res = migrations.migrate(conn)
+        made, not_made = db.settle(conn)
+    return Result({"pending": res["pending"], "applied": res["applied"], "backups": res["backups"], "summaries": res["summaries"], **({"made": made} if made else {})}, res["warnings"] + not_made)
 
 
 def _backup(call: Call) -> Result:
     conn = call.conn(require_v2=False)
+    if why := db.no_copies(conn):
+        raise CliError("UNSUPPORTED", why)
     if call.args.to:
         try:
             return Result({"path": str(backup_new(conn, call.path(call.args.to)))})
@@ -63,12 +82,12 @@ FTS_EXTERNAL = ("segments_fts", "person_skills_fts")
 FTS_STANDALONE = ("persons_fts", "vocabulary_fts", "knowledge_cards_fts")
 
 
-def repair_fts(conn: sqlite3.Connection) -> list[str]:
+def repair_fts(conn: Connection) -> list[str]:
     """Rebuild every FTS index from its source tables."""
     rebuilt = []
     with transaction(conn):
         for t in FTS_EXTERNAL:
-            conn.execute(f"INSERT INTO {t}({t}) VALUES ('rebuild')")
+            db.rebuild(conn, t)
             rebuilt.append(t)
         # Standalone indices are derived by triggers: clear them, then fire the UPDATE triggers once per row.
         conn.execute("DELETE FROM knowledge_cards_fts")
@@ -95,29 +114,26 @@ def _doctor(call: Call) -> Result:
     conn = call.conn(require_v2=False)
     warnings = _which(call)
     if call.args.repair_fts:
-        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
+        if not has(conn, "agent_runs"):
             raise CliError("CONFLICT", "database is not on the v2 schema", "Run `fsh kb migrate` first.")
         warnings.append("rebuilt FTS indices: " + ", ".join(repair_fts(conn)))
-    ver = sqlite3.sqlite_version_info
-    if ver < SQLITE_MIN:
-        warnings.append(f"SQLite {sqlite3.sqlite_version} < 3.38 (JSON functions / FTS5 may be missing)")
-    integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    v2 = "agent_runs" in tables
+    version, integrity, notes = db.health(conn)
+    warnings += notes
+    v2 = has(conn, "agent_runs")
     fts_ok: dict[str, Any] = {}
     orphans: dict[str, int] = {}
     if v2:
         for t in (*FTS_EXTERNAL, *FTS_STANDALONE):
             try:
-                conn.execute(f"INSERT INTO {t}({t}) VALUES ('integrity-check')")
+                db.check_index(conn, t)
                 fts_ok[t] = "ok"
-            except sqlite3.DatabaseError as e:
+            except DatabaseError as e:
                 fts_ok[t] = f"FAILED: {e}"
         cards = conn.execute("SELECT COUNT(*) FROM knowledge_cards").fetchone()[0]
         indexed = conn.execute("SELECT COUNT(*) FROM knowledge_cards_fts").fetchone()[0]
         if cards != indexed:
             fts_ok["knowledge_cards_fts"] = f"FAILED: {indexed} indexed rows for {cards} cards"
-        fk = conn.execute("PRAGMA foreign_key_check").fetchall()
+        fk = db.broken_links(conn)
         orphans["foreign_key_violations"] = len([v for v in fk if not str(v[0]).startswith("legacy_")])
         legacy_fk = len(fk) - orphans["foreign_key_violations"]
         if legacy_fk:
@@ -131,7 +147,7 @@ def _doctor(call: Call) -> Result:
     else:
         warnings.append("database is on the v1 schema; run `fsh kb migrate`")
     ok = integrity == "ok" and all(v == "ok" for v in fts_ok.values()) and not orphans.get("foreign_key_violations")
-    data = {"ok": ok, "sqlite_version": sqlite3.sqlite_version, "schema": "v2" if v2 else "v1", "integrity": integrity,
+    data = {"ok": ok, **version, "schema": "v2" if v2 else "v1", "integrity": integrity,
             "fts_integrity": fts_ok, "orphans": orphans, "migrations": migrations.status(conn)}
     return Result(data, warnings)
 

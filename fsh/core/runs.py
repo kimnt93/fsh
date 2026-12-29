@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import datetime, timedelta
 from typing import Any, NamedTuple
 
 from fsh.core import config
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, dumps, has, loads, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.output import CliError
 
@@ -17,7 +16,7 @@ LESSON_STATUSES = ("open", "applied", "proposed", "rejected", "duplicate")
 FEEDBACK_TARGETS = ("card", "answer", "person_match", "dedup", "person_skill", "gap")
 
 
-def resolve_run(conn: sqlite3.Connection, run_id: int | None) -> int:
+def resolve_run(conn: Connection, run_id: int | None) -> int:
     """The run id for a write command: `--run` or `FSH_RUN_ID`. Missing → RUN_REQUIRED (exit 2)."""
     rid = run_id if run_id is not None else config.env_run_id()
     if rid is None:
@@ -28,7 +27,7 @@ def resolve_run(conn: sqlite3.Connection, run_id: int | None) -> int:
     return rid
 
 
-def produced_by(conn: sqlite3.Connection, run_id: int) -> str:
+def produced_by(conn: Connection, run_id: int) -> str:
     """`<harness>/<model>` derived from the run."""
     row = conn.execute("SELECT harness, model FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
     if row is None:
@@ -36,7 +35,7 @@ def produced_by(conn: sqlite3.Connection, run_id: int) -> str:
     return f"{row['harness'] or 'unknown'}/{row['model'] or 'unknown'}"
 
 
-def start_run(conn: sqlite3.Connection, skill: str, goal: str | None = None, harness: str | None = None,
+def start_run(conn: Connection, skill: str, goal: str | None = None, harness: str | None = None,
               model: str | None = None, parent: int | None = None) -> int:
     with transaction(conn):
         cur = conn.execute(
@@ -49,7 +48,7 @@ def start_run(conn: sqlite3.Connection, skill: str, goal: str | None = None, har
     return int(cur.lastrowid)
 
 
-def end_run(conn: sqlite3.Connection, run_id: int, outcome: str, stats: Any = None, errors: Any = None) -> dict[str, Any]:
+def end_run(conn: Connection, run_id: int, outcome: str, stats: Any = None, errors: Any = None) -> dict[str, Any]:
     if outcome not in OUTCOMES:
         raise CliError("USAGE", f"outcome must be one of {', '.join(OUTCOMES)}")
     row = conn.execute("SELECT id FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
@@ -64,7 +63,7 @@ def end_run(conn: sqlite3.Connection, run_id: int, outcome: str, stats: Any = No
     return {"run_id": run_id, "outcome": outcome}
 
 
-def list_runs(conn: sqlite3.Connection, skill: str | None = None, since: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+def list_runs(conn: Connection, skill: str | None = None, since: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM agent_runs WHERE 1=1", []
     if skill:
         sql += " AND skill = ?"
@@ -133,12 +132,12 @@ def speak(lease: Lease, run: int | None, number: int | None, result: str) -> str
     return "again" if lease.result == result else "no"
 
 
-def has_leases(conn: sqlite3.Connection) -> bool:
+def has_leases(conn: Connection) -> bool:
     """False before migration 010."""
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'leases'").fetchone() is not None
+    return has(conn, "leases")
 
 
-def lease_of(conn: sqlite3.Connection, kind: str, ref: int | str, working: bool) -> Lease:
+def lease_of(conn: Connection, kind: str, ref: int | str, working: bool) -> Lease:
     """`working`: the item is `in_progress` or `processing`. In any other state nobody holds it."""
     if not has_leases(conn):
         raise CliError("CONFLICT", "this database cannot say yet who works on what", "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).")
@@ -148,7 +147,7 @@ def lease_of(conn: sqlite3.Connection, kind: str, ref: int | str, working: bool)
     return Lease(r["number"], r["hand_outs"], r["run_id"], r["ends_at"] if working and r["result"] is None else None, r["result"], loads(r["answer_json"]))
 
 
-def keep_lease(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, now: str) -> None:
+def keep_lease(conn: Connection, kind: str, ref: int | str, lease: Lease, now: str) -> None:
     conn.execute(
         "INSERT INTO leases (kind, ref, number, hand_outs, run_id, ends_at, result, answer_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT (kind, ref) DO UPDATE SET number = excluded.number, hand_outs = excluded.hand_outs, run_id = excluded.run_id, "
@@ -156,18 +155,18 @@ def keep_lease(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease
         (kind, str(ref), lease.number, lease.hand_outs, lease.run, lease.ends_at or now, lease.result, dumps(lease.answer) if lease.answer is not None else None))
 
 
-def end_lease(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, result: str, answer: dict[str, Any], now: str) -> None:
+def end_lease(conn: Connection, kind: str, ref: int | str, lease: Lease, result: str, answer: dict[str, Any], now: str) -> None:
     keep_lease(conn, kind, ref, lease._replace(ends_at=None, result=result, answer=answer), now)
 
 
-def by_hand(conn: sqlite3.Connection, kind: str, ref: int | str, lease: Lease, now: str, afresh: bool) -> None:
+def by_hand(conn: Connection, kind: str, ref: int | str, lease: Lease, now: str, afresh: bool) -> None:
     """Somebody else sets an item that nobody holds: a lease that has only run out is over for good. `afresh`: it is new work, so its hand-outs
     count from 0 again."""
     if lease.number:
         keep_lease(conn, kind, ref, lease._replace(ends_at=None, result=lease.result or "set by hand", hand_outs=0 if afresh else lease.hand_outs), now)
 
 
-def renew(conn: sqlite3.Connection, run_id: int | None, now: str | None = None) -> None:
+def renew(conn: Connection, run_id: int | None, now: str | None = None) -> None:
     """Every write of a run calls this in its own transaction: what the run holds, it holds for 30 minutes from now."""
     if run_id is not None and has_leases(conn):
         conn.execute("UPDATE leases SET ends_at = ? WHERE run_id = ? AND result IS NULL", (later(now or utc_now(), LEASE), run_id))
@@ -189,7 +188,7 @@ def not_yours(what: str, lease: Lease, number: int | None, now: str, hint: str) 
 
 # --- lessons --------------------------------------------------------------------------------------------
 
-def add_lesson(conn: sqlite3.Connection, run_id: int, skill: str, kind: str, observation: str,
+def add_lesson(conn: Connection, run_id: int, skill: str, kind: str, observation: str,
                evidence: str | None = None, proposal: str | None = None) -> int:
     if kind not in LESSON_KINDS:
         raise CliError("USAGE", f"lesson kind must be one of {', '.join(LESSON_KINDS)}")
@@ -201,7 +200,7 @@ def add_lesson(conn: sqlite3.Connection, run_id: int, skill: str, kind: str, obs
     return int(cur.lastrowid)
 
 
-def list_lessons(conn: sqlite3.Connection, status: str | None = None, skill: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def list_lessons(conn: Connection, status: str | None = None, skill: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM lessons WHERE 1=1", []
     if status:
         sql += " AND status = ?"
@@ -214,7 +213,7 @@ def list_lessons(conn: sqlite3.Connection, status: str | None = None, skill: str
     return [dict(r) for r in conn.execute(sql, args)]
 
 
-def update_lesson(conn: sqlite3.Connection, lesson_id: int, status: str | None = None, ref: str | None = None) -> dict[str, Any]:
+def update_lesson(conn: Connection, lesson_id: int, status: str | None = None, ref: str | None = None) -> dict[str, Any]:
     if status is not None and status not in LESSON_STATUSES:
         raise CliError("USAGE", f"lesson status must be one of {', '.join(LESSON_STATUSES)}")
     if conn.execute("SELECT 1 FROM lessons WHERE id = ?", (lesson_id,)).fetchone() is None:
@@ -229,7 +228,7 @@ def update_lesson(conn: sqlite3.Connection, lesson_id: int, status: str | None =
 
 # --- feedback -------------------------------------------------------------------------------------------
 
-def add_feedback(conn: sqlite3.Connection, target_type: str, target_id: str, rating: int, comment: str | None = None) -> int:
+def add_feedback(conn: Connection, target_type: str, target_id: str, rating: int, comment: str | None = None) -> int:
     if target_type not in FEEDBACK_TARGETS:
         raise CliError("USAGE", f"target type must be one of {', '.join(FEEDBACK_TARGETS)}")
     if rating not in (-1, 0, 1):
@@ -242,7 +241,7 @@ def add_feedback(conn: sqlite3.Connection, target_type: str, target_id: str, rat
     return int(cur.lastrowid)
 
 
-def list_feedback(conn: sqlite3.Connection, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def list_feedback(conn: Connection, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM feedback WHERE 1=1", []
     if status:
         sql += " AND status = ?"
@@ -252,7 +251,7 @@ def list_feedback(conn: sqlite3.Connection, status: str | None = None, limit: in
     return [dict(r) for r in conn.execute(sql, args)]
 
 
-def handle_feedback(conn: sqlite3.Connection, feedback_id: int) -> dict[str, Any]:
+def handle_feedback(conn: Connection, feedback_id: int) -> dict[str, Any]:
     if conn.execute("SELECT 1 FROM feedback WHERE id = ?", (feedback_id,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"feedback {feedback_id} not found")
     with transaction(conn):

@@ -11,9 +11,9 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh.core import content, evidence, person_merge, persons
-from fsh.core.db import connect
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 from tests.integration import terminal
 from tests.integration.test_owner_commands import not_the_user
 from tests.integration.test_proposal_rules import copy_of, owner, stored, tried
@@ -323,9 +323,7 @@ def test_ppl_r11_a_file_is_stored_whole_or_not_at_all(db):
 
 @pytest.fixture
 def home(world, tmp_path):  # noqa: F811
-    there = connect(tmp_path / "knowledge.db")
-    world.backup(there)
-    there.close()
+    stores.copy_to(world, tmp_path / "knowledge.db")
     (tmp_path / "tied.json").write_text(json.dumps(said("Somebody Else", (6, 0))[0]))
     (tmp_path / "free.json").write_text(json.dumps(said("New One", (8, 0))[0]))
     (tmp_path / "all.json").write_text(json.dumps([said("New One", (8, 0))[0], said("Somebody Else", (6, 0))[0]]))

@@ -11,6 +11,7 @@ from fsh.core import config, content, runs
 from fsh.core.db import connect
 from fsh.core.kb_cli import main as kb_main
 from fsh.core.output import CliError
+from tests import stores
 
 
 def kb(capsys, *argv):
@@ -156,7 +157,7 @@ def test_metadata_only_cannot_be_claimed_and_fail(conn, run_id, reddit):
 def test_cli_init_doctor_and_run_required(repo, capsys, tmp_path):
     db = str(tmp_path / "new" / "k.db")
     code, env = kb(capsys, "init", "--db", db)
-    assert code == 0 and env["ok"] and "003_v2_schema" in env["data"]["applied"]
+    assert code == 0 and env["ok"] and {"003_v2_schema", "019_start"} & set(env["data"]["applied"])
     code, env = kb(capsys, "doctor", "--db", db)
     assert code == 0 and env["data"]["ok"] is True and env["data"]["schema"] == "v2"
 
@@ -211,7 +212,7 @@ def test_doctor_repair_fts_rebuilds_indices(repo, capsys, conn, run_id, reddit):
     content.add_content(conn, reddit(), run_id)
     conn.execute("DELETE FROM persons_fts")
     conn.execute("INSERT INTO persons (id, canonical_name, moniker) VALUES ('p-1', 'Pat Trader', 'Patty')")
-    conn.execute("INSERT INTO segments_fts(segments_fts) VALUES ('delete-all')")  # simulate a corrupted external-content index
+    stores.empty_index(conn, "segments_fts")  # simulate a corrupted external-content index
     assert content.search_segments(conn, "snowballing") == []
     conn.close()
     code, env = kb(capsys, "doctor", "--repair-fts")

@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 from pathlib import Path
 from typing import Any
 
 from fsh.core import fts, runs
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, OperationalError, Row, dumps, loads, transaction
 from fsh.core.normalize import alias_key, strip_diacritics
 from fsh.core.output import CliError
 
@@ -25,17 +24,17 @@ def surface_key(text: str) -> str:
     return " ".join(t.split())
 
 
-def _row(r: sqlite3.Row) -> dict[str, Any]:
+def _row(r: Row) -> dict[str, Any]:
     return {"term": r["term"], "label": r["label"], "facet": r["facet"], "aliases": loads(r["aliases_json"], []),
             "broader": r["broader"], "definition": r["definition"], "status": r["status"], "merged_into": r["merged_into"]}
 
 
-def get(conn: sqlite3.Connection, term: str) -> dict[str, Any] | None:
+def get(conn: Connection, term: str) -> dict[str, Any] | None:
     r = conn.execute("SELECT * FROM vocabulary WHERE term = ?", (term,)).fetchone()
     return _row(r) if r else None
 
 
-def resolve(conn: sqlite3.Connection, term: str) -> dict[str, Any] | None:
+def resolve(conn: Connection, term: str) -> dict[str, Any] | None:
     """The active entry for a term, following `merged_into` chains."""
     seen = set()
     e = get(conn, term)
@@ -45,7 +44,7 @@ def resolve(conn: sqlite3.Connection, term: str) -> dict[str, Any] | None:
     return e if e and e["status"] == "active" else None
 
 
-def surface_index(conn: sqlite3.Connection) -> dict[str, str]:
+def surface_index(conn: Connection) -> dict[str, str]:
     """surface_key(alias | label | term words) → term, for active terms (exact matching of phrases)."""
     idx: dict[str, str] = {}
     for r in conn.execute("SELECT term, label, aliases_json FROM vocabulary WHERE status = 'active'"):
@@ -54,7 +53,7 @@ def surface_index(conn: sqlite3.Connection) -> dict[str, str]:
     return idx
 
 
-def lookup(conn: sqlite3.Connection, phrase: str, limit: int = 5) -> list[dict[str, Any]]:
+def lookup(conn: Connection, phrase: str, limit: int = 5) -> list[dict[str, Any]]:
     """Match order: exact term, exact alias, label, FTS."""
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -83,12 +82,12 @@ def lookup(conn: sqlite3.Connection, phrase: str, limit: int = 5) -> list[dict[s
                 (expr, limit * 2),
             ):
                 push(_row(r), "fts")
-        except sqlite3.OperationalError:
+        except OperationalError:
             pass
     return out[:limit]
 
 
-def suggest(conn: sqlite3.Connection, term: str) -> str | None:
+def suggest(conn: Connection, term: str) -> str | None:
     """Best replacement for an unknown term: its merged target, or the best lookup match."""
     e = get(conn, term)
     if e and e["status"] == "merged":
@@ -104,7 +103,7 @@ def suggest(conn: sqlite3.Connection, term: str) -> str | None:
     return None
 
 
-def add(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
+def add(conn: Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
     """Add terms. A batch is all-or-nothing; `broader` may point to a term in the same batch."""
     details: list[dict[str, Any]] = []
     owners: dict[str, str] = {}
@@ -161,7 +160,7 @@ def add(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> d
     return {"added": inserted}
 
 
-def update(conn: sqlite3.Connection, term: str, patch: dict[str, Any], run_id: int) -> dict[str, Any]:
+def update(conn: Connection, term: str, patch: dict[str, Any], run_id: int) -> dict[str, Any]:
     cur = get(conn, term)
     if cur is None:
         raise CliError("NOT_FOUND", f"term {term} not found")
@@ -194,7 +193,7 @@ def update(conn: sqlite3.Connection, term: str, patch: dict[str, Any], run_id: i
     return get(conn, term) or {}
 
 
-def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int) -> dict[str, Any]:
+def merge(conn: Connection, src: str, dst: str, run_id: int) -> dict[str, Any]:
     """Merge `src` into `dst`: rewrite cards' terms/regime, move aliases, repoint `broader`."""
     a, b = get(conn, src), get(conn, dst)
     if a is None or b is None:
@@ -225,7 +224,7 @@ def merge(conn: sqlite3.Connection, src: str, dst: str, run_id: int) -> dict[str
     return {"merged": src, "into": dst, "cards_rewritten": changed, "aliases_moved": moved}
 
 
-def list_terms(conn: sqlite3.Connection, facet: str | None = None, status: str = "active") -> list[dict[str, Any]]:
+def list_terms(conn: Connection, facet: str | None = None, status: str = "active") -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM vocabulary WHERE status = ?", [status]
     if facet:
         sql += " AND facet = ?"
@@ -233,7 +232,7 @@ def list_terms(conn: sqlite3.Connection, facet: str | None = None, status: str =
     return [_row(r) for r in conn.execute(sql + " ORDER BY facet, term", args)]
 
 
-def export(conn: sqlite3.Connection, out: str | Path) -> dict[str, Any]:
+def export(conn: Connection, out: str | Path) -> dict[str, Any]:
     rows = [{k: t[k] for k in ("term", "label", "facet", "aliases", "broader", "definition")} for t in list_terms(conn)]
     Path(out).write_text(json.dumps(rows, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return {"path": str(out), "terms": len(rows)}

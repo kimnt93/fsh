@@ -14,7 +14,6 @@ import os
 import selectors
 import signal
 import socket
-import sqlite3
 import stat
 import sys
 import threading
@@ -23,9 +22,10 @@ from collections import OrderedDict
 from concurrent.futures import Future, ThreadPoolExecutor
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
 
 from fsh import daemon as client
+from fsh.core import db
+from fsh.core.db import Connection, Error, OperationalError
 from fsh.core.output import CliError, Result
 
 if TYPE_CHECKING:
@@ -53,12 +53,12 @@ class NotHere(BaseException):
 # --- the files: one daemon per home folder ------------------------------------------------------------------------------------
 
 class Place:
-    """Lock and socket of one home folder. The system frees the lock when the process dies, however it dies, so the socket file of a dead
+    """Lock and socket of one home folder, and there of the files or of one server. The system frees the lock when the process dies, however it dies, so the socket file of a dead
     daemon is known by the lock being free. Only who holds the lock touches the socket file; the lock file always stays."""
 
-    def __init__(self, home: str) -> None:
+    def __init__(self, home: str, server: str = "") -> None:
         self.folder = client.folder_of(home)
-        self.socket_path, self.lock_path = os.path.join(self.folder, client.SOCKET), os.path.join(self.folder, client.LOCK)
+        self.socket_path, self.lock_path = (os.path.join(self.folder, client.name_of(n, server)) for n in (client.SOCKET, client.LOCK))
         self._lock: int | None = None
         self._socket: tuple[int, int] | None = None
 
@@ -132,10 +132,10 @@ class Place:
             self._lock = None
 
 
-def holder(home: str) -> int | None:
+def holder(home: str, server: str = "") -> int | None:
     """The process that holds the lock, 0 when its number is not known; None: no daemon lives."""
     try:
-        fd = os.open(os.path.join(client.folder_of(home), client.LOCK), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fd = os.open(os.path.join(client.folder_of(home), client.name_of(client.LOCK, server)), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError:
         return None
     try:
@@ -150,46 +150,14 @@ def holder(home: str) -> int | None:
 
 # --- the model and the vectors ---------------------------------------------------------------------------------------------------
 
-def _file_id(db: str) -> tuple[int, int] | None:
-    try:
-        s = os.stat(db)
-    except OSError:
-        return None
-    return s.st_dev, s.st_ino
-
-
-def _state(db: str) -> tuple[Any, ...]:
-    """Changes with every write into the database."""
-    out: list[Any] = []
-    for path in (db, f"{db}-wal"):
-        try:
-            s = os.stat(path)
-            out.append((s.st_ino, s.st_size, s.st_mtime_ns) if s.st_size else None)  # an empty WAL comes and goes with every reader
-        except OSError:
-            out.append(None)
-    return tuple(out)
-
-
-def _connect(db: str, wait: float, reads_only: bool) -> sqlite3.Connection:
-    """Never creates the file."""
-    conn = sqlite3.connect(f"file:{quote(db)}?mode=rw", uri=True, timeout=wait, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    if reads_only:
-        conn.execute("PRAGMA query_only = ON")
-    else:
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA synchronous = NORMAL")
-    return conn
-
-
-def _is_current(conn: sqlite3.Connection) -> bool:
+def _is_current(conn: Connection) -> bool:
     """Does the database have exactly the migrations of this code? Into any other the daemon writes nothing."""
     from fsh.core import migrations
     try:
         have = {r[0] for r in conn.execute("SELECT version FROM schema_migrations")}
-    except sqlite3.OperationalError:
+    except OperationalError:
         return False
-    return have == {version for version, _, _ in migrations.discover()}
+    return have == {version for version, _, _ in migrations.discover(conn)}
 
 
 class Model:
@@ -241,12 +209,12 @@ class Model:
                 self._tried = stored
             self.vectors.embed(["a"], query=True)
             try:
-                conn = _connect(self._db, 1.0, True)
+                conn = db.helper(self._db, 1.0, True)
                 try:
                     self._load_text(conn)
                 finally:
                     conn.close()
-            except sqlite3.Error:  # no database, or none with vectors: the first search sees for itself
+            except Error:  # no database, or none with vectors: the first search sees for itself
                 pass
             self.problem = ""
             self.ready.set()
@@ -270,14 +238,16 @@ class Asking:
         self.request: dict[str, Any] | None = None
         self.place: Future[None] | None = None
         self.gone = False  # nobody waits for the answer any more
-        self.opened: list[sqlite3.Connection] = []
+        self.opened: list[Connection] = []
 
 
 class Server:
     def __init__(self, home: str, db: str, provider: str, model: str, code: str, idle_sec: float = IDLE_SEC, own_db: str = "") -> None:
         self.home, self.code, self.idle_sec = home, code, idle_sec
         self.own_db = own_db or os.path.join(home, "knowledge.db")
-        self.place = Place(home)
+        self.server = client.server_of(db)
+        self.settings = client.settings_of(self.server, code)
+        self.place = Place(home, self.server)
         self.started = self.last = time.monotonic()
         self.answered = self.sent_back = self.refused = self.embedded = 0
         self.ending = ""  # why
@@ -297,9 +267,13 @@ class Server:
     def _watch(self, event: str, args: tuple[Any, ...]) -> None:
         """Python reports here what its libraries are about to do. Each connection to a database is noted, so that it can be interrupted
         whoever opened it, and none to a network is made."""
-        if event == "sqlite3.connect/handle":
+        if event in ("sqlite3.connect/handle", "fsh.connect"):
             if asking := getattr(self._now, "asking", None):
                 asking.opened.append(args[0])
+        elif event == "fsh.server":  # `fsh/core/pg.py` is about to open the store
+            self._now.hosts = args
+        elif event == "socket.getaddrinfo" and args[0] in getattr(self._now, "hosts", ()):
+            return
         elif event in ("socket.connect", "socket.getaddrinfo", "socket.gethostbyname", "socket.sendto", "socket.sendmsg"):
             raise NotHere("no network")
 
@@ -326,6 +300,8 @@ class Server:
             for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
                 signal.signal(s, lambda *_: self.end("signal"))
             signal.pthread_sigmask(signal.SIG_SETMASK, [])
+            if self.server and db.identity(self.server) is None:  # nothing to answer from, or a wrong password
+                return
             self._warm()
             listener = self.place.listen()  # only now: whoever came earlier would have to wait for the loading
             if client.code_id() != self.code:  # changed while this process was loading it
@@ -454,6 +430,9 @@ class Server:
             if client.code_id() != self.code:  # not only another installation of fsh that uses the same home folder
                 self.end("the code changed")
             return
+        if got.get("settings", "") != self.settings:  # another password: the one of this process is the old one
+            self._send_and_close(a, {"busy": "stale"})
+            return self.end("the settings changed")
         self.last = time.monotonic()
         a.place = self._pool.submit(self._answer, a)
         a.place.add_done_callback(lambda _: self.wake())
@@ -473,7 +452,7 @@ class Server:
                 for conn in list(a.opened):  # again and again: the command may be between two queries
                     try:
                         conn.interrupt()
-                    except sqlite3.Error:  # closed
+                    except Error:  # closed
                         pass
 
     def _close(self, a: Asking) -> None:
@@ -522,7 +501,7 @@ class Server:
     def _run(self, a: Asking, argv: list[str], given: Any) -> dict[str, Any]:
         from fsh.run import Ctx, reads, run
         ctx = _checked(given, Ctx)
-        if ctx is None or not reads(argv) or ctx.home != self.home or not _same_view(a.sock):
+        if ctx is None or not reads(argv) or ctx.home != self.home or client.server_of(ctx.db) != self.server or not _same_view(a.sock):
             raise NotHere("not a request for this daemon")
         model = self._model(ctx.provider, ctx.model, ctx.db)
         if not model.ready.is_set():
@@ -555,10 +534,10 @@ class Server:
 
     # --- vectors of new cards ---
 
-    def give_way(self, db: tuple[str, Any]) -> None:
+    def give_way(self, of: tuple[str, Any]) -> None:
         """Called between small steps of the embedding: requests go first, and a database that was replaced is left alone."""
         for _ in range(20):
-            if self.ending or _file_id(db[0]) != db[1]:
+            if self.ending or db.identity(of[0]) != of[1]:
                 raise NotHere("the database was replaced, or the daemon ends")
             if not self.busy():
                 return
@@ -570,8 +549,8 @@ class Server:
         rest = 1.0
         while not self.ending:
             time.sleep(rest)
-            state, rest = _state(self.own_db), 1.0
-            if state == done or state[0] is None:
+            state, rest = db.state(self.own_db), 1.0
+            if state == done or state is None:
                 continue
             if state != seen:  # written within the last second; more may come
                 seen = state
@@ -586,19 +565,18 @@ class Server:
             done = state if ok else None  # its own writes change the state too; then the next round finds nothing to do
 
     def _sync(self, model: Model) -> bool:
-        db = self.own_db
         try:
-            conn = _connect(db, 0.2, False)  # it does not wait for a command that writes, but comes back later
-        except sqlite3.Error:
+            conn = db.helper(self.own_db, 0.2, False)  # it does not wait for a command that writes, but comes back later
+        except Error:
             return False
         try:
             if not _is_current(conn):
                 return True
-            model.keeper.db = (db, _file_id(db))
+            model.keeper.db = (self.own_db, db.identity(self.own_db))
             report = model.vectors.sync(conn, KINDS)
             self.embedded += sum(k["embedded"] for k in report["kinds"].values())
             return True
-        except (NotHere, sqlite3.Error, OSError, CliError):
+        except (NotHere, Error, OSError, CliError):
             return False
         finally:
             model.keeper.db = None
@@ -647,9 +625,9 @@ def serve() -> None:
 
 # --- `fsh daemon …` ---------------------------------------------------------------------------------------------------------------
 
-def _tell(home: str, what: str) -> dict[str, Any] | None:
+def _tell(home: str, what: str, server: str = "") -> dict[str, Any] | None:
     try:
-        got = client.request(home, ["daemon", what], {}, "")
+        got = client.request(home, ["daemon", what], {}, "", server=server)
     except OSError:
         return None
     try:
@@ -658,13 +636,13 @@ def _tell(home: str, what: str) -> dict[str, Any] | None:
         return None
 
 
-def _why_not(home: str) -> str:
+def _why_not(home: str, server: str = "") -> str:
     folder = client.folder_of(home)
     if client.is_off():
         return "FSH_NO_DAEMON switches it off"
     if not hasattr(socket, "SO_PEERCRED"):
         return "this system does not say which user asks, so there is no helper process here"
-    if len(os.fsencode(os.path.join(folder, client.SOCKET))) > client.MAX_PATH:
+    if len(os.fsencode(os.path.join(folder, client.name_of(client.SOCKET, server)))) > client.MAX_PATH:
         return f"the path of its socket would be longer than {client.MAX_PATH} bytes"
     if os.path.lexists(folder) and not client.is_private(folder, client._user()):
         mode = stat.S_IMODE(os.lstat(folder).st_mode)
@@ -674,27 +652,27 @@ def _why_not(home: str) -> str:
 
 def status() -> Result:
     from fsh.core import config
-    home = str(config.data_dir())
+    home, server = str(config.data_dir()), client.server_of(str(config.db_path()))
     until = time.monotonic() + START_SEC
-    while (said := _tell(home, "status")) is None and holder(home) is not None and time.monotonic() < until:
+    while (said := _tell(home, "status", server)) is None and holder(home, server) is not None and time.monotonic() < until:
         time.sleep(0.05)
-    if said is None and (pid := holder(home)) is not None:
+    if said is None and (pid := holder(home, server)) is not None:
         raise CliError("CONFLICT", f"the helper process {pid or ''} lives and does not answer".replace("  ", " "), "`fsh daemon stop` ends it; commands run without it meanwhile")
-    return Result({"running": said is not None, "home": home, **(said or {"why": _why_not(home)})})
+    return Result({"running": said is not None, "home": home, **(said or {"why": _why_not(home, server)})})
 
 
 def stop() -> Result:
     """Ends it after the answers it is giving. The next reading command starts a new one, unless FSH_NO_DAEMON=1 is set."""
     from fsh.core import config
-    home = str(config.data_dir())
-    pid = holder(home)
+    home, server = str(config.data_dir()), client.server_of(str(config.db_path()))
+    pid = holder(home, server)
     if pid is None:
         return Result({"stopped": False, "running": False})
-    if _tell(home, "stop") is None and pid:
+    if _tell(home, "stop", server) is None and pid:
         os.kill(pid, signal.SIGTERM)  # it holds the lock, so the number is still its own
     until = time.monotonic() + client.ANSWER_SEC + 5
     while time.monotonic() < until:
-        if holder(home) != pid:
+        if holder(home, server) != pid:
             return Result({"stopped": True, "running": False, "pid": pid})
         time.sleep(0.02)
     raise CliError("CONFLICT", f"the helper process {pid} does not end", f"look at it with `ps {pid}`, then `kill -9 {pid}`: it holds no data that could be lost")

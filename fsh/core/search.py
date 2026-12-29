@@ -13,13 +13,12 @@ in more than 5 % of all segments is left out while three rarer ones remain (`fts
 from __future__ import annotations
 
 import re
-import sqlite3
 import unicodedata
 from itertools import groupby
 from typing import Any
 
 from fsh.core import cards as cards_mod, embed, fts, support
-from fsh.core.db import dumps
+from fsh.core.db import Connection, dumps, snippet
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -53,7 +52,7 @@ def _rrf(lex: list[str], vec: list[str]) -> dict[str, tuple[float, dict[str, int
     return out
 
 
-def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors | None) -> embed.Vectors | None:
+def _use_vectors(conn: Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors | None) -> embed.Vectors | None:
     """The vectors to search in; None when this type is searched by words. The mode comes first: a search by words loads nothing for vectors."""
     if mode == "lexical":
         return None
@@ -67,7 +66,7 @@ def _use_vectors(conn: sqlite3.Connection, mode: str, kind: str, warnings: list[
     return None
 
 
-def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
+def _cards(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     flt = {k: v for k, v in f.items() if k in FILTERS["cards"] and v not in (None, [], "")}
     for k in ("kind", "category", "domain", "horizon", "instruments", "person_id"):
         if k in flt and not isinstance(flt[k], list):
@@ -83,7 +82,7 @@ def _cards(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit
     return out
 
 
-def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
+def _contents(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     where, args = _content_filter(f)
     few = None if where is None else [r[0] for r in conn.execute(f"SELECT c.id FROM contents c WHERE {where} LIMIT ?", (*args, FEW_CONTENTS + 1))]
     if few == []:
@@ -120,7 +119,7 @@ def _contents(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], li
             continue
         if cid in lex_seq:
             seg_id, seq = lex_seq[cid]
-            snip = conn.execute("SELECT snippet(segments_fts, 0, '«', '»', ' … ', 28) FROM segments_fts WHERE segments_fts MATCH ? AND rowid = ?", (fts.match_any(words), seg_id)).fetchone()[0]
+            snip = snippet(conn, "segments_fts", fts.match_any(words), seg_id, ("«", "»", " … "), 28)
         else:
             seq = vec_seq[cid]
             snip = (conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq = ?", (cid, seq)).fetchone() or [""])[0][:240]
@@ -150,7 +149,7 @@ def _content_filter(f: dict[str, Any]) -> tuple[str | None, list[Any]]:
 Found = tuple[str, int, int]  # content id, segment id, seq
 
 
-def _look_up(conn: sqlite3.Connection, words: list[str], counts: dict[str, int], total: int, where: str | None, args: list[Any], limit: int) -> list[Found]:
+def _look_up(conn: Connection, words: list[str], counts: dict[str, int], total: int, where: str | None, args: list[Any], limit: int) -> list[Found]:
     """The segments that hold any of the words, best first by BM25: 300, or as many as it takes until `limit` contents are among them."""
     also = "" if where is None else f"AND +rowid IN (SELECT s.id FROM content_segments s WHERE s.content_id IN (SELECT c.id FROM contents c WHERE {where}))"
     found: list[Found] = []
@@ -167,7 +166,7 @@ def _look_up(conn: sqlite3.Connection, words: list[str], counts: dict[str, int],
     return found
 
 
-def _look_inside(conn: sqlite3.Connection, words: list[str], counts: dict[str, int], total: int, contents: list[str]) -> list[Found] | None:
+def _look_inside(conn: Connection, words: list[str], counts: dict[str, int], total: int, contents: list[str]) -> list[Found] | None:
     """The segments of these contents that hold any of the words, best first. The word index says which they are, asked only for their
     numbers; the order is BM25 over their texts, as the index would need the whole list of each word for it. None: too many segments."""
     ids = [r[0] for r in conn.execute(f"SELECT id FROM content_segments WHERE content_id {AMONG} ORDER BY id LIMIT ?", (dumps(contents), FEW_SEGMENTS + 1))]
@@ -205,7 +204,7 @@ def _as_list(v: Any) -> list[Any]:
     return v if isinstance(v, list) else [v]
 
 
-def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
+def _persons(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
@@ -229,7 +228,7 @@ def _persons(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], lim
     return out
 
 
-def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
+def _skills(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     where, args = [], []
     for key in ("person_id", "category"):
         if f.get(key):
@@ -261,7 +260,7 @@ def _skills(conn: sqlite3.Connection, q: str, mode: str, f: dict[str, Any], limi
 _RUN = {"cards": _cards, "contents": _contents, "persons": _persons, "skills": _skills}
 
 
-def _complete(conn: sqlite3.Connection, hits: list[dict[str, Any]], today: str) -> None:
+def _complete(conn: Connection, hits: list[dict[str, Any]], today: str) -> None:
     """What only the hits that are shown need: the support of a card today, and what a person does, to tell two of one name apart."""
     ids = {t: [h["id"] for h in hits if h["type"] == t] for t in ("cards", "persons")}
     values = support.of_cards(conn, map(int, ids["cards"]), support.day_number(today)) if ids["cards"] else {}
@@ -273,7 +272,7 @@ def _complete(conn: sqlite3.Connection, hits: list[dict[str, Any]], today: str) 
             h["meta"] |= {k: people[h["id"]][k] for k in ("profession", "affiliation")}
 
 
-def search(conn: sqlite3.Connection, query: str, *, types: list[str] | None = None, mode: str = "auto", filters: dict[str, Any] | None = None,
+def search(conn: Connection, query: str, *, types: list[str] | None = None, mode: str = "auto", filters: dict[str, Any] | None = None,
            limit: int = 30, per_type: int | None = None, vectors: embed.Vectors | None = None, today: str | None = None) -> dict[str, Any]:
     """Search `types` (default: all), merge and rank. `mode`: auto | lexical | semantic | hybrid. Returns `{results, facets, mode, warnings}`.
     `vectors`: the ones a long-running process holds; without it those of this process."""

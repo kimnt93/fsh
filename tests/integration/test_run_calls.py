@@ -17,6 +17,7 @@ import pytest
 
 from fsh.cli import caller
 from fsh.run import Ctx, Reply, run, wants_stdin
+from tests import stores
 from tests.integration import kb_cases as kb
 
 FSH = str(Path(sys.executable).parent / "fsh")
@@ -102,17 +103,19 @@ from fsh.run import Ctx, run
 gate = threading.Barrier(4)
 def one(folder):
     gate.wait(30)
-    r = run(["search", "breakout"], Ctx(folder + "/home/knowledge.db", folder + "/home", folder, "hashing", "", None, False, 0, sys.argv[1], None))
+    r = run(["search", "breakout"], Ctx(sys.argv[2] or folder + "/home/knowledge.db", folder + "/home", folder, "hashing", "", None, False, 0, sys.argv[1], None))
     return r.code, json.loads(r.out).get("data"), r.err
 with ThreadPoolExecutor(4) as pool:
-    print(json.dumps(list(pool.map(one, sys.argv[2:]))))
+    print(json.dumps(list(pool.map(one, sys.argv[3:]))))
 """
 
 
 def test_the_first_calls_of_a_process_may_come_together(callers, tmp_path):
     """The search index is loaded on its first use: threads that come meanwhile must wait for all of it."""
     folders = [c.cwd for c in callers]
-    p = subprocess.run([sys.executable, "-c", FIRST_CALLS, callers[0].now, *folders], capture_output=True, text=True, env=kb.environment(tmp_path, {}), timeout=60)
+    server = stores.settings(callers[0].db)  # one process knows one server: there all four ask the same store
+    p = subprocess.run([sys.executable, "-c", FIRST_CALLS, callers[0].now, str(stores.database(callers[0].db)) if server else "", *folders], capture_output=True, text=True,
+                       env={**kb.environment(tmp_path, {}), **server}, timeout=60)
     assert p.returncode == 0, p.stderr
     alone = json.loads(run(["search", "breakout"], callers[0]).out)["data"]
     assert alone["results"] and json.loads(p.stdout) == [[0, alone, ""]] * 4

@@ -23,6 +23,7 @@ from fsh.core.sites import GAP, IDLE, Refusal, Site, Step
 from fsh.run import READS
 from logic import limits_adapter, pages_record, saved
 from logic.every import every
+from tests import stores
 from tests.conftest import clean_env
 from tests.integration import terminal as owner
 from tests.integration.test_source_rules import memory_home, two  # noqa: F401 - a fixture
@@ -470,7 +471,7 @@ def test_a_listing_writes_nothing_and_shows_every_site_as_off(user_home):
     listed = data_of(text)["data"]["sites"]
     assert {s["site"]: s["steps_limit"] for s in listed} == {"x": 60, "reddit": 60, "youtube": 60, "linkedin": 20, "facebook": 20, "instagram": 20, "threads": 20, "discord": 20, "telegram": 60, "substack": 60, "tradingview": 60,
                                                              "seekingalpha": 20, "tiktok": 60, "medium": 60, "stocktwits": 60, "ssrn": 60, "sec": 60, "invented": 60}
-    assert {s["state"] for s in listed} == {"off"} and list(user_home.iterdir()) == []
+    assert {s["state"] for s in listed} == {"off"} and [p for p in user_home.iterdir() if not (stores.POSTGRES and p.name == ".lazyquant")] == []  # there `stores.py` marks the place of the store
 
 
 @pytest.mark.parametrize("damage", ["garbage", "link", "open to others", "folder", "folder open to others"])

@@ -12,6 +12,7 @@ import pytest
 from fsh.core import content, migrations, person_merge, persons, platform, runs
 from fsh.core.db import connect
 from fsh.core.output import CliError
+from tests import stores
 from tests.conftest import old_database
 from tests.integration import terminal
 from tests.integration.daemon_home import Home
@@ -42,7 +43,7 @@ def not_the_user(typed: str) -> list[dict]:
 
 
 def places(folder: Path, word: str) -> int:
-    return sum(p.read_bytes().lower().count(word.encode()) for p in folder.glob("knowledge.db*"))
+    return sum(data.lower().count(word.encode()) for data in stores.all_bytes(folder / "knowledge.db"))
 
 
 @pytest.mark.parametrize("how", range(7))

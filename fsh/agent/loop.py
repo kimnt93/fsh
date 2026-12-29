@@ -7,7 +7,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sqlite3
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Mapping, NamedTuple, Sequence
@@ -17,7 +16,7 @@ from fsh.agent import check, launch
 from fsh.agent.launch import CALLS, SECONDS, Ended
 from fsh.agent.programs import PROGRAMS, Start
 from fsh.core import content, queue, runs, sites, sources
-from fsh.core.db import transaction
+from fsh.core.db import Connection, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -87,7 +86,7 @@ def _prompt(kind: str, **words: str) -> tuple[str, str]:
 class _Row:
     """The line of `agent_sessions`. `task` is what the caller has asked for."""
 
-    def __init__(self, conn: sqlite3.Connection, run: int, kind: str, agent: Agent, version: str, site: str | None = None, content_id: str | None = None, task: str | None = None) -> None:
+    def __init__(self, conn: Connection, run: int, kind: str, agent: Agent, version: str, site: str | None = None, content_id: str | None = None, task: str | None = None) -> None:
         self.conn = conn
         with transaction(conn):
             self.id = int(conn.execute(
@@ -118,7 +117,7 @@ def task_of(text: str) -> str:
     return line
 
 
-def read(conn: sqlite3.Connection, site: Site, task: str, agent: Agent, run: int, address: str = "", seconds: float = SECONDS, item: int | None = None) -> tuple[dict[str, Any], list[str]]:
+def read(conn: Connection, site: Site, task: str, agent: Agent, run: int, address: str = "", seconds: float = SECONDS, item: int | None = None) -> tuple[dict[str, Any], list[str]]:
     """One reading session: the answer for the caller, and the ids of the texts that were new, for the loop. With an `address` its page is open before the
     program starts: the address may come from a page, and stands neither in a list of processes nor in the row."""
     from fsh.browser.reader import Reader
@@ -153,7 +152,7 @@ def read(conn: sqlite3.Connection, site: Site, task: str, agent: Agent, run: int
     return {"session": row.id, "site": site.name, "items": report["items"], "result": report["result"], "next": numbers, "stopped": stopped, "calls": ended.calls if ended else 0, "blocked": report["blocked"]}, new
 
 
-def _enqueue(conn: sqlite3.Connection, site: Site, addresses: Sequence[str], session: int, run: int) -> list[int]:
+def _enqueue(conn: Connection, site: Site, addresses: Sequence[str], session: int, run: int) -> list[int]:
     out = []
     for a in addresses:
         try:
@@ -165,7 +164,7 @@ def _enqueue(conn: sqlite3.Connection, site: Site, addresses: Sequence[str], ses
     return out
 
 
-def cards(conn: sqlite3.Connection, content_id: str, agent: Agent, run: int, seconds: float = SECONDS, vectors: embed.Vectors | None = None) -> dict[str, Any]:
+def cards(conn: Connection, content_id: str, agent: Agent, run: int, seconds: float = SECONDS, vectors: embed.Vectors | None = None) -> dict[str, Any]:
     """One card session."""
     from fsh.agent.cards import Cards
     prompt, version = _prompt("cards")
@@ -198,7 +197,7 @@ def site_of(item: Mapping[str, Any]) -> Site:
     return sites.of_entry(entry) if entry and not entry.per_host else sites.of_page(host)
 
 
-def take(conn: sqlite3.Connection, item: int, run: int) -> dict[str, Any]:
+def take(conn: Connection, item: int, run: int) -> dict[str, Any]:
     """One item by its number, by the rules of every hand-out (QUE-R1 to QUE-R3). A run that has it already keeps it."""
     row = conn.execute("SELECT status FROM explore_queue WHERE id = ?", (item,)).fetchone()
     if row is None:
@@ -220,7 +219,7 @@ def take(conn: sqlite3.Connection, item: int, run: int) -> dict[str, Any]:
                    "take another one, or name the run that has it with --run" if said == "held" else f"`fsh queue update {item} --status pending` lets it begin again")
 
 
-def read_item(conn: sqlite3.Connection, item: Mapping[str, Any], agent: Agent, run: int, seconds: float = SECONDS) -> tuple[dict[str, Any], list[str]]:
+def read_item(conn: Connection, item: Mapping[str, Any], agent: Agent, run: int, seconds: float = SECONDS) -> tuple[dict[str, Any], list[str]]:
     """One reading session for an item that this run holds, and the end of the item: one that was begun and not finished goes back."""
     def end(status: str, why: str | None = None, wait: int | None = None) -> None:
         queue.update(conn, item["id"], status, why, wait, run)
@@ -248,7 +247,7 @@ def read_item(conn: sqlite3.Connection, item: Mapping[str, Any], agent: Agent, r
 
 # --- the loop ---------------------------------------------------------------------------------------------
 
-def _waiting(conn: sqlite3.Connection, tried: set[str]) -> str | None:
+def _waiting(conn: Connection, tried: set[str]) -> str | None:
     """A text of the browser that has no cards yet: also one that an earlier loop could not finish."""
     for r in conn.execute("SELECT c.id FROM browser_texts b JOIN contents c ON c.id = b.content_id WHERE c.process_status IN ('new', 'processing') ORDER BY b.read_at, c.id"):
         if r[0] not in tried:
@@ -256,7 +255,7 @@ def _waiting(conn: sqlite3.Connection, tried: set[str]) -> str | None:
     return None
 
 
-def _on(conn: sqlite3.Connection, left_out: Mapping[str, str]) -> list[str]:
+def _on(conn: Connection, left_out: Mapping[str, str]) -> list[str]:
     """The sites with a warning that are on, the one with the most urgent item first."""
     with sites.opened(make=False) as db:
         on = [s.name for s in sites.every(sites.added_hosts()) if s.name not in left_out and sites.state(sites._row(db, s.name), s)[0] == "on"]
@@ -264,7 +263,7 @@ def _on(conn: sqlite3.Connection, left_out: Mapping[str, str]) -> list[str]:
     return sorted((n for n in on if n in best), key=lambda n: -best[n])
 
 
-def go(conn: sqlite3.Connection, seconds: float, agent: Callable[[], Agent], run: int, clock: Callable[[], float] = time.monotonic, vectors: embed.Vectors | None = None) -> dict[str, Any]:
+def go(conn: Connection, seconds: float, agent: Callable[[], Agent], run: int, clock: Callable[[], float] = time.monotonic, vectors: embed.Vectors | None = None) -> dict[str, Any]:
     """One session after the other until the time is up or nothing waits: first the texts without cards, then the next item whose site is on. A stopped
     site is left out, the others go on. Two programs in a row that end without `done` end the loop, because the third would, too."""
     until, dead = clock() + seconds, 0

@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from typing import Any
 
 from fsh.core.cards import TIMESTAMP_RE
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 from fsh.core.persons import resolve_id
@@ -17,7 +16,7 @@ from fsh.core.runs import produced_by
 ORDER = ["overview", "setup_and_screening", "entry_and_execution", "trade_management", "risk_and_sizing", "psychology_and_review", "checklists"]
 
 
-def validate_skill(conn: sqlite3.Connection, skill: dict[str, Any]) -> tuple[list[dict[str, str]], set[int]]:
+def validate_skill(conn: Connection, skill: dict[str, Any]) -> tuple[list[dict[str, str]], set[int]]:
     problems = [{"path": e["path"], "problem": e["problem"]} for e in schema_errors("person_skill", skill)]
     ids: set[int] = set()
     if problems:
@@ -44,7 +43,7 @@ def validate_skill(conn: sqlite3.Connection, skill: dict[str, Any]) -> tuple[lis
     return problems, ids
 
 
-def upsert_skill(conn: sqlite3.Connection, skill: dict[str, Any], run_id: int) -> dict[str, Any]:
+def upsert_skill(conn: Connection, skill: dict[str, Any], run_id: int) -> dict[str, Any]:
     if isinstance(skill, dict) and isinstance(skill.get("person_id"), str):
         skill = {**skill, "person_id": resolve_id(conn, skill["person_id"])}
     problems, ids = validate_skill(conn, skill)
@@ -64,7 +63,7 @@ def upsert_skill(conn: sqlite3.Connection, skill: dict[str, Any], run_id: int) -
     return {"id": int(cur.lastrowid), "status": "created"}
 
 
-def get_skills(conn: sqlite3.Connection, person_id: str, skill_name: str | None = None, category: str | None = None) -> list[dict[str, Any]]:
+def get_skills(conn: Connection, person_id: str, skill_name: str | None = None, category: str | None = None) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM person_skills WHERE person_id = ?", [resolve_id(conn, person_id)]
     if skill_name:
         sql += " AND skill_name = ?"
@@ -82,7 +81,7 @@ def get_skills(conn: sqlite3.Connection, person_id: str, skill_name: str | None 
     return rows
 
 
-def render_markdown(conn: sqlite3.Connection, person_id: str, skill_name: str | None = None, category: str | None = None) -> str:
+def render_markdown(conn: Connection, person_id: str, skill_name: str | None = None, category: str | None = None) -> str:
     p = conn.execute("SELECT canonical_name FROM persons WHERE id = ?", (person_id,)).fetchone()
     if p is None:
         raise CliError("NOT_FOUND", f"person {person_id} not found")
@@ -98,7 +97,7 @@ def render_markdown(conn: sqlite3.Connection, person_id: str, skill_name: str | 
     return "\n".join(out).rstrip() + "\n"
 
 
-def list_skills(conn: sqlite3.Connection, person_id: str | None = None) -> list[dict[str, Any]]:
+def list_skills(conn: Connection, person_id: str | None = None) -> list[dict[str, Any]]:
     sql = "SELECT person_id, skill_name, category, title, updated_at, json_array_length(source_card_ids_json) AS cards FROM person_skills"
     args: list[Any] = []
     if person_id:

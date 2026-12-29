@@ -6,13 +6,12 @@ from __future__ import annotations
 import json
 import re
 import secrets
-import sqlite3
 from copy import deepcopy
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Iterator, Mapping, NamedTuple
 
 from fsh.core import cards, content, outside, runs, translate, vocab
-from fsh.core.db import transaction
+from fsh.core.db import Connection, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -100,7 +99,7 @@ class _Part(NamedTuple):
 class Cards:
     """One text, one run. Whoever makes one calls `close`."""
 
-    def __init__(self, conn: sqlite3.Connection, content_id: str, run: int, vectors: embed.Vectors | None = None) -> None:
+    def __init__(self, conn: Connection, content_id: str, run: int, vectors: embed.Vectors | None = None) -> None:
         self.conn, self.id, self.run, self._vectors = conn, content_id, run, vectors
         self.TOOLS = tools()
         content.claim_content(conn, content_id, run)

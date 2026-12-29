@@ -11,9 +11,7 @@ item marked as done. The same call goes on after an interruption."""
 from __future__ import annotations
 
 import json
-import mmap
 import re
-import sqlite3
 import unicodedata
 from collections import Counter
 from functools import lru_cache
@@ -21,8 +19,8 @@ from hashlib import scrypt
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, NamedTuple
 
-from fsh.core import config, evidence
-from fsh.core.db import db_file, dumps, loads, transaction
+from fsh.core import config, db, evidence
+from fsh.core.db import Connection, OperationalError, dumps, found_in, has, loads, transaction
 from fsh.core.fts import GRAMMAR_KEYWORDS, STOPWORDS
 from fsh.core.ids import canonical_url, utc_now
 from fsh.core.output import CliError
@@ -103,32 +101,32 @@ CARD_TEXT = {"subject": GONE, "claim": GONE, "conditions_json": "[]", "action": 
              "entities_json": "[]", "numbers_json": "{}", "invalidation": None, "notes": None}
 
 
-def _tables(conn: sqlite3.Connection) -> list[str]:
+def _tables(conn: Connection) -> list[str]:
     """Every table with rows of its own; those of the word indexes are built from them."""
-    return [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '%\\_fts%' ESCAPE '\\' ORDER BY name")]
+    return [t for t in db.tables(conn) if not t.startswith("sqlite_") and "_fts" not in t]
 
 
-def _columns(conn: sqlite3.Connection, table: str) -> dict[str, str]:
+def _columns(conn: Connection, table: str) -> dict[str, str]:
     """The columns of a table that can hold a word, and what happens to them. A column that nobody has decided about stops the command."""
     out = {}
-    for c in conn.execute(f'PRAGMA table_info("{table}")'):
-        if c["type"].upper() in ("INTEGER", "REAL"):
+    for c in db.columns(conn, table):
+        if c.type.upper() in ("INTEGER", "REAL"):
             continue
-        if (how := COLUMNS.get(table, {}).get(c["name"], COLUMNS.get(table, {}).get("*"))) is None:
-            raise CliError("INTERNAL", f"nobody has decided what `forget` does with {table}.{c['name']}", "report this; nothing was changed")
-        out[c["name"]] = how
+        if (how := COLUMNS.get(table, {}).get(c.name, COLUMNS.get(table, {}).get("*"))) is None:
+            raise CliError("INTERNAL", f"nobody has decided what `forget` does with {table}.{c.name}", "report this; nothing was changed")
+        out[c.name] = how
     return out
 
 
 # --- marks -----------------------------------------------------------------------------------------------------------------
 
-def _ready(conn: sqlite3.Connection | None) -> bool:
+def _ready(conn: Connection | None) -> bool:
     """Only a database with migration 012 can forget, and one without a mark has nothing to refuse."""
     if conn is None:
         return False
     try:
         return conn.execute("SELECT 1 FROM forgotten LIMIT 1").fetchone() is not None
-    except sqlite3.OperationalError:
+    except OperationalError:
         return False
 
 
@@ -137,12 +135,12 @@ def _mark(salt: bytes, key: str) -> str:
     return scrypt(key.encode("utf-8", "surrogatepass"), salt=salt, n=4096, r=8, p=1, dklen=20).hex()
 
 
-def _marks(conn: sqlite3.Connection, keys: Iterable[str]) -> dict[str, str]:
+def _marks(conn: Connection, keys: Iterable[str]) -> dict[str, str]:
     salt = bytes(conn.execute("SELECT salt FROM forget_salt").fetchone()[0])
     return {k: _mark(salt, k) for k in dict.fromkeys(keys)}
 
 
-def marked(conn: sqlite3.Connection, keys: Iterable[str]) -> set[str]:
+def marked(conn: Connection, keys: Iterable[str]) -> set[str]:
     """Which of these keys were forgotten. Costs nothing while nothing was."""
     if not _ready(conn):
         return set()
@@ -178,7 +176,7 @@ def _said_keys(m: Mapping[str, Any]) -> list[str]:
 
 # --- not read again --------------------------------------------------------------------------------------------------------
 
-def refuse(conn: sqlite3.Connection | None, keys: Iterable[str]) -> None:
+def refuse(conn: Connection | None, keys: Iterable[str]) -> None:
     if conn is not None and marked(conn, keys):
         raise CliError("GONE", "somebody has asked to forget this, so fsh does not store or read it again", "leave it alone; only the owner of this database could say why")
 
@@ -188,11 +186,11 @@ def item_keys(target: str, platform: str = "") -> list[str]:
     return [f"content {target}", f"person {target}", f"source {target}", *_page_keys(target), *([f"content {platform}:{target}", *_account_keys(evidence.account({"platform": platform, "handle": target}))] if platform else [])]
 
 
-def refuse_item(conn: sqlite3.Connection | None, target: str, platform: str = "") -> None:
+def refuse_item(conn: Connection | None, target: str, platform: str = "") -> None:
     refuse(conn, item_keys(target, platform))
 
 
-def allowed(conn: sqlite3.Connection | None, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def allowed(conn: Connection | None, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The hits of a search or a list without those that were forgotten."""
     if conn is None or not _ready(conn):
         return items
@@ -200,7 +198,7 @@ def allowed(conn: sqlite3.Connection | None, items: list[dict[str, Any]]) -> lis
     return [i for i in items if not gone & {f"content {i['id']}", *_page_keys(i.get("ref"))}]
 
 
-def refuse_record(conn: sqlite3.Connection | None, record: Mapping[str, Any]) -> None:
+def refuse_record(conn: Connection | None, record: Mapping[str, Any]) -> None:
     """Before anything of a record is stored. The original answer that the reader has just saved goes, too."""
     if conn is None or not _ready(conn):
         return
@@ -217,7 +215,7 @@ def source_keys(source: Mapping[str, Any]) -> list[str]:
     return [f"source {source['id']}", *_page_keys(source.get("url"))] if source.get("id") else []
 
 
-def without(conn: sqlite3.Connection, record: dict[str, Any]) -> dict[str, Any]:
+def without(conn: Connection, record: dict[str, Any]) -> dict[str, Any]:
     """A record of others without the posts of the people who were forgotten: each stays as an empty place, without its words, its author and its id, which can hold the account."""
     refuse_record(conn, record)
     if not _ready(conn):
@@ -232,7 +230,7 @@ def without(conn: sqlite3.Connection, record: dict[str, Any]) -> dict[str, Any]:
     return {**record, "segments": [{**{k: v for k, v in s.items() if k not in ("author", "speaker_hint")}, "text": GONE, "locator": {}} if gone & set(keys(s.get("author"))) else s for s in record["segments"]]}
 
 
-def meant(conn: sqlite3.Connection, m: Mapping[str, Any]) -> bool:
+def meant(conn: Connection, m: Mapping[str, Any]) -> bool:
     """Does a mention mean somebody who was forgotten? By the account or id; by the name only when it says nothing else."""
     if not _ready(conn):
         return False
@@ -240,12 +238,12 @@ def meant(conn: sqlite3.Connection, m: Mapping[str, Any]) -> bool:
     return bool(marked(conn, own or _name_keys(m.get("name"))))
 
 
-def refuse_mention(conn: sqlite3.Connection, m: Mapping[str, Any]) -> None:
+def refuse_mention(conn: Connection, m: Mapping[str, Any]) -> None:
     if meant(conn, m):
         raise CliError("GONE", "somebody has asked to forget this person", "leave the mention out")
 
 
-def refuse_person(conn: sqlite3.Connection, person: Mapping[str, Any]) -> None:
+def refuse_person(conn: Connection, person: Mapping[str, Any]) -> None:
     """A record of a person. An equal name is enough unless the record has an account or an id that tells its person apart."""
     if not _ready(conn):
         return
@@ -256,7 +254,7 @@ def refuse_person(conn: sqlite3.Connection, person: Mapping[str, Any]) -> None:
         raise CliError("GONE", "a person with this name was forgotten because somebody asked for it", "if this is somebody else, add an account or an id that tells them apart (`aliases`, `external_ids`)")
 
 
-def refuse_place(conn: sqlite3.Connection, url: str | None = None, platform: str | None = None, handle: str | None = None) -> None:
+def refuse_place(conn: Connection, url: str | None = None, platform: str | None = None, handle: str | None = None) -> None:
     """A link or an account that somebody wants to add."""
     refuse(conn, [*_page_keys(url), *_account_keys(evidence.account({"platform": platform, "handle": handle}))])
 
@@ -287,22 +285,22 @@ def item(given: str) -> Item:
     return Item(kind, rest.strip())
 
 
-def _ids(conn: sqlite3.Connection, sql: str, *args: Any) -> list[Any]:
+def _ids(conn: Connection, sql: str, *args: Any) -> list[Any]:
     return [r[0] for r in conn.execute(sql, args)]
 
 
-def _family(conn: sqlite3.Connection, pid: str) -> list[str]:
+def _family(conn: Connection, pid: str) -> list[str]:
     from fsh.core.persons import resolve_id
-    return _ids(conn, "WITH RECURSIVE f(id) AS (SELECT ? UNION SELECT p.id FROM persons p JOIN f ON p.merged_into = f.id) SELECT f.id FROM f JOIN persons USING (id) ORDER BY f.id", resolve_id(conn, pid))
+    return _ids(conn, "WITH RECURSIVE f(id) AS (SELECT CAST(? AS TEXT) UNION SELECT p.id FROM persons p JOIN f ON p.merged_into = f.id) SELECT f.id FROM f JOIN persons USING (id) ORDER BY f.id", resolve_id(conn, pid))
 
 
-def _with_copies(conn: sqlite3.Connection, contents: Iterable[str]) -> list[str]:
+def _with_copies(conn: Connection, contents: Iterable[str]) -> list[str]:
     """And the same text under other addresses."""
-    return _ids(conn, f"WITH RECURSIVE f(id) AS (SELECT value FROM json_each(?) UNION SELECT c.id FROM contents c JOIN f ON c.duplicate_of = f.id UNION SELECT c.duplicate_of FROM contents c JOIN f ON c.id = f.id WHERE c.duplicate_of IS NOT NULL) "
+    return _ids(conn, f"WITH RECURSIVE f(id) AS (SELECT value FROM json_each(?) UNION SELECT CASE WHEN c.id = f.id THEN c.duplicate_of ELSE c.id END FROM contents c JOIN f ON c.duplicate_of = f.id OR c.id = f.id AND c.duplicate_of IS NOT NULL) "
                 "SELECT f.id FROM f JOIN contents USING (id) ORDER BY f.id", dumps(list(contents)))
 
 
-def reach(conn: sqlite3.Connection, it: Item) -> Reach:
+def reach(conn: Connection, it: Item) -> Reach:
     if it.kind == "content":
         contents = _with_copies(conn, [it.id])
         if not contents:
@@ -411,7 +409,7 @@ class Cleaner:
         return self.text(value)
 
 
-def _own_words(conn: sqlite3.Connection, r: Reach) -> set[str]:
+def _own_words(conn: Connection, r: Reach) -> set[str]:
     """The words of the rows that go."""
     found: set[str] = set()
     about = [("contents", "id", r.contents), ("content_segments", "content_id", r.contents), ("content_segments", "id", r.segments), ("segment_translations", "content_id", r.contents), ("mentions", "content_id", r.contents),
@@ -424,10 +422,10 @@ def _own_words(conn: sqlite3.Connection, r: Reach) -> set[str]:
     return found
 
 
-def _words_of_others(conn: sqlite3.Connection, words: set[str]) -> set[str]:
+def _words_of_others(conn: Connection, words: set[str]) -> set[str]:
     """Those of the words that something else has, too: a text, a person, a source, the first vocabulary, or fsh itself. Asked after the rows of the item are gone."""
     left = {w for w in words if len(w) < 3 or w.isdigit() or w in STOPWORDS}
-    left |= words & _words(" ".join(GRAMMAR_KEYWORDS)) | words & _words("\n".join(_ids(conn, "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")))
+    left |= words & _words(" ".join(GRAMMAR_KEYWORDS)) | words & _words(db.own_words(conn))
     left |= {w for w in words - left if conn.execute("SELECT 1 FROM segments_fts WHERE segments_fts MATCH ? LIMIT 1", (f'"{w}"',)).fetchone()}
     for table in _tables(conn):
         columns = [c for c, how in _columns(conn, table).items() if how == "kept" and not (table, c) in (("content_segments", "text"), ("card_citations", "quote"))]
@@ -441,11 +439,11 @@ def _words_of_others(conn: sqlite3.Connection, words: set[str]) -> set[str]:
 
 # --- the transaction ---------------------------------------------------------------------------------------------------------
 
-def _delete(conn: sqlite3.Connection, table: str, where: str, *args: Any) -> int:
+def _delete(conn: Connection, table: str, where: str, *args: Any) -> int:
     return conn.execute(f"DELETE FROM {table} WHERE {where}", args).rowcount
 
 
-def suspend(conn: sqlite3.Connection, card_id: int, why: str, now: str) -> bool:
+def suspend(conn: Connection, card_id: int, why: str, now: str) -> bool:
     """A card without a quote that counts is not found any more (CNF-R4). Part of the caller's transaction."""
     if conn.execute("UPDATE knowledge_cards SET status = 'retired', updated_at = ? WHERE id = ? AND status = 'active'", (now, card_id)).rowcount == 0:
         return False
@@ -453,7 +451,7 @@ def suspend(conn: sqlite3.Connection, card_id: int, why: str, now: str) -> bool:
     return True
 
 
-def _files(conn: sqlite3.Connection, r: Reach) -> list[str]:
+def _files(conn: Connection, r: Reach) -> list[str]:
     """The files that only the item has. Two people can have the same picture."""
     out = _ids(conn, f"SELECT raw_path FROM contents WHERE id {AMONG} AND raw_path IS NOT NULL AND raw_path NOT IN (SELECT raw_path FROM contents WHERE id NOT {AMONG} AND raw_path IS NOT NULL)", *[dumps(r.contents)] * 2)
     pictures = _ids(conn, f"SELECT path FROM person_images WHERE person_id {AMONG} UNION SELECT avatar_path FROM persons WHERE id {AMONG} AND avatar_path IS NOT NULL UNION SELECT avatar_path FROM sources WHERE id {AMONG} AND avatar_path IS NOT NULL",
@@ -477,20 +475,20 @@ class _Rows(NamedTuple):
     parts: str
 
 
-def _quotes(conn: sqlite3.Connection, at: _Rows, took: Counter[str], now: str) -> tuple[list[int], list[int]]:
+def _quotes(conn: Connection, at: _Rows, took: Counter[str], now: str) -> tuple[list[int], list[int]]:
     """The quotes go. A card that loses its last one is suspended, and its text, which an agent has made of that quote, goes too. Answers the cards that had such a quote, and those that are empty now."""
     theirs = f"content_id {AMONG} OR person_id {AMONG} OR EXISTS (SELECT 1 FROM content_segments s WHERE s.id {AMONG} AND s.content_id = card_citations.content_id AND s.seq = card_citations.segment_seq)"
     args = (at.contents, at.people, at.parts)
     touched = _ids(conn, f"SELECT DISTINCT card_id FROM card_citations WHERE {theirs} ORDER BY card_id", *args)
     decisions = _ids(conn, f"SELECT d.id FROM dedup_decisions d WHERE json_extract(new_card_json, '$.citation.content_id') {AMONG} OR json_extract(new_card_json, '$.citation.speaker.person_id') {AMONG} OR EXISTS (SELECT 1 FROM content_segments s "
-                     f"WHERE s.id {AMONG} AND s.content_id = json_extract(d.new_card_json, '$.citation.content_id') AND s.seq = json_extract(d.new_card_json, '$.citation.segment_seq'))", *args)
+                     f"WHERE s.id {AMONG} AND s.content_id = json_extract(d.new_card_json, '$.citation.content_id') AND s.seq = CAST(json_extract(d.new_card_json, '$.citation.segment_seq') AS INTEGER))", *args)
     _delete(conn, "quote_states", f"citation_id IN (SELECT id FROM card_citations WHERE {theirs})", *args)
     took["quotes"] = _delete(conn, "card_citations", theirs, *args)
     without = lambda which: _ids(conn, f"SELECT id FROM knowledge_cards k WHERE id {AMONG} AND NOT EXISTS (SELECT 1 FROM card_citations c WHERE c.card_id = k.id{which})", dumps(touched))
     took["cards suspended"] = sum(suspend(conn, c, "its last quote was forgotten", now) for c in without(" AND c.withdrawn_at IS NULL"))
     empty = without("")
     took["cards that keep other quotes"] = len(set(touched) - set(empty))
-    blank = _ids(conn, "WITH RECURSIVE f(id) AS (SELECT value FROM json_each(?) UNION SELECT k.id FROM knowledge_cards k JOIN f ON k.merged_into = f.id) SELECT id FROM f", dumps(empty))
+    blank = _ids(conn, "WITH RECURSIVE f(id) AS (SELECT CAST(value AS INTEGER) FROM json_each(?) UNION SELECT k.id FROM knowledge_cards k JOIN f ON k.merged_into = f.id) SELECT id FROM f", dumps(empty))
     cards = dumps(blank)
     conn.execute(f"UPDATE knowledge_cards SET {', '.join(f'{c} = ?' for c in CARD_TEXT)} WHERE id {AMONG}", (*CARD_TEXT.values(), cards))
     _delete(conn, "card_history", f"card_id {AMONG}", cards)
@@ -500,7 +498,7 @@ def _quotes(conn: sqlite3.Connection, at: _Rows, took: Counter[str], now: str) -
     return touched, blank
 
 
-def _who(conn: sqlite3.Connection, at: _Rows, took: Counter[str]) -> None:
+def _who(conn: Connection, at: _Rows, took: Counter[str]) -> None:
     """Who was meant. A question and its decision go with the last text that asks it, and with the person whom they are about."""
     keys = dumps(_ids(conn, f"SELECT DISTINCT k.key FROM mention_keys k JOIN mentions m ON m.id = k.mention_id WHERE m.content_id {AMONG} OR m.person_id {AMONG}", at.contents, at.people))
     mentions = dumps(_ids(conn, f"SELECT id FROM mentions WHERE content_id {AMONG} OR person_id {AMONG}", at.contents, at.people))
@@ -525,7 +523,7 @@ def _who(conn: sqlite3.Connection, at: _Rows, took: Counter[str]) -> None:
     took["links and accounts"] = _delete(conn, "person_links", f"id {AMONG}", links) + _delete(conn, "person_aliases", f"person_id {AMONG}", at.people)
 
 
-def _texts(conn: sqlite3.Connection, r: Reach, at: _Rows, took: Counter[str], urls: list[str]) -> None:
+def _texts(conn: Connection, r: Reach, at: _Rows, took: Counter[str], urls: list[str]) -> None:
     conn.execute(f"DELETE FROM segment_translations WHERE EXISTS (SELECT 1 FROM content_segments s WHERE s.id {AMONG} AND s.content_id = segment_translations.content_id AND s.seq = segment_translations.seq)", (at.parts,))
     for t in ("page_accounts", "segment_translations", "content_segments"):
         _delete(conn, t, f"content_id {AMONG}", at.contents)
@@ -540,7 +538,7 @@ def _texts(conn: sqlite3.Connection, r: Reach, at: _Rows, took: Counter[str], ur
     took["texts"] = _delete(conn, "contents", f"id {AMONG}", at.contents)
 
 
-def _person(conn: sqlite3.Connection, at: _Rows, took: Counter[str]) -> None:
+def _person(conn: Connection, at: _Rows, took: Counter[str]) -> None:
     took["rulebooks"] = _delete(conn, "person_skills", f"person_id {AMONG}", at.people)
     took["pictures"] = _delete(conn, "person_images", f"person_id {AMONG}", at.people)
     conn.execute(f"UPDATE quote_states SET person_id = NULL WHERE person_id {AMONG}", (at.people,))
@@ -556,16 +554,16 @@ def _person(conn: sqlite3.Connection, at: _Rows, took: Counter[str]) -> None:
     took["people"] = _delete(conn, "persons", f"id {AMONG}", at.people)
 
 
-def _phrases(conn: sqlite3.Connection, r: Reach, at: _Rows, urls: list[str]) -> list[str]:
+def _phrases(conn: Connection, r: Reach, at: _Rows, urls: list[str]) -> list[str]:
     """What stands only for the item: titles, addresses, names of two words, accounts. A short handle may be a word of the language, so it counts only with its `@`."""
-    titles = _ids(conn, f"SELECT title FROM contents WHERE id {AMONG} AND LENGTH(title) >= 12 AND INSTR(title, ' ') UNION SELECT title FROM sources WHERE id {AMONG} AND LENGTH(title) >= 8", at.contents, at.sources)
+    titles = _ids(conn, f"SELECT title FROM contents WHERE id {AMONG} AND LENGTH(title) >= 12 AND INSTR(title, ' ') > 0 UNION SELECT title FROM sources WHERE id {AMONG} AND LENGTH(title) >= 8", at.contents, at.sources)
     return [*titles, *(evidence.page_key(u) for u in urls), *(n for n in r.names if " " in n.strip()), *(i for c in r.contents if len(i := c.split(":", 1)[-1]) >= 8), *(a.account_id for a in r.accounts if len(a.account_id) >= 6),
             *(a.handle if len(a.handle) >= 8 or not a.handle.isalpha() else f"@{a.handle}" for a in r.accounts if a.handle)]
 
 
-def _take_out(conn: sqlite3.Connection, r: Reach, now: str) -> tuple[dict[str, int], dict[str, Any]]:
+def _take_out(conn: Connection, r: Reach, now: str) -> tuple[dict[str, int], dict[str, Any]]:
     """Every row of the item goes, then its words where agents have used them. Part of the caller's transaction."""
-    conn.execute("PRAGMA defer_foreign_keys = ON")
+    db.links_at_the_end(conn)
     took: Counter[str] = Counter()
     at = _Rows(dumps(r.contents), dumps(r.people), dumps(r.sources), dumps(r.segments))
     words = _own_words(conn, r)
@@ -589,13 +587,13 @@ def _take_out(conn: sqlite3.Connection, r: Reach, now: str) -> tuple[dict[str, i
                        ("skill", [k[0] for k in changed.get("person_skills", [])])):
         _delete(conn, "embeddings", f"kind = ? AND ref {AMONG}", kind, dumps([str(x) for x in refs]))
     _delete(conn, "embeddings", "kind = 'skill' AND CAST(ref AS INTEGER) NOT IN (SELECT id FROM person_skills)")
-    _delete(conn, "vector_log", "1")
+    _delete(conn, "vector_log", "1 = 1")
     conn.execute("INSERT INTO vector_log (mark) VALUES (random())")
     conn.execute(f"UPDATE knowledge_cards SET id = id WHERE id {AMONG}", (dumps(touched),))  # the word index of a card holds its quotes
     return {k: v for k, v in took.items() if v}, {"named_in": _named_by(conn, clean, r), "words": sorted((w for w in alone if len(w) > 4), key=lambda w: (-len(w), w))[:20]}
 
 
-def _sweep(conn: sqlite3.Connection, clean: Cleaner) -> dict[str, list[tuple[Any, ...]]]:
+def _sweep(conn: Connection, clean: Cleaner) -> dict[str, list[tuple[Any, ...]]]:
     """Go through every table once. Answers the keys of the rows that have changed."""
     changed: dict[str, list[tuple[Any, ...]]] = {}
     for table in _tables(conn):
@@ -603,7 +601,7 @@ def _sweep(conn: sqlite3.Connection, clean: Cleaner) -> dict[str, list[tuple[Any
         work = {c: h for c, h in how.items() if h in ("free", "row", "clear", "term", "fixed")}
         if not work or table in ("forgotten", "forget_salt", "forget_work", "vector_log"):
             continue
-        keys = [c["name"] for c in sorted((c for c in conn.execute(f'PRAGMA table_info("{table}")') if c["pk"]), key=lambda c: c["pk"])]
+        keys = [c.name for c in sorted((c for c in db.columns(conn, table) if c.pk), key=lambda c: c.pk)]
         at = " AND ".join(f"{k} = ?" for k in keys)
         todo = []
         for row in conn.execute(f"SELECT {', '.join(dict.fromkeys((*keys, *work)))} FROM {table}"):
@@ -636,7 +634,7 @@ def _sweep(conn: sqlite3.Connection, clean: Cleaner) -> dict[str, list[tuple[Any
     return changed
 
 
-def _named_by(conn: sqlite3.Connection, clean: Cleaner, r: Reach) -> list[str]:
+def _named_by(conn: Connection, clean: Cleaner, r: Reach) -> list[str]:
     """The texts of others that name the person or link to the item: fsh does not change what others have written."""
     found = {*r.shared, *_ids(conn, f"SELECT id FROM contents WHERE source_id {AMONG}", dumps(r.sources))}
     for name in r.names:
@@ -662,87 +660,50 @@ def _delete_files(paths: Iterable[str]) -> int:
     return n
 
 
-def _build_indexes(conn: sqlite3.Connection) -> None:
-    for t in _ids(conn, "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE VIRTUAL TABLE%fts5%'"):
-        conn.execute(f"INSERT INTO {t}({t}) VALUES ('rebuild')")
+def _build_indexes(conn: Connection) -> None:
+    for t in db.word_indexes(conn):
+        db.rebuild(conn, t)
 
 
-def write_anew(conn: sqlite3.Connection) -> None:
-    """The file without what was deleted: SQLite writes it again from the rows that are there, and the log is emptied."""
+def write_anew(conn: Connection) -> None:
     try:
-        conn.execute("VACUUM")
-    except sqlite3.OperationalError as e:
-        raise _unfinished(str(e)) from e
-    _empty_log(conn)
+        db.write_anew(conn)
+    except OperationalError as e:
+        raise _unfinished(conn, str(e)) from e
 
 
-def _empty_log(conn: sqlite3.Connection) -> None:
+def _empty_log(conn: Connection) -> None:
     try:
-        busy = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-    except sqlite3.OperationalError as e:
-        raise _unfinished(str(e)) from e
-    if busy:
-        raise _unfinished("another process is reading the database")
+        db.empty_log(conn)
+    except OperationalError as e:
+        raise _unfinished(conn, str(e)) from e
 
 
-def _unfinished(why: str) -> CliError:
+def _unfinished(conn: Connection, why: str) -> CliError:
     return CliError("CONFLICT", f"not finished: it is out of the tables, but its words may still be in the file ({why})",
-                    "VACUUM needs free space of twice the database and a moment without another process; then type the same command again")
+                    db.how_to_write_anew(conn))
 
 
-def _forms(needle: str) -> set[bytes]:
-    return {f.encode("utf-8", "surrogatepass") for f in (needle, needle.lower(), needle.upper(), needle.capitalize(), json.dumps(needle)[1:-1])}
-
-
-def found_in(path: Path, needles: Iterable[str]) -> set[str]:
-    """Which of these stand in the bytes of a file."""
-    if not path.is_file() or path.stat().st_size == 0:
-        return set()
-    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-        return {n for n in needles if any(m.find(form) >= 0 for form in _forms(n))}
-
-
-def _as_a_word(path: Path, needle: str) -> bool:
-    """Does it stand there with no letter beside it? Values lie in the file without a gap, so the end of one and the start of the next can spell a word by chance."""
-    if not needle.isalpha():
-        return bool(found_in(path, [needle]))
-    if not path.is_file() or path.stat().st_size == 0:
-        return False
-    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-        for form in _forms(needle):
-            i = m.find(form)
-            while i >= 0:
-                if not (m[max(i - 1, 0):i].isalpha() or m[i + len(form):i + len(form) + 1].isalpha()):
-                    return True
-                i = m.find(form, i + 1)
-    return False
-
-
-def database_files(conn: sqlite3.Connection) -> list[Path]:
-    db = db_file(conn)
-    return [db, db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm"), db.with_name(db.name + "-journal")]
-
-
-def _is_left(conn: sqlite3.Connection, needle: str) -> bool:
+def _is_left(conn: Connection, needle: str) -> bool:
     """Is a word that the file holds one of the item? Not where fsh leaves things as they are: in the text of somebody else, as a part of a longer word, or in
     the comments of fsh's own tables. When no row holds it, it is a rest of what was deleted, unless two values spell it by chance."""
     low, alone = needle.lower(), re.compile(r"(?<![^\W_])" + re.escape(needle) + r"(?![^\W_])", re.I)
-    there = conn.execute("SELECT 1 FROM sqlite_master WHERE INSTR(LOWER(sql), ?)", (low,)).fetchone() is not None
+    there = low in db.own_words(conn).lower()
     for table in _tables(conn):
         for c, how in _columns(conn, table).items():
-            for (value,) in conn.execute(f"SELECT {c} FROM {table} WHERE INSTR(LOWER({c}), ?)", (low,)):
+            for (value,) in conn.execute(f"SELECT {c} FROM {table} WHERE INSTR(LOWER(CAST({c} AS TEXT)), ?) > 0", (low,)):
                 there = True
                 if how != "kept" and isinstance(value, str) and alone.search(value):
                     return True
                 if how == "kept":
                     return False
-    return not there and any(_as_a_word(f, needle) for f in database_files(conn))
+    return not there and db.left_as_a_word(conn, needle)
 
 
 # --- the command -------------------------------------------------------------------------------------------------------------
 
-def _must_have_marks(conn: sqlite3.Connection) -> None:
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'forgotten'").fetchone() is None:
+def _must_have_marks(conn: Connection) -> None:
+    if not has(conn, "forgotten"):
         raise CliError("CONFLICT", "this database has no migration 012 yet", "run `fsh migrate`")
 
 
@@ -750,7 +711,7 @@ def _own_key(it: Item) -> str:
     return f"{it.kind} {it.id}"
 
 
-def begun(conn: sqlite3.Connection, it: Item) -> bool | None:
+def begun(conn: Connection, it: Item) -> bool | None:
     """None: never forgotten; False: interrupted; True: done."""
     _must_have_marks(conn)
     mark = _marks(conn, [_own_key(it)])[_own_key(it)]
@@ -758,15 +719,15 @@ def begun(conn: sqlite3.Connection, it: Item) -> bool | None:
     return None if r is None else bool(r[0])
 
 
-def _wait_for_the_others(conn: sqlite3.Connection) -> None:
+def _wait_for_the_others(conn: Connection) -> None:
     try:
         with transaction(conn):
             pass
-    except sqlite3.OperationalError as e:
+    except OperationalError as e:
         raise CliError("CONFLICT", f"another process is writing ({e}): nothing was changed", "type the same command again when it has ended") from e
 
 
-def look(conn: sqlite3.Connection, it: Item) -> dict[str, Any]:
+def look(conn: Connection, it: Item) -> dict[str, Any]:
     """What would go, for the question. Changes nothing."""
     _must_have_marks(conn)
     r = reach(conn, it)
@@ -779,7 +740,7 @@ def look(conn: sqlite3.Connection, it: Item) -> dict[str, Any]:
             "files": len([f for f in _files(conn, r) if config.resolve_path(f).is_file()]), "written_with_others": r.shared, "titles": _ids(conn, f"SELECT title FROM contents WHERE id {AMONG} AND title IS NOT NULL ORDER BY id LIMIT 10", contents)}
 
 
-def forget(conn: sqlite3.Connection, it: Item, at: Callable[[str], None] = lambda step: None) -> dict[str, Any]:
+def forget(conn: Connection, it: Item, at: Callable[[str], None] = lambda step: None) -> dict[str, Any]:
     """Forget it, or finish what was interrupted. `at` hears of each step: the tests stop there."""
     state = begun(conn, it)
     if state:
@@ -808,33 +769,34 @@ def forget(conn: sqlite3.Connection, it: Item, at: Callable[[str], None] = lambd
     at("indexes built")
     write_anew(conn)
     at("written anew")
-    left = {n for f in database_files(conn) for n in found_in(f, work["needles"])}
+    left = db.left(conn, work["needles"])
     if stays := [n for n in left if _is_left(conn, n)]:
-        raise _unfinished(f"{len(stays)} of {len(work['needles'])} words are still there")
-    conn.execute("PRAGMA secure_delete = ON")  # the note itself leaves only zeros
+        raise _unfinished(conn, f"{len(stays)} of {len(work['needles'])} words are still there")
+    db.leave_zeros(conn)  # the note itself leaves only zeros
     with transaction(conn):
         conn.execute("DELETE FROM forget_work WHERE mark = ?", (own,))
     _empty_log(conn)
     at("note deleted")
     with transaction(conn):
         conn.execute("UPDATE forgotten SET done = 1 WHERE mark = ? OR NOT EXISTS (SELECT 1 FROM forget_work)", (own,))
-    beside = [f for f in backups(conn) if f not in database_files(conn)]
+    beside = [f for f in backups(conn) if f not in db.files(conn)]
     return {"forgotten": f"{it.kind}:{it.id}", "took": work["took"], "files_deleted": deleted, "left_in_texts_of_others": work["named_in"], "backups_that_still_hold_it": holding(beside, work["needles"]),
-            "files_that_still_hold_it": holding(notes(db_file(conn).parent), work["needles"])}
+            "files_that_still_hold_it": holding(notes(conn), work["needles"])}
 
 
-def backups(conn: sqlite3.Connection) -> list[Path]:
+def backups(conn: Connection) -> list[Path]:
     """Copies of the database that fsh has made, and other databases beside it. A copy elsewhere is not found. In the folder that dth, hph and fsh share only those
     of fsh: nobody looks into the files of the others."""
-    db, home = db_file(conn), config.data_dir()
-    mine = "fsh[.-]*" if db.name == config.SHARED_DB else "*"
-    found = {p for p in (db.parent / "backups").rglob(mine) if p.is_file()} | set(db.parent.glob("fsh.db*" if mine != "*" else "*.db*"))
+    home, found = config.data_dir(), set()
+    for file in db.files(conn)[:1]:
+        mine = "fsh[.-]*" if file.name == config.SHARED_DB else "*"
+        found = {p for p in (file.parent / "backups").rglob(mine) if p.is_file()} | set(file.parent.glob("fsh.db*" if mine != "*" else "*.db*"))
     return sorted(found | {p for p in (home / "backups").rglob("*") if p.is_file()} | set(home.glob("*.db*")))
 
 
-def notes(beside: Path) -> list[Path]:
+def notes(conn: Connection) -> list[Path]:
     """What readers and agents have written, in the home folder or beside the database. Pictures, sound and models hold no words that can be searched."""
-    found = [p for home in {beside, config.data_dir()} for d in ("raw", "records", "transcripts", "papers", "inbox", "work", "evals") if (home / d).is_dir() for p in (home / d).rglob("*") if p.is_file()]
+    found = [p for home in {config.data_dir(), *(f.parent for f in db.files(conn)[:1])} for d in ("raw", "records", "transcripts", "papers", "inbox", "work", "evals") if (home / d).is_dir() for p in (home / d).rglob("*") if p.is_file()]
     return sorted(p for p in found if p.suffix not in (".png", ".jpg", ".webp", ".gif", ".mp3", ".m4a", ".wav"))
 
 

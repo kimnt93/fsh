@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from fsh.core import forget, migrations
-from fsh.core.db import connect
+from fsh.core.db import columns, connect, links_at_the_end
+from tests import stores
 
 TEXT, OTHER = "web:aaaa1111bbbb2222", "web:cccc3333dddd4444"
 URL = "https://pages.example/essay"
@@ -94,8 +95,8 @@ def build(path: Path) -> sqlite3.Connection:
 
 
 def with_all(conn: sqlite3.Connection) -> None:
-    conn.execute("BEGIN")
-    conn.execute("PRAGMA defer_foreign_keys = ON")
+    conn.execute("BEGIN IMMEDIATE")
+    links_at_the_end(conn)
     for table, values in ROWS:
         conn.execute(f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
     conn.execute("COMMIT")
@@ -111,9 +112,9 @@ def mine(kind: str, table: str) -> str:
     """The rows of the item: SQL for `WHERE`."""
     if kind == "content":
         return {"contents": f"id = '{TEXT}'", "content_segments": f"content_id = '{TEXT}'", "segment_translations": f"content_id = '{TEXT}'", "mentions": "id = 1", "mention_keys": "mention_id = 1", "page_accounts": f"content_id = '{TEXT}'",
-                "card_citations": f"content_id = '{TEXT}'", "person_reviews": "id = 1", "person_review_keys": "review_id = 1"}.get(table, "0")
+                "card_citations": f"content_id = '{TEXT}'", "person_reviews": "id = 1", "person_review_keys": "review_id = 1"}.get(table, "1 = 0")
     return {"persons": f"id = '{PERSON}'", "contents": "id = 'x:1'", "content_segments": "content_id = 'x:1' OR id = 5", "segment_translations": "content_id = 'x:2'", "sources": "id = 'x:user:adaexample'", "mentions": "id = 1", "mention_keys": "mention_id = 1",
-            "card_citations": "id IN (1, 5)", "person_reviews": "id = 1", "person_review_keys": "review_id = 1", "person_images": f"person_id = '{PERSON}'", "person_links": "id = 1", "person_aliases": f"person_id = '{PERSON}' AND platform = ''"}.get(table, "0")
+            "card_citations": "id IN (1, 5)", "person_reviews": "id = 1", "person_review_keys": "review_id = 1", "person_images": f"person_id = '{PERSON}'", "person_links": "id = 1", "person_aliases": f"person_id = '{PERSON}' AND platform = ''"}.get(table, "1 = 0")
 
 
 NOT_A_WORD = {"id", "content_id", "person_id", "source_id", "user_id", "parent_content_id", "duplicate_of", "merged_into", "src", "dst"}  # ids that other rows name
@@ -128,7 +129,7 @@ def places(conn: sqlite3.Connection, kind: str) -> list[tuple[str, str]]:
                 continue
             if how in ("free", "row", "clear") and not (table, column) in (("leases", "ref"), ("embeddings", "ref")) or column == "term":
                 out.append((table, column))
-            elif how == "kept" and column not in NOT_A_WORD and mine(kind, table) != "0" and (kind, table, column) != ("person", "content_segments", "author_handle"):  # by that their part in a thread is found
+            elif how == "kept" and column not in NOT_A_WORD and mine(kind, table) != "1 = 0" and (kind, table, column) != ("person", "content_segments", "author_handle"):  # by that their part in a thread is found
                 out.append((table, column))
     return [p for p in out if conn.execute(f"SELECT 1 FROM {p[0]} LIMIT 1").fetchone()]
 
@@ -136,13 +137,10 @@ def places(conn: sqlite3.Connection, kind: str) -> list[tuple[str, str]]:
 def plant(conn: sqlite3.Connection, kind: str, table: str, column: str, word: str) -> None:
     """Write the word into this column: in a row of the item where only that is theirs, else in every row."""
     how = forget.COLUMNS[table][column]
-    where = mine(kind, table) if how == "kept" else "1"
+    where = mine(kind, table) if how == "kept" else "1 = 1"
     if column == "term":
         term = "".join(c for c in forget._plain(word) if c.isascii() and c.isalnum()) or "zz9"
-        conn.execute("PRAGMA foreign_keys = OFF")
-        conn.execute("UPDATE vocabulary SET broader = ? WHERE broader = 'fade_it'", (f"{term}_it",))
-        conn.execute("UPDATE vocabulary SET term = ? WHERE term = 'fade_it'", (f"{term}_it",))
-        conn.execute("PRAGMA foreign_keys = ON")
+        stores.without_links(conn, ("UPDATE vocabulary SET broader = ? WHERE broader = 'fade_it'", (f"{term}_it",)), ("UPDATE vocabulary SET term = ? WHERE term = 'fade_it'", (f"{term}_it",)))
         return
     if table == "vocabulary":
         where = "run_id IS NOT NULL"
@@ -150,8 +148,8 @@ def plant(conn: sqlite3.Connection, kind: str, table: str, column: str, word: st
         conn.execute("UPDATE mention_keys SET key = ? WHERE mention_id = 1", (f"called ada {word}",))
         conn.execute("UPDATE person_review_keys SET key = ? WHERE review_id = 1", (f"called ada {word}",))
         return
-    keys = [r["name"] for r in conn.execute(f'PRAGMA table_info("{table}")') if r["pk"]]
-    for n, row in enumerate(conn.execute(f"SELECT {', '.join(keys)} FROM {table} WHERE {where}").fetchall()):
+    keys = [c.name for c in columns(conn, table) if c.pk]
+    for n, row in enumerate(conn.execute(f"SELECT {', '.join(keys)} FROM {table} WHERE {where} ORDER BY {', '.join(keys)}").fetchall()):
         if column.endswith("_json") or column == "external_ids":
             value = JSON_AS.get(column, '{{"say": "it is {}", "more": [["{}"], {{"{}": 1}}]}}').replace("{}", json.dumps(word, ensure_ascii=False)[1:-1]).replace("{{", "{").replace("}}", "}")
         elif column == "key" and table == "person_merge_rows":
