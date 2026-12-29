@@ -478,17 +478,20 @@ def helper(where: Any, wait: float, reads_only: bool) -> Connection:
 
 # --- the lock on texts (`fsh/core/outside.py`) ----------------------------------------------------------------------------------
 
-def _shown(conn: Connection, locked: Mapping[str, outside.Locked]) -> dict[str, str]:
-    """For each table with words from outside the question that leaves these words out, in PostgreSQL's words."""
+def _shown(conn: Connection, locked: Mapping[str, outside.Locked], sort: bool = False) -> dict[str, str]:
+    """For each table with words from outside the question that leaves these words out, in PostgreSQL's words. `sort`: by the key, as it is shown. The server gives rows
+    in the order of an index or of the room that it found for them, and in both the hidden words have a part."""
     out = {}
     for table, (row, hidden) in locked.items():
-        read, shown = row.replace("{}", "t"), []
-        for c in columns(conn, table):
+        read, shown, there = row.replace("{}", "t"), [], columns(conn, table)
+        for c in there:
             how = hidden.get(c.name)
             instead = f"CASE WHEN EXISTS (SELECT 1 FROM main.fsh_names n WHERE n.name = t.{c.name} AND n.ok AND n.rules = '{_rules()}') THEN t.{c.name} END" if how == outside.NAMED else _instead(c.name, how) if how else ""
             shown.append(f"CASE WHEN {read} THEN {instead} ELSE t.{c.name} END AS {c.name}" if how else f"t.{c.name}")
         if shown:
             out[table] = wording.say(f"SELECT {', '.join(shown)} FROM main.{table} t", (), conn._ask)[0].replace("%%", "%")
+            if sort:
+                out[table] += " ORDER BY " + ", ".join(str(n) for n, c in enumerate(there, 1) if c.pk)
     return out
 
 
@@ -536,7 +539,7 @@ def _closed_tables() -> set[str]:
 
 def _digest() -> str:
     """Another one when the views would be made in another way."""
-    return hashlib.sha256(repr((1, outside.COLUMNS, outside.ASKED, sorted(_closed_tables()), _rules())).encode()).hexdigest()[:16]
+    return hashlib.sha256(repr((2, outside.COLUMNS, outside.ASKED, sorted(_closed_tables()), _rules())).encode()).hexdigest()[:16]
 
 
 def _role(conn: Connection, name: str) -> tuple[bool, bool]:
@@ -583,7 +586,7 @@ def settle(conn: Connection) -> tuple[list[str], list[str]]:
     conn.execute("BEGIN IMMEDIATE")
     try:
         views = {t: f"{SCHEMA}.{ASK}{t}" for t in [*outside.COLUMNS, *outside.ASKED, *(v for v, _ in _views(conn))]}
-        made = [*_shown(conn, {**outside.COLUMNS, **outside.ASKED}).items(), *((v, wording.pointed(sql, views)) for v, sql in _views(conn))]
+        made = [*_shown(conn, {**outside.COLUMNS, **outside.ASKED}, sort=True).items(), *((v, wording.pointed(sql, views)) for v, sql in _views(conn))]
         for (old,) in conn.raw(f"SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '{SCHEMA}' AND c.relkind = 'v' AND c.relname LIKE 'fsh\\_ask\\_%'").fetchall():
             conn.raw(f'DROP VIEW IF EXISTS {SCHEMA}."{old}" CASCADE')
         for table, sql in made:

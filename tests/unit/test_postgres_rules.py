@@ -290,6 +290,21 @@ def test_fpg_r3_a_name_without_an_answer_is_withheld(store):
     assert title() is None, "FPG-R3: a verdict of another version does not count"
 
 
+def test_fpg_r3_the_order_of_the_rows_says_nothing_of_a_locked_text(asked):
+    """The server puts a changed row where it finds room, so a question without `ORDER BY` would show what is long and what was changed."""
+    where, conn = asked
+    conn.execute("INSERT INTO content_segments (content_id, seq, kind, text, locator_json) VALUES ('web:locked', 7, 'text', 'first', '{}'), ('web:locked', 8, 'text', 'second', '{}')")
+    conn.execute("INSERT INTO contents (id, platform, content_type) VALUES ('web:0', 'web', 'article')")
+    for table, key, text in (("content_segments", "id", "text"), ("contents", "id", "description")):
+        ask = f"SELECT {key} FROM {table}"
+        want = str([tuple(r) for r in conn.execute(f"{ask} ORDER BY {key}").fetchall()])
+        first = conn.execute(f"SELECT MIN({key}) FROM {table} WHERE {'content_id' if table != 'contents' else 'id'} = 'web:locked'").fetchone()[0]
+        for text_now in ("x" * 3000, "y"):
+            conn.execute(f"UPDATE {table} SET {text} = ? WHERE {key} = ?", (text_now, first))
+            assert by_an_agent(where, ask) == want, f"FPG-R3: {table}"
+        assert str([tuple(r) for r in conn.raw(f"SELECT {key} FROM fsh.{table}").fetchall()]) != want, "the row has moved"
+
+
 def test_fpg_r3_no_locked_program_learns_the_address():
     """Its environment is written down name by name: nothing of the server is among them, whatever the user has set."""
     names = [*("DATABASE_BACKEND DATABASE_DIR DATABASE_DSN POSTGRES_HOST POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB POSTGRES_SSLMODE".split()), "PGPASSWORD", "PGPASSFILE", "PGSERVICE", "PGHOST", "FSH_DB"]
