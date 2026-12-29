@@ -8,7 +8,7 @@ Three ways to look things up, from precise to broad.
 | the best matches across everything stored, ranked, with filters | `fsh search` / `kb search` / the [dashboard](dashboard.md) |
 | one exact thing by id | `kb card get`, `kb person get`, and for you `kb content view` |
 
-**Who finds what.** The words of stored texts are for you (in a terminal, in the dashboard) and for a [locked session](sessions.md#an-agent-reads-for-you). An agent finds cards, people and rulebooks: its search looks into no text and no quote, by word or by meaning, and `--types contents` answers `TEXT_LOCKED`
+**Who finds what.** The words of stored texts are for you (in a terminal, in the dashboard) and for a [locked session](sessions.md#an-agent-reads-for-you). An agent finds cards, people and rulebooks: its search looks into no text and no quote, by word or by meaning, and with `--types contents` it finds nothing and says why
 
 ## How matching works
 

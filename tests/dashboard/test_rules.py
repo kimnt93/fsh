@@ -291,11 +291,13 @@ def test_dsh_r7_every_question_shows_what_its_owner_may_see(home, tmp_path):
             for name, questions in ASKED.items():
                 for values in questions:
                     said = s.ask(name, **values)
-                    closed = caller == "agent" and values.get("types") == "contents"
-                    assert said.status == (400 if closed else 200) and (b"TEXT_LOCKED" in said.body) == closed and said.headers["x-fsh-asks-as"] == caller, (name, values)
+                    assert said.status == 200 and said.headers["x-fsh-asks-as"] == caller, (name, values)
+                    if caller == "agent" and values.get("types") == "contents":  # a hit in a text would say that a word stands there
+                        answer = json.loads(said.body)
+                        assert answer["data"]["results"] == [] and "the texts are locked" in answer["warnings"][0]
                     if caller == "agent" and name == "questions":  # the words of a text and whom they mean: it hears only how many wait
                         answer = json.loads(said.body)
-                        assert answer["data"]["reviews"] == [] and "fsh agent people" in answer["warnings"][0] and (answer["data"]["waiting"] is None) == ("person" in values)
+                        assert answer["data"]["reviews"] == [] and "locked: a locked session answers these questions: `fsh agent people`" in answer["warnings"][0] and (answer["data"]["waiting"] is None) == ("person" in values)
                     body = said.body.replace(b"plant00q", b"") if values.get("q") == "plant00q" else said.body  # a search repeats what was typed
                     found = [w for w in PLANTED if w in body]
                     hidden[caller] += len(found)
