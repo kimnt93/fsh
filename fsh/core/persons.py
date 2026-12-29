@@ -1164,10 +1164,22 @@ def store_mentions(conn: Connection, content_id: str, people: Any, links: Iterab
         _index_page(conn, content_id, links)
     if not isinstance(people, list) or not people:
         return
-    ids = [_store_mention(conn, content_id, m, run_id) for m in people]
+    ids = list(dict.fromkeys(i for m in people if (i := _store_mention(conn, content_id, m, run_id))))
+    if (later := getattr(conn, "later", None)) is not None:  # an agent has asked: `outside.match_later`
+        later.extend((i, run_id) for i in ids)
+        return
     known = _Known(conn)
-    for i in dict.fromkeys(filter(None, ids)):
+    for i in ids:
         _match_one(known, i, run_id, ask=False)
+
+
+def match_stored(conn: Connection, those: Iterable[tuple[int, int]]) -> None:
+    """The mentions of texts that `store_mentions` has only stored, each with its run."""
+    with transaction(conn):
+        known = _Known(conn)
+        for i, run_id in dict.fromkeys(those):
+            if conn.execute("SELECT 1 FROM mentions WHERE id = ?", (i,)).fetchone():
+                _match_one(known, i, run_id, ask=False)
 
 
 def _index_page(conn: Connection, content_id: str, links: Iterable[str]) -> None:

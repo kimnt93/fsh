@@ -108,13 +108,12 @@ class Call:
         return outside.opened(self.db, caller)
 
     def conn_to_store(self) -> Connection:
-        """For a whole text that comes in: whether it is there, and what belongs to it, only a connection that sees everything knows. What the command answers
-        with is made of ids and numbers alone."""
+        """For a whole text that comes in (`outside.opened_to_store`; `match_later` comes after it). What the command answers with is made of ids and numbers alone."""
         self.conn()
         if self.is_agent:
             from fsh.core import outside
             self.close()
-            self._conn, self.sees_all = outside.opened(self.db, "session"), True
+            self._conn, self.sees_all = outside.opened_to_store(self.db, self.ctx.caller), True
         return self._conn  # type: ignore[return-value]
 
     @property

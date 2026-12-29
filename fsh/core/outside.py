@@ -259,6 +259,29 @@ def sees(caller: str) -> bool:
     return caller in ("person", "session")
 
 
+def opened_to_store(where: str | Path | Server, caller: str) -> Connection:
+    """For a whole text that comes in: whether it is there, and what belongs to it, only a connection that sees everything knows. Whom the text means is
+    worked out from more than that text: from the links of other pages and from topics. For an agent this waits, as `later`, until `match_later` does it with
+    a connection that sees no more than that agent. Else the number of questions would tell whether a guess at a link is right (LCK-R2)."""
+    conn = opened(where, "session")
+    if not sees(caller):
+        conn.later = []  # type: ignore[attr-defined]
+    return conn
+
+
+def match_later(conn: Connection, where: str | Path | Server, caller: str) -> None:
+    """When the texts of `opened_to_store` are stored. What needs more than an agent sees, `fsh agent cards` finds out before it reads the text."""
+    later, conn.later = getattr(conn, "later", None), None  # type: ignore[attr-defined]
+    if not later:
+        return
+    from fsh.core import persons
+    mine = opened(where, caller)
+    try:
+        persons.match_stored(mine, later)
+    finally:
+        mine.close()
+
+
 def opened(where: str | Path | Server, caller: str) -> Connection:
     """`fsh.core.db.connect` for whoever asks: an agent gets a connection with the lock."""
     from fsh.core import db

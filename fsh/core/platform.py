@@ -318,7 +318,7 @@ def run_platform_cli(adapter: PlatformAdapter, argv: list[str] | None = None, ca
     def run() -> Result:
         conn = None
         try:
-            conn = outside.opened(config.db_path(args.db), "session") if (args.db or config.db_path().exists()) else None
+            conn = outside.opened_to_store(config.db_path(args.db), who) if (args.db or config.db_path().exists()) else None
         except CliError:  # a setting that names no database, or one of another program
             raise
         except Exception:  # noqa: BLE001
@@ -327,7 +327,10 @@ def run_platform_cli(adapter: PlatformAdapter, argv: list[str] | None = None, ca
             return act(adapter, args, conn, who)
         finally:
             if conn is not None:
-                conn.close()
+                try:
+                    outside.match_later(conn, config.db_path(args.db), who)
+                finally:
+                    conn.close()
 
     output.run_command(command, run if sees else lambda: for_an_agent(run, " ".join(argv)), fmt)
 

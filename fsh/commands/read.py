@@ -119,11 +119,14 @@ def _item(words: list[str]) -> None:
     def run() -> Result:
         if not config.db_path().exists():
             raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-        conn = outside.opened(config.db_path(), "session")
+        conn = outside.opened_to_store(config.db_path(), who)
         try:
             return of_item(conn, args.item, args.run, args.ingest, who)
         finally:
-            conn.close()
+            try:
+                outside.match_later(conn, config.db_path(), who)
+            finally:
+                conn.close()
 
     def quietly() -> Result:
         """An agent may not see the address of the item, and an error could repeat it."""
