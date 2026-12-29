@@ -450,7 +450,7 @@ NEW = {"quote_states", "contradictions", "contradiction_moves", "card_backing"}
 def before_013(path: Any) -> tuple[Any, Any]:
     conn = connect(old_database(path / "knowledge.db"))
     folder = path / "migrations"
-    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("013*", "020*", "__pycache__"))
+    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("013*", "020*", "022*", "__pycache__"))
     return conn, folder
 
 

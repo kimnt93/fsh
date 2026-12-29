@@ -14,7 +14,8 @@ second record for somebody known (FSH-26). The dashboard (FSH-17, FSH-18) added 
 answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else.
 A quote corrected to `backtested` raises its card in four answers of `support`, and `audit` counts the cards that stand too low (FSH-37).
 Since FSH-14 they are the answers of a person, because an agent outside a session is told less. Migration 020 added its name to the lists, a card and its quotes
-say which version of the instructions made them (`by-hand` without a session), and two hints name the new place of a page. Migration 021 (FSH-15) added its name to the lists, and the count of those that an old store lacks is one higher."""
+say which version of the instructions made them (`by-hand` without a session), and two hints name the new place of a page. Migration 021 (FSH-15) added its name to the lists, and the count of those that an old store lacks is one higher.
+Migration 022 (FSH-16) did the same, and `review list` knows the type `sample`."""
 
 from __future__ import annotations
 
@@ -189,7 +190,7 @@ SCENARIOS: dict[str, list[Case]] = {
         c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "guest", "name": "Example, Ada", "affiliation": "Fabrikam Inc."}, {"content_id": VIDEO, "role": "host", "name": "Ben Sample", "platform": "x", "account_id": "7"},
                                                     {"content_id": VIDEO, "role": "guest", "platform": "x", "handle": "Ada"}, {"content_id": VIDEO, "role": "author", "name": "Fabrikam Capital"}]),
         c("person match --create --run 5 --content youtube:abc123def45"), c("person match --run 5"), c("person match --run 5 --file m.json", m=[{"content_id": VIDEO, "role": "nosuch"}]), c("person match --content youtube:abc123def45"),
-        c("review list --type person"), c("review list --limit 1 --after 1"), c("review list --status owner"), c("review list --limit 0"), c("review list --type sample"),
+        c("review list --type person"), c("review list --limit 1 --after 1"), c("review list --status owner"), c("review list --limit 0"), c("review list --type text"), c("review list --type sample"),
         c("review decide 3 --as same --person ada-example --run 5 --ground detail --reason name", "--quote", "not in the question"), c("review decide 3 --as same --person ada-example --ground detail --reason name --quote Fabrikam"),
         c("review decide 3 --as not-same --person ada-example-2 --run 5 --ground name --reason", "no employer is known", "--quote", "Fabrikam Inc."), c("review decide 3 --as same --person ada-example --run 5 --reason name --quote Fabrikam"),
         c("review decide 3 --as same --person ada-example --run 5 --ground company --reason name --quote Fabrikam"),

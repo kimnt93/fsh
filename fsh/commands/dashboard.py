@@ -91,6 +91,7 @@ QUESTIONS: dict[str, Question] = {
     "cards-of": Question(("person", "cards", "--short"), {"id": PERSON}, "id"),
     "rulebook": Question(("rulebook", "get"), {"id": PERSON}, "id"),
     "questions": Question(("review", "list", "--type=person"), {"status": _one_of("open", "owner", "settled"), "person": PERSON, "by": "owner", "blind": FLAG, "limit": COUNT}),
+    "samples": Question(("review", "list", "--type=sample", "--blind", "--limit=50"), {"status": _one_of("open", "settled")}),
     "contradictions": Question(("review", "list", "--type=contradiction"), {"status": _one_of("open", "explained", "withdrawn", "any"), "card": NUMBER, "limit": COUNT}),
 }
 
@@ -110,8 +111,13 @@ def _sessions(who: str) -> Result:
     return agent.sessions(argparse.Namespace(limit=20), who)
 
 
+def _improvement(who: str) -> Result:
+    from fsh.commands import improve
+    return improve.status(who)
+
+
 # These have a parser of their own and never go to the helper process, so the function behind the command answers.
-OWN: dict[str, tuple[str, Callable[[str], Result]]] = {"helper": ("daemon.status", _helper), "sites": ("site.list", _sites), "sessions": ("agent.sessions", _sessions)}
+OWN: dict[str, tuple[str, Callable[[str], Result]]] = {"helper": ("daemon.status", _helper), "sites": ("site.list", _sites), "sessions": ("agent.sessions", _sessions), "improvement": ("improve.status", _improvement)}
 
 
 def _text(raw: str) -> str:

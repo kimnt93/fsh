@@ -9,7 +9,7 @@ from fractions import Fraction
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import cards, drift, versions
+from fsh.core import cards, drift, mistakes, versions
 from fsh.core.output import CliError
 from logic.every import every
 from tests.integration.sample_world import NEXT, OLD, V, plain, samples
@@ -171,6 +171,23 @@ def _should_stop(words):
     counts = len(both) >= 10 and 10 * sum(w["agent"][0] == w["owner"][0] for w in both) >= 9 * len(both)
     last = [x[0] for x in sorted((w["owner"] if "owner" in w else w["agent"] for w in words.values() if "owner" in w or counts), key=lambda x: x[1])][-100:]
     return len(last) >= 20 and _wilson(sum(last), len(last))
+
+
+@every(st.tuples(st.lists(SAY, max_size=30)), ([(0, "agent", "wrong"), (1, "owner", "wrong"), (2, "owner", "unclear"), (1, "agent", "right")],), ([(0, "owner", "wrong"), (0, "owner", "right"), (1, "owner", "right"), (1, "owner", "wrong")],),
+       ([(i, "both", "right") for i in range(20)] + [(20, "agent", "wrong")],))
+def test_gat_r9_a_card_is_a_mistake_when_the_owner_says_wrong_and_by_nothing_else(says):
+    """Also while the answers of sessions count, and until the owner says something else."""
+    with samples() as w:
+        numbers, last = w.sampled(40), {}
+        for i, who, answer in says:
+            for by in ("agent", "owner") if who == "both" else (who,):
+                if by == "owner":
+                    w.owner(numbers[i], answer)
+                    last[drift.shown(w.conn, numbers[i])["card"]["id"]] = answer
+                elif numbers[i] in drift.for_judge(w.conn):
+                    w.agent(numbers[i], answer)
+        there = mistakes.there_are(w.conn, "fsh-cards")
+        assert {m.number for m in there} == {card for card, answer in last.items() if answer == "wrong"} and len(there) == len({m.number for m in there}), "GAT-R9: only what the owner has marked wrong"
 
 
 @every(st.tuples(st.lists(SAY, min_size=20, max_size=70)), ([(i, "owner", "wrong" if i < 5 else "right") for i in range(20)],), ([(i, "owner", "wrong" if i < 4 else "right") for i in range(20)],),

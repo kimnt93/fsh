@@ -161,17 +161,14 @@ def test_the_version_is_frozen_in_the_same_step(state, monkeypatch):
             versions.may_store(w.conn, versions.Follows("fsh-cards", V, {}), 1)
 
 
-def test_the_texts_that_one_version_of_the_steps_of_a_site_has_read(monkeypatch):
-    from fsh.browser import steps
+def test_the_texts_that_one_version_of_the_steps_of_a_site_has_read():
     broken = []
-    monkeypatch.setattr(steps, "of", lambda site: type("S", (), {"version": 7, "state": "tested"})())
-    monkeypatch.setattr(steps, "taken_back", lambda site, number: broken.append((site, number)))
     with samples() as w:
         new, old, other = (w.card(OLD, text=w.text(site=s, steps=n)) for s, n in (("invented", 7), ("invented", 6), ("another", 7)))
-        got = drift.take_back(w.conn, drift.taken("fsh-read/invented:6"), w.run)
+        got = drift.take_back(w.conn, drift.taken("fsh-read/invented:6"), w.run, False, lambda: broken.append(6))
         assert (got["suspended"], got["version"], broken) == (1, "retired", []) and w.status(old) != "active"
-        got = drift.take_back(w.conn, drift.taken("fsh-read/invented:7"), w.run)
-        assert (got["suspended"], got["version"], broken) == (1, "broken", [("invented", 7)]) and w.status(new) != "active" and w.status(other) == "active"
+        got = drift.take_back(w.conn, drift.taken("fsh-read/invented:7"), w.run, True, lambda: broken.append(7))
+        assert (got["suspended"], got["version"], broken) == (1, "broken", [7]) and w.status(new) != "active" and w.status(other) == "active"
         drift.undo(w.conn, drift.taken("fsh-read/invented:7"), w.run)
         assert w.status(new) == "active" and w.status(old) != "active" and w.state(OLD) == "retired"
 

@@ -24,4 +24,4 @@ def test_a_page_only_moved(page):
 
 
 def test_every_page_of_a_session_is_known():
-    assert {str(p.relative_to(SKILLS)) for p in SKILLS.glob("*/session/*")} == {*BEFORE, "fsh-people/session/people.md"}
+    assert {str(p.relative_to(SKILLS)) for p in SKILLS.glob("*/session/*")} == {*BEFORE, "fsh-people/session/people.md", "fsh-improve/session/judge.md"}

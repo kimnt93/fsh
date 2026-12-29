@@ -10,7 +10,7 @@ from copy import deepcopy
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Iterator, Mapping, NamedTuple
 
-from fsh.core import content, outside, persons, runs, translate, versions, vocab
+from fsh.core import content, drift, outside, persons, runs, translate, versions, vocab
 from fsh.core.db import Connection, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
@@ -216,7 +216,9 @@ class Cards:
     # --- the end
 
     def _keep(self) -> None:
-        content.set_done(self.conn, self.id, self._sure, self._before + self._items, self.follows.version if self.follows else versions.BY_HAND, self.run)
+        done = content.set_done(self.conn, self.id, self._sure, self._before + self._items, self.follows.version if self.follows else versions.BY_HAND, self.run)
+        if self.follows and done["process_status"] == "processed":
+            drift.worked_through(self.conn, self.id, self.run)
 
     def report(self) -> dict[str, Any]:
         return {"items": self._items, "result": self._result, "next": [], "stopped": None, "blocked": 0}

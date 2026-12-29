@@ -81,10 +81,12 @@ def _calls(conn: Connection, item: Mapping[str, Any]) -> Iterator[tuple[str, lis
 
 def of_item(conn: Connection, number: int, run: int | None, ingest: bool, who: str) -> Result:
     """Reads what a queue item names. Its end is the business of the caller: `fsh queue update`, or the loop of `fsh agent run`."""
+    from fsh.core import drift
     from fsh.core.platform import act, build_parser
     item = conn.execute("SELECT * FROM explore_queue WHERE id = ?", (number,)).fetchone()
     if item is None:
         raise CliError("NOT_FOUND", f"queue item {number} not found")
+    drift.pass_over(conn, item)
     why: CliError | None = None
     for name, words in _calls(conn, item):
         adapter = reader(name)

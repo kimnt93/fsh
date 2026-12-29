@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any, Callable
+from urllib.parse import unquote, urlsplit
 
 from fsh.core import budgets, outside, runs
 from fsh.core.db import Connection, Row, dumps, loads, transaction
@@ -19,6 +21,28 @@ VERDICTS = ("no_answer", "weak_answer", "conflicting")
 SESSION = "session:"  # `origin_ref` of an item that a locked session has named: its address comes from a page
 GAP_STATUSES = ("open", "exploring", "filled", "wont_fill")
 
+
+# --- whom an address names ---------------------------------------------------------------------------------
+
+PEOPLE = frozenset("user users u in profile company channel c author a".split())  # in an address a name stands behind these
+WORDS = PEOPLE | frozenset("status post posts p r t watch shorts video videos comment comments item abs pub feed update permalink groups thread story article articles news note notes archive".split())
+NOBODY = frozenset("home search explore hashtag tags tag topics i login about".split())
+
+
+def name_in(address: str) -> str:
+    """The name of an author in the address of their page or of one of their posts, or ""."""
+    try:
+        parts = [p for p in unquote(urlsplit(address).path).split("/") if p]
+    except ValueError:
+        return ""
+    if parts and parts[0].lower() in PEOPLE:
+        name = parts[1] if len(parts) > 1 else ""
+    else:
+        name = parts[0] if parts and (len(parts) == 1 or parts[1].lower() in WORDS) else ""
+    return "" if name.lower() in WORDS | NOBODY or re.search(r"\s", name) or len(name) > 100 else name
+
+
+# --- the items --------------------------------------------------------------------------------------------
 
 def add(conn: Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
     """Insert a queue item; duplicates (same target, platform, action) are ignored and returned as `existing`."""
@@ -69,7 +93,7 @@ def next_items(conn: Connection, limit: int = 5, platform: str | None = None, ru
                 break
             if outside.is_locked(conn) and (r["origin_ref"] or "").startswith(SESSION):
                 continue  # an agent does not see its address: `fsh agent read --item` and `fsh agent run` take it
-            if only and not only(r) or paused.item(r):
+            if paused.item(r) or only and not only(r):
                 continue
             pf = r["platform"]
             if pf and pf not in blocked:

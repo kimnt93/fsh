@@ -40,7 +40,7 @@ ASKED: dict[str, list[dict[str, str]]] = {
     "graph": [{"node": "card:2", "depth": "2"}, {"node": f"person:{WHO}", "depth": "1", "limit": "500"}, {"node": "term:breakout", "from": "2020-01-01", "to": "2026-12-20"}, {"node": f"content:{READ}"}],
     "person": [{"id": WHO}], "cards-of": [{"id": WHO}], "rulebook": [{"id": WHO}],
     "questions": [{}, {"status": "owner", "person": WHO, "limit": "1"}, {"status": "settled"}, {"status": "owner", "blind": "yes"}, {"status": "owner", "blind": "yes", "person": WHO, "limit": "200"}, {"status": "settled", "by": "owner", "limit": "200"}], "contradictions": [{}, {"status": "any", "card": "2", "limit": "20"}],
-    "helper": [{}], "sites": [{}], "sessions": [{}],
+    "samples": [{}, {"status": "open"}, {"status": "settled"}], "improvement": [{}], "helper": [{}], "sites": [{}], "sessions": [{}],
 }
 NAMES = [*dashboard.QUESTIONS, *dashboard.OWN]
 
@@ -349,7 +349,7 @@ def test_dsh_r11_no_question_of_the_page_tells_what_was_proposed(tmp_path, monke
         db.close()
         blind = [{"status": "owner", "blind": "yes", "limit": "200"}, {"status": "settled", "by": "owner", "limit": "200"}]
         questions = {**{name: [{}] for name in ("stats", "gaps", "queue", "people", "contradictions")}, "questions": [*blind, *({**blind[0], "person": who} for who in PEOPLE)], "card": [{"id": "1"}], "timeline": [{"node": "card:1"}, *({"node": f"person:{who}"} for who in PEOPLE)],
-                     "graph": [{"node": f"person:{who}", "depth": "2"} for who in PEOPLE], "search": [{"q": "Ada Example"}, {"q": "ada_two"}, {"q": "zebra"}, {"q": "breakout"}], **{name: [{"id": who} for who in PEOPLE] for name in ("person", "cards-of", "rulebook")}, "runs": [{}]}
+                     "graph": [{"node": f"person:{who}", "depth": "2"} for who in PEOPLE], "search": [{"q": "Ada Example"}, {"q": "ada_two"}, {"q": "zebra"}, {"q": "breakout"}], **{name: [{"id": who} for who in PEOPLE] for name in ("person", "cards-of", "rulebook")}, "runs": [{}], "samples": [{}, {"status": "settled"}]}
         assert set(questions) == set(dashboard.QUESTIONS)
         with Served(ctx(folder, caller), tmp_path / "page") as s:
             said.append({(name, urlencode(v)): (a.status, without_proposals(a.body)) for name, qs in questions.items() for v in qs for a in [s.ask(name, **v)]})

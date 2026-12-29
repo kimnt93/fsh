@@ -182,10 +182,21 @@
    "review",
    "list",
    "--type",
-   "sample"
+   "text"
   ],
   "code": 2,
-  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --type: invalid choice: 'sample' (choose from 'person', 'contradiction')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "out": "{\"ok\":false,\"command\":\"kb\",\"error\":{\"code\":\"USAGE\",\"message\":\"argument --type: invalid choice: 'text' (choose from 'person', 'contradiction', 'sample')\",\"hint\":null,\"retry_after_sec\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
+  "err": ""
+ },
+ {
+  "argv": [
+   "review",
+   "list",
+   "--type",
+   "sample"
+  ],
+  "code": 0,
+  "out": "{\"ok\":true,\"command\":\"kb.review.list\",\"data\":{\"waiting\":0,\"reviews\":[],\"next\":null},\"warnings\":[],\"meta\":{\"elapsed_ms\":0}}\n",
   "err": ""
  },
  {

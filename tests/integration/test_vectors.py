@@ -420,7 +420,7 @@ def test_vectors_of_an_old_model_stay_and_search_says_what_to_do(two):
 
 def test_a_database_that_is_not_migrated_yet_works_as_before(tmp_path):
     seven = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", seven, ignore=shutil.ignore_patterns("008*", "020*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", seven, ignore=shutil.ignore_patterns("008*", "020*", "022*", "__pycache__"))
     c = connect(tmp_path / "seven.db")
     migrations.migrate(c, seven)
     start_run(c, "test", "pytest", "manual", "none")
