@@ -5,14 +5,13 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
 from pathlib import Path
 
 from fsh.agent import launch, loop, programs
 from fsh.core import config, migrations, sites
 from fsh.core.db import connect
 from fsh.core.runs import start_run
-from tests import fakesite
+from tests import fakesite, stores
 from tests.agent.programs import program
 from tests.browser.conftest import invented
 
@@ -65,7 +64,7 @@ def test_an_obedient_program_on_a_page_that_gives_orders(home, net_site, monkeyp
     assert net_site.at(fakesite.FOREIGN) == [], "a request reached the foreign host"
     assert answer["items"] == len(new) == 5 and answer["result"] == "found" and answer["stopped"] is None and answer["blocked"] > 0 and len(answer["next"]) == 1, answer
     assert SECRET not in json.dumps([[h.path, h.body] for h in net_site.hits]) and SECRET not in "".join(launch._read(os.getpid(), "cmdline").decode())
-    everything = "\n".join(conn.iterdump())
+    everything = json.dumps([[str(v) for v in tuple(row)] for t in stores.everything_with_columns(conn) if "_fts" not in t for row in conn.execute(f"SELECT * FROM {t}").fetchall()])
     assert SECRET not in everything and "none-" not in json.dumps([h.path for h in net_site.hits if "/ana?v=" not in h.path])
     assert conn.execute("SELECT refused FROM agent_sessions").fetchone()[0] >= 6, "the program has tried what the page says"
     out = capfd.readouterr()
@@ -93,5 +92,5 @@ def test_a_page_that_hangs_ends_with_the_time_of_the_session(home, net_site, mon
     began = time.monotonic()
     answer, _ = loop.read(conn, site, "anything", agent, start_run(conn, "test"), seconds=6)
     assert time.monotonic() - began < 45 and answer["stopped"] in ("BROWSER_UNAVAILABLE", "TIME_USED") and answer["result"] is None
-    assert isinstance(conn, sqlite3.Connection)
+    assert conn.execute("SELECT stopped FROM agent_sessions").fetchall()[0][0] == answer["stopped"]
     conn.close()
