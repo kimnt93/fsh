@@ -76,6 +76,7 @@ jobs:
     env:
       DATABASE_BACKEND: postgres
       DATABASE_DSN: postgresql://lazyquant:only-here-${{ github.run_id }}@127.0.0.1:5432/lazyquant
+      LOGIC_CASES: "100" # drawn cases for each rule: 1000, as on SQLite, take more than an hour, for every statement goes to the server and back
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
