@@ -139,6 +139,7 @@ STATEMENTS = [
     "SELECT CAST(12 AS TEXT), CAST('a' AS TEXT), CAST(NULL AS TEXT), CAST(4 AS REAL) / 8",
     # text
     "SELECT LOWER('ÄÉ ABC İ'), UPPER('straße é'), LENGTH('漢字é😀'), LENGTH(''), LENGTH(NULL)", "SELECT SUBSTR('漢字é😀x', 2, 3), SUBSTR('abc', 1, 0), SUBSTR('abc', 9, 2), INSTR('漢字é', 'é'), INSTR('abc', ''), INSTR('abc', 'x')",
+    "SELECT ('Ä' || 'B') LIKE 'äb', ('A' || 'B') LIKE 'ab', TRIM(' Ä') LIKE 'ä%', TRIM(' É') NOT LIKE 'é'",  # no column and no text alone, so nothing else says how it compares
     "SELECT 'AB' LIKE 'ab', 'ÄB' LIKE 'äb', 'a_b' LIKE 'a\\_b' ESCAPE '\\', 'axb' LIKE 'a\\_b' ESCAPE '\\', 'a\\b' LIKE 'a\\b', NULL LIKE 'a', 'a\nb' LIKE 'a%b'",
     "SELECT 'handle x' GLOB 'handle *', 'Handle x' GLOB 'handle *', '2026-01-02' GLOB '[12][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*', 'a.b' GLOB 'a?b', 'a.b' NOT GLOB 'a.b', 'é' GLOB '[^a-z]'",
     "SELECT 'a' || 'b', 'a' || NULL, 'a' || 1, TRIM('  a '), REPLACE('aXbX', 'X', 'é'), COALESCE(NULL, 'x'), NULLIF('a', 'a')", "SELECT 'it''s', '', X'00FF', '100%', '?'",

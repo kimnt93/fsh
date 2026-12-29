@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import itertools
 import json
 import os
@@ -108,6 +109,7 @@ passwords = st.text(st.sampled_from(string.ascii_letters + string.digits + " !\"
 @settings(max_examples=CASES, deadline=None, suppress_health_check=list(HealthCheck))
 @given(password=passwords, by=st.sampled_from(["dsn", "option", "values"]))
 @example(password="p%41ss", by="dsn")
+@example(password="label", by="dsn")
 @example(password="it's \\ok", by="values")
 def test_db_r7_in_no_form_of_a_message(password, by):
     env = {"dsn": {"DATABASE_DSN": f"postgresql://u:{quote(password, safe='')}@h:1/d"}, "option": {"DATABASE_DSN": f"postgresql://h/d?user=u&password={quote(password, safe='')}"},
@@ -119,7 +121,9 @@ def test_db_r7_in_no_form_of_a_message(password, by):
         clean = s.without_password(text)
         assert password not in clean and quoted not in clean, f"DB-R7: {by}"
     for shown in (str(s), repr(s), f"{s}", json.dumps({"db": s}, default=str), str([s]), repr({"a": s})):
-        assert quoted not in shown and password not in shown.replace("postgresql://u@localhost:5432/lazyquant", "").replace("postgresql://u@h:1/d", "").replace("postgresql://u@h/d", "").replace("Server(label=", ""), "DB-R7"
+        for fixed in ("postgresql://u@localhost:5432/lazyquant", "postgresql://u@h:1/d", "postgresql://u@h/d", "Server(label="):
+            shown = shown.replace(fixed, "")  # a drawn password can be a word of these
+        assert quoted not in shown and password not in shown, "DB-R7"
 
 
 def test_db_r7_the_note_of_the_doctor_holds_no_part_of_the_address(tmp_path):
@@ -178,6 +182,17 @@ def test_db_r4_every_combination(places, monkeypatch, tmp_path):
             n += 1
         assert snapshot(user.parent) == before, "DB-R4: looking made or changed something"
     assert n == 8 * 2 * 4 * 2 * 2 * 2 * 2 * 4 * 2
+
+
+def test_db_r4_the_file_of_database_dir_is_named_when_an_older_setting_wins(tmp_path):
+    there = tmp_path / "shared/fsh.db"
+    there.parent.mkdir()
+    there.write_bytes(b"x")
+    env = {"DATABASE_DIR": str(there.parent), "FSH_DB": str(tmp_path / "own.db")}
+    used = config.find_db(None, env, None, tmp_path).path
+    assert used == tmp_path / "own.db" and config.other_dbs(used, env, None, tmp_path) == [there], "DB-R4: the doctor has to name it"
+    del env["FSH_DB"]
+    assert config.other_dbs(config.find_db(None, env, None, tmp_path).path, env, None, tmp_path) == [], "DB-R4: this one is used"
 
 
 def test_db_r4_a_folder_or_a_broken_link_is_no_database(tmp_path):
@@ -275,6 +290,15 @@ def test_db_r5_a_file_of_another_tool_is_refused_and_unchanged(tool, journal, wh
         assert e.value.code == "CONFLICT" and f"the tables of {tool}, not those of fsh" in e.value.message
     assert files() == before, "DB-R5: the refused file changed"
     c.close()
+
+
+@pytest.mark.parametrize("table", ["collection_run", "dataset_source"])
+def test_db_r5_one_table_that_only_dth_has_is_enough(table, tmp_path):
+    """Also beside a table with a name that fsh uses."""
+    with contextlib.closing(sqlite3.connect(tmp_path / "theirs.db")) as c:
+        c.executescript(f"CREATE TABLE contents (id TEXT); CREATE TABLE {table} (id TEXT)")
+    with pytest.raises(CliError, match="the tables of dth, not those of fsh"):
+        connect(tmp_path / "theirs.db")
 
 
 def test_db_r5_an_empty_file_and_every_older_fsh_are_opened(tmp_path):
