@@ -82,7 +82,7 @@ def check_owner(path: str | Path) -> None:
 
 def connect(path: str | Path) -> sqlite3.Connection:
     """The file as fsh works with it; made when it is not there. In autocommit mode (`isolation_level=None`)."""
-    return _to_work_with(path, sqlite3.Connection)
+    return _to_work_with(path, Whole)
 
 
 def connect_locked(path: str | Path) -> Connection:
@@ -478,6 +478,12 @@ def _aimed(sql: str) -> str:
     """A write goes to the table itself: for an agent the bare name means the view."""
     m = TARGET.match(sql)
     return f"{m[1]}main.{m[2]}{sql[m.end():]}" if m and m[2] in COLUMNS else sql
+
+
+class Whole(sqlite3.Connection):
+    """The connection of whoever sees every word. `later`: `outside.opened_to_store`."""
+
+    later: list[tuple[int, int]] | None = None
 
 
 class Connection(sqlite3.Connection):

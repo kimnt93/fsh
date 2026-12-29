@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
-from fsh.core import content
+from fsh.core import content, outside
 from fsh.core.output import Result
 
 
@@ -15,10 +15,13 @@ def add_(call: Call) -> Result:
     conn = call.conn_to_store()
     results: list[Any] = []
     warnings: list[str] = []
-    for rec in records:
-        r = content.add_content(conn, rec, run_id, by_hand=call.is_agent)
-        warnings.extend(f"{r['id']}: {w}" for w in r.pop("warnings", []))
-        results.append(r)
+    try:
+        for rec in records:
+            r = content.add_content(conn, rec, run_id, by_hand=call.is_agent)
+            warnings.extend(f"{r['id']}: {w}" for w in r.pop("warnings", []))
+            results.append(r)
+    finally:
+        outside.match_later(conn, call.db, call.ctx.caller)
     return Result({"contents": results} if many else results[0], warnings)
 
 

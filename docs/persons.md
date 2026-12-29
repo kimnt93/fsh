@@ -23,7 +23,7 @@ A text is linked to a person by itself only when **proof** stands in the data. E
 - **The OpenAlex author id is a hint** because it was right for only 480 of 500 authors of real papers (96.0 %); a proof needs 98 %. The 40 points are a choice of this project.
 - "Similar" is a short form (Ted, Theodore: a list in `fsh/core/evidence.py`), an initial, a missing middle name or another spelling. Accents, titles and the order of the words make no difference.
 
-Readers store the people whom a source states as data (authors with their ids, the accounts of a thread). Whom only a title names, an agent hands in with `fsh person match` (skill [`fsh-people`](../skills/fsh-people/SKILL.md)). A card is stored with its speaker also while the question about the text waits.
+Readers store the people whom a source states as data (authors with their ids, the accounts of a thread). When an agent has started the reader, the links between a page and an account count only from the next session on, because an agent does not see them (`fsh agent cards` looks again before it reads the text). Whom only a title names, an agent hands in with `fsh person match` (skill [`fsh-people`](../skills/fsh-people/SKILL.md)). A card is stored with its speaker also while the question about the text waits.
 
 ### The review list
 

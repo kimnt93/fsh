@@ -43,7 +43,7 @@ def list_(call: Call) -> Result:
     if not outside.sees(call.ctx.caller):  # the words of a text and whom they may mean. How many wait for a session and for the owner is no word (LCK-R1)
         said = persons.review_list(call.conn(), a.status, 0, person=a.person)
         return Result({**said, "waiting": None} if a.person is not None else said,  # how many may mean this person could tell whether a guess at a name is right (LCK-R2)
-                      [f"the questions hold words of texts: {PEOPLE}"])
+                      [f"the questions are left out, because they hold words of texts, which are locked: {PEOPLE}"])
     return Result(persons.review_list(call.conn(), a.status, a.limit, a.after, a.person, bool(a.by), a.blind))
 
 

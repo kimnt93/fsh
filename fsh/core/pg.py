@@ -177,6 +177,7 @@ class Connection:
 
     def __init__(self, server: Server, wait: str = WAIT, settings: str = "") -> None:
         self.server, self._wait, self.total_changes = server, wait, 0
+        self.later: list[tuple[int, int]] | None = None  # `outside.opened_to_store`
         self.locked = False  # an agent's: the names of the tables with words from outside mean views (`fsh/core/outside.py`)
         self.in_transaction = self._wrote = self._complete = False
         self._unjudged = False  # an agent has written in this transaction, and has not read since
