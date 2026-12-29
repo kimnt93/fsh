@@ -35,12 +35,13 @@ def known_broken(link: str) -> pytest.MarkDecorator:
 
 
 def every(
-    cases: st.SearchStrategy, *fixed: tuple, at_once: int = AT_ONCE
+    cases: st.SearchStrategy, *fixed: tuple, at_once: int = AT_ONCE, steps: int = 1
 ) -> Callable:
     """`cases` draws the arguments of the test as a tuple; `fixed` are cases
     that always run. `at_once` cases are drawn together, which is quick. Take 1
     for long cases, such as histories: 25 at once are more than Hypothesis
-    draws, and it repeats short ones (3000 cases, only about 400 different)."""
+    draws, and it repeats short ones (3000 cases, only about 400 different).
+    `steps`: a case is that many whole commands, and each of them counts."""
 
     def decorate(test: Callable) -> Callable:
         def run(drawn: list[tuple]) -> None:
@@ -53,7 +54,7 @@ def every(
         for case in fixed:
             run = example([case])(run)
         return settings(
-            max_examples=math.ceil(CASES / at_once),
+            max_examples=math.ceil(CASES / at_once / steps),
             deadline=None,
             database=None,
             phases=PHASES,
