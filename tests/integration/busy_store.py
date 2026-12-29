@@ -13,7 +13,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from fsh.core import graph, migrations
+from fsh.core import graph
+from tests import stores
 
 ANSWERS = Path(__file__).with_name("busy_graph.json")
 TODAY = "2026-12-26T00:00:00Z"
@@ -25,10 +26,8 @@ def store(seed: int = 24, cards: int = CARDS) -> sqlite3.Connection:
     """Merged people and cards, quotes that are taken back or against, people of whom it is not settled, open and settled contradictions; many edges are equally strong."""
     rng = random.Random(seed)
     pick = lambda n: int(rng.random() * n)  # noqa: E731 - the same numbers in every version of Python
-    conn = sqlite3.connect(":memory:", isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    migrations.migrate(conn)
-    conn.execute("BEGIN")
+    conn = stores.memory(ready=True)
+    conn.execute("BEGIN IMMEDIATE")
     conn.execute("INSERT OR IGNORE INTO agent_runs (id, skill, harness, model) VALUES (1, 'test', 'test', 'none')")
     people, terms = [f"p-{i:02d}" for i in range(PEOPLE)], [f"t_{i:02d}" for i in range(TERMS)]
     conn.executemany("INSERT INTO vocabulary (term, label, facet) VALUES (?, ?, 'concept')", [(t, t.replace("_", " ")) for t in terms])

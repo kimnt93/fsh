@@ -5,7 +5,6 @@ what the store holds as live and settled today, read through every merge."""
 
 from __future__ import annotations
 
-import sqlite3
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date
@@ -13,7 +12,7 @@ from itertools import chain
 from typing import Any, NamedTuple
 
 from fsh.core import contradictions, support
-from fsh.core.db import dumps, loads
+from fsh.core.db import Connection, dumps, loads, tuples
 from fsh.core.output import CliError
 
 AMONG = support.AMONG
@@ -61,27 +60,21 @@ def period(first: str | None, last: str | None, today: str) -> Period:
 
 # --- the rows -------------------------------------------------------------------------------------------------------------------
 
-def _plain(conn: sqlite3.Connection, sql: str, *args: Any) -> list[tuple[Any, ...]]:
-    cur = conn.cursor()
-    cur.row_factory = None  # tuples: some thousand rows are read here
-    return cur.execute(sql, args).fetchall()
-
-
 class Store:
     """Reads the rows for some nodes at a time. Only active cards and live quotes."""
 
-    def __init__(self, conn: sqlite3.Connection, when: Period = Period()) -> None:
+    def __init__(self, conn: Connection, when: Period = Period()) -> None:
         self.conn, self.when = conn, when
         self.within = "" if when.open else f" AND c.said_on BETWEEN '{when.first or ''}' AND '{when.last or '9999'}'"  # two days that `period` has read
         self._cards: dict[int, list[Quote]] = {}
-        merged = _plain(conn, "SELECT id, merged_into FROM persons WHERE merged_into IS NOT NULL")
+        merged = tuples(conn, "SELECT id, merged_into FROM persons WHERE merged_into IS NOT NULL")
         self.lead = support.leads(conn, "persons", [i for i, _ in merged])
         self.family: dict[str, list[str]] = defaultdict(list)
         for i, top in self.lead.items():
             self.family[top].append(i)
 
     def rows(self, sql: str, ids: Iterable[Any]) -> list[tuple[Any, ...]]:
-        return _plain(self.conn, sql, dumps(sorted(ids)))
+        return tuples(self.conn, sql, dumps(sorted(ids)))
 
     def quotes_of(self, cards: Iterable[int]) -> list[Quote]:
         """Of these cards; each card is read once."""
@@ -127,19 +120,19 @@ class Store:
 
     def cards_by_quotes(self, term: str) -> list[tuple[int, int]]:
         """The cards that the word index finds for a term, with the number of their quotes, most quotes first, then the lower number."""
-        return _plain(self.conn, f"SELECT id, n FROM (SELECT f.rowid AS id, (SELECT COUNT(*) FROM card_citations c WHERE c.card_id = f.rowid AND c.withdrawn_at IS NULL{self.within}) AS n "
+        return tuples(self.conn, f"SELECT id, n FROM (SELECT f.rowid AS id, (SELECT COUNT(*) FROM card_citations c WHERE c.card_id = f.rowid AND c.withdrawn_at IS NULL{self.within}) AS n "
                       f"FROM knowledge_cards_fts f WHERE f.knowledge_cards_fts MATCH ? AND NOT {GONE.format('f.rowid')}) WHERE n > 0 ORDER BY n DESC, id", f'terms : "{term}"')
 
     def with_term(self, term: str, cards: list[int]) -> list[int]:
         """Those that carry this very term, in the same order: the word index also finds a longer or a bent word."""
-        there = {r[0] for r in _plain(self.conn, f"SELECT id FROM knowledge_cards WHERE id {AMONG} AND instr(terms_json, ?) > 0", dumps(sorted(cards)), f'"{term}"')}
+        there = {r[0] for r in tuples(self.conn, f"SELECT id FROM knowledge_cards WHERE id {AMONG} AND instr(terms_json, ?) > 0", dumps(sorted(cards)), f'"{term}"')}
         return [card for card in cards if card in there]
 
     def cards_of(self, terms: Iterable[str]) -> dict[str, list[int]]:
         """The word index finds the cards, the list of the card decides: the index also finds a longer or a bent word."""
         out = {}
         for term in terms:
-            out[term] = [r[0] for r in _plain(self.conn, "SELECT k.id FROM knowledge_cards_fts f JOIN knowledge_cards k ON k.id = f.rowid "
+            out[term] = [r[0] for r in tuples(self.conn, "SELECT k.id FROM knowledge_cards_fts f JOIN knowledge_cards k ON k.id = f.rowid "
                                               "WHERE f.knowledge_cards_fts MATCH ? AND +k.status = 'active' AND instr(k.terms_json, ?) > 0", f'terms : "{term}"', f'"{term}"')]
         return out
 
@@ -394,7 +387,7 @@ def count(there: set[Node], more: Iterable[set[Node]]) -> int:
 
 # --- the graph ------------------------------------------------------------------------------------------------------------------
 
-def start(conn: sqlite3.Connection, name: str) -> Node:
+def start(conn: Connection, name: str) -> Node:
     """`card:40`, `person:ada-example`, `term:ema_10`, `content:youtube:abc`: the node that it leads to after all merges."""
     type_, _, id_ = name.partition(":")
     if type_ not in ROOTS or not id_:
@@ -428,12 +421,12 @@ LABELS = {"card": "SELECT id, subject FROM knowledge_cards WHERE id", "person": 
           "content": "SELECT id, COALESCE(title, url) FROM contents WHERE id", "source": "SELECT id, COALESCE(title, url) FROM sources WHERE id"}
 
 
-def shown(conn: sqlite3.Connection, nodes: list[Node], today: str) -> list[dict[str, Any]]:
+def shown(conn: Connection, nodes: list[Node], today: str) -> list[dict[str, Any]]:
     """`value` is the support of a card today; nothing else has one."""
     label: dict[Node, str] = {}
     for type_, sql in LABELS.items():
         if ids := [i for t, i in nodes if t == type_]:
-            label |= {(type_, i): text for i, text in _plain(conn, f"{sql} {AMONG}", dumps(ids)) if text}
+            label |= {(type_, i): text for i, text in tuples(conn, f"{sql} {AMONG}", dumps(ids)) if text}
     value = support.of_cards(conn, [i for t, i in nodes if t == "card"], support.day_number(today))
     return [{"id": f"{t}:{i}", "type": t, "label": label.get((t, i), str(i)), "value": value[i]["value"] if t == "card" else None} for t, i in nodes]
 
@@ -448,7 +441,7 @@ def _next(edges: Edges, known: set[Node]) -> list[Node]:
     return sorted(best, key=lambda node: (-best[node], node))
 
 
-def graph(conn: sqlite3.Connection, name: str, depth: int, limit: int, when: Period, today: str) -> dict[str, Any]:
+def graph(conn: Connection, name: str, depth: int, limit: int, when: Period, today: str) -> dict[str, Any]:
     if not 1 <= limit <= MOST:
         raise CliError("USAGE", f"--limit goes from 1 to {MOST}")
     store, root = Store(conn, when), start(conn, name)
@@ -482,7 +475,7 @@ def _months(first: int, last: int) -> list[tuple[str, int]]:
     return out
 
 
-def timeline(conn: sqlite3.Connection, name: str, today: str) -> dict[str, Any]:
+def timeline(conn: Connection, name: str, today: str) -> dict[str, Any]:
     """For each month what the store knew at its end (CNF-R5). A quote is new in the month in which it began to count, not in the one in which it was said."""
     root, now, store = start(conn, name), support.day_number(today), Store(conn)
     own = root[0] == "card"

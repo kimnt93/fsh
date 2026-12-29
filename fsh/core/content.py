@@ -6,11 +6,10 @@ Write semantics follow specs/01-database.md §3.1. Contents, segments and citati
 from __future__ import annotations
 
 import json
-import sqlite3
 from typing import Any, Callable
 
 from fsh.core import fts, runs
-from fsh.core.db import dumps, loads, savepoint, transaction
+from fsh.core.db import Connection, Row, dumps, loads, savepoint, snippet, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import clean_text, hash_text
 from fsh.core.output import CliError
@@ -29,7 +28,7 @@ def _json_cols(row: dict[str, Any]) -> dict[str, Any]:
 
 # --- sources --------------------------------------------------------------------------------------------
 
-def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, Any]:
+def upsert_source(conn: Connection, src: dict[str, Any]) -> dict[str, Any]:
     """Insert a source; update title/url (and status/notes when given) if it exists. An owner is named only with proof, else that waits in the review list."""
     from fsh.core import forget
     forget.refuse(conn, forget.source_keys(src))
@@ -41,7 +40,7 @@ def upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, An
         return {**done, **persons.own(conn, src["person_id"], done["id"])}
 
 
-def _upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, Any]:
+def _upsert_source(conn: Connection, src: dict[str, Any]) -> dict[str, Any]:
     sid = src.get("id")
     if not sid or ":" not in sid:
         raise CliError("VALIDATION_ERROR", "source needs an id like '<platform>:<kind>:<native>'",
@@ -75,7 +74,7 @@ def _upsert_source(conn: sqlite3.Connection, src: dict[str, Any]) -> dict[str, A
     return {"id": sid, "status": "updated" if changes else "unchanged"}
 
 
-def get_source(conn: sqlite3.Connection, source_id: str) -> dict[str, Any]:
+def get_source(conn: Connection, source_id: str) -> dict[str, Any]:
     row = conn.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
     if row is None:
         raise CliError("NOT_FOUND", f"source {source_id} not found")
@@ -84,7 +83,7 @@ def get_source(conn: sqlite3.Connection, source_id: str) -> dict[str, Any]:
     return d
 
 
-def list_sources(conn: sqlite3.Connection, platform: str | None = None, person: str | None = None,
+def list_sources(conn: Connection, platform: str | None = None, person: str | None = None,
                  status: str | None = None, limit: int = 100, no_person: bool = False, search: str | None = None, kind: str | None = None, medium: str | None = None) -> list[dict[str, Any]]:
     from fsh.core import taxonomy
     sql, args = f"SELECT *, {taxonomy.DIMENSIONS['sources.medium']['column']} AS medium FROM sources WHERE 1=1", []
@@ -104,7 +103,7 @@ def list_sources(conn: sqlite3.Connection, platform: str | None = None, person: 
     return [dict(r) for r in conn.execute(sql, args)]
 
 
-def set_source_cursor(conn: sqlite3.Connection, source_id: str, cursor: str | None) -> dict[str, Any]:
+def set_source_cursor(conn: Connection, source_id: str, cursor: str | None) -> dict[str, Any]:
     if conn.execute("SELECT 1 FROM sources WHERE id = ?", (source_id,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"source {source_id} not found")
     conn.execute("UPDATE sources SET crawl_cursor = ?, last_crawled_at = ? WHERE id = ?", (cursor, utc_now(), source_id))
@@ -125,7 +124,7 @@ def _content_hash(texts: list[str]) -> str | None:
     return hash_text("\n".join(texts)) if texts else None
 
 
-def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None) -> dict[str, Any]:
+def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None) -> dict[str, Any]:
     """Store a ContentRecord. Returns `{id, status: created|updated|duplicate, segments_added, duplicate_of, warnings}`. `beside` writes in the same
     transaction what belongs to this content."""
     errs = schema_errors("content_record", record) + check_contiguous(record.get("segments", []))
@@ -168,7 +167,7 @@ def add_content(conn: sqlite3.Connection, record: dict[str, Any], run_id: int, b
     return result
 
 
-def add_read(conn: sqlite3.Connection, record: dict[str, Any], run_id: int, session: int | None = None) -> str | None:
+def add_read(conn: Connection, record: dict[str, Any], run_id: int, session: int | None = None) -> str | None:
     """Store what the browser has read from a page: its id, or None when it is there already (BRW-R5). A text that stands under a second address of the
     same site, from the same author and time, is the same text. Beside it stand the site, the version of the steps and the session."""
     seen = record["extra"]["browser"]
@@ -212,7 +211,7 @@ def _insert_content(conn, record, segments, source_id, author) -> dict[str, Any]
             "duplicate_of": duplicate_of, "process_status": status}
 
 
-def _insert_segment(conn: sqlite3.Connection, cid: str, seq: int, s: dict[str, Any]) -> None:
+def _insert_segment(conn: Connection, cid: str, seq: int, s: dict[str, Any]) -> None:
     conn.execute(
         "INSERT INTO content_segments (content_id, seq, kind, locator_json, author_handle, speaker_hint, text) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (cid, seq, s["kind"], dumps(s["locator"]), (s.get("author") or {}).get("handle"), s.get("speaker_hint"), s["text"]),
@@ -270,14 +269,14 @@ def _update_content(conn, existing, record, segments, source_id, author, warning
 
 # --- reading --------------------------------------------------------------------------------------------
 
-def _require(conn: sqlite3.Connection, content_id: str) -> sqlite3.Row:
+def _require(conn: Connection, content_id: str) -> Row:
     row = conn.execute("SELECT * FROM contents WHERE id = ?", (content_id,)).fetchone()
     if row is None:
         raise CliError("NOT_FOUND", f"content {content_id} not found")
     return row
 
 
-def _people(conn: sqlite3.Connection, content_id: str) -> list[dict[str, Any]]:
+def _people(conn: Connection, content_id: str) -> list[dict[str, Any]]:
     return [
         dict(r) for r in conn.execute(
             "SELECT person_id, role, match_confidence, match_status FROM person_appearances "
@@ -285,7 +284,7 @@ def _people(conn: sqlite3.Connection, content_id: str) -> list[dict[str, Any]]:
     ]
 
 
-def get_content(conn: sqlite3.Connection, content_id: str, meta_only: bool = False) -> dict[str, Any]:
+def get_content(conn: Connection, content_id: str, meta_only: bool = False) -> dict[str, Any]:
     row = _require(conn, content_id)
     d = _json_cols(dict(row))
     d.pop("content_hash", None)
@@ -329,7 +328,7 @@ def describe_locator(kind: str, locator: dict[str, Any], author: str | None) -> 
     return kind
 
 
-def view_content(conn: sqlite3.Connection, content_id: str, from_seq: int | None = None, to_seq: int | None = None) -> dict[str, Any]:
+def view_content(conn: Connection, content_id: str, from_seq: int | None = None, to_seq: int | None = None) -> dict[str, Any]:
     """Render segments for the agent (specs/03-pipelines.md §1.2)."""
     c = _require(conn, content_id)
     bounds = conn.execute("SELECT COALESCE(MIN(seq), 0) AS lo, COALESCE(MAX(seq), -1) AS hi FROM content_segments WHERE content_id = ?", (content_id,)).fetchone()
@@ -361,7 +360,7 @@ def view_content(conn: sqlite3.Connection, content_id: str, from_seq: int | None
             "to_seq": rows[-1]["seq"] if rows else None, "segments": len(rows), "text": "\n".join(lines)}
 
 
-def chunks(conn: sqlite3.Connection, content_id: str, max_chars: int = 12000, overlap: int = 2) -> list[dict[str, Any]]:
+def chunks(conn: Connection, content_id: str, max_chars: int = 12000, overlap: int = 2) -> list[dict[str, Any]]:
     """Chunk plan starting at `processed_upto_seq + 1`; later chunks repeat `overlap` segments as context."""
     c = _require(conn, content_id)
     start = c["processed_upto_seq"] + 1
@@ -388,7 +387,7 @@ NO_CLAIM = "json_remove(extra_json, '$._claim')"  # where a claim stood before m
 CLAIM_FIRST = "Claim it first: `fsh kb content claim <id> --run <run>` answers with the number and the end of the lease."
 
 
-def claim_content(conn: sqlite3.Connection, content_id: str, run_id: int, reprocess: bool = False, now: str | None = None) -> dict[str, Any]:
+def claim_content(conn: Connection, content_id: str, run_id: int, reprocess: bool = False, now: str | None = None) -> dict[str, Any]:
     """Hands the content to the run for 30 minutes, which each of its writes begins anew. The run that holds it keeps its lease; every other one
     waits for the end. `reprocess` begins again at the first segment; for a content that is processed or failed it is new work."""
     with transaction(conn):
@@ -424,7 +423,7 @@ def claim_content(conn: sqlite3.Connection, content_id: str, run_id: int, reproc
     return {"id": content_id, "process_status": "processing", "processed_upto_seq": upto, "lease": lease.number, "lease_until": lease.ends_at}
 
 
-def set_done(conn: sqlite3.Connection, content_id: str, upto_seq: int, cards: int, transformer: str | None, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
+def set_done(conn: Connection, content_id: str, upto_seq: int, cards: int, transformer: str | None, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
     """The holder has mined the segments up to `upto_seq`. Below the last segment that is a checkpoint, which renews the lease; at the last one the
     content is processed and the lease is over."""
     with transaction(conn):
@@ -444,7 +443,7 @@ def set_done(conn: sqlite3.Connection, content_id: str, upto_seq: int, cards: in
         status = "processed" if finished else "processing"
         conn.execute(
             """UPDATE contents SET processed_upto_seq = ?, cards_count = ?, process_status = ?,
-                   processed_with = COALESCE(?, processed_with), processed_at = CASE WHEN ? THEN ? ELSE processed_at END,
+                   processed_with = COALESCE(?, processed_with), processed_at = CASE WHEN ? = 1 THEN ? ELSE processed_at END,
                    process_error = NULL, updated_at = ? WHERE id = ?""",
             (upto, cards, status, transformer, 1 if finished else 0, now, now, content_id),
         )
@@ -457,7 +456,7 @@ def set_done(conn: sqlite3.Connection, content_id: str, upto_seq: int, cards: in
     return answer
 
 
-def set_failed(conn: sqlite3.Connection, content_id: str, error: str, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
+def set_failed(conn: Connection, content_id: str, error: str, run_id: int, lease: int | None = None, now: str | None = None) -> dict[str, Any]:
     with transaction(conn):
         now = now or utc_now()
         c = _require(conn, content_id)
@@ -473,7 +472,7 @@ def set_failed(conn: sqlite3.Connection, content_id: str, error: str, run_id: in
     return answer
 
 
-def link_duplicate(conn: sqlite3.Connection, content_id: str, of: str, run_id: int, now: str | None = None) -> dict[str, Any]:
+def link_duplicate(conn: Connection, content_id: str, of: str, run_id: int, now: str | None = None) -> dict[str, Any]:
     """An end of the work on the content: also for one that nobody holds, but not while another run does."""
     if content_id == of:
         raise CliError("VALIDATION_ERROR", "a content cannot duplicate itself")
@@ -499,7 +498,7 @@ def link_duplicate(conn: sqlite3.Connection, content_id: str, of: str, run_id: i
 
 # --- listing and search ---------------------------------------------------------------------------------
 
-def list_contents(conn: sqlite3.Connection, status: str | None = None, platform: str | None = None,
+def list_contents(conn: Connection, status: str | None = None, platform: str | None = None,
                   source: str | None = None, person: str | None = None, limit: int = 50, provenance: str | None = None,
                   search: str | None = None, content_type: str | None = None, medium: str | None = None) -> list[dict[str, Any]]:
     from fsh.core import taxonomy
@@ -528,11 +527,11 @@ def list_contents(conn: sqlite3.Connection, status: str | None = None, platform:
     return [dict(r) for r in conn.execute(sql, args)]
 
 
-def search_segments(conn: sqlite3.Connection, text: str, platform: str | None = None, person: str | None = None,
+def search_segments(conn: Connection, text: str, platform: str | None = None, person: str | None = None,
                     content: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
     """BM25 search over segments_fts. All terms must match; falls back to any term when nothing matches."""
     sql = """SELECT s.content_id, s.seq, s.kind, s.locator_json, s.author_handle,
-                    snippet(segments_fts, 0, '[', ']', '…', 16) AS snippet, c.title, bm25(segments_fts) AS rank
+                    s.id AS snippet, c.title, bm25(segments_fts) AS rank
              FROM segments_fts
              JOIN content_segments s ON s.id = segments_fts.rowid
              JOIN contents c ON c.id = s.content_id
@@ -558,6 +557,7 @@ def search_segments(conn: sqlite3.Connection, text: str, platform: str | None = 
     out = []
     for r in rows:
         d = dict(r)
+        d["snippet"] = snippet(conn, "segments_fts", expr, d["snippet"], ("[", "]", "…"), 16)
         d["locator"] = loads(d.pop("locator_json"), {})
         out.append(d)
     return out

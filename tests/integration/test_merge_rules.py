@@ -12,10 +12,11 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh.core import evidence, migrations, person_merge, persons
-from fsh.core.db import connect
+from fsh.core.db import connect, tables
 from fsh.core.output import CliError
 from logic import merge_adapter, saved
 from logic.every import every
+from tests import stores
 from tests.conftest import clean_env, old_database
 from tests.integration.old_answers import by_an_agent
 
@@ -24,14 +25,11 @@ WHO = ("ada", "ada-two", "ben", "cleo")
 
 
 def new_db() -> sqlite3.Connection:
-    c = sqlite3.connect(":memory:", isolation_level=None)
-    c.row_factory = sqlite3.Row
-    migrations.migrate(c)
+    c = stores.memory(ready=True)
     c.executemany("INSERT INTO persons (id, canonical_name, updated_at) VALUES (?, ?, '2026-01-01T00:00:00Z')", [("ada", "Ada Example"), ("ada-two", "A. Example"), ("ben", "Ben Sample"), ("cleo", "Cleo Invented")])
     c.execute("INSERT INTO contents (id, platform, content_type, title) VALUES ('web:page:0', 'web', 'article', 'Zero')")
     c.execute("INSERT INTO knowledge_cards (id, card_version, kind, domain, category, subject, claim, terms_json, evidence_level, transformer_version, produced_by) "
               "VALUES (1, 1, 'rule', 'trading_strategy', 'trade_management', 's', 'c', '[\"t\"]', 'claimed', 't', 'p')")
-    c.execute("PRAGMA foreign_keys = ON")
     return c
 
 
@@ -43,10 +41,7 @@ def empty():
 
 
 def copy_of(db: sqlite3.Connection) -> sqlite3.Connection:
-    new = sqlite3.connect(":memory:", isolation_level=None)
-    new.row_factory = sqlite3.Row
-    db.backup(new)
-    return new
+    return stores.copy_of(db)
 
 
 @pytest.fixture
@@ -103,7 +98,7 @@ def everything(db: sqlite3.Connection) -> dict[str, dict[str, Any]]:
 def the_rest(db: sqlite3.Connection, *but: str) -> dict[str, list[tuple]]:
     """All other tables, whole; a word index by what it finds."""
     skip = {*person_merge.MOVES, "person_merges", "person_merge_rows", "sqlite_sequence", "persons", *but}
-    names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name") if r[0] not in skip and "_fts" not in r[0]]
+    names = [t for t in tables(db) if t not in skip and "_fts" not in t]
     return {n: sorted(map(tuple, db.execute(f'SELECT * FROM "{n}"')), key=repr) for n in names}
 
 
@@ -200,6 +195,8 @@ def test_mrg_r2_r3_r4_any_history_of_merges_and_undos(empty):
                     if step[0] == "give":
                         db.execute(f"UPDATE {table} SET person_id = ? WHERE {where}", (persons.resolve_id(db, step[2]), *json.loads(key)))
                     elif table not in ("contents", "sources"):
+                        if table == "card_citations":
+                            db.execute("DELETE FROM quote_states WHERE citation_id = ?", json.loads(key))
                         db.execute(f"DELETE FROM {table} WHERE {where}", json.loads(key))
                 elif step[0] == "merge":
                     _, a, b = step
@@ -313,11 +310,11 @@ def test_mrg_r2_a_merge_from_before_the_migration_cannot_be_undone_and_the_same_
 
 def test_mrg_r4_two_merges_at_once_make_no_circle(tmp_path):
     db = tmp_path / "k.db"
+    stores.copy_to(new_db(), db)
     c = connect(db)
-    new_db().backup(c)
-    worker = ("import sys; from fsh.core import db, person_merge; from fsh.core.output import CliError; c = db.connect(sys.argv[1]); print('ready', flush=True)\n"
+    worker = ("import sys; from fsh.core import db, person_merge; from fsh.core.output import CliError; c = db.connect(); print('ready', flush=True)\n"
               "for line in sys.stdin:\n  a, b = line.split()\n  try: print(person_merge.merge(c, a, b, None, 'owner')['status'], flush=True)\n  except CliError as e: print(e.code, flush=True)")
-    both = [subprocess.Popen([sys.executable, "-c", worker, str(db)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=clean_env()) for _ in range(2)]
+    both = [subprocess.Popen([sys.executable, "-c", worker], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=clean_env(FSH_DB=str(db))) for _ in range(2)]
     try:
         assert [p.stdout.readline().strip() for p in both] == ["ready"] * 2
         for _ in range(20):
@@ -331,6 +328,34 @@ def test_mrg_r4_two_merges_at_once_make_no_circle(tmp_path):
         for p in both:
             p.kill()
             p.wait()
+        c.close()
+
+
+def test_mrg_r2_two_undos_at_once_give_back_once(tmp_path):
+    db = tmp_path / "k.db"
+    stores.copy_to(new_db(), db)
+    c = connect(db)
+    known(c, "ada", **SAME_ACCOUNT)
+    c.execute("INSERT INTO person_aliases (alias_key, alias, person_id) VALUES ('ada of the test', 'Ada of the test', 'ada')")
+    before = everything(c)
+    worker = ("import sys; from fsh.core import db, person_merge; c = db.connect(); print('ready', flush=True)\n"
+              "for line in sys.stdin: print(person_merge.undo(c, int(line), None, 'owner')['status'], flush=True)")
+    both = [subprocess.Popen([sys.executable, "-c", worker], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=clean_env(FSH_DB=str(db))) for _ in range(2)]
+    try:
+        assert [p.stdout.readline().strip() for p in both] == ["ready"] * 2
+        for _ in range(20):
+            number = person_merge.merge(c, "ada", "ada-two", None, "owner")["merge_id"]
+            for p in both:
+                p.stdin.write(f"{number}\n")
+                p.stdin.flush()
+            assert sorted(p.stdout.readline().strip() for p in both) == ["unchanged", "undone"], "MRG-R2"
+            assert everything(c) == before, "MRG-R2"
+    finally:
+        for p in both:
+            p.kill()
+            p.wait()
+            p.stdin.close()
+            p.stdout.close()
         c.close()
 
 

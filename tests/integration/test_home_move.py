@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from hypothesis import HealthCheck, Phase, example, given, settings, strategies as st
 
-from fsh.core import config, home
+from fsh.core import config, home, lite
 from fsh.core.output import CliError
 from tests.conftest import clean_env, old_database
 
@@ -217,7 +217,7 @@ def test_publish_without_hard_links_does_not_overwrite_either(tmp_path, monkeypa
 
 
 def test_a_write_during_the_copy_is_noticed(tmp_path, monkeypatch):
-    db, real = old_database(tmp_path / "old/knowledge.db"), home._contents
+    db, real = old_database(tmp_path / "old/knowledge.db"), lite.contents
 
     def write_then_read(conn):
         c = sqlite3.connect(db)
@@ -226,7 +226,7 @@ def test_a_write_during_the_copy_is_noticed(tmp_path, monkeypatch):
         c.close()
         return real(conn)
 
-    monkeypatch.setattr(home, "_contents", write_then_read)
+    monkeypatch.setattr(lite, "contents", write_then_read)
     with pytest.raises(CliError) as e:
         home.move(str(tmp_path / "old"), str(tmp_path / "new"))
     assert e.value.code == "CONFLICT" and not (tmp_path / "new/knowledge.db").exists()

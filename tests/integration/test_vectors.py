@@ -25,9 +25,10 @@ import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
 from fsh.core import cards, embed, migrations, search
-from fsh.core.db import backup, connect, transaction
+from fsh.core.db import connect, reader, transaction
 from fsh.core.output import CliError
 from fsh.core.runs import start_run
+from tests import stores
 from tests.conftest import clean_env, make_card
 
 CASES = int(os.environ.get("LOGIC_CASES", "300")) // 10
@@ -47,14 +48,13 @@ def empty(tmp_path_factory) -> Path:
     migrations.migrate(c, ROOT / "migrations")
     c.execute("INSERT INTO persons (id, canonical_name) VALUES ('p', 'P')")
     start_run(c, "test", "pytest", "manual", "none")
-    c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     c.close()
     return path
 
 
 @pytest.fixture
 def db(empty, tmp_path) -> Path:
-    return Path(shutil.copy(empty, tmp_path / "knowledge.db"))
+    return stores.copy_file(empty, tmp_path / "knowledge.db")
 
 
 @pytest.fixture
@@ -113,7 +113,7 @@ def apply(c: sqlite3.Connection, other: sqlite3.Connection, v: embed.Vectors, op
     elif op == "write" and rows:
         c.execute("UPDATE embeddings SET vector = ? WHERE kind = 'card' AND ref = ?", (blob, r.choice(rows)))
     elif op == "replace" and rows:
-        c.execute("INSERT OR REPLACE INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('card', ?, ?, 512, 'x', ?)", (r.choice(rows), MODEL, blob))
+        stores.put(c, "embeddings", ("kind", "ref", "model"), {"kind": "card", "ref": r.choice(rows), "model": MODEL, "dim": 512, "text_hash": "x", "vector": blob})
     elif op == "again" and rows:
         ref = r.choice(rows)
         c.execute("DELETE FROM embeddings WHERE kind = 'card' AND ref = ?", (ref,))
@@ -121,7 +121,7 @@ def apply(c: sqlite3.Connection, other: sqlite3.Connection, v: embed.Vectors, op
     elif op == "delete" and rows:
         c.execute("DELETE FROM embeddings WHERE kind = 'card' AND ref = ?", (r.choice(rows),))
     elif op == "rename" and rows:
-        c.execute("UPDATE OR IGNORE embeddings SET ref = ? WHERE kind = 'card' AND ref = ?", (str(1000 + n), r.choice(rows)))
+        c.execute("UPDATE embeddings SET ref = ?1 WHERE kind = 'card' AND ref = ?2 AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.kind = 'card' AND e.ref = ?1)", (str(1000 + n), r.choice(rows)))
     elif op == "roll back" and rows:
         c.execute("BEGIN IMMEDIATE")
         c.execute("UPDATE embeddings SET vector = ? WHERE kind = 'card' AND ref = ?", (blob, r.choice(rows)))
@@ -140,7 +140,7 @@ def numbers(c: sqlite3.Connection) -> dict[str, tuple[int, bytes, str]]:
 @settings(max_examples=CASES, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(steps=STEPS)
 def test_srh_r1_r2_r3_any_history_from_two_connections(empty, tmp_path_factory, steps):
-    path = Path(shutil.copy(empty, tmp_path_factory.mktemp("history") / "knowledge.db"))
+    path = stores.copy_file(empty, tmp_path_factory.mktemp("history") / "knowledge.db")
     conns = connect(path), connect(path)
     try:
         v, late = hashing(), hashing()  # `late` is asked only at the end, after having loaded the start
@@ -257,9 +257,9 @@ def test_another_process_writes_a_card(repo, conn, run_id):
     first = new_card(conn, "margin yield")
     v.sync(conn, ["card"])
     assert [h["ref"] for h in v.search(conn, "gap breakout", ("card",), 5)] == [str(first)]
-    code = "import json, sys\nfrom fsh.core import cards, embed\nfrom fsh.core.db import connect\nc = connect(sys.argv[1])\ncards._insert_card(c, json.loads(sys.argv[2]), 1)\nembed.sync(c)"
+    code = "import json, sys\nfrom fsh.core import cards, embed\nfrom fsh.core.db import connect\nc = connect()\ncards._insert_card(c, json.loads(sys.argv[1]), 1)\nembed.sync(c)"
     card = json.dumps(make_card(subject="gap breakout", terms=["gap"]))
-    subprocess.run([sys.executable, "-c", code, str(repo / "data" / "knowledge.db"), card], cwd=ROOT, check=True, env=clean_env(), timeout=60)
+    subprocess.run([sys.executable, "-c", code, card], cwd=ROOT, check=True, env=clean_env(FSH_DB=str(repo / "data" / "knowledge.db")), timeout=60)
     assert [h["ref"] for h in v.search(conn, "gap breakout", ("card",), 5)] == [str(first + 1), str(first)]
 
 
@@ -271,20 +271,16 @@ def test_a_restored_backup_with_lower_numbers(db, tmp_path, how, more):
     for i in range(6):
         new_card(c, WORDS[i])
     v.sync(c, ["card"])
-    backup(c, tmp_path / "old.db")
+    stores.copy_to(c, tmp_path / "old.db")
     for i in range(3):
         c.execute("UPDATE embeddings SET vector = ? WHERE ref = ?", (v.embed(["yield"])[0].tobytes(), str(i + 1)))
     agree(c, v)
     if how == "new file":
         c.close()
-        for f in db.parent.glob("knowledge.db*"):
-            f.unlink()
-        shutil.copy(tmp_path / "old.db", db)
+        stores.put_back(db, tmp_path / "old.db")
         c = connect(db)
     else:
-        old = sqlite3.connect(tmp_path / "old.db")
-        old.backup(c)
-        old.close()
+        stores.restore(c, tmp_path / "old.db")
     if more:  # as many numbers as before, and more: the same ones, for other rows
         for i in range(5):
             c.execute("UPDATE embeddings SET vector = ? WHERE ref = ?", (v.embed(["trend"])[0].tobytes(), str(i % 2 + 4)))
@@ -297,7 +293,7 @@ def test_two_databases_and_two_models(two, empty, tmp_path):
     v = hashing()
     new_card(a, "gap breakout")
     v.sync(a, ["card"])
-    other = connect(shutil.copy(empty, tmp_path / "other.db"))
+    other = connect(stores.copy_file(empty, tmp_path / "other.db"))
     for w in ("margin", "yield"):
         new_card(other, w)
     v.sync(other, ["card"])
@@ -350,7 +346,7 @@ def test_more_rows_than_one_block(two, monkeypatch):
 
 
 SYNC = """
-import sys, time
+import time
 from fsh.core import embed
 from fsh.core.db import connect
 v = embed.Vectors("hashing", "", "")
@@ -359,7 +355,7 @@ def slow(texts, **kw):
     time.sleep(0.3)
     return real(texts, **kw)
 v.embed = slow
-v.sync(connect(sys.argv[1]), ["card"])
+v.sync(connect(), ["card"])
 """
 
 
@@ -368,7 +364,7 @@ def test_srh_r4_a_killed_sync_goes_on_where_it_was(db):
     with transaction(c):
         for i in range(900):
             new_card(c, f"{WORDS[i % 8]} number {i}")
-    p = subprocess.Popen([sys.executable, "-c", SYNC, str(db)], cwd=ROOT, env=clean_env())
+    p = subprocess.Popen([sys.executable, "-c", SYNC], cwd=ROOT, env=clean_env(FSH_DB=str(db)))
     try:
         until = time.monotonic() + 60
         while (n := c.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0]) == 0 and time.monotonic() < until:
@@ -453,8 +449,7 @@ def test_a_read_only_connection_searches_everything(db):
     c.execute("INSERT INTO content_segments (content_id, seq, kind, locator_json, text) VALUES ('web:1', 0, 'paragraph', '{}', 'the gap and the breakout')")
     v.sync(c, ["card", "segment", "person"])
     c.execute("DELETE FROM common_words")
-    ro = sqlite3.connect(f"file:{db}?mode=ro", uri=True, isolation_level=None)
-    ro.row_factory = sqlite3.Row
+    ro = reader(db, "ro")
     for mode in ("auto", "lexical", "semantic"):
         assert {"cards", "contents"} <= {h["type"] for h in search.search(ro, "gap breakout", mode=mode, vectors=v)["results"]}
     c.execute("UPDATE embeddings SET vector = ? WHERE kind = 'card'", (v.embed(["yield"])[0].tobytes(),))

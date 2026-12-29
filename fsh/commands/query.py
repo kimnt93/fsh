@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from contextlib import closing
 from typing import Any
 
 from fsh.commands._call import Call, Leaves
 from fsh.core import outside
-from fsh.core.dbtools import _ALLOWED_ACTIONS, _HIDDEN, MAX_ROWS
+from fsh.core.db import Error, ask, columns, tables
+from fsh.core.dbtools import _HIDDEN, MAX_ROWS
 from fsh.core.output import CliError, Result
 
 
 def _query(call: Call) -> Result:
-    """One SELECT (or WITH ... SELECT). Anything else is refused by the SQLite authorizer, not by pattern matching. An agent reads a column with words
+    """One SELECT (or WITH ... SELECT). Anything else is refused by the database itself, not by pattern matching. An agent reads a column with words
     from outside as empty (`fsh/core/outside.py`)."""
     sql = call.args.sql.strip().rstrip(";")
     if not sql or ";" in sql:
@@ -24,9 +24,9 @@ def _query(call: Call) -> Result:
     limit = max(1, min(call.args.limit, MAX_ROWS))
     with closing(outside.opened_to_ask(call.db, call.ctx.caller)) as conn:
         try:
-            cur = outside.ask(conn, sql, _ALLOWED_ACTIONS)
+            cur = ask(conn, sql)
             rows = cur.fetchmany(limit + 1)
-        except sqlite3.Error as e:
+        except Error as e:
             raise CliError("VALIDATION_ERROR", f"{type(e).__name__}: {e}", "see `kb schema` for tables and columns") from e
         cols = [d[0] for d in cur.description or []]
         out = [{c: f"<{len(v)} bytes>" if isinstance(v, bytes) else v for c, v in zip(cols, r)} for r in rows[:limit]]
@@ -37,12 +37,12 @@ def _schema(call: Call) -> Result:
     """Reads the caller's own database: it has always left `--db` aside, and its recorded answer keeps that (only `query` was to change)."""
     table = call.args.table
     with closing(outside.opened_to_read(call.ctx.db, call.ctx.caller, "ro")) as conn:
-        names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name") if not _HIDDEN.search(r[0])]
+        names = [t for t in tables(conn, views=True) if not _HIDDEN.search(t)]
         if table and table not in names:
             raise CliError("NOT_FOUND", f"table {table} not found", f"tables: {', '.join(names)}")
         out: dict[str, Any] = {}
         for n in [table] if table else names:
-            cols = [{"name": c["name"], "type": c["type"], "pk": bool(c["pk"]), "notnull": bool(c["notnull"])} for c in conn.execute(f"PRAGMA main.table_info({n})")]
+            cols = [{"name": c.name, "type": c.type, "pk": bool(c.pk), "notnull": c.notnull} for c in columns(conn, n)]
             out[n] = {"columns": cols if table else [c["name"] for c in cols], "rows": conn.execute(f"SELECT COUNT(*) FROM {n}").fetchone()[0]}
         return Result({"tables": out})
 

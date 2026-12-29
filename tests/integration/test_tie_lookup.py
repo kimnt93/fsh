@@ -11,9 +11,10 @@ from typing import Any
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import content, evidence, migrations, persons, runs
+from fsh.core import content, evidence, persons, runs
 from fsh.core.db import dumps, loads
 from logic.every import every
+from tests import stores
 from tests.integration.test_proposal_rules import copy_of
 
 CHANNEL, OTHER_CHANNEL, DID = "UCabcdefghijklmnopqrstuv", "UCabcdefghijklmnopqrstuV", "did:plc:Ada123"
@@ -57,9 +58,7 @@ class Whole(persons._Known):
 
 @pytest.fixture(scope="module")
 def world():
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
-    migrations.migrate(db)
+    db = stores.memory(ready=True)
     run = runs.start_run(db, "test", "g", "manual", "none")
     for pid in PEOPLE:
         persons.upsert(db, {"id": pid, "canonical_name": f"{pid.title()} Example"}, run)

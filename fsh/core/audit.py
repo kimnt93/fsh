@@ -5,18 +5,18 @@ An agent's own report is not evidence; this is. Provenance means a content was f
 
 from __future__ import annotations
 
-import sqlite3
 from collections import defaultdict
 from math import comb
 from typing import Any, Iterable
 
 from fsh.core import contradictions, persons
+from fsh.core.db import Connection, Row
 from fsh.core.ids import parse_since
 
 PROFILE_FIELDS = ("bio", "moniker", "profession", "affiliation", "domains", "homepage", "relevance")
 
 
-def _n(conn: sqlite3.Connection, sql: str, *a: Any) -> int:
+def _n(conn: Connection, sql: str, *a: Any) -> int:
     return conn.execute(sql, a).fetchone()[0]
 
 
@@ -45,12 +45,12 @@ def read(right: Iterable[bool]) -> dict[str, Any]:
     return {"judged": len(order), "wrong": order.count(False), "shows_more_than_95_percent": at is not None and shows(at, order[:at].count(False)), "read_at": at}
 
 
-def answers_of_agents(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+def answers_of_agents(conn: Connection) -> dict[str, dict[str, Any]]:
     """For each model: how often the owner agreed. A case is a question that the owner has answered in `fsh persons review`, where the answer of the agent is hidden
     (`seconds` is set). The agent's last answer before the first of the owner is compared with the last one of the owner; who was merged since is one person."""
     if not persons.has_proposals(conn):
         return {}
-    rows: dict[int, list[sqlite3.Row]] = defaultdict(list)
+    rows: dict[int, list[Row]] = defaultdict(list)
     for d in conn.execute("SELECT d.*, a.model FROM person_decisions d LEFT JOIN agent_runs a ON a.id = d.run_id "
                           "WHERE d.review_id IN (SELECT review_id FROM person_decisions WHERE seconds IS NOT NULL AND by = 'owner' AND answer <> 'owner') ORDER BY d.id"):
         rows[d["review_id"]].append(d)
@@ -72,7 +72,7 @@ def answers_of_agents(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
     return {model: {what: {**read(e["right"]), "by_ground": e["by_ground"]} for what, e in kinds.items()} for model, kinds in out.items()}
 
 
-def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
+def run(conn: Connection, limit: int = 15) -> dict[str, Any]:
     out: dict[str, Any] = {}
     unsourced = [r[0] for r in conn.execute(
         "SELECT k.id FROM knowledge_cards k WHERE k.status = 'active' AND NOT EXISTS ("
@@ -93,7 +93,7 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
         "mined_processed": _n(conn, "SELECT COUNT(*) FROM contents WHERE process_status = 'processed'"),
         "fetched_not_mined": _n(conn, "SELECT COUNT(*) FROM contents WHERE fetch_method IS NOT NULL AND process_status IN ('new','processing')"),
         "by_platform": {r[0]: {"total": r[1], "fetched": r[2], "processed": r[3]} for r in conn.execute(
-            "SELECT platform, COUNT(*), SUM(fetch_method IS NOT NULL AND process_status != 'metadata_only'), SUM(process_status = 'processed') FROM contents GROUP BY 1 ORDER BY 2 DESC")},
+            "SELECT platform, COUNT(*), SUM(fetch_method IS NOT NULL AND process_status != 'metadata_only'), SUM(process_status = 'processed') FROM contents GROUP BY 1 ORDER BY 2 DESC, 1")},
     }
     missing = {f: _n(conn, f"SELECT COUNT(*) FROM persons WHERE status = 'active' AND ({f} IS NULL OR TRIM({f}) = '')") for f in PROFILE_FIELDS}
     missing["avatar"] = _n(conn, "SELECT COUNT(*) FROM persons WHERE status = 'active' AND avatar_path IS NULL")
@@ -116,7 +116,7 @@ def run(conn: sqlite3.Connection, limit: int = 15) -> dict[str, Any]:
         out["people_review"] = {"wait_for_an_agent": waiting["open"], "wait_for_the_owner": waiting["owner"], "owner_minutes_last_7_days": round(persons.owner_seconds(conn, parse_since("7d") or "") / 60, 1), "agents": answers_of_agents(conn)}
     out["sources"] = {"total": _n(conn, "SELECT COUNT(*) FROM sources"),
                       "without_person": _n(conn, "SELECT COUNT(*) FROM sources WHERE person_id IS NULL"),
-                      "by_platform": {r[0]: r[1] for r in conn.execute("SELECT platform, COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC")}}
+                      "by_platform": {r[0]: r[1] for r in conn.execute("SELECT platform, COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC, 1")}}
     out["queue"] = {r[0]: r[1] for r in conn.execute("SELECT status, COUNT(*) FROM explore_queue GROUP BY 1")}
     out["backlog"] = [dict(r) for r in conn.execute(
         "SELECT p.id, p.canonical_name, "

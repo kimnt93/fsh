@@ -39,7 +39,7 @@ def run(given: str) -> Result:
         raise CliError("USAGE", "only the user does this, in a terminal, and types the id again", "ask the user to type this command")
     from fsh.commands.daemon import stop
     from fsh.commands.site import typed
-    from fsh.core import config, forget
+    from fsh.core import config, db, forget
     from fsh.core.db import connect
     it = forget.item(given)
     if not config.db_path().is_file():
@@ -50,7 +50,7 @@ def run(given: str) -> Result:
             raise CliError("GONE", f"{given} was forgotten before", "nothing is left to do")
         if state is None:
             there = forget.look(conn, it)
-            beside = [f for f in forget.backups(conn) if f not in forget.database_files(conn)]
+            beside = [f for f in forget.backups(conn) if f not in db.files(conn)]
             before = _question(it, there, forget.holding(beside, [*there["texts"], *there["people"]]))
         else:
             before = f"An earlier `fsh forget {given}` was interrupted. It is out of the tables already; this finishes the rest."

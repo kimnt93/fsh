@@ -15,6 +15,7 @@ from fsh.core import migrations, person_merge, persons, user_cli
 from fsh.core.caller import MARKS
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 from tests.integration import terminal
 from tests.integration.test_owner_review import SECRET, TEXTS, ask, decisions, home, propose, snapshot, world  # noqa: F401
 
@@ -109,9 +110,7 @@ def test_the_word_may_be_typed_at_leisure(home):
 @pytest.fixture(scope="module")
 def questions():
     """A store in memory with questions of each kind that wait for the owner."""
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
-    migrations.migrate(db)
+    db = stores.memory(ready=True)
     run = world(db)
     asked = [*three(db, run), ask(db, run, 3, name="Ada C. Example", platform="x", handle="ada_two"),
              persons.add_appearance(db, {"person_id": "ada-other", "content_id": TEXTS[4], "role": "host", "evidence": "says so", "quote": "Quagga House", "ground": "detail"}, run)["review_id"],
@@ -123,10 +122,7 @@ def questions():
 
 
 def copy_of(db: sqlite3.Connection) -> sqlite3.Connection:
-    new = sqlite3.connect(":memory:", isolation_level=None)
-    new.row_factory = sqlite3.Row
-    db.backup(new)
-    return new
+    return stores.copy_of(db)
 
 
 NAMES = ("Ada Example", "Example, Ada B.", "Fabrikam Capital")
@@ -135,7 +131,7 @@ CHANGES = {
     "one text more": lambda db, n: persons.match(db, 1, given=[{"content_id": TEXTS[5], "role": "guest", "name": NAMES[n % 3]}]),
     "one text more of the account": lambda db, n: persons.match(db, 1, given=[{"content_id": TEXTS[5 - n % 3], "role": "guest", "name": "Ada Example", "platform": "x", "handle": "ada_two"}]),
     "another title": lambda db, n: db.execute("UPDATE contents SET title = ? WHERE id = ?", (f"Another title {n % 2}", TEXTS[n % 6])),
-    "the words of a text": lambda db, n: db.execute("INSERT OR REPLACE INTO content_segments (content_id, seq, kind, locator_json, text) VALUES (?, 0, 'speech', '{}', ?)", (TEXTS[n % 6], f"Here is {NAMES[n % 3]} speaking {n}")),
+    "the words of a text": lambda db, n: stores.put(db, "content_segments", ("content_id", "seq"), {"content_id": TEXTS[n % 6], "seq": 0, "kind": "speech", "locator_json": "{}", "text": f"Here is {NAMES[n % 3]} speaking {n}"}),
     "a card": lambda db, n: a_card(db, TEXTS[n % 6]),
     "another firm of a person": lambda db, n: persons.upsert(db, {"id": "ada-example", "canonical_name": "Ada Example", "affiliation": f"Firm {n}"}, 1, update=True),
     "another name of the person": lambda db, n: db.execute("UPDATE persons SET canonical_name = ? WHERE id = 'ada-other'", (f"Ada Other {n % 3}",)),
@@ -298,8 +294,7 @@ def unanswered(db: sqlite3.Connection) -> None:
 
 @pytest.fixture(scope="module")
 def before_any():
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
+    db = stores.memory()
     unanswered(db)
     yield db
     db.close()

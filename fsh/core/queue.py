@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import timedelta
 from typing import Any
 
 from fsh.core import budgets, outside, runs
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
 from fsh.core.output import CliError
@@ -21,7 +20,7 @@ SESSION = "session:"  # `origin_ref` of an item that a locked session has named:
 GAP_STATUSES = ("open", "exploring", "filled", "wont_fill")
 
 
-def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
+def add(conn: Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
     """Insert a queue item; duplicates (same target, platform, action) are ignored and returned as `existing`."""
     problems = []
     if item.get("target_kind") not in TARGET_KINDS:
@@ -53,7 +52,7 @@ def add(conn: sqlite3.Connection, item: dict[str, Any], run_id: int) -> dict[str
     return {"id": int(cur.lastrowid), "status": "created"}
 
 
-def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None) -> list[dict[str, Any]]:
+def next_items(conn: Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None) -> list[dict[str, Any]]:
     """Hands out what waits and is due, and what a lease that has ended has left behind; highest priority first. Items of a source whose budget
     is used up stay where they are and are not counted. Without `run_id` the lease is held by its number alone."""
     out: list[dict[str, Any]] = []
@@ -86,7 +85,7 @@ def next_items(conn: sqlite3.Connection, limit: int = 5, platform: str | None = 
     return out
 
 
-def _clock_was_ahead(conn: sqlite3.Connection, now: str) -> None:
+def _clock_was_ahead(conn: Connection, now: str) -> None:
     """An item that was put off "in the future" was put off by a clock that has been corrected since: it waits as long as was asked, from now."""
     conn.execute("UPDATE explore_queue SET not_before = strftime('%Y-%m-%dT%H:%M:%SZ', unixepoch(?) + unixepoch(not_before) - unixepoch(updated_at), 'unixepoch'), updated_at = ? "
                  "WHERE status = 'pending' AND not_before > ? AND updated_at > ?", (now, now, now, now))
@@ -95,7 +94,7 @@ def _clock_was_ahead(conn: sqlite3.Connection, now: str) -> None:
 BY_HAND = ("skipped", "pending")
 
 
-def update(conn: sqlite3.Connection, queue_id: int, status: str, error: str | None = None, retry_after_sec: int | None = None, run_id: int | None = None,
+def update(conn: Connection, queue_id: int, status: str, error: str | None = None, retry_after_sec: int | None = None, run_id: int | None = None,
            lease: int | None = None, now: str | None = None) -> dict[str, Any]:
     """Whoever holds the newest lease ends the item with any status but `in_progress`; the same lease again gets the same answer. An item that
     nobody holds can be set to `skipped` or `pending` by hand, and `pending` counts its hand-outs from 0 again."""
@@ -126,7 +125,7 @@ def update(conn: sqlite3.Connection, queue_id: int, status: str, error: str | No
     return answer
 
 
-def remove(conn: sqlite3.Connection, queue_id: int, run_id: int | None = None, now: str | None = None) -> dict[str, Any]:
+def remove(conn: Connection, queue_id: int, run_id: int | None = None, now: str | None = None) -> dict[str, Any]:
     with transaction(conn):
         now = now or utc_now()
         row = conn.execute("SELECT status FROM explore_queue WHERE id = ?", (queue_id,)).fetchone()
@@ -141,7 +140,7 @@ def remove(conn: sqlite3.Connection, queue_id: int, run_id: int | None = None, n
     return {"id": queue_id, "removed": n}
 
 
-def list_items(conn: sqlite3.Connection, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+def list_items(conn: Connection, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
     """`lease_until` stands there while somebody has the item: once that time is over, `next` hands it out again."""
     sql, args = "SELECT * FROM explore_queue q WHERE 1=1", []
     if runs.has_leases(conn):
@@ -155,7 +154,7 @@ def list_items(conn: sqlite3.Connection, status: str | None = None, limit: int =
 
 # --- gaps -------------------------------------------------------------------------------------------------
 
-def gap_add(conn: sqlite3.Connection, query: str, verdict: str, query_card: dict[str, Any] | None, run_id: int) -> dict[str, Any]:
+def gap_add(conn: Connection, query: str, verdict: str, query_card: dict[str, Any] | None, run_id: int) -> dict[str, Any]:
     if verdict not in VERDICTS:
         raise CliError("USAGE", f"verdict must be one of {', '.join(VERDICTS)}")
     key = quote_key(query)
@@ -169,7 +168,7 @@ def gap_add(conn: sqlite3.Connection, query: str, verdict: str, query_card: dict
     return {"id": int(cur.lastrowid), "status": "created", "asked_count": 1}
 
 
-def gap_list(conn: sqlite3.Connection, status: str | None = "open", limit: int = 100) -> list[dict[str, Any]]:
+def gap_list(conn: Connection, status: str | None = "open", limit: int = 100) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM knowledge_gaps WHERE 1=1", []
     if status and status != "any":
         sql += " AND status = ?"
@@ -183,7 +182,7 @@ def gap_list(conn: sqlite3.Connection, status: str | None = "open", limit: int =
     return out
 
 
-def gap_update(conn: sqlite3.Connection, gap_id: int, status: str, filled_by: list[int] | None = None) -> dict[str, Any]:
+def gap_update(conn: Connection, gap_id: int, status: str, filled_by: list[int] | None = None) -> dict[str, Any]:
     if status not in GAP_STATUSES:
         raise CliError("USAGE", f"status must be one of {', '.join(GAP_STATUSES)}")
     if status == "filled" and not filled_by:
@@ -191,18 +190,18 @@ def gap_update(conn: sqlite3.Connection, gap_id: int, status: str, filled_by: li
     with transaction(conn):
         if conn.execute("SELECT 1 FROM knowledge_gaps WHERE id = ?", (gap_id,)).fetchone() is None:
             raise CliError("NOT_FOUND", f"gap {gap_id} not found")
-        conn.execute("UPDATE knowledge_gaps SET status = ?, filled_by_cards_json = CASE WHEN ? IS NULL THEN filled_by_cards_json ELSE ? END, updated_at = ? WHERE id = ?",
-                     (status, dumps(filled_by) if filled_by else None, dumps(filled_by) if filled_by else None, utc_now(), gap_id))
+        conn.execute("UPDATE knowledge_gaps SET status = ?, filled_by_cards_json = COALESCE(?, filled_by_cards_json), updated_at = ? WHERE id = ?",
+                     (status, dumps(filled_by) if filled_by else None, utc_now(), gap_id))
     return {"id": gap_id, "status": status, "filled_by_cards": filled_by or []}
 
 
 # --- history ----------------------------------------------------------------------------------------------
 
-def history_pending(conn: sqlite3.Connection, limit: int = 200) -> list[dict[str, Any]]:
+def history_pending(conn: Connection, limit: int = 200) -> list[dict[str, Any]]:
     return [dict(r) for r in conn.execute("SELECT url, title, visit_count, last_visit_at FROM history_entries WHERE triage = 'pending' ORDER BY visit_count DESC, url LIMIT ?", (limit,))]
 
 
-def history_mark(conn: sqlite3.Connection, urls: list[str], triage: str) -> dict[str, Any]:
+def history_mark(conn: Connection, urls: list[str], triage: str) -> dict[str, Any]:
     if triage not in ("queued", "not_relevant", "pending"):
         raise CliError("USAGE", "triage must be queued, not_relevant or pending")
     with transaction(conn):

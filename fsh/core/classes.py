@@ -5,8 +5,9 @@ use exactly this list. A person that fits nothing is `other` (and the agent says
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
+
+from fsh.core.db import Connection
 
 CLASSES: list[dict[str, str]] = [
     {"id": "trader", "group": "Traders & investors", "label": "Trader", "hint": "trades own or prop capital, publishes how"},
@@ -35,7 +36,7 @@ def normalize(value: str | None) -> str:
     return value if value in IDS else DEFAULT
 
 
-def with_counts(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+def with_counts(conn: Connection) -> list[dict[str, Any]]:
     counts = {r[0]: r[1] for r in conn.execute("SELECT COALESCE(profession, 'other'), COUNT(*) FROM persons WHERE status = 'active' GROUP BY 1")}
     unknown = sum(n for k, n in counts.items() if k not in IDS)
     return [{**c, "count": counts.get(c["id"], 0) + (unknown if c["id"] == DEFAULT else 0)} for c in CLASSES]

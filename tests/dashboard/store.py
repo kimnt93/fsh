@@ -118,6 +118,5 @@ def build(path: Path) -> dict[str, Any]:
     row(db, "explore_queue", target="a second one", target_kind="query", origin="user")
     row(db, "agent_sessions", run_id=run, kind="read", site="invented", task=bad("task"), program="claude", program_version="1", model="m", prompt_version="1", started_at="2026-12-01T10:00:00Z", finished_at="2026-12-01T10:05:00Z", result="found", stopped="BUDGET", items=2, calls=9, blocked=1)
     row(db, "agent_sessions", kind="cards", program="claude", program_version="1", model="m", prompt_version="1", started_at="2026-12-01T10:00:00Z")
-    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     db.close()
     return {"card": one, "suspended": alone, "quote": first, "contradictions": numbers, "question": full, "person": FULL, "bare": BARE, "read": READ}

@@ -9,23 +9,20 @@ processes, which holds no data."""
 from __future__ import annotations
 
 import filecmp
-import hashlib
 import os
 import shutil
-import sqlite3
 import stat
 import sys
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, NamedTuple
+from typing import Any, NamedTuple
 
-from fsh.core import config
+from fsh.core import config, lite
+from fsh.core.db import Error
 from fsh.core.output import CliError, Result
 
 DB = "knowledge.db"
 LEFT = {"browser-profile": "it may hold a login; fsh does not use it any more", "sessions": "it may hold cookies; fsh does not use them any more"}
-SIDES = ("-wal", "-shm", "-journal")
 STAGING = ".move-"  # + the process id; inside the target, so that publishing a file is one step of the file system
 
 
@@ -41,87 +38,10 @@ def status(flag: str | None = None) -> dict[str, Any]:
     return {**out, **({"note": aside} if (aside := config.left_aside(os.environ)) else {}), "package": str(config.PACKAGE_ROOT)}
 
 
-# --- reading a database without changing it -------------------------------------------------------------
-
-def _stamp(db: Path) -> tuple[int, int, int]:
-    s = db.stat()
-    return s.st_mtime_ns, s.st_size, s.st_ino
-
-
-def _side(db: Path, end: str) -> Path:
-    return db.with_name(db.name + end)
-
-
-@contextmanager
-def _reading(db: Path) -> Iterator[sqlite3.Connection]:
-    """One read transaction. A database without a WAL has no other user, so it is opened as immutable: a plain read-only
-    connection would leave new files beside it. If somebody writes to it meanwhile, that is noticed and refused."""
-    db = db.resolve()
-    quiet, before = not any(_side(db, s).exists() for s in SIDES), _stamp(db)
-    conn = sqlite3.connect(f"{db.as_uri()}?mode=ro{'&immutable=1' if quiet else ''}", uri=True, isolation_level=None, timeout=10)
-    try:
-        conn.execute("BEGIN")
-        conn.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()  # the snapshot starts with the first read
-        yield conn
-    finally:
-        conn.close()
-    if quiet and (_stamp(db) != before or _side(db, "-wal").exists()):
-        raise CliError("CONFLICT", f"{db} was changed while it was copied", "run the same command again when no other fsh command writes")
-
-
-class Contents(NamedTuple):
-    rows: dict[str, int]
-    digest: str
-
-
-def _contents(conn: sqlite3.Connection) -> Contents:
-    """Rows of each table and one checksum over the schema and every value of every row (rowid included)."""
-    schema = conn.execute("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").fetchall()
-    h, rows, factory = hashlib.sha256(repr(schema).encode()), {}, conn.text_factory
-    conn.text_factory = bytes  # stored text does not have to be valid UTF-8
-    try:
-        for kind, name, _, sql in schema:
-            if kind != "table" or (sql or "").upper().startswith("CREATE VIRTUAL"):  # its rows lie in ordinary tables of their own
-                continue
-            quoted = '"' + name.replace('"', '""') + '"'
-            try:
-                cur = conn.execute(f"SELECT rowid, * FROM {quoted}")
-            except sqlite3.OperationalError:  # WITHOUT ROWID
-                cur = conn.execute(f"SELECT * FROM {quoted}")
-            n = 0
-            h.update(name.encode())
-            for row in cur:
-                h.update(repr(row).encode())
-                n += 1
-            rows[name] = n
-    finally:
-        conn.text_factory = factory
-    return Contents(rows, h.hexdigest())
-
-
-def _contents_of(db: Path) -> Contents:
-    with _reading(db) as conn:
-        return _contents(conn)
-
-
-def _copy_db(src: Path, dest: Path) -> Contents:
-    """Copy with SQLite's backup, then compare the copy with the source: rows of each table, then every value."""
-    with _reading(src) as conn:
-        want = _contents(conn)
-        out = sqlite3.connect(dest)
-        try:
-            conn.backup(out)
-        finally:
-            out.close()
-    got = _contents_of(dest)
-    if got.rows != want.rows:
-        wrong = {t: (n, got.rows.get(t)) for t, n in want.rows.items() if got.rows.get(t) != n}
-        raise CliError("CONFLICT", f"the copy of {src.name} has other row counts: {wrong}", "nothing was put in place; run the same command again")
-    if got != want:
-        raise CliError("CONFLICT", f"the copy of {src.name} differs from the source", "nothing was put in place; run the same command again")
-    shutil.copymode(src, dest)
+def _copy_db(src: Path, dest: Path) -> lite.Contents:
+    contents = lite.copy_file(src, dest)
     _to_disk(dest)
-    return want
+    return contents
 
 
 # --- files ----------------------------------------------------------------------------------------------
@@ -204,14 +124,14 @@ def _entries(source: Path, left: dict[Path, str]) -> list[Entry]:
             out.append(Entry((here / d).relative_to(source), "link" if link else "dir"))
         for f in sorted(files):
             p = here / f
-            if p in left or (here == source and f in (DB, *(DB + s for s in SIDES))):
+            if p in left or (here == source and f in (DB, *(DB + s for s in lite.SIDES))):
                 continue
-            if any(f.endswith(s) and _is_db(here / f[: -len(s)]) for s in SIDES):
+            if any(f.endswith(s) and _is_db(here / f[: -len(s)]) for s in lite.SIDES):
                 continue  # goes along with its database
             if p.is_symlink():
                 out.append(Entry(p.relative_to(source), "link"))
             elif stat.S_ISREG(p.stat().st_mode):  # no sockets and pipes
-                out.append(Entry(p.relative_to(source), "db" if _is_db(p) and any(_side(p, s).exists() for s in SIDES) else "file"))
+                out.append(Entry(p.relative_to(source), "db" if _is_db(p) and any(p.with_name(p.name + s).exists() for s in lite.SIDES) else "file"))
     return out
 
 
@@ -233,7 +153,7 @@ def _is_there(e: Entry, source: Path, target: Path) -> bool:
         return False
     same = {"dir": lambda: dest.is_dir(),
             "link": lambda: dest.is_symlink() and os.readlink(dest) == _link_text(src, source),
-            "db": lambda: dest.is_file() and _contents_of(dest) == _contents_of(src),
+            "db": lambda: dest.is_file() and lite.contents_of(dest) == lite.contents_of(src),
             "file": lambda: dest.is_file() and not dest.is_symlink() and filecmp.cmp(src, dest, shallow=False)}[e.kind]
     if same():
         return True
@@ -308,7 +228,7 @@ def move(source: str | None = None, target: str | None = None) -> dict[str, Any]
     db = _database_of(src, env)
     try:
         return _move(src, dst, db)
-    except (OSError, sqlite3.Error) as e:
+    except (OSError, Error) as e:
         raise CliError("INTERNAL", f"the move stopped: {type(e).__name__}: {e}",
                        f"the old folder is unchanged and still complete; {dst} is not finished. Remove the cause, then run the same command again") from e
 
@@ -319,7 +239,7 @@ def _move(src: Path, dst: Path, old_db: Path | None) -> dict[str, Any]:
     db = dst / DB
     if old_db is None:
         return _move_files(src, dst, entries, left)
-    if os.path.lexists(db) and (not db.is_file() or _contents_of(db) != _contents_of(old_db)):
+    if os.path.lexists(db) and (not db.is_file() or lite.contents_of(db) != lite.contents_of(old_db)):
         raise CliError("CONFLICT", f"{db} already exists and holds other data", "nothing was changed; choose another folder with --to, or go on with that one")
     todo = [e for e in entries if not _is_there(e, src, dst)]
     _drop_old_staging(dst)
@@ -381,12 +301,12 @@ def _move_files(src: Path, dst: Path, entries: list[Entry], left: dict[Path, str
     return {**done, "moved": True, "files": sum(e.kind != "dir" for e in todo), "tables": None, "rows": None, "backup": None, "next": _next_steps(dst, True)}
 
 
-def _keep_backup(copy: Path, dst: Path, contents: Contents) -> Path:
+def _keep_backup(copy: Path, dst: Path, contents: lite.Contents) -> Path:
     """The state before the move, in the backups of the new folder. A second try keeps the backup of the first."""
     folder, mark = dst / "backups", f"-pre-move-{contents.digest[:8]}.db"
     folder.mkdir(mode=0o700, exist_ok=True)
     for old in folder.glob(f"knowledge-*{mark}"):
-        if _contents_of(old) == contents:
+        if lite.contents_of(old) == contents:
             return old
     dest = folder / f"knowledge-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}{mark}"
     _publish(copy, dest)

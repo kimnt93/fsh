@@ -6,11 +6,11 @@ migrations and skills folder are checked against it by tests, so a new value mus
 
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Any
 
 from fsh.core import classes, config
+from fsh.core.db import Connection
 
 
 def _e(id_: str, label: str | None = None, group: str = "", hint: str = "") -> dict[str, str]:
@@ -58,7 +58,7 @@ def _type_case(col: str = "content_type") -> str:
 
 def _source_medium_expr() -> str:
     kind_case = "CASE kind " + " ".join(f"WHEN '{k}' THEN '{f}'" for k, f in KIND_MEDIUM.items()) + " ELSE 'other' END"
-    top = (f"(SELECT {_type_case('c.content_type')} FROM contents c WHERE c.source_id = sources.id GROUP BY c.content_type ORDER BY COUNT(*) DESC LIMIT 1)")
+    top = (f"(SELECT {_type_case('c.content_type')} FROM contents c WHERE c.source_id = sources.id GROUP BY c.content_type ORDER BY COUNT(*) DESC, c.content_type DESC LIMIT 1)")
     return f"COALESCE({top}, {kind_case})"
 
 
@@ -118,11 +118,11 @@ def skill_group(name: str) -> str:
     return SKILL_GROUP.get(name, "Other")
 
 
-def _counts(conn: sqlite3.Connection, d: dict[str, Any]) -> dict[str, int]:
+def _counts(conn: Connection, d: dict[str, Any]) -> dict[str, int]:
     return {str(r[0]): r[1] for r in conn.execute(f"SELECT {d['column']}, COUNT(*) FROM {d['table']} WHERE {d['where']} GROUP BY 1")}
 
 
-def build(conn: sqlite3.Connection, entity: str | None = None) -> dict[str, Any]:
+def build(conn: Connection, entity: str | None = None) -> dict[str, Any]:
     """Every dimension (or one entity's) as `{id, label, group, hint, count}` in a fixed order; counts of unlisted values are added to the catch-all."""
     out: dict[str, Any] = {}
     for key, d in DIMENSIONS.items():

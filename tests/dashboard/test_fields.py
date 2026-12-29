@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from fsh.core import cards, contradictions, persons, support
+from fsh.core.db import columns as db_columns
 from fsh.core.output import CliError
 from tests.integration.support_world import World
 from tests.integration.test_owner_review import ask, home  # noqa: F401 - a fixture
@@ -127,7 +128,7 @@ def test_the_short_cards_of_a_person_are_the_same_cards(world):
 def test_the_support_of_the_store_is_exact_up_to_4000_cards_and_an_estimate_beyond(world, n):
     if n:
         first = world.card("ada")
-        columns = [r[1] for r in world.conn.execute("PRAGMA table_info(knowledge_cards)") if r[1] != "id"]
+        columns = [c.name for c in db_columns(world.conn, "knowledge_cards") if c.name != "id"]
         names = ", ".join(columns)
         world.conn.execute(f"WITH RECURSIVE k(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM k WHERE i < ?) INSERT INTO knowledge_cards (id, {names}) SELECT i, {names} FROM k JOIN knowledge_cards c ON c.id = ? WHERE ? > 1", (n, first, n))
         world.conn.execute("INSERT INTO card_citations (card_id, content_id, segment_seq, person_id, quote, stance, evidence_level, run_id, added_at, said_on) SELECT k.id, c.content_id, c.segment_seq, c.person_id, c.quote, c.stance, "

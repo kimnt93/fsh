@@ -32,6 +32,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from tests import stores
+
 ROOT = Path(__file__).resolve().parents[2]
 ANSWERS = Path(__file__).parent / "kb_answers"
 LONG = "Position sizing is the heart of risk management and every careful trader must master it. " * 8
@@ -288,7 +290,9 @@ def prepare(folder: Path, name: str) -> None:
     db.commit()
     db.execute("PRAGMA journal_mode = WAL")
     db.close()
-    if name not in ("database", "old schema", "new", "run", "vocab"):  # who works on what is kept since migration 010, whom a text means since 011, how well a card is supported since 013
+    if stores.POSTGRES:
+        stores.settle(folder / "home/knowledge.db")
+    elif name not in ("database", "old schema", "new", "run", "vocab"):  # who works on what is kept since migration 010, whom a text means since 011, how well a card is supported since 013
         from fsh.core import migrations
         from fsh.core.db import connect
         conn = connect(folder / "home/knowledge.db")
@@ -305,7 +309,8 @@ def environment(folder: Path, more: dict[str, str]) -> dict[str, str]:
     mark = [p for p in os.environ.get("PATH", "").split(":") if p.startswith("/nonexistent/")]  # the test run that a helper process belongs to (`conftest.py`)
     base = {"PATH": ":".join(["/usr/bin:/bin", *mark]), "HOME": str(folder), "LANG": "C.UTF-8", "FSH_HOME": str(folder / "home"), "FSH_EMBED_PROVIDER": "hashing", "COLUMNS": "120",
             **{n: "" for n in ("FSH_DB", "FINSOCNET_ROOT", "FINSOCNET_HOME", "KNOWLEDGE_DB_PATH", "FSH_RUN_ID", "FSH_UI", "FSH_UI_COLOR", "FSH_LOG_LEVEL", "FSH_EMBED_MODEL")}, "FSH_NO_DAEMON": "1"}
-    return {**base, **{k: v.replace("{dir}", str(folder)) for k, v in more.items()}}
+    env = {**base, **{k: v.replace("{dir}", str(folder)) for k, v in more.items()}}
+    return {**env, **stores.on_the_server(env, more)}
 
 
 def replay(name: str, start: list[str]) -> list[dict[str, Any]]:

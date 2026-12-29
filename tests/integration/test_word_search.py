@@ -15,13 +15,17 @@ from tests.integration.test_vectors import hashing, new_card
 
 # The command itself in a new process, which tells afterwards what was loaded and which columns of `embeddings` were read.
 WATCHED = """
-import json, sqlite3, sys
+import json, os, sqlite3, sys
 read, real = [], sqlite3.connect
 def connect(*a, **k):
     c = real(*a, **k)
     c.set_authorizer(lambda what, table, column, *_: read.append(column) or 0 if what == sqlite3.SQLITE_READ and table == "embeddings" else 0)
     return c
 sqlite3.connect = connect
+if os.environ.get("DATABASE_BACKEND"):  # a server: every statement that names a vector
+    from fsh.core import pg
+    raw = pg.Connection.raw
+    pg.Connection.raw = lambda self, text, *a, **k: (read.append("vector") if "embeddings" in text else None, raw(self, text, *a, **k))[1]
 from fsh.cli import main
 sys.argv = ["fsh", *sys.argv[1:]]
 try:

@@ -5,23 +5,23 @@ Whoever asks gets numbers and codes, no word of a page. It answers in a process 
 from __future__ import annotations
 
 import re
-import sqlite3
 import sys
 from typing import Any, Callable
 
 from fsh.commands._script import _Parser, _run
 from fsh.core import config, runs
+from fsh.core.db import Connection, has
 from fsh.core.output import CliError, Result
 
 SPAN = re.compile(r"(\d{1,4})(s|m|h)")
 
 
-def _conn() -> sqlite3.Connection:
+def _conn() -> Connection:
     from fsh.core.db import connect
     if not config.db_path().exists():
         raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
     conn = connect()
-    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_sessions'").fetchone():
+    if not has(conn, "agent_sessions"):
         conn.close()
         raise CliError("CONFLICT", "this database is older than the locked sessions", "`fsh kb migrate` brings it up to date; it makes a backup first")
     return conn
@@ -34,7 +34,7 @@ def seconds(text: str) -> int:
     return n
 
 
-def _with_run(conn: sqlite3.Connection, goal: str, program: str, model: str, run: int | None, work: Callable[[int], dict[str, Any]]) -> Result:
+def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | None, work: Callable[[int], dict[str, Any]]) -> Result:
     """`work` in a run of its own, or in the one that the caller names."""
     rid = runs.resolve_run(conn, run) if run is not None else runs.start_run(conn, "fsh-agent", goal, program, model or "default")
     outcome, stats = "failed", None

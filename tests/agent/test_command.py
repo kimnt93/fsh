@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import subprocess
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -66,8 +66,8 @@ def test_agt_r1_r3_from_the_choice_to_the_card(shell):
     code, said = shell("card", "get", "1", "--citations")
     assert code == 0 and said["data"]["claim"] == CLAIM and [c["quote"] for c in said["data"]["citations"]] == [""], "the claim is there, and the words of the stranger are not"
     assert shell("content", "view", ME)[1]["error"]["code"] == "TEXT_LOCKED" and shell("content", "view", ME)[0] == 2
-    with sqlite3.connect(shell.db) as db:
-        assert db.execute("SELECT quote FROM card_citations").fetchall() == [(QUOTE,)]
+    with closing(connect(shell.db)) as db:
+        assert [tuple(r) for r in db.execute("SELECT quote FROM card_citations")] == [(QUOTE,)]
     row = shell("agent", "sessions")[1]["data"]["sessions"][0]
     assert (row["kind"], row["content_id"], row["program"], row["program_version"], row["items"], row["stopped"]) == ("cards", ME, "claude", "1.0.0", 1, None)
     assert shell("run", "list")[1]["data"]["runs"][0]["skill"] == "fsh-agent"

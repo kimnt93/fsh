@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from fsh.commands import _late
 from fsh.commands._help import PlainHelp
 from fsh.core import config
+from fsh.core.db import Connection, OperationalError, files, has, tables
 from fsh.core.output import CliError, Result
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ class Call:
         self.ctx = ctx
         self.vectors = vectors  # those of the helper process; None: the ones of this process, loaded when they are needed
         self._reads = reads
-        self._conn: sqlite3.Connection | None = None
+        self._conn: Connection | None = None
 
     @property
     def db(self) -> Path | Server:
@@ -62,19 +62,20 @@ class Call:
             return config.db_at(self.ctx.db)
         return config.find_db(self.args.db, {"FSH_HOME": self.ctx.home}, config.CHECKOUT, Path(self.ctx.home)).path
 
-    def conn(self, create: bool = False, require_v2: bool = True) -> sqlite3.Connection:
+    def conn(self, create: bool = False, require_v2: bool = True) -> Connection:
         if self._conn is None:
             if not create and not self.db.exists():
                 raise CliError("NOT_FOUND", f"database {self.db} does not exist", "Create it with `fsh kb init`.")
             self._conn = self._open()
         if require_v2 and not create:
-            has = self._conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_runs'").fetchone()
-            if not has:
+            if not has(self._conn, "agent_runs"):
+                if not tables(self._conn) and not files(self._conn):
+                    raise CliError("NOT_FOUND", f"there is no store of fsh on {self.db} yet", "Create it with `fsh kb init`.")
                 raise CliError("CONFLICT", "database is not on the v2 schema",
                                "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).")
         return self._conn
 
-    def _open(self) -> sqlite3.Connection:
+    def _open(self) -> Connection:
         """For whoever asks (`ctx.caller`): an agent gets no word that the browser has read (AGT-R3)."""
         from fsh.core import outside
         if self._reads:
@@ -136,7 +137,7 @@ def answered(args: argparse.Namespace, call: Call) -> Any:
             from fsh.core import outside
             raise outside.error()
         return args.answer(call)
-    except sqlite3.OperationalError as e:
+    except OperationalError as e:
         if not str(e).startswith(("no such table", "no such column")) or call._conn is None:
             raise
         from fsh.core import migrations

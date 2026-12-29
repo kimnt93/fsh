@@ -1,7 +1,7 @@
 """One of two processes that settle the same questions, or store the same new name, at the same moment.
 
-    python people_worker.py <database> <run> decide <person>     each line is the number of a review: proposes `same` with this person
-    python people_worker.py <database> <run> add <employer>      each line is a name: stores a new person with it"""
+    python people_worker.py <run> decide <person>     each line is the number of a review: proposes `same` with this person
+    python people_worker.py <run> add <employer>      each line is a name: stores a new person with it"""
 
 import json
 import sys
@@ -9,8 +9,8 @@ import sys
 from fsh.core import db, persons
 from fsh.core.output import CliError
 
-path, run, what, mine = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-conn = db.connect(path)
+run, what, mine = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+conn = db.connect()  # that of its environment
 print("ready", flush=True)
 for line in sys.stdin:
     try:

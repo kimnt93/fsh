@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import socket
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -24,9 +24,11 @@ from hypothesis import strategies as st
 
 from fsh import daemon as client
 from fsh.commands import daemon as server
+from fsh.core.db import connect
 from fsh.core.embed import Vectors
 from fsh.run import reads, run
 from logic.every import every
+from tests import stores
 from tests.conftest import daemons_of
 from tests.integration import kb_cases as kb
 from tests.integration.daemon_home import CODE, FSH, Home
@@ -142,7 +144,8 @@ def test_dmn_r3_every_recorded_command_answers_the_same(name, monkeypatch):
             before = home.status()
             with_it, without = both(lambda: ask(False), lambda: ask(True))
             assert with_it == without, f"DMN-R3: {' '.join(argv)}, expected {without}, got {with_it}"
-            elsewhere = env.get("FSH_HOME") or client.alone([a for a in argv if a != "--ui"], home.ctx())
+            another = stores.POSTGRES and (env.get("FSH_DB") or env.get("KNOWLEDGE_DB_PATH"))  # each database on a server has a helper of its own
+            elsewhere = env.get("FSH_HOME") or another or client.alone([a for a in argv if a != "--ui"], home.ctx())
             if not elsewhere and without[0] != 1:
                 after = home.status()
                 assert after["answered"] > before["answered"], f"the daemon has not answered {argv}: {after}"
@@ -199,7 +202,8 @@ def test_dmn_r3_any_reading_command_answers_the_same(asking):
             assert got == want, f"DMN-R3: {argv}, {ui}, {width}, {run_id}, expected {want}, got {got}"
             seen["answers"] += 1
 
-        check()
+        with stores.meant(home.db):
+            check()
         assert home.status()["answered"] >= seen["answers"] > 500
     finally:
         home.close()
@@ -220,11 +224,11 @@ serve()
 def test_dmn_r4_a_daemon_of_another_user_serves_nobody_here(home, other):
     """The real daemon, which is told that it belongs to the user with the next number; and once with its own, to see that this is what counts."""
     os.mkdir(f"{home.home}/run", 0o700)
-    env = home.env(FSH_DB=home.db, FSH_NO_DAEMON="1", FSH_DAEMON_CODE=CODE)
+    env = home.helper_env()
     p = subprocess.Popen([sys.executable, "-c", OTHER_USER.format(other)], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        home.until(lambda: os.path.exists(f"{home.home}/run/fsh.sock"), "it does not listen")
-        os.chmod(f"{home.home}/run/fsh.sock", 0o777)  # the mode decides nothing
+        home.until(lambda: os.path.exists(home.file("sock")), "it does not listen")
+        os.chmod(home.file("sock"), 0o777)  # the mode decides nothing
         with home.connect() as s:
             try:
                 s.sendall(home.line(["card", "get", "1"]), socket.MSG_NOSIGNAL)
@@ -253,7 +257,7 @@ def test_the_daemon_keeps_nothing_of_the_command_that_starts_it(home):
         assert os.readlink(f"/proc/{pid}/cwd") == "/" and os.getsid(pid) == pid
         assert b"SOME_TOKEN" not in Path(f"/proc/{pid}/environ").read_bytes()
         run_folder = Path(home.home, "run")
-        assert run_folder.stat().st_mode & 0o777 == 0o700 and {f.name: f.stat().st_mode & 0o777 for f in run_folder.iterdir()} == dict.fromkeys(("fsh.sock", "fsh.lock", "fsh.start"), 0o600)
+        assert run_folder.stat().st_mode & 0o777 == 0o700 and {f.name: f.stat().st_mode & 0o777 for f in run_folder.iterdir()} == dict.fromkeys((os.path.basename(home.file(k)) for k in ("sock", "lock", "start")), 0o600)
     finally:
         os.close(read)
         os.close(write)
@@ -273,7 +277,7 @@ def test_after_sigkill_the_next_one_starts(home):
     first = home.pid()
     os.kill(first, signal.SIGKILL)
     home.until(lambda: home.pid() is None, "it lives")
-    assert os.path.exists(f"{home.home}/run/fsh.sock")  # nobody has tidied up
+    assert os.path.exists(home.file("sock"))  # nobody has tidied up
     assert home.fsh("card", "get", "1").returncode == 0  # within the 30 s: no start, and the answer comes all the same
     assert home.pid() is None
     home.up()
@@ -282,7 +286,7 @@ def test_after_sigkill_the_next_one_starts(home):
 
 def test_a_second_daemon_for_the_same_home_ends_at_once(home):
     home.up()
-    p = subprocess.run([sys.executable, "-c", "from fsh.commands.daemon import serve; serve()"], env=home.env(FSH_DB=home.db, FSH_NO_DAEMON="1", FSH_DAEMON_CODE=CODE), timeout=20)
+    p = subprocess.run([sys.executable, "-c", "from fsh.commands.daemon import serve; serve()"], env=home.helper_env(), timeout=20)
     assert p.returncode == 0 and home.status()
 
 
@@ -305,9 +309,10 @@ def test_a_path_that_is_too_long_means_no_daemon(tmp_path):
 
 
 def test_without_a_database_none_is_started_and_none_is_made(home):
-    os.unlink(home.db)
+    stores.gone(home.db)
     assert home.fsh("card", "get", "1").returncode == 5
-    assert not os.path.exists(f"{home.home}/run") and not os.path.exists(home.db)
+    home.until(lambda: home.pid() is None, "a helper process has nothing to answer from and stays")
+    assert not os.path.exists(home.file("sock")) and not stores.is_there(home.db) and (stores.POSTGRES or not os.path.exists(f"{home.home}/run"))
 
 
 # --- the end -----------------------------------------------------------------------------------------------------------------
@@ -327,7 +332,7 @@ def test_it_ends_after_the_answers_it_is_giving(home, how):
     t.join(20)
     assert got and got[0] and json.loads(got[0]["out"])["data"]["rows"] == [{"n": 4_000_000}]
     home.until(lambda: not alive(pid), "it lives on")
-    assert not os.path.lexists(f"{home.home}/run/fsh.sock")
+    assert not os.path.lexists(home.file("sock"))
     assert json.loads(home.fsh("daemon", "stop").stdout)["data"] == {"stopped": False, "running": False}
 
 
@@ -382,11 +387,13 @@ def test_an_endless_command_ends_when_its_caller_has_gone(home):
     pid = home.pid()
 
     def worked() -> int:
+        if stores.POSTGRES:
+            return 1000 * stores.answering(home.db)  # there the server does the work
         return sum(int(x) for x in Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[11:13])
 
     before = worked()
     time.sleep(1)
-    assert worked() - before < 0.5 * os.sysconf("SC_CLK_TCK"), "a command still runs"
+    assert worked() - (0 if stores.POSTGRES else before) < 0.5 * os.sysconf("SC_CLK_TCK"), "a command still runs"
 
 
 def test_four_answers_at_a_time_and_the_fifth_caller_works_alone(home, asking):
@@ -398,7 +405,8 @@ def test_four_answers_at_a_time_and_the_fifth_caller_works_alone(home, asking):
         time.sleep(0.3)
         assert home.status()["pid"]  # it still says how it is
         began = time.monotonic()
-        assert client.ask(["card", "get", "1"], home.ctx()) is None
+        with stores.meant(home.db):
+            assert client.ask(["card", "get", "1"], home.ctx()) is None
         assert time.monotonic() - began < server.WAIT_SEC + 1.5
     finally:
         for s in callers:
@@ -448,7 +456,7 @@ def test_a_new_card_is_embedded_and_no_write_ever_fails(home):
         assert p.returncode == 0, p.stdout
 
     def missing() -> int:
-        db = sqlite3.connect(home.db)
+        db = connect(home.db)
         try:
             return db.execute("SELECT COUNT(*) FROM persons WHERE id NOT IN (SELECT ref FROM embeddings WHERE kind = 'person')").fetchone()[0]
         finally:
@@ -476,30 +484,34 @@ def test_a_database_that_is_deleted_or_replaced(home, asking):
     home.up()
     other, own = Home(), Vectors("hashing", "", "")
     try:
-        assert run(["person", "upsert", "--run", "1", "--file", "-"], other.ctx(stdin='{"id": "from-the-copy", "canonical_name": "From The Copy"}')).code == 0
-        for f in (home.db, f"{home.db}-wal", f"{home.db}-shm"):
-            Path(f).unlink(missing_ok=True)
+        with stores.meant(other.db):
+            assert run(["person", "upsert", "--run", "1", "--file", "-"], other.ctx(stdin='{"id": "from-the-copy", "canonical_name": "From The Copy"}')).code == 0
+        instead = stores.gone(home.db)
         ctx = home.ctx()
-        got = client.ask(["card", "get", "1"], ctx)
-        assert got.code == 5 and same(got) == same(run(["card", "get", "1"], ctx))
-        time.sleep(2.5)
-        assert not os.path.exists(home.db)
-        shutil.copy(other.db, f"{home.db}.new")
-        os.replace(f"{home.db}.new", home.db)
-        for argv in (["person", "get", "from-the-copy"], ["search", "copy", "--types", "persons"], ["card", "search", "--mode", "semantic", "--text", "breakout"]):
-            got, want = both(lambda a=argv: client.ask(a, ctx), lambda a=argv: run(a, ctx, own), lambda reply: reply and same(reply))
-            assert got == want and got[0] == 0, argv
+        with stores.meant(home.db):
+            got = client.ask(["card", "get", "1"], ctx)
+            assert got.code == 5 and same(got) == same(run(["card", "get", "1"], ctx))
+            time.sleep(2.5)
+            assert not stores.is_there(home.db)
+            instead(other.db)
+            for argv in (["person", "get", "from-the-copy"], ["search", "copy", "--types", "persons"], ["card", "search", "--mode", "semantic", "--text", "breakout"]):
+                got, want = both(lambda a=argv: client.ask(a, ctx), lambda a=argv: run(a, ctx, own), lambda reply: reply and same(reply))
+                assert got == want and got[0] == 0, argv
     finally:
         other.close()
 
 
 def test_another_model_never_shares_vectors_and_none_is_fetched(home):
-    real = {"provider": "fastembed", "model": "BAAI/bge-small-en-v1.5", "db": f"{home.folder}/other.db"}
-    shutil.copy(home.db, real["db"])
-    db = sqlite3.connect(real["db"])
-    assert db.execute("UPDATE embeddings SET model = ?", (real["model"],)).rowcount
-    db.commit()
-    db.close()
+    real = {"provider": "fastembed", "model": "BAAI/bge-small-en-v1.5"}
+    if not stores.POSTGRES:  # a helper process of a server answers for no other store (`test_dbr_r7…`)
+        real["db"] = f"{home.folder}/other.db"
+        stores.copy_file(home.db, real["db"])
+        db = connect(real["db"])
+        assert db.execute("UPDATE embeddings SET model = ?", (real["model"],)).rowcount
+        db.close()
+    else:
+        with connect(home.db) as db:
+            assert db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) SELECT kind, ref, ?, dim, text_hash, vector FROM embeddings", (real["model"],)).rowcount
     home.up()
     ask = ["search", "breakout", "--mode", "semantic"]
     want = home.ask(ask)
@@ -519,3 +531,54 @@ def test_status_says_why_none_runs(home):
     os.chmod(f"{home.home}/run", 0o755)
     assert "0755" in json.loads(home.fsh("daemon", "status").stdout)["data"]["why"]
     assert home.fsh("daemon").returncode == 2 and home.fsh("daemon", "nosuch").returncode == 2
+
+
+# --- a store on a server (issue 46) ---------------------------------------------------------------------------------------------
+
+on_a_server = pytest.mark.skipif(not stores.POSTGRES, reason="only a server goes away and comes back; it runs with DATABASE_BACKEND=postgres")
+
+
+@on_a_server
+def test_dmn_r3_a_server_that_goes_away_and_comes_back(home):
+    """The helper process keeps its connections open. When the server ends them, the next answer is still that of a command without it."""
+    home.up()
+    name = home.name.rsplit("/", 1)[1]
+    ended = f"SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = '{name}'"
+    say = lambda alone: (lambda p: (p.returncode, re.sub(r'"elapsed_ms":\d+', "", p.stdout)))(home.fsh("card", "list", alone=alone))  # noqa: E731
+    want = say(True)
+    assert want[0] == 0 and say(False) == want
+    for _ in range(2):
+        stores._admin(ended)
+        assert say(False) == want == say(False)
+    stores._admin(f"ALTER DATABASE {name} ALLOW_CONNECTIONS false", ended)
+    away, alone = say(False), say(True)
+    assert away == alone and away[0] == 5 and "NOT_FOUND" in away[1] and "Traceback" not in away[1]
+    stores._admin(f"ALTER DATABASE {name} ALLOW_CONNECTIONS true")
+    assert say(False) == want
+    home.up()
+    before = home.status()["answered"]
+    assert say(False) == want and home.status()["answered"] > before
+
+
+@on_a_server
+def test_dmn_r4_the_helper_answers_only_who_comes_with_its_settings(home):
+    """The same server with other settings can mean another user or another schema: that command works alone, and the helper with the old ones ends."""
+    home.up()
+    first, dsn = home.pid(), stores.settings(home.db)["DATABASE_DSN"]
+    p = home.fsh("card", "list", DATABASE_BACKEND="postgres", DATABASE_DSN=f"{dsn}{'&' if '?' in dsn else '?'}connect_timeout=9")
+    assert p.returncode == 0 and json.loads(p.stdout)["ok"]
+    until = time.monotonic() + 30
+    while home.pid() == first and time.monotonic() < until:
+        time.sleep(0.1)
+    assert home.pid() != first
+
+
+@on_a_server
+def test_db_r7_the_helper_shows_the_password_nowhere(home):
+    from fsh.core import pg
+    home.up()
+    home.fsh("card", "list")
+    word = pg._given(stores.database(home.db))["password"].encode()
+    assert len(word) > 8 and word not in Path(f"/proc/{home.pid()}/cmdline").read_bytes()
+    files = [p for p in Path(home.home).rglob("*") if p.is_file()]
+    assert files and not [p for p in files if word in p.read_bytes() or word.decode() in p.name]

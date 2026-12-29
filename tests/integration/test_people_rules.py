@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import content, evidence, migrations, person_merge, persons
+from fsh.core import content, evidence, person_merge, persons
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 
 ORCID, OTHER_ORCID = "0099-0000-0000-0011", "0099-0000-0000-0038"
 SHOW = "podcast:show:one"
@@ -21,9 +22,7 @@ TEXTS = ("podcast:one:1", "podcast:one:2", "bluesky:post:3", "web:page:4")
 @pytest.fixture(scope="module")
 def empty():
     """All migrations (they leave a run), two texts of one show, a post and a page."""
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
-    migrations.migrate(db)
+    db = stores.memory(ready=True)
     db.execute("INSERT INTO sources (id, platform, kind) VALUES (?, 'podcast', 'show')", (SHOW,))
     db.execute("INSERT INTO sources (id, platform, kind) VALUES ('x:user:ada_x', 'x', 'user')")
     db.executemany("INSERT INTO contents (id, platform, content_type, url, title, source_id, process_status) VALUES (?, ?, ?, ?, ?, ?, 'new')", [
@@ -34,10 +33,7 @@ def empty():
 
 
 def copy_of(db: sqlite3.Connection) -> sqlite3.Connection:
-    new = sqlite3.connect(":memory:", isolation_level=None)
-    new.row_factory = sqlite3.Row
-    db.backup(new)
-    return new
+    return stores.copy_of(db)
 
 
 @pytest.fixture

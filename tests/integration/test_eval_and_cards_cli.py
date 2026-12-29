@@ -69,10 +69,9 @@ def test_vocab_and_card_cli_flow(repo, capsys, tmp_path):
            "segments": [{"seq": 0, "kind": "transcript", "locator": {"start_sec": 0}, "text": "so what I do is, once it's up like 3, 4 days after the breakout I sell a third, a quarter maybe,"}]}
     (tmp_path / "rec.json").write_text(json.dumps(rec))
     kb(capsys, "content", "add", "--db", db, "--run", run, "--file", str(tmp_path / "rec.json"))
-    import sqlite3
-    c = sqlite3.connect(db)
+    from fsh.core.db import connect
+    c = connect(db)
     c.execute("INSERT INTO persons (id, canonical_name) VALUES ('example-swing-trader', 'Example Swing Trader')")
-    c.commit()
     c.close()
 
     cards = tmp_path / "cards.json"

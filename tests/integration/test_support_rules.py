@@ -15,7 +15,7 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh.core import audit, cards, contradictions, forget, migrations, person_merge, persons, runs, search, support
-from fsh.core.db import connect
+from fsh.core.db import columns, connect, tables
 from fsh.core.output import CliError
 from logic.every import every
 from tests.conftest import clean_env, make_card, old_database
@@ -617,10 +617,10 @@ def test_cnf_r6_two_processes_decide_at_once(monkeypatch, tmp_path):
     c = w.conn
     ids = [w.card("ada") for _ in range(12)]
     pairs = [w.contradict(a, b) for a, b in zip(ids[::2], ids[1::2])]
-    worker = ("import sys; from fsh.core import db, contradictions; from fsh.core.output import CliError; c = db.connect(sys.argv[1]); print('ready', flush=True)\n"
-              "for line in sys.stdin:\n  when = ('in calm markets', 'on news') if sys.argv[2] == 'explained' else ()\n"
-              "  try: print(contradictions.decide(c, int(line), sys.argv[2], 'read both', 1, 'agent', *when)['state'], flush=True)\n  except CliError as e: print(e.code, flush=True)")
-    both = [subprocess.Popen([sys.executable, "-c", worker, str(db), state], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=clean_env()) for state in ("explained", "withdrawn")]
+    worker = ("import sys; from fsh.core import db, contradictions; from fsh.core.output import CliError; c = db.connect(); print('ready', flush=True)\n"
+              "for line in sys.stdin:\n  when = ('in calm markets', 'on news') if sys.argv[1] == 'explained' else ()\n"
+              "  try: print(contradictions.decide(c, int(line), sys.argv[1], 'read both', 1, 'agent', *when)['state'], flush=True)\n  except CliError as e: print(e.code, flush=True)")
+    both = [subprocess.Popen([sys.executable, "-c", worker, state], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=clean_env(FSH_DB=str(db))) for state in ("explained", "withdrawn")]
     try:
         assert [p.stdout.readline().strip() for p in both] == ["ready"] * 2
         for x in pairs * 3:
@@ -778,7 +778,7 @@ def test_every_number_shown_is_that_of_the_function(w):
     assert {r["card"]["id"]: r["support"] for r in found[0]["candidates"]} == want
     listed = contradictions.listed(w.conn, "open", 9, 0, w.now())["contradictions"][0]
     assert {listed[k]["id"]: listed[k]["support"] for k in "ab"} == want
-    assert not [r for r in w.conn.execute("SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type IN ('table', 'view') AND c.name LIKE '%support%'")], "the number is stored nowhere"
+    assert not [(t, c.name) for t in tables(w.conn, views=True) for c in columns(w.conn, t) if "support" in c.name], "the number is stored nowhere"
 
 
 def test_the_audit_counts_active_cards_without_a_live_quote(w):

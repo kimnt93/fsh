@@ -8,11 +8,10 @@ Only English text is embedded, so a content whose language is still unknown is n
 
 from __future__ import annotations
 
-import sqlite3
 from typing import Any
 
 from fsh.core import runs
-from fsh.core.db import transaction
+from fsh.core.db import Connection, transaction
 from fsh.core.output import CliError
 
 SAMPLE_SEGMENTS = 3
@@ -23,7 +22,7 @@ def is_english_tag(language: str | None) -> bool:
     return bool(language) and language.lower().replace("_", "-").split("-")[0] == "en"
 
 
-def detect_pending(conn: sqlite3.Connection, limit: int = 20, by_source: bool = False) -> list[dict[str, Any]]:
+def detect_pending(conn: Connection, limit: int = 20, by_source: bool = False) -> list[dict[str, Any]]:
     """Contents whose language the agent has not set yet, each with a sample of the text to look at.
 
     `by_source=True` returns one entry per *source* (channel, subreddit, blog, forum) instead, with a sample from a few of its contents and the number of
@@ -33,7 +32,7 @@ def detect_pending(conn: sqlite3.Connection, limit: int = 20, by_source: bool = 
     base = """FROM contents WHERE (language IS NULL OR language = '') AND process_status != 'skipped_duplicate'
               AND EXISTS (SELECT 1 FROM content_segments s WHERE s.content_id = contents.id)"""
     if by_source:
-        for src in conn.execute(f"SELECT source_id, COUNT(*) AS n, MAX(created_at) AS latest {base} AND source_id IS NOT NULL GROUP BY source_id ORDER BY n DESC, latest DESC LIMIT ?", (limit,)):
+        for src in conn.execute(f"SELECT source_id, COUNT(*) AS n, MAX(created_at) AS latest {base} AND source_id IS NOT NULL GROUP BY source_id ORDER BY n DESC, latest DESC, source_id LIMIT ?", (limit,)):
             ids = [r[0] for r in conn.execute(f"SELECT id {base} AND source_id = ? ORDER BY created_at DESC, id LIMIT 3", (src["source_id"],))]
             sample = []
             for cid in ids:
@@ -48,7 +47,7 @@ def detect_pending(conn: sqlite3.Connection, limit: int = 20, by_source: bool = 
     return out
 
 
-def set_language(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
+def set_language(conn: Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
     """`[{content_id, language}]` or `[{source_id, language}]` (every content of that source that has no language yet) with a BCP-47 tag
     (`en`, `vi`, `pt-BR`), or `mixed` when segments differ. A verdict never overwrites a language that is already set."""
     problems = []
@@ -75,7 +74,7 @@ def set_language(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: 
     return {"updated": n}
 
 
-def pending(conn: sqlite3.Connection, *, content_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def pending(conn: Connection, *, content_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     """Segments the agent must translate: the content is not English (`language` set, not `en`) and the segment has no row yet."""
     q = """SELECT s.content_id, s.seq, s.text, c.language, c.title FROM content_segments s JOIN contents c ON c.id = s.content_id
            LEFT JOIN segment_translations t ON t.content_id = s.content_id AND t.seq = s.seq
@@ -86,7 +85,7 @@ def pending(conn: sqlite3.Connection, *, content_id: str | None = None, limit: i
             for r in conn.execute(q.format(where="AND s.content_id = ?" if content_id else ""), args)]
 
 
-def put(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
+def put(conn: Connection, items: list[dict[str, Any]], run_id: int) -> dict[str, Any]:
     """`[{content_id, seq, source_lang, text_en}]`. For a segment that is already English (inside a mixed content) give
     `source_lang: "en"` and omit `text_en`: the original text is recorded as its English text."""
     problems: list[dict[str, Any]] = []
@@ -116,6 +115,6 @@ def put(conn: sqlite3.Connection, items: list[dict[str, Any]], run_id: int) -> d
     return {"stored": len(rows)}
 
 
-def get(conn: sqlite3.Connection, content_id: str, seq: int | None = None) -> list[dict[str, Any]]:
+def get(conn: Connection, content_id: str, seq: int | None = None) -> list[dict[str, Any]]:
     q = "SELECT content_id, seq, source_lang, text_en FROM segment_translations WHERE content_id = ?" + (" AND seq = ?" if seq is not None else "") + " ORDER BY seq"
     return [dict(r) for r in conn.execute(q, (content_id, seq) if seq is not None else (content_id,))]

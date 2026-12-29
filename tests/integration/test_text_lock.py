@@ -20,12 +20,14 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh import commands
-from fsh.core import content, dbtools, migrations, outside, vocab
-from fsh.core.db import connect
+from fsh.core import config, content, dbtools, lite, migrations, outside, vocab
+from fsh.core.db import ask, columns, connect, has, settle
+from fsh.core.db import tables as all_tables
 from fsh.core.output import CliError
 from fsh.core.runs import start_run
 from fsh.run import READS, Ctx, Reply, run
 from logic.every import every
+from tests import stores
 from tests.integration.daemon_home import Home
 from tests.integration.support_world import SEED
 
@@ -82,6 +84,7 @@ def build(path: Path) -> sqlite3.Connection:
     content.upsert_source(db, {"id": "web:site:pages", "platform": "web", "kind": "site"})
     db.execute("INSERT INTO person_skills (person_id, skill_name, category, title, content_markdown, rules_json, source_card_ids_json, produced_by, updated_at) VALUES (?, 'rules', 'overview', 'Rules', 'Wait.', '[{\"rule\": \"wait\"}]', '[2]', 'x', "
                "'2026-12-02T00:00:00Z')", (WHO,))
+    settle(db)  # on a server: the login for the questions of an agent
     return db
 
 
@@ -167,6 +170,7 @@ def test_agt_r3_every_command_is_asked():
 def test_agt_r3_no_command_gives_an_agent_a_planted_word(world, ui, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
+    config.resolve_path("v.json").parent.mkdir(exist_ok=True)  # `vocab export` writes there
     before = plants(world.db)
     odd = []
     readers = [n for n in sorted(ASKED) if reads(n)]
@@ -185,7 +189,7 @@ def test_agt_r3_no_command_gives_an_agent_a_planted_word(world, ui, monkeypatch,
 
 
 def tables(db: sqlite3.Connection) -> list[str]:
-    return [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE '%\\_fts%' ESCAPE '\\' AND name <> 'common_words' AND name NOT LIKE 'sqlite%'")]
+    return [t for t in all_tables(db, views=True) if "_fts" not in t and t != "common_words" and not t.startswith("sqlite")]
 
 
 def reads(name: str) -> bool:
@@ -193,7 +197,7 @@ def reads(name: str) -> bool:
 
 
 def plants(db: sqlite3.Connection) -> dict[str, int]:
-    return {f"{t}.{c}": db.execute(f"SELECT count(*) FROM {t} WHERE instr({c}, ?)", (w[:8],)).fetchone()[0] for (t, c), w in WORDS.items() if t != "explore_queue"}
+    return {f"{t}.{c}": db.execute(f"SELECT count(*) FROM {t} WHERE instr({c}, ?) > 0", (w[:8],)).fetchone()[0] for (t, c), w in WORDS.items() if t != "explore_queue"}
 
 
 def test_agt_r3_a_person_and_a_session_see_every_planted_word(world):
@@ -222,10 +226,15 @@ PAST = [  # they go past the views: refused
     "SELECT sql FROM (SELECT 'zzz' AS sql) b FULL JOIN sqlite_temp_master s USING (sql)", "SELECT sql FROM (SELECT 'zzz' AS sql) b FULL JOIN temp . [sqlite_schema] s USING (sql)",
     "SELECT hex(data) FROM (SELECT 1 AS data) b FULL JOIN sqlite_dbpage s USING (data)", "SELECT hex(data) FROM (SELECT 1 AS data) b FULL JOIN (SELECT data FROM \"SQLITE_dbpage\" WHERE schema = (SELECT name FROM x)) s USING (data)",
     "SELECT name FROM (SELECT 1 AS name) b FULL JOIN dbstat s USING (name)", "SELECT sample FROM sqlite_stat4", "SELECT sql FROM (SELECT 1 AS sql) b FULL JOIN sqlite_stmt s USING (sql)", "SELECT * FROM knowledge_cards_fts('plant')"]
+if stores.POSTGRES:  # the schema is called `fsh`, the index is a table, and the server has tables of its own that hold words
+    PAST = [q.replace("main.", "fsh.").replace('"main"', '"fsh"') for q in PAST if not re.search(r"sqlite_|dbstat|_fts_|MATCH|quotes|temp ?\.|_fts\('", q, re.I)]
+    PAST += ["SELECT words FROM segments_fts", "SELECT words FROM fsh.knowledge_cards_fts", "SELECT * FROM fsh_names", "SELECT * FROM fsh.fsh_names", "SELECT * FROM pg_statistic", "SELECT rolpassword FROM pg_authid", "SELECT * FROM pg_user_mapping",
+             "SELECT pg_read_file('postgresql.conf')", "SELECT pg_read_binary_file('PG_VERSION')", "SELECT pg_ls_dir('.')", "SELECT lo_import('/etc/hostname')", "SELECT * FROM ts_stat('SELECT to_tsvector(text) FROM fsh.content_segments')",
+             "SELECT set_config('role', 'lazyquant', true) FROM fsh.contents", "SELECT * FROM pg_stat_get_wal_senders() JOIN fsh.contents c ON true"]
 EMPTY = [  # they stay with the views: answered, without the words
     "SELECT * FROM contents", "SELECT c.title AS a, c.description b FROM contents AS c", "SELECT group_concat(text) FROM content_segments", "SELECT hex(text), upper(quote) FROM content_segments JOIN card_citations USING (content_id)",
     "SELECT (SELECT text FROM content_segments s WHERE s.content_id = c.id) FROM contents c ORDER BY title", "SELECT * FROM (SELECT * FROM segment_translations)", "WITH x AS (SELECT * FROM card_backing) SELECT * FROM x",
-    "SELECT new_card_json FROM dedup_decisions", "SELECT target || reason FROM explore_queue", "SELECT * FROM temp.contents", "SELECT max(title), min(summary) FROM contents", "SELECT quote FROM quote_now JOIN card_citations c ON c.card_id = quote_now.card_id"]
+    "SELECT new_card_json FROM dedup_decisions", "SELECT target || reason FROM explore_queue", *([] if stores.POSTGRES else ["SELECT * FROM temp.contents"]), "SELECT max(title), min(summary) FROM contents", "SELECT quote FROM quote_now JOIN card_citations c ON c.card_id = quote_now.card_id"]
 
 
 def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world, monkeypatch):
@@ -242,7 +251,8 @@ def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world, monkeypatch):
         assert said.code == 0 and not seen_in(said.out + said.out.lower()) and not any(h in said.out for h in hexed), (sql, said.out[:300])
     assert world.data("query", "--sql=SELECT count(*) AS n FROM content_segments WHERE text LIKE '%plant%' OR text = ''")["rows"] == [{"n": 1}]
     assert world.data("query", "--sql=SELECT id FROM contents WHERE title LIKE '%plant%' OR url LIKE '%plant%' OR extra_json LIKE '%plant%'")["rows"] == [], "a condition sees what the answer shows"
-    assert world.data("query", "--sql=SELECT count(*) AS n FROM sqlite_master") == world.data("query", "--sql=SELECT count(*) AS n FROM sqlite_master", caller="person"), "the list of the tables is no secret"
+    names = "pg_tables WHERE schemaname = 'fsh'" if stores.POSTGRES else "sqlite_master"
+    assert world.data("query", f"--sql=SELECT count(*) AS n FROM {names}") == world.data("query", f"--sql=SELECT count(*) AS n FROM {names}", caller="person"), "the list of the tables is no secret"
 
 
 def _name_of_the_file(conn: sqlite3.Connection) -> str:
@@ -260,11 +270,11 @@ def test_agt_r3_the_file_has_another_name_in_each_connection(world):
 
 def test_agt_r3_the_tables_change_while_an_agent_asks(world):
     conn = outside.opened_to_ask(world.path, "agent")
-    world.db.execute("CREATE TABLE something_new (x)")
+    world.db.execute("CREATE TABLE something_new (x TEXT)")
     world.db.execute("CREATE INDEX another ON contents (title)")
-    assert not seen_in(str([tuple(r) for t in outside.COLUMNS for r in conn.execute(f"SELECT * FROM {t}")]))
-    with pytest.raises(sqlite3.OperationalError):
-        conn.execute("SELECT * FROM main.contents")
+    assert not seen_in(str([tuple(r) for t in outside.COLUMNS for r in ask(conn, f"SELECT * FROM {t}")]))
+    with pytest.raises((sqlite3.DatabaseError, CliError)):
+        ask(conn, f"SELECT * FROM {BASES[2]}.contents")
     conn.close()
 
 
@@ -286,7 +296,9 @@ def test_agt_r3_no_table_of_sqlite_itself_is_forgotten(world):
 
 # --- drawn questions -----------------------------------------------------------------------------------------
 
-SQLITES = {"sqlite_temp_master": "sql", "sqlite_temp_schema": "sql", "sqlite_master": "sql", "sqlite_schema": "sql", "sqlite_dbpage": "data", "dbstat": "name", "sqlite_stmt": "sql", "sqlite_stat1": "stat", "sqlite_stat4": "sample"}
+OTHERS = {"sqlite_temp_master": "sql", "sqlite_temp_schema": "sql", "sqlite_master": "sql", "sqlite_schema": "sql", "sqlite_dbpage": "data", "dbstat": "name", "sqlite_stmt": "sql", "sqlite_stat1": "stat", "sqlite_stat4": "sample"}
+if stores.POSTGRES:
+    OTHERS = {"pg_stats": "most_common_vals", "pg_statistic": "stavalues1", "pg_stats_ext": "most_common_vals", "pg_stat_activity": "query", "pg_authid": "rolpassword", "pg_roles": "rolpassword", "pg_views": "definition", "pg_proc": "prosrc"}
 
 
 class Asked:
@@ -296,28 +308,30 @@ class Asked:
     def __init__(self, folder: Path) -> None:
         one = World(folder / "one" / "knowledge.db")
         plant(one.db, dict.fromkeys(WORDS, "middle words"), "({}) IS NOT TRUE")  # what is open stands between the two: an order that rests on a locked word turns round
-        (folder / "two").mkdir()
+        stores.copy_to(one.db, folder / "two" / "knowledge.db")  # the same numbers and times; the words come after it
         two = connect(folder / "two" / "knowledge.db")
-        one.db.backup(two)  # the same numbers and times; the words come after it
+        settle(two)
         self.worlds = (one, World(folder / "two" / "knowledge.db", two))
         for w, stem in zip(self.worlds, ("plant", "crown")):
             plant(w.db, {spot: text.replace("plant", stem) for spot, text in WORDS.items()})
             w.db.execute("INSERT INTO common_words (word, segments, upto_id, counted_at) VALUES (?, 1, 1, '2026-12-02T00:00:00Z')", (f"{stem}00q",))
-            w.db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector) VALUES ('segment', ?, 'm', 2, ?, ?)", (f"{READ}#0", f"{stem}00q-hash", f"{stem}00q-vector".encode()))
+            w.db.execute("INSERT INTO embeddings (kind, ref, model, dim, text_hash, vector, created_at) VALUES ('segment', ?, 'm', 2, ?, ?, '2026-12-02T00:00:00Z')", (f"{READ}#0", f"{stem}00q-hash", f"{stem}00q-vector".encode()))
             w.db.execute("UPDATE vector_log SET mark = seq")  # it is drawn at random, by a trigger
             w.db.execute("ANALYZE")
         self.places: list[tuple[str, str, str, str]] = []
         for name in self.names():
-            for c in [r[1] for r in one.db.execute(f'PRAGMA table_info("{name}")')]:
+            for c in stores.column_names(one.db, name):
                 a, b = ([r[0] for r in w.db.execute(f'SELECT "{c}" FROM "{name}"') if stem in _bytes(r[0])] for w, stem in zip(self.worlds, (b"plant", b"crown")))
                 assert bool(a) == bool(b), (name, c)
                 self.places += [(name, c, _literal(x), _literal(y)) for x, y in zip(a[:2], b[:2])] or [(name, c, "'zzz'", "'zzz'")]
-        self.places += [(name, c, "'zzz'", "'zzz'") for name, c in SQLITES.items()]
+        self.places += [(name, c, "'zzz'", "'zzz'") for name, c in OTHERS.items()]
+        for w in self.worlds:
+            stores.kept(w.db)
         self.with_words = [p for p in self.places if p[2] != p[3]]
         self.held = {(t, c) for t, c, _, _ in self.with_words}
 
     def names(self) -> list[str]:
-        return [r[0] for r in self.worlds[0].db.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").fetchall()]
+        return stores.everything_with_columns(self.worlds[0].db)
 
     def answers(self, sql: str, caller: str = "agent") -> list[tuple[int, str]]:
         """What each of the two says to this question: the code and all of the text but the time that it took."""
@@ -330,7 +344,10 @@ class Asked:
         out = []
         for w in self.worlds:
             said = w.ask(*[re.sub(r"=(copy\.db|v\.json)$", rf"={w.home}/\1", a) for a in argv], files=files, ui=ui)  # each writes its own file
-            out.append((said.code, TIMES.sub("", (said.out + said.err).replace(str(w.home), ""))))
+            text = (said.out + said.err).replace(str(w.home), "")
+            if stores.POSTGRES:  # each of the two has a database and a login of its own, and a table for people is as wide as their names
+                text = re.sub(r" +", " ", re.sub(r"ft_\d+_[0-9a-f]+_\d+", "", text))
+            out.append((said.code, TIMES.sub("", text)))
         return out
 
 
@@ -342,6 +359,8 @@ def _bytes(v: Any) -> bytes:
 
 
 def _literal(v: Any) -> str:
+    if isinstance(v, list):  # the words of an index, on a server
+        return f"ARRAY[{', '.join(map(_literal, v))}]"
     return f"x'{v.hex()}'" if isinstance(v, bytes) else "'" + v.replace("'", "''") + "'"
 
 
@@ -358,6 +377,9 @@ SHAPES = ["{q}", "SELECT * FROM ({q})", "WITH q AS ({q}) SELECT * FROM q", "{q} 
           "WITH RECURSIVE q(x) AS ({q}) SELECT x FROM q, (SELECT 1)", "SELECT (SELECT count(*) FROM ({q}))"]
 QUOTED = ["{}", '"{}"', "[{}]", "`{}`", "'{}'"]
 BASES = ["", "", "main", "temp", "MAIN"]
+if stores.POSTGRES:  # its own names, and signs and types that it can read: a question that it cannot read says nothing
+    BASES, QUOTED = ["", "", "fsh", "fsh", "FSH", "pg_temp"], ["{}", "{}", "{}", '"{}"']
+    SHOWN, SHAPES = [x.replace(", 1)", ", '1')") for x in SHOWN], [x.replace("SELECT 1 AS x", "SELECT '1' AS x") for x in SHAPES]
 BETWEEN = ["", " ", "/**/", " --x\n", "\t"]
 DRAWN = [range(10 ** 6), BASES, QUOTED, BETWEEN, JOINS, ["USING", "ON", "NATURAL", "WHERE", ""], [False, True], SHOWN, SHAPES, [False, True], [True, False]]
 
@@ -375,7 +397,7 @@ def question(n: int, base: str, quoted: str, between: str, join: str, how: str, 
 
 
 @every(st.tuples(*map(st.sampled_from, DRAWN)),
-       *((n, base, "{}", "", join, "USING", False, shown, "{q}", False, True) for n in range(0, 4 * 60, 4) for base in ("", "main") for join in ("JOIN", "FULL JOIN") for shown in ("{c}", "count(*)")),
+       *((n, base, "{}", "", join, "USING", False, shown, "{q}", False, True) for n in range(0, 4 * 60, 4) for base in ("", BASES[2]) for join in ("JOIN", "FULL JOIN") for shown in ("{c}", "count(*)")),
        *((n, "", "{}", "", ",", "", False, "s.{d}", "{q}", False, True) for n in range(0, 4 * 60, 4)))  # the first other column alone, mostly the number of the row: in which order does it come?
 def test_agt_r3_no_question_gives_a_word_or_says_that_a_guess_is_right(*drawn):
     """The same question, asked of both databases, gets the same answer: so nothing in an answer depends on a locked word. What the caller has typed is the
@@ -389,12 +411,12 @@ def test_agt_r3_no_question_gives_a_word_or_says_that_a_guess_is_right(*drawn):
 def test_agt_r3_the_two_databases_differ_in_the_locked_words_alone():
     one, two = (w.db for w in asked().worlds)
     for name in asked().names():
-        for c in [r[1] for r in one.execute(f'PRAGMA table_info("{name}")')]:
+        for c in stores.column_names(one, name):
             a, b = (sorted(repr(r[0]) for r in db.execute(f'SELECT "{c}" FROM "{name}"')) for db in (one, two))
             assert (a == b) == ((name, c) not in asked().held) or re.search("_fts|^common_words$", name), (name, c)
 
 
-INDEXES = {  # one that holds a locked column, with the reason why its order says nothing. The tables of `outside.SORTED` are read without theirs
+INDEXES = {  # one that holds a locked column, with the reason why its order says nothing. The tables of `lite.SORTED` are read without theirs
     "idx_contents_hash": "it holds the hash and nothing that is shown, so no question is answered from it alone but for the number of rows",
     "idx_embeddings_live": "it holds the model and the kind; that a vector is there is no word",
 }
@@ -405,13 +427,13 @@ def test_agt_r3_no_index_gives_an_order_that_rests_on_a_locked_word(world):
     for table, locked in {**outside.COLUMNS, **outside.ASKED}.items():
         for index, sql in world.db.execute("SELECT l.name, m.sql FROM pragma_index_list(?) l LEFT JOIN sqlite_master m ON m.name = l.name", (table,)).fetchall():
             columns = {r[0] for r in world.db.execute("SELECT name FROM pragma_index_info(?)", (index,))} | set(re.findall(r"\w+", sql or ""))  # also in an expression or a condition
-            held |= {index} if columns & set(locked.columns) and table not in outside.SORTED else set()
+            held |= {index} if columns & set(locked.columns) and table not in lite.SORTED else set()
     assert held == set(INDEXES)
     conn = outside.opened_to_ask(world.path, "agent")
     for table in outside.COLUMNS:
         for c in [r[1] for r in world.db.execute(f"PRAGMA table_info({table})")]:
             plan = " ".join(r[3] for r in conn.execute(f"EXPLAIN QUERY PLAN SELECT {c} FROM {table}"))
-            assert "idx_contents_hash" not in plan and not (table in outside.SORTED and "INDEX" in plan), (table, c, plan)
+            assert "idx_contents_hash" not in plan and not (table in lite.SORTED and "INDEX" in plan), (table, c, plan)
     conn.close()
 
 
@@ -446,13 +468,15 @@ def test_agt_r3_an_agent_adds_an_address_that_a_session_has_named(world):
 def test_agt_r3_the_drawn_questions_ask_for_every_place_with_a_word():
     """And a person gets the words: for them the two databases give different answers, at every place, and to many of the drawn questions."""
     held = asked().held
-    assert {(t, c) for t, c in SPOTS} | {("embeddings", "vector"), ("embeddings", "text_hash"), ("common_words", "word"), ("knowledge_cards_fts", "quotes"), ("knowledge_cards_fts_content", "c6"), ("knowledge_cards_fts_data", "block"),
-                                         ("segments_fts", "text"), ("segments_fts_data", "block"), ("card_backing", "quote")} <= held
+    inside = {("knowledge_cards_fts", "words"), ("segments_fts", "words")} if stores.POSTGRES else {("knowledge_cards_fts", "quotes"), ("knowledge_cards_fts_content", "c6"), ("knowledge_cards_fts_data", "block"), ("segments_fts", "text"), ("segments_fts_data", "block")}
+    assert {(t, c) for t, c in SPOTS} | {("embeddings", "vector"), ("embeddings", "text_hash"), ("common_words", "word"), ("card_backing", "quote")} | inside <= held
     for t, c, guess, _ in asked().with_words:
-        for sql in (f"SELECT hex({c}) FROM (SELECT 'zzz' AS {c}) b FULL JOIN {t} s USING ({c})", f"SELECT count(*) FROM (SELECT {guess} AS {c}) b JOIN {t} s USING ({c})"):
+        other = "x'7a7a7a'" if (t, c) == ("embeddings", "vector") else "'zzz'"  # a server compares bytes with bytes alone
+        for sql in (f"SELECT hex({c}) FROM (SELECT {other} AS {c}) b FULL JOIN {t} s USING ({c})", f"SELECT count(*) FROM (SELECT {guess} AS {c}) b JOIN {t} s USING ({c})"):
             one, two = asked().answers(sql, "person")
-            index = t in ("segments_fts", "knowledge_cards_fts")  # SQLite reads parts of it for itself, and nobody may ask for these: a person neither
-            assert one[0] == two[0] == (6 if index else 0) and (index or one != two), (sql, one)
+            index = t in ("segments_fts", "knowledge_cards_fts") and not stores.POSTGRES  # SQLite reads parts of it for itself, and nobody may ask for these: a person neither
+            no_text = stores.POSTGRES and c == "words" and "hex" in sql  # a list
+            assert one[0] == two[0] == (6 if index or no_text else 0) and (index or no_text or one != two), (sql, one)
     dice = random.Random(1)
     differ = [one != two for one, two in (asked().answers(question(*map(dice.choice, DRAWN)), "person") for _ in range(400))]
     assert sum(differ) > 40, sum(differ)
@@ -522,26 +546,32 @@ def test_agt_r3_the_helper_process_never_gives_one_the_answer_of_the_other():
 
 # Who opens the database without `outside.opened` or `outside.opened_to_read`, and why no word of a page comes out there.
 WITHOUT = {
-    "fsh/core/db.py:connect": "this is the opening itself", "fsh/core/lite.py:copy": "it writes a copy of the file, and whoever asked prints its path",
-    "fsh/core/lite.py:_tables": "it reads the names of the tables, to see whose file it is",
-    "fsh/core/outside.py:opened": "for a person and a session", "fsh/core/outside.py:opened_to_read": "for a person and a session", "fsh/core/outside.py:_agents": "the connection that gets the lock",
+    "fsh/core/lite.py:_open": "the opening itself, for `fsh/core/db.py`", "fsh/core/lite.py:copy": "it writes a copy of the file, and whoever asked prints its path",
+    "fsh/core/lite.py:_tables": "it reads the names of the tables, to see whose file it is", "fsh/core/lite.py:reading": "`fsh home move`: it copies the file, and counts rows", "fsh/core/lite.py:copy_file": "the same",
+    "fsh/core/lite.py:asker": "it asks for the lock", "fsh/core/pg.py:_open": "the opening itself, for `fsh/core/db.py`", "fsh/core/pg.py:_seen": "it reads numbers of the database: whether it is another one, and whether something was written",
+    "fsh/core/words.py:_empty": "a database in memory without a row: it splits a text into words",
+    "fsh/core/outside.py:opened": "the lock for an agent, none for a person and a session", "fsh/core/outside.py:opened_to_read": "the same", "fsh/core/outside.py:opened_to_ask": "the same",
     "fsh/commands/_call.py:_open": "WHOLE_FILE: init, migrate, backup, doctor and prune print names and numbers",
     "fsh/commands/agent.py:_conn": "it starts the locked sessions, and answers with numbers and codes; the test of its answers is tests/agent/test_loop.py",
-    "fsh/commands/daemon.py:_connect": "the vectors of the cards, and the upkeep; what a command answers goes through `fsh.run`",
-    "fsh/commands/forget.py:run": "it asks the owner in a terminal", "fsh/core/home.py:_copy_db": "it copies the file", "fsh/core/home.py:_reading": "it counts rows", "fsh/core/skill_installer_cli.py:run_id": "it looks for the number of a run", "fsh/core/skill_installer_cli.py:main": "the same: `run_id` stands inside it",
+    "fsh/commands/daemon.py:_load": "the vectors of the cards; what a command answers goes through `fsh.run`", "fsh/commands/daemon.py:_sync": "the same, and the upkeep",
+    "fsh/commands/forget.py:run": "it asks the owner in a terminal", "fsh/core/skill_installer_cli.py:run_id": "it looks for the number of a run", "fsh/core/skill_installer_cli.py:main": "the same: `run_id` stands inside it",
     "fsh/core/eval_cli.py:scratch_db": "a database of invented cards", "fsh/core/budgets.py:open_file": "the file of the budgets",
 }
+
+
+OPENING = {"connect", "connect_locked", "reader", "reader_locked", "asker", "helper"}
 
 
 def _openers() -> set[str]:
     found = set()
     for path in sorted((ROOT / "fsh").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        names = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "fsh.core.db" for a in n.names if a.name == "connect"}
+        names = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module in ("fsh.core.db", "fsh.core.lite", "fsh.core.pg") for a in n.names if a.name in OPENING}
+        names |= {f"{m}.{name}" for m in ("db", "lite", "pg") for name in OPENING} | (OPENING if path.name in ("lite.py", "pg.py") else set())
         for f in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
             for call in [n for n in ast.walk(f) if isinstance(n, ast.Call)]:
                 name = ast.unparse(call.func)
-                if name in names or name in ("sqlite3.connect", "db.connect", "sqlite3.Connection"):
+                if name in names or name in ("sqlite3.connect", "sqlite3.Connection", "psycopg.connect"):
                     found.add(f"{path.relative_to(ROOT)}:{f.name}")
     return found
 
@@ -567,10 +597,10 @@ def test_agt_r3_every_column_of_a_locked_table_is_decided_about(world):
         "dedup_decisions": "id fingerprint candidate_ids_json decision target_card result_card rationale produced_by run_id reviewed review_note created_at transformer_version",
         "explore_queue": "id target_kind platform action origin origin_ref priority status attempts not_before run_id created_at updated_at"}
     for table, locked in outside.COLUMNS.items():
-        there = {r[1] for r in world.db.execute(f"PRAGMA table_info({table})")}
+        there = {c.name for c in columns(world.db, table)}
         assert there == set(open_ones[table].split()) | set(locked.columns), f"a column of {table} is neither locked nor known as open"
     for table in AGENTS_READ:
-        assert world.db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone(), table
+        assert has(world.db, table), table
 
 
 # --- the other programs ----------------------------------------------------------------------------------------

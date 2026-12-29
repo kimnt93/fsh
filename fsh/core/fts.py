@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import math
 import re
-import sqlite3
 from typing import Mapping, Sequence
 
-from fsh.core.db import transaction
+from fsh.core.db import Connection, has, transaction, words_in_many
 
 STOPWORDS = frozenset(
     """a an and are as at be but by for from has have he her his i if in into is it its of on or our she so
@@ -80,7 +79,7 @@ def idf(rows: int, total: int) -> float:
 MANY_ROWS = 50_000
 
 
-def best_rows(conn: sqlite3.Connection, table: str, score: str, words: Sequence[str], depth: int, counts: Mapping[str, int], total: int,
+def best_rows(conn: Connection, table: str, score: str, words: Sequence[str], depth: int, counts: Mapping[str, int], total: int,
               column: str | None = None, also: str = "", args: Sequence[object] = ()) -> list[int]:
     """The `depth` best rows of a word index that hold any of the words, by `score` (a `bm25(...)`), then by rowid. `also`: a further
     condition (`AND ...`) with its `args`. `counts`: in how many rows each word is, or fewer.
@@ -120,17 +119,17 @@ def leave_out_common(counts: Mapping[str, int], total: int) -> list[str]:
     return [w for w in counts if w not in out]
 
 
-def _count(conn: sqlite3.Connection, word: str, after: int = 0, limit: int = -1) -> int:
+def _count(conn: Connection, word: str, after: int = 0, limit: int = -1) -> int:
     """In how many segments the index finds the word (it folds case and accents, and takes `don't` as two words in a row)."""
     return conn.execute("SELECT COUNT(*) FROM (SELECT 1 FROM segments_fts WHERE segments_fts MATCH ? AND rowid > ? LIMIT ?)", (quote_token(word), after, limit)).fetchone()[0]
 
 
-def _has_list(conn: sqlite3.Connection) -> bool:
+def _has_list(conn: Connection) -> bool:
     """False before migration 008."""
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'common_words'").fetchone() is not None
+    return has(conn, "common_words")
 
 
-def _listed(conn: sqlite3.Connection, total: int, days: int, growth: int) -> tuple[dict[str, int], int] | None:
+def _listed(conn: Connection, total: int, days: int, growth: int) -> tuple[dict[str, int], int] | None:
     """The stored counts and the last segment they cover; None when the list is missing, old, outgrown, or segments went away since."""
     if not _has_list(conn):
         return None
@@ -143,7 +142,7 @@ def _listed(conn: sqlite3.Connection, total: int, days: int, growth: int) -> tup
     return {r[0]: r[1] for r in conn.execute("SELECT word, segments FROM common_words WHERE word <> ''")}, head[1]
 
 
-def segment_counts(conn: sqlite3.Connection, words: Sequence[str]) -> tuple[dict[str, int], int]:
+def segment_counts(conn: Connection, words: Sequence[str]) -> tuple[dict[str, int], int]:
     """In how many segments each word is, and how many there are. A word above 5 % that the stored list does not know may be given as
     just above 5 %, unless its exact number decides which words stay."""
     total = conn.execute("SELECT COUNT(*) FROM content_segments").fetchone()[0]
@@ -161,7 +160,7 @@ def segment_counts(conn: sqlite3.Connection, words: Sequence[str]) -> tuple[dict
     return counts, total
 
 
-def count_common_words(conn: sqlite3.Connection) -> bool:
+def count_common_words(conn: Connection) -> bool:
     """Write the list of common words when it is due (called by `embed sync`). It reads the whole index once, about a second per
     40 million words, and holds the write lock only to store the result. Returns whether it counted."""
     if not _has_list(conn):
@@ -172,9 +171,7 @@ def count_common_words(conn: sqlite3.Connection) -> bool:
         if _listed(conn, total, FRESH_DAYS, FRESH_GROWTH):
             return False
         upto = conn.execute("SELECT COALESCE(MAX(id), 0) FROM content_segments").fetchone()[0]
-        conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS temp.segment_words USING fts5vocab(main, segments_fts, row)")
-        # from half the border on: a word that grows past it is then in the list already
-        words = [(r[0], r[1], upto) for r in conn.execute("SELECT term, doc FROM temp.segment_words WHERE doc * ? > ?", (2 * COMMON_SHARE, total))]
+        words = [(w, n, upto) for w, n in words_in_many(conn, "segments_fts", 2 * COMMON_SHARE, total)]  # from half the border on: a word that grows past it is then in the list already
     finally:
         conn.execute("COMMIT")
     with transaction(conn):

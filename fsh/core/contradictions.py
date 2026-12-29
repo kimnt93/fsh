@@ -6,12 +6,11 @@ made from this: one for each contradiction that is not withdrawn. No function he
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import timedelta
 from typing import Any
 
 from fsh.core import support
-from fsh.core.db import dumps, loads, transaction
+from fsh.core.db import Connection, Row, dumps, has, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
 from fsh.core.output import CliError
@@ -25,24 +24,24 @@ MOST_CONDITIONS = 12
 LAST = "(SELECT MAX(id) FROM contradiction_moves WHERE contradiction_id = x.id)"
 
 
-def exist(conn: sqlite3.Connection) -> bool:
+def exist(conn: Connection) -> bool:
     """False before migration 013."""
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'contradictions'").fetchone() is not None
+    return has(conn, "contradictions")
 
 
-def _write(conn: sqlite3.Connection, number: int, state: str, by: str, reason: str, run_id: int | None, **more: Any) -> int:
+def _write(conn: Connection, number: int, state: str, by: str, reason: str, run_id: int | None, **more: Any) -> int:
     last = conn.execute("SELECT MAX(at) FROM contradiction_moves WHERE contradiction_id = ?", (number,)).fetchone()[0]
     cols = {"contradiction_id": number, "state": state, "by": by, "reason": reason, "run_id": run_id, "at": max(utc_now(), last or ""), **more}  # a clock set back changes no day that is over
     return int(conn.execute(f"INSERT INTO contradiction_moves ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", tuple(cols.values())).lastrowid or 0)
 
 
-def between(conn: sqlite3.Connection, card: int, other: int) -> list[sqlite3.Row]:
+def between(conn: Connection, card: int, other: int) -> list[Row]:
     """The contradictions of the two cards, those of cards that were merged into them included, each with its state."""
     return conn.execute(f"{support.FAMILY} SELECT x.id, m.state FROM contradictions x JOIN contradiction_moves m ON m.id = {LAST} JOIN family a ON a.id = x.card_a JOIN family b ON b.id = x.card_b WHERE a.top <> b.top ORDER BY x.id",
                         (dumps([card, other]),)).fetchall()
 
 
-def declare(conn: sqlite3.Connection, card: int, other: int, reason: str, run_id: int | None, by: str = "agent") -> bool:
+def declare(conn: Connection, card: int, other: int, reason: str, run_id: int | None, by: str = "agent") -> bool:
     """Somebody says that the two contradict each other. False when that is known already, whatever its state is: an explained or a withdrawn one is opened
     again only by `decide`, with a reason. Part of the caller's transaction."""
     if between(conn, card, other):
@@ -53,12 +52,12 @@ def declare(conn: sqlite3.Connection, card: int, other: int, reason: str, run_id
     return True
 
 
-def align_links(conn: sqlite3.Connection, cards: list[int]) -> None:
+def align_links(conn: Connection, cards: list[int]) -> None:
     """The `contradicts` links of these cards are those of their contradictions that are not withdrawn, between the cards that both sides are now."""
     rows = conn.execute(f"{support.FAMILY} SELECT DISTINCT x.id, x.card_a, x.card_b, m.state, m.reason, m.run_id FROM family f JOIN contradictions x ON f.id IN (x.card_a, x.card_b) JOIN contradiction_moves m ON m.id = {LAST} ORDER BY x.id",
                         (dumps(cards),)).fetchall()
     lead = support.leads(conn, "knowledge_cards", {c for r in rows for c in (r["card_a"], r["card_b"])})
-    wanted: dict[tuple[int, int], sqlite3.Row] = {}
+    wanted: dict[tuple[int, int], Row] = {}
     for r in rows:
         a, b = sorted((lead[r["card_a"]], lead[r["card_b"]]))
         if r["state"] != WITHDRAWN and a != b:
@@ -69,14 +68,14 @@ def align_links(conn: sqlite3.Connection, cards: list[int]) -> None:
     conn.executemany("INSERT OR IGNORE INTO card_links (from_card, to_card, relation, rationale, run_id) VALUES (?, ?, 'contradicts', ?, ?)", [(a, b, r["reason"], r["run_id"]) for (a, b), r in wanted.items()])
 
 
-def _row(conn: sqlite3.Connection, number: int) -> sqlite3.Row:
+def _row(conn: Connection, number: int) -> Row:
     r = conn.execute(f"SELECT x.id, x.card_a, x.card_b, m.state, m.at, m.by, m.when_a, m.when_b, m.added, m.gap_id FROM contradictions x JOIN contradiction_moves m ON m.id = {LAST} WHERE x.id = ?", (number,)).fetchone()
     if r is None:
         raise CliError("NOT_FOUND", f"contradiction {number} not found", "`fsh review list --type contradiction` lists them")
     return r
 
 
-def move(conn: sqlite3.Connection, number: int, state: str, reason: str, run_id: int | None, by: str = "agent", when_a: str | None = None, when_b: str | None = None) -> dict[str, Any]:
+def move(conn: Connection, number: int, state: str, reason: str, run_id: int | None, by: str = "agent", when_a: str | None = None, when_b: str | None = None) -> dict[str, Any]:
     """One move of CNF-R6, or a refusal. Part of the caller's transaction, so of two processes the second one finds the state that the first one left."""
     r = _row(conn, number)
     if state not in STATES:
@@ -127,7 +126,7 @@ def move(conn: sqlite3.Connection, number: int, state: str, reason: str, run_id:
     return {"id": number, "cards": [sides["a"], sides["b"]], "was": r["state"], "state": state, "by": by, **({"history": written} if written else {})}
 
 
-def decide(conn: sqlite3.Connection, number: int, state: str, reason: str, run_id: int | None, by: str = "agent", when_a: str | None = None, when_b: str | None = None) -> dict[str, Any]:
+def decide(conn: Connection, number: int, state: str, reason: str, run_id: int | None, by: str = "agent", when_a: str | None = None, when_b: str | None = None) -> dict[str, Any]:
     with transaction(conn):
         out = move(conn, number, state, reason, run_id, by, when_a, when_b)
         if run_id is not None:
@@ -136,10 +135,10 @@ def decide(conn: sqlite3.Connection, number: int, state: str, reason: str, run_i
     return {**out, "support": {str(c): s for c, s in support.of_cards(conn, out["cards"], day).items()}}
 
 
-def listed(conn: sqlite3.Connection, state: str | None, limit: int, after: int, today: str, card: int | None = None) -> dict[str, Any]:
+def listed(conn: Connection, state: str | None, limit: int, after: int, today: str, card: int | None = None) -> dict[str, Any]:
     """The contradictions, the oldest first, with both cards as they are now. `card`: only those of this card and of the cards that were merged into it.
     `counts`: how many there are in each state."""
-    whose, args = "1", []
+    whose, args = "1 = 1", []
     if card is not None:
         lead_ = support.leads(conn, "knowledge_cards", [card])[card]
         if conn.execute("SELECT 1 FROM knowledge_cards WHERE id = ?", (lead_,)).fetchone() is None:
@@ -164,7 +163,7 @@ def listed(conn: sqlite3.Connection, state: str | None, limit: int, after: int, 
     return {"contradictions": out, "total": counts[state] if state else sum(counts.values()), "counts": counts}
 
 
-def overdue(conn: sqlite3.Connection, run_id: int | None) -> int:
+def overdue(conn: Connection, run_id: int | None) -> int:
     """Every contradiction that is open for 14 days becomes a gap, once for each time it is opened: `fsh run start` asks, since every piece of work begins
     with it. One with a card that nothing finds waits until that card is back. Part of the caller's transaction."""
     before = later(utc_now(), -timedelta(days=GAP_DAYS))[:10] + "T23:59:59Z"

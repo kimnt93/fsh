@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -646,8 +647,8 @@ def workers():
     started: list[subprocess.Popen] = []
 
     def start(db: Path, run: int, *more: str) -> subprocess.Popen:
-        env = clean_env(PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{ROOT}")
-        started.append(subprocess.Popen([sys.executable, str(ROOT / "tests/integration/lease_worker.py"), str(db), str(run), *more], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env))
+        env = clean_env(PYTHONPATH=f"{os.environ['PYTHONPATH']}:{ROOT}", FSH_DB=str(db))
+        started.append(subprocess.Popen([sys.executable, str(ROOT / "tests/integration/lease_worker.py"), str(run), *more], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env))
         return started[-1]
 
     yield start
@@ -694,7 +695,7 @@ def test_que_r1_two_commands_at_once(conn, run_id):
         queue.add(conn, {"target": f"t{i}", "target_kind": "query", "origin": "user"}, run_id)
     got = []
     for _ in range(3):
-        two = [subprocess.Popen([fsh, "kb", "queue", "next", "--limit", "2", "--run", str(run_id), "--db", str(config.db_path())], stdout=subprocess.PIPE, text=True, env=clean_env()) for _ in range(2)]
+        two = [subprocess.Popen([fsh, "kb", "queue", "next", "--limit", "2", "--run", str(run_id)], stdout=subprocess.PIPE, text=True, env=clean_env(FSH_DB=str(config.db_path()))) for _ in range(2)]
         got += [i["id"] for p in two for i in json.loads(p.communicate(timeout=60)[0])["data"]["items"]]
     assert sorted(got) == list(range(1, 13))
 

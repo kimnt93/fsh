@@ -4,6 +4,7 @@ and the speed of the list. Every person and account here is invented."""
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from fsh.adapters import github, research
 from fsh.core import cards, content, evidence, migrations, person_merge, persons, runs
 from fsh.core.db import connect
 from fsh.core.output import CliError
+from tests import stores
 from tests.conftest import clean_env, make_decision, old_database
 from tests.integration import terminal
 
@@ -78,8 +80,8 @@ def test_the_owner_decides_in_a_terminal_and_an_agent_proposes(home):
 
 def side_by_side(db: Path, run: int, what: str, mine: tuple[str, str], lines: list[str]) -> list[tuple[dict, dict]]:
     """Both processes get each line at the same moment."""
-    env = clean_env(PYTHONPATH=f"{clean_env()['PYTHONPATH']}:{ROOT}")
-    both = [subprocess.Popen([sys.executable, str(ROOT / "tests/integration/people_worker.py"), str(db), str(run), what, m], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env) for m in mine]
+    env = clean_env(PYTHONPATH=f"{os.environ['PYTHONPATH']}:{ROOT}", FSH_DB=str(db))
+    both = [subprocess.Popen([sys.executable, str(ROOT / "tests/integration/people_worker.py"), str(run), what, m], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, env=env) for m in mine]
     try:
         assert [p.stdout.readline() for p in both] == ["ready\n"] * 2
         out = []
@@ -200,11 +202,10 @@ def test_the_list_is_read_by_its_index_and_stays_quick(home):
     folder, _, _ = home
     conn = connect(folder / "knowledge.db")
     said, shown = json.dumps({"role": "guest", "name": "Ada Example"}), json.dumps([{"who": "ada-example", "points": 20}])
-    conn.execute("BEGIN")
+    conn.execute("BEGIN IMMEDIATE")
     conn.executemany("INSERT INTO person_reviews (kind, subject, said_json, candidates_json, points) VALUES ('mention', ?, ?, ?, ?)", ((f"name {i}", said, shown, i % 90) for i in range(50_000)))
     conn.execute("COMMIT")
-    plan = " ".join(r["detail"] for r in conn.execute("EXPLAIN QUERY PLAN SELECT * FROM person_reviews r WHERE r.status = 'open' ORDER BY r.points DESC, r.id LIMIT 20"))
-    assert "idx_person_reviews_best" in plan and "TEMP B-TREE" not in plan
+    assert stores.in_the_order_of(conn, "idx_person_reviews_best", "SELECT * FROM person_reviews r WHERE r.status = 'open' ORDER BY r.points DESC, r.id LIMIT 20")
     took = []
     for _ in range(3):
         start = time.perf_counter()

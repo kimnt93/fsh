@@ -106,12 +106,13 @@ def kb(argv: list[str]) -> None:
 
 def print_stats() -> None:
     from fsh.core import config, outside
+    from fsh.core.db import has
     if not config.db_path().exists():
         print("No database yet. Create it with: fsh kb init")
         return
     conn = outside.opened(config.db_path(), asks())
     try:
-        if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
+        if not has(conn, "agent_runs"):
             print("The database is on the v1 schema. Migrate it with: fsh kb migrate")
             return
         t = lambda q: conn.execute(q).fetchone()[0]
@@ -122,7 +123,7 @@ def print_stats() -> None:
         print(f"  Active cards: {t('SELECT COUNT(*) FROM knowledge_cards WHERE status = \'active\''):,}   Citations: {t('SELECT COUNT(*) FROM card_citations'):,}   Rulebooks: {t('SELECT COUNT(*) FROM person_skills'):,}")
         print(f"  Open gaps: {t('SELECT COUNT(*) FROM knowledge_gaps WHERE status = \'open\'')}   Queue pending: {t('SELECT COUNT(*) FROM explore_queue WHERE status = \'pending\'')}")
         print("\nContents by status:")
-        for r in conn.execute("SELECT process_status, COUNT(*) c FROM contents GROUP BY 1 ORDER BY c DESC"):
+        for r in conn.execute("SELECT process_status, COUNT(*) c FROM contents GROUP BY 1 ORDER BY c DESC, 1"):
             print(f"  - {r[0]:<18}: {r[1]:,}")
         print("\nTop persons by cards:")
         for r in conn.execute("SELECT p.canonical_name, s.cards FROM person_stats s JOIN persons p ON p.id = s.person_id WHERE s.cards > 0 ORDER BY s.cards DESC LIMIT 10"):

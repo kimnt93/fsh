@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+import ast
 import itertools
 import json
 import os
+import re
 import sqlite3
 import stat
 import string
@@ -17,12 +19,13 @@ from urllib.parse import quote
 import pytest
 from hypothesis import HealthCheck, example, given, settings, strategies as st
 
-from fsh.core import config, home, lite, server
+from fsh.core import config, lite, server
 from fsh.core.db import backup, backup_new, connect, default_backup_path
 from fsh.core.output import CliError
 from tests.conftest import clean_env, old_database
 
 CASES = int(os.getenv("LOGIC_CASES", "300"))
+ROOT = Path(__file__).resolve().parents[2]
 FSH = str(Path(sys.executable).parent / "fsh")
 
 
@@ -297,10 +300,10 @@ def test_db_r4_a_move_brings_the_database_of_the_shared_folder_along(tmp_path):
     (tmp_path / ".local/share/fsh/raw").mkdir(parents=True, exist_ok=True)
     (tmp_path / ".local/share/fsh/raw/x.json").write_text("{}")
     shared, new = tmp_path / ".lazyquant/db/fsh.db", tmp_path / "new"
-    before = home._contents_of(shared)
+    before = lite.contents_of(shared)
     said = fsh(tmp_path, "home", "move", "--to", str(new))["data"]
     assert said["moved"] and said["database"]["from"] == str(shared) and said["database"]["to"] == str(new / "knowledge.db") and said["database"]["used"].startswith(str(new / "knowledge.db"))
-    assert home._contents_of(new / "knowledge.db") == before == home._contents_of(shared) and (new / "raw/x.json").read_text() == "{}"
+    assert lite.contents_of(new / "knowledge.db") == before == lite.contents_of(shared) and (new / "raw/x.json").read_text() == "{}"
     assert said["next"] == [f"set FSH_HOME={new} (in your shell profile); until then fsh uses the old folder"]
     assert fsh(tmp_path, "home")["data"]["db"] == str(shared) and fsh(tmp_path, "home", FSH_HOME=str(new))["data"]["db"] == str(new / "knowledge.db")
     assert fsh(tmp_path, "home", "move", "--to", str(new))["data"]["moved"] is False
@@ -312,3 +315,45 @@ def test_db_r3_a_move_with_a_server_copies_the_files_alone(tmp_path):
     said = fsh(tmp_path, "home", "move", "--to", str(tmp_path / "new"), DATABASE_BACKEND="postgres", POSTGRES_PASSWORD="a-planted-word")["data"]
     assert said["moved"] and said["database"]["used"].startswith("postgresql://lazyquant@localhost:5432/lazyquant, as before") and (tmp_path / "new/raw/x.json").is_file()
     assert not list(tmp_path.rglob("*.db")) and "a-planted-word" not in json.dumps(said)
+
+
+# --- DB-6: one interface ------------------------------------------------------------------------------------------
+
+KNOWS = {  # who may name what only one of the two databases has
+    "fsh/core/db.py": "the interface; it chooses", "fsh/core/lite.py": "SQLite", "fsh/core/pg.py": "PostgreSQL", "fsh/core/wording.py": "PostgreSQL's words", "fsh/core/words.py": "the word index of PostgreSQL",
+    "fsh/core/home.py": "`fsh home move` copies files, and those of SQLite are among them",
+    "fsh/core/budgets.py": "a small file of its own, SQLite whatever the store is", "fsh/core/sites.py": "the same", "fsh/core/sources.py": "the same", "fsh/browser/steps.py": "the same",
+}
+
+
+def test_db_r6_no_other_module_knows_which_database_it_talks_to():
+    found = {}
+    for path in sorted((ROOT / "fsh").rglob("*.py")):
+        tree, name = ast.parse(path.read_text(encoding="utf-8")), str(path.relative_to(ROOT))
+        used = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        used |= {f"{n.module}.{a.name}" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        only = {u for u in used if u.split(".")[0] in ("sqlite3", "psycopg", "sqlalchemy") or u in ("fsh.core.lite", "fsh.core.pg", "fsh.core.words", "fsh.core.wording")}
+        only |= {w for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) for w in re.findall(r"sqlite_master|\bPRAGMA [a-z]|\bVACUUM\b|\bpg_[a-z]+|\binformation_schema\b", n.value)}
+        if only and name not in KNOWS:
+            found[name] = only
+    assert found == {}
+
+
+def test_db_r6_no_command_on_sqlite_loads_the_server_part(tmp_path):
+    """Each group of commands, and a write and a search from end to end."""
+    code = """import json, sys
+from importlib import import_module
+from fsh import cli, commands
+for m, _ in commands.TABLE.values(): import_module('fsh.commands.' + m)
+for words in (['kb', 'init'], ['kb', 'run', 'start', '--skill', 'x', '--goal', 'y'], ['search', 'stocks'], ['kb', 'doctor'], ['kb', 'query', '--sql', 'SELECT 1'], ['home']):
+    sys.argv = ['fsh', *words]
+    try:
+        cli.main()
+    except SystemExit as e:
+        assert not e.code, words
+print(json.dumps(sorted(sys.modules)))"""
+    env = clean_env(HOME=str(tmp_path), FSH_NO_DAEMON="1", FSH_EMBED_PROVIDER="hashing")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert out.returncode == 0, out.stderr
+    loaded = set(json.loads(out.stdout.splitlines()[-1]))
+    assert "fsh.core.lite" in loaded and not {m for m in loaded if m.split(".")[0] in ("sqlalchemy", "psycopg") or m in ("fsh.core.pg", "fsh.core.words", "fsh.core.wording")}

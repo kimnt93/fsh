@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 BENCH = [sys.executable, str(ROOT / "bench" / "scale.py"), "--size", "S", "--provider", "hashing"]
 
 
+FILE = {"DATABASE_BACKEND": "sqlite"}  # the bench measures the store in a file, whatever this run is for
+
+
 def run(tmp_path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([*BENCH, *args], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path), **env))
+    return subprocess.run([*BENCH, *args], capture_output=True, text=True, timeout=300, env=clean_env(**FILE, TMPDIR=str(tmp_path), **env))
 
 
 def test_size_s_meets_every_target(tmp_path):
@@ -53,14 +56,14 @@ def test_the_graph_has_its_target_at_full_size_and_a_wrong_answer_is_missed_at_e
     assert scale["GRAPH_TARGETS"] == {scale["SIZES"]["L"]: 100}, "issue 24, Done when"
     code = f"import runpy, sys\nsys.argv = {[*BENCH[1:], '--check', 'graph']!r}\nfrom fsh.core import graph\nreal = graph.graph\n" \
            "graph.graph = lambda *a, **k: {**(r := real(*a, **k)), 'total': r['total'] + 1000}\nrunpy.run_path(sys.argv[0], run_name='__main__')"
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(**FILE, TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
     assert r.returncode == 1 and r.stdout.count("MISSED") >= 4, r.stdout + r.stderr
 
 
 def test_a_missed_target_is_exit_code_1(tmp_path):
     code = f"import runpy, sys\nsys.argv = {[*BENCH[1:], '--check', 'people']!r}\nfrom fsh.core import persons\nimport time\nreal = persons.list_persons\n" \
            "persons.list_persons = lambda *a, **k: (time.sleep(0.07), real(*a, **k))[1]\nrunpy.run_path(sys.argv[0], run_name='__main__')"
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300, env=clean_env(**FILE, TMPDIR=str(tmp_path)), cwd=Path(BENCH[1]).parents[1])
     assert r.returncode == 1 and "MISSED" in r.stdout and "graph" not in r.stdout, r.stdout + r.stderr
 
 
@@ -68,7 +71,7 @@ def test_a_missed_target_is_exit_code_1(tmp_path):
 def test_the_server_of_the_dashboard_is_compared_with_the_helper_alone():
     """Both answer the same; the time is only looked at when nothing else runs."""
     with tempfile.TemporaryDirectory(prefix="fsh-b-", dir="/tmp") as folder:  # the path of a socket has at most 107 characters
-        r = subprocess.run([sys.executable, str(ROOT / "bench" / "dashboard.py"), "--size", "S"], capture_output=True, text=True, timeout=300, env=clean_env(TMPDIR=folder))
+        r = subprocess.run([sys.executable, str(ROOT / "bench" / "dashboard.py"), "--size", "S"], capture_output=True, text=True, timeout=300, env=clean_env(**FILE, TMPDIR=folder))
         assert r.returncode == 0 and "the target " in r.stdout, r.stdout + r.stderr
         assert [line.split(":")[0] for line in r.stdout.splitlines() if line.startswith("card")] == ["card", "card"]
         assert list(Path(folder).iterdir()) == []

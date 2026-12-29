@@ -9,7 +9,6 @@ import json
 import os
 import random
 import re
-import sqlite3
 import sys
 import tempfile
 from hashlib import sha256
@@ -17,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
 from fsh.core import audit, cards as cards_mod, config, content as content_mod, evidence, migrations, output, persons
-from fsh.core.db import connect
+from fsh.core.db import Connection, connect, fill
 from fsh.core.normalize import quote_in
 from fsh.core.output import CliError, Result
 
@@ -93,7 +92,7 @@ def parse_chunk_view(view: str) -> list[dict[str, Any]]:
     return segs
 
 
-def scratch_db(root: Path) -> sqlite3.Connection:
+def scratch_db(root: Path) -> Connection:
     logging.getLogger("fsh.migrations").setLevel(logging.WARNING)
     conn = connect(root / "eval.db")
     migrations.migrate(conn)
@@ -237,7 +236,7 @@ def score_search(outputs: Path, mode: str = "lexical") -> dict[str, Any]:
     exp_total = 0
     with tempfile.TemporaryDirectory() as tmp:
         conn = scratch_db(Path(tmp))
-        conn.executescript(fixture.read_text(encoding="utf-8"))
+        fill(conn, fixture.read_text(encoding="utf-8"))
         if mode in ("semantic", "hybrid"):
             from fsh.core import embed
             embed.sync(conn, ["card"])

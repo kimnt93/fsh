@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 from hypothesis import strategies as st
 
-from fsh.core import content, evidence, forget, migrations, person_merge, persons
+from fsh.core import content, evidence, forget, person_merge, persons
 from fsh.core.db import transaction
 from fsh.core.output import CliError
 from logic.every import every
+from tests import stores
 
 ORCID, OTHER_ORCID = "0099-0000-0000-0011", "0099-0000-0000-0038"
 SHOW, TEXTS = "podcast:show:one", ("podcast:one:1", "podcast:one:2", "bluesky:post:3", "web:page:4")
@@ -24,9 +25,7 @@ TABLES = ("persons", "person_aliases", "person_names", "person_links", "person_a
 @pytest.fixture(scope="module")
 def empty():
     """Two people of one name and a third one. The site of the first is confirmed by the owner, and it links to an account on X."""
-    db = sqlite3.connect(":memory:", isolation_level=None)
-    db.row_factory = sqlite3.Row
-    migrations.migrate(db)
+    db = stores.memory(ready=True)
     db.execute("INSERT INTO sources (id, platform, kind) VALUES (?, 'podcast', 'show'), ('x:user:ada', 'x', 'user')", (SHOW,))
     db.executemany("INSERT INTO contents (id, platform, content_type, url, title, source_id, links_json, process_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'new')", [
         (TEXTS[0], "podcast", "podcast_episode", "https://one.example/1", "One", SHOW, "[]"), (TEXTS[1], "podcast", "podcast_episode", "https://one.example/2", "Two", SHOW, "[]"),
@@ -42,10 +41,7 @@ def empty():
 
 
 def copy_of(db: sqlite3.Connection) -> sqlite3.Connection:
-    new = sqlite3.connect(":memory:", isolation_level=None)
-    new.row_factory = sqlite3.Row
-    db.backup(new)
-    return new
+    return stores.copy_of(db)
 
 
 @pytest.fixture
@@ -512,7 +508,7 @@ def test_ppl_r4_a_question_without_a_name_takes_one(db):
 
 def links(db: sqlite3.Connection, pid: str) -> int:
     return sum(db.execute(f"SELECT COUNT(*) FROM {table} WHERE person_id = ? AND {what}", (pid,)).fetchone()[0]
-               for table, what in (("mentions", "1"), ("person_links", "match_status = 'confirmed' AND url <> 'https://ada.example'"), ("person_appearances", "match_status = 'confirmed'"), ("person_aliases", "platform <> ''"), ("contents", "1"), ("sources", "1")))
+               for table, what in (("mentions", "1 = 1"), ("person_links", "match_status = 'confirmed' AND url <> 'https://ada.example'"), ("person_appearances", "match_status = 'confirmed'"), ("person_aliases", "platform <> ''"), ("contents", "1 = 1"), ("sources", "1 = 1")))
 
 
 SAME = {"reason": "they say so", "quote": "ada_two", "ground": "page"}
