@@ -14,6 +14,7 @@ No credentials anywhere: you log in yourself, in a [browser window](sessions.md)
 | `FSH_DB` | — | the database file alone; a relative path counts from the checkout |
 | `KNOWLEDGE_DB_PATH`, `FINSOCNET_ROOT` | — | old settings, still read: the database file, and the folder that holds `data/` |
 | `FSH_RUN_ID` | — | run id used by write commands when `--run` is absent |
+| `FSH_SEALED_DIR` | — | only for `fsh skill gate`: the folder of the hidden cases, and of `uses.json`, which counts how often they were used. It is refused inside a checkout, inside the home folder, or when others can open it. Set it for that command alone, and keep a backup of it that no agent finds ([Skills](skills.md#the-gate-when-a-changed-version-counts)) |
 | `FSH_LOG_LEVEL` | `INFO` | stderr log level |
 | `FSH_UI` | — | `1` = terminal view instead of JSON for every command |
 | `FSH_EMBED_PROVIDER`, `FSH_EMBED_MODEL` | from `config/embedding.yaml` | `fastembed` or `hashing` (offline, no model); model id, one that fastembed loads from huggingface.co |

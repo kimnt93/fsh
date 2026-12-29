@@ -25,7 +25,7 @@ You do not see the text, so you do not make its cards by hand. A locked session 
 |---|---|
 | `AGENT_MISSING`, `AGENT_REFUSED` | no program is chosen, or it cannot be locked. The user chooses one: `fsh agent check`, `fsh agent use <program>` |
 | `CONFLICT` | another run has this text, until the time in the message |
-| a warning that newer pages wait | the sessions follow the version of their instructions that is active. Only the user changes that: `fsh skill activate fsh-cards` |
+| a warning that newer pages wait | the sessions follow the version of their instructions that is active. Only the user changes that, with `fsh skill activate fsh-cards`, or a gate that has passed |
 | `stopped` twice at the same place | `fsh content fail <id> --error "<code>" --run R` after `fsh content claim <id> --run R`, and tell the user |
 
 A person can write a card by hand, in their own terminal, with `fsh card validate`, `candidates` and `commit`: [the fields](references/card_format.md), [the form of a claim](references/claim_grammar.md), [examples](references/examples.md), [same, refines or new](references/deciding.md).

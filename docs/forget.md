@@ -15,6 +15,7 @@ It first shows what goes, what stays and which backups hold a copy. Then it asks
 |---|---|
 | **A text** | its row, segments, translations, quotes, vectors, seen items, queue items and files, and the same text under other addresses |
 | **A person** | the records of the person and of everybody merged into them, names, accounts, links, pictures, rulebooks and decisions about them; their own sources; the texts of which nobody else is the author; what they wrote in threads of others (the part stays, empty) |
+| **A mistake of the gate** | the row that `fsh skill gate` kept of a card or a question from the text, or about the person, with the key that you gave. The gate has counted its name for that changed version, and this count stays: it is a random number and leads back to nothing. When you name the same mistake again, it counts as another one |
 | **A card without a quote then** | is suspended: it is in no search and no answer. Its claim, written by an agent in its own words, goes too, and so do its history and its decisions |
 | **Words** | a word that was in the text and is in no other text, person or source is replaced by `…` wherever an agent has written it: notes, runs, lessons, questions, vocabulary, other cards. In a small database that can be an ordinary word |
 

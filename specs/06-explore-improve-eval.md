@@ -133,19 +133,45 @@ The skill must be safe to run repeatedly and concurrently (`queue next` and `con
 
 ### 2.4 From a lesson to a change (instructions, examples, code)
 
-This is work on fsh and not on somebody's store, so it stands in `.agents/skills/fsh-contributing/changing-a-skill.md`. A changed page of a session reaches a store only when its owner activates it (04 §9.1).
+This is work on fsh and not on somebody's store, so it stands in `.agents/skills/fsh-contributing/changing-a-skill.md`. A changed page of a session reaches a store only when its owner activates it, or with the record of a passed gate (04 §9.1).
 
 ```
 1. git switch -c self-improve/<YYYYMMDD>-<topic>
 2. fsh eval run --all --out data/work/<run>/eval_before.json        (on the current instructions)
 3. make the change (one topic per branch)
 4. fsh eval run --all --out data/work/<run>/eval_after.json
-5. accept only if the target set improves and no other set drops by more than 2 points
+5. a page of a session of `fsh-cards` or `fsh-people`: the owner runs `fsh skill gate <skill> --mistake <n>`; it counts only when it repairs
+   a mistake that the owner has marked, falls by at most 2.0 points on the open cases, and is not worse on the hidden ones (below).
+   The branch holds the record. Every other change: accept only if the target set improves and no other set drops by more than 2 points
 6. write specs/improvements/<YYYYMMDD>-<topic>.md: lesson ids, change summary, before/after table
 7. commit; kb lesson update <ids> --status proposed --ref <branch>
 8. tell the user the branch name and the before/after table; never merge yourself
 ```
 Never edit eval golden cases in the same branch as the instructions they test.
+
+**The gate** (`fsh/core/gate.py`, `fsh/core/mistakes.py`, sessions from `fsh/agent/trial.py`) compares the pages on the disk with the active version. Only the owner starts it, in a terminal of their own. It goes on to the next part only when the one before has passed: the mistake, the open cases, one use of the hidden cases.
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `GAT-R2` | No other test set falls by more than 2.0 points. After a larger fall both versions do the open cases twice more, and the mean of the three runs counts | 84.0 to 82.0 | 84.0 to 81.9 |
+| `GAT-R3` | One version of the hidden cases is used at most 10 times | use 10 | use 11 |
+| `GAT-R4` | The run that changed the skill does not do or judge the hidden cases | run 12 changes, 13 does them | run 12 does both |
+| `GAT-R6` | A changed version passes only when `100 · (losses − wins) ≤ cases` on the hidden cases, all uses of the same two versions added up, and all its cards are valid | 188 cases, 3 losses to 2 wins; 370 cases, 4 to 1 | 188 cases, 3 to 1; 370 cases, 5 to 1 |
+| `GAT-R7` | A changed version passes only when `50 · (uses · first − solved) ≤ cases`; `first` is what the active version solved in the first finished use of this set with this program and model | 188 cases, first 184, now 181 | 188 cases, first 184, now 180 |
+| `GAT-R8` | A changed version passes only when it repairs a mistake: of 9 runs each that came to their end, the active version solves it in at most 2 and the changed one in at least 7 | 2 of 9, then 7 of 9 | 3 of 9, then 9 of 9; 0 of 9, then 6 of 9 |
+| `GAT-R9` | A mistake is an answer of an agent that the owner has marked wrong, with a key from the owner that the wrong answer does not meet | 1 mark of the owner, and a key that the wrong card misses | 0 marks of the owner and 1 of the judge; a key that the wrong card meets |
+| `GAT-R10` | For one changed version at most 3 mistakes are run, each once; the next one only when the active version has solved the last one 3 times or more | active version 5 of 9, then 3 of 9; the third mistake is run | a fourth; a second one after 2 of 9 and 6 of 9; 9 new runs of the same one |
+| `CAS-R1` | Of the hidden cases only totals leave `FSH_SEALED_DIR`: no word, name or single result of a case stands in an answer, a log, a record, the store or a file afterwards | `"wins": 9, "losses": 2` | the folder name of a lost case in a warning |
+| `CAS-R2` | Of a mistake only its number, its cause and its counts leave the owner's terminal and store, except in the sessions that run it | `"mistake": {"runs": 9, "old": 1, "new": 8}` | a word of the key in the record; the text in a store that a broken run leaves behind |
+
+- **Everything is counted in whole numbers,** the mean of three runs too: nothing is rounded before it is compared.
+- **A session came to its end** when it said `done`, also without a card, or when its calls or its time were used up. Any other one broke off: it says nothing and is started again. When that happens twice in a row the gate stops, and the same command goes on where it stopped.
+- **A loss** is a hidden case that only the active version solves, a win one that only the changed version solves. Both do them in fresh sessions, in one random order for a use. Cases are never run again alone; another use does the whole set.
+- **Two gates at once** are two uses. `uses.json` is written whole, to a new file that then takes its place, under a lock that is held for moments. `uses.lock` says how many entries stood there last, so a file that is gone or was cut does not read as "no use". A gate that lives holds a lock on `gate-<number>.lock`; a use whose gate holds none has broken off.
+- **The key of a card** says one of these about the cards at the same segment: there is none; it names this speaker, or none; at least one holds all the words `with`, and none holds a word of `without`. Words are compared whole, without capitals, and in one Unicode form (NFC). Where words are asked for or forbidden, a session without a card has repaired nothing.
+- **The name of a mistake in `uses.json`** is random and stands beside it in the owner's store. After `fsh forget` nobody can tell which one it was: the name stays counted, and the same mistake named again is another one.
+- **A result of the open cases** that is kept (`open.json`, in the folder of the sessions, numbers only) counts only for the same pages, program, model and set, and when it is undamaged. Else the cases are run again.
+- **The record** (`evals/gates/`, [form](../evals/gates/README.md)) lets a draft become active, and nothing else: see 04 §9.1.
 
 ### 2.5 Run cadence
 

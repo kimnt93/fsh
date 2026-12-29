@@ -21,11 +21,44 @@ Three of the skills have a folder `session/`. Its pages are all that a [locked s
 fsh skill list                       # the skills, the version their sessions follow, and whether another one waits
 fsh skill show fsh-cards             # all versions, with their state and the reason
 fsh skill activate fsh-cards         # you alone, in a terminal: follow the pages that came with this fsh from now on
+fsh skill gate fsh-cards             # you alone, in a terminal: which mistakes a changed version could repair
 ```
 
 - **A changed page changes nothing by itself.** The first version ever seen becomes active. Every later one waits as a draft, whoever changed the page: an update of fsh, you, or an agent that has written into the folder. The commands that start a session say so.
+- **Two things make a draft active:** you, with `fsh skill activate`, or the record of a [passed gate](#the-gate-when-a-changed-version-counts) that came with the pages (`fsh-cards` and `fsh-people`). A version that was in use before never comes back by its record, only by you.
 - **Every new card names its version.** `fsh card get <id> --why` shows it for each quote. What a person writes by hand in a terminal says `by-hand`.
 - **A session that has begun may finish.** When you activate another version meanwhile, its cards are stored with the version that it began with. Every session that starts later follows the new one, and the old one stores nothing in a new run (`CONFLICT`).
+
+## The gate: when a changed version counts
+
+`fsh skill gate` compares the changed pages of `fsh-cards` or `fsh-people` on this computer with the version that your sessions follow. It is for whoever develops the skills and holds a set of hidden cases; as a user of fsh you need it only when you change these pages yourself. **Only you start it,** in a terminal that no agent program has started, and you type the name of the skill. An agent gets the command to show you, and nothing else.
+
+```bash
+export FSH_SEALED_DIR=<folder of the hidden cases>   # yours alone (0700), outside of every checkout and of the home folder of fsh
+fsh skill gate fsh-people                            # the mistakes that can be named; starts nothing
+fsh skill gate fsh-people --mistake 41               # says what it will send and to whom, waits for the name, then runs
+fsh skill gate fsh-cards --first                     # a version that has none before it: the open cases alone
+```
+
+It does three things, one after the other, and stops at the first that fails:
+
+| Part | The changed version passes when | It costs |
+|---|---|---|
+| **The mistake:** one answer of an agent that you have marked wrong, 9 times with each version | the version in use repairs it at most 2 times of 9, the changed one at least 7 times. A mistake that the version in use repairs 3 times is no steady one, and you may name another; 3 for one changed version, each once | at most 18 sessions |
+| **The open cases** of `evals/` | it falls by at most 2.0 points. After a larger fall both versions do them twice more, and the mean of the three counts | one session for each case (`fsh-cards`) or for 15 questions (`fsh-people`); results of a version are kept and used again |
+| **The hidden cases,** at least 60 | of 100 cases it loses at most one more than it wins, no card of it is invalid, and it is not more than 2 in 100 below the first version that was measured on them | one use of at most 10 for a set |
+
+**Where mistakes come from.** For `fsh-people`: an answer of an agent that you corrected in `fsh persons review`. For `fsh-cards`: a card that you marked wrong in a sample. For a card the gate asks you once what would have been right, and refuses an answer that the wrong card meets as well.
+
+**What it sends.** The text or the question with the mistake, the open cases and the hidden ones go to the provider of the program that you have chosen. The gate names it, and the number of sessions, before the first one.
+
+**What stays.** Totals: a record in `evals/gates/` for the pull request, and in your store one row for each named mistake with its key and its counts. No case and no single result is in an answer, a log, the record or a file outside of the folder. While a use is running nobody is told its numbers.
+
+**The uses are counted in `uses.json`,** in the folder of the hidden cases. A use counts before its first session, and it is the same use when it goes on after a break: type the same command again. Two gates at once are two uses. How one knows that the other still lives: each holds a lock on a file of its own, `gate-<number>.lock`, which the system lets go when the process ends, however it ends. When `uses.json` is damaged, or is missing although its lock is there, no gate starts: put back a copy, or write new hidden cases. When you delete the whole folder and lay it anew, the count begins anew, too; nothing can hold that.
+
+**When something changed in between.** The gate reads both versions once, at the start. A page that you change while it runs is another version, for another gate. With another program, model or set a use that broke off is not gone on with; it stays counted, and a new one begins. But two versions that have an ended use with one program, model and set are not measured with another, because all uses of the same two are added up.
+
+**What the record can and cannot do.** It counts for the store when it is whole, belongs to exactly the version in use and the one on the disk, and every rule holds for its numbers, worked out again. A record is a file, though: whoever can write into the folder of fsh can write one with invented numbers that fit together, and a changed page beside it. That is the same person or agent that could change the code of fsh. `fsh skill show <skill>` says why a version is active (`its gate has passed`), and `fsh skill activate <skill> <version>` takes you back.
 
 ## Where the skills of before went
 

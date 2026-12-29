@@ -276,7 +276,9 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] Migration `020`; the pages of the sessions have versions, every new quote and answer names its version, and only the owner activates one (`SKL-R8`, `SKL-R9`, `VER-R1`, 04 §9.1).
 - [x] No command tells an agent outside a session a word of a stored text, or answers by one, on both databases (`LCK-R1`, `LCK-R2`, 04 §9).
 - [x] `fsh agent people`: a locked session proposes an answer to the questions about people.
-- [ ] No gate activates a version yet; the kind `judge` of a session is there and unused.
+- [x] `fsh skill gate`: a changed version of `fsh-cards` or `fsh-people` counts only when it repairs a marked mistake and is not worse on the open and the hidden cases (`GAT-R2` to `GAT-R4`, `GAT-R6` to `GAT-R10`, `CAS-R1`, `CAS-R2`; migration `021`; issue 50, 06 §2.4). `GAT-R1` is not built.
+- [ ] The gate has not run with a real model or real hidden cases: its tests use invented ones.
+- [ ] The kind `judge` of a session is there and unused.
 - [ ] No session with a real model has followed the six skills.
 
 ### 2.9c People first (specs/16)
