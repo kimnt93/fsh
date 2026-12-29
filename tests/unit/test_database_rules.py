@@ -357,3 +357,14 @@ print(json.dumps(sorted(sys.modules)))"""
     assert out.returncode == 0, out.stderr
     loaded = set(json.loads(out.stdout.splitlines()[-1]))
     assert "fsh.core.lite" in loaded and not {m for m in loaded if m.split(".")[0] in ("sqlalchemy", "psycopg") or m in ("fsh.core.pg", "fsh.core.words", "fsh.core.wording")}
+
+
+def test_db_r6_asking_whose_file_it_is_loads_no_client_for_the_web(tmp_path):
+    """Every command asks it (DB-5). `Path.as_uri` of Python 3.14 loads `urllib.request` for it, which takes longer than the rest of the command."""
+    file = tmp_path / "a?b #1%41.db"
+    with sqlite3.connect(file) as conn:
+        conn.execute("CREATE TABLE persons (id TEXT)")
+    conn.close()
+    code = "import sys; from pathlib import Path; from fsh.core import lite; assert lite._tables(Path(sys.argv[1])) == {'persons': set()}; print({'urllib.request', 'http.client'} & sys.modules.keys())"
+    out = subprocess.run([sys.executable, "-c", code, file], capture_output=True, text=True, env=clean_env(HOME=str(tmp_path)))
+    assert (out.returncode, out.stdout.strip()) == (0, "set()"), out.stderr

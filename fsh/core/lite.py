@@ -44,7 +44,8 @@ def make_folder(folder: Path) -> None:
 def _tables(path: Path) -> dict[str, set[str]]:
     """The tables of the file with the names of their columns; asked in a way that writes nothing, neither into the file nor beside it."""
     quiet = not any(path.with_name(path.name + s).exists() for s in SIDES)
-    conn = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro{'&immutable=1' if quiet else ''}", uri=True, timeout=10.0, isolation_level=None)
+    # not `Path.as_uri`: since Python 3.14 it loads `urllib.request`, and every command comes by here
+    conn = sqlite3.connect(f"file:{quote(str(path.absolute()))}?mode=ro{'&immutable=1' if quiet else ''}", uri=True, timeout=10.0, isolation_level=None)
     try:
         names = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'")]
         ask = [n for n in ("hypotheses", "sessions", "schema_migrations") if n in names]
