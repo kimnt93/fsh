@@ -34,7 +34,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **Dashboard** | `fsh dashboard`: overview, search while you type, cards with every quote, people, the graph, your sites, and the questions that wait for you, in your browser; it runs on your computer alone, opens with a link that works once, and saves nothing: you confirm your answers in a terminal → [Dashboard](docs/dashboard.md) |
 | **Your logins stay yours** | you log in in your own browser and bring the cookies of one site at a time; they stay in one protected folder of this computer. fsh reads there and changes nothing, with a Firefox of its own that has its sandbox and no open port, and it asks for no password → [Sessions](docs/sessions.md) |
 | **Self-improving** | failed searches become gaps, and gaps say what is read next; past decisions are judged again; what an agent finds wrong in its instructions it writes down as a lesson, and changes nothing itself → [Operations](docs/operations.md) |
-| **Six skills** | an agent learns fsh from six short pages; the instructions of a session have a version, every new card names it, and only you activate another one → [Skills](docs/skills.md) |
+| **Six skills** | an agent learns fsh from six short pages; the instructions of a session have a version, every new card names it, and another one counts only when you activate it or a gate has passed → [Skills](docs/skills.md) |
 | **Words of strangers stay away from your shell** | the agent that you chat with gets claims, names, titles and numbers, no word of a stored text; an agent program without a shell reads for it → [Sessions](docs/sessions.md#an-agent-reads-for-you) |
 
 <div align="center">

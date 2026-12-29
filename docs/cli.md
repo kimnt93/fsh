@@ -120,6 +120,7 @@ FSH_NO_DAEMON=1 fsh …  # without it; in the environment or in .env for good
 | `fsh install <harness|all> [--uninstall] [--replace <name>|all]` | where a harness runs | a copy of the six skills, and the slash commands ([Operations](operations.md#harnesses)) |
 | `fsh skill list|show <skill>` | server | the skills, and the version of its instructions that a session follows ([Skills](skills.md#versions-what-a-session-follows)); `fsh skills` is the old name of the first |
 | `fsh skill activate <skill> [version]` | the user, in a terminal of their own | the version that the sessions follow from now on |
+| `fsh skill gate <skill> [--mistake N|--first]` | the user, in a terminal of their own | whether changed pages of `fsh-cards` or `fsh-people` repair a mistake and are not worse than the version in use; without a number it lists the mistakes ([Skills](skills.md#the-gate-when-a-changed-version-counts)) |
 | `fsh stats` | server | counts and distributions, as JSON like every command; for people `fsh stats --ui`, or `fsh` alone for a short summary |
 | `fsh strategy <person>` | server | a person's rulebook as text |
 

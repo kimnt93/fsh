@@ -17,7 +17,7 @@ Look at these, and do the first one that has something. Tell the user what waits
 | Look at | Something there? |
 |---|---|
 | `fsh doctor` | an index that is not `ok`: `fsh doctor --repair-fts`, then look again |
-| `fsh skill list` | a newer version of a skill waits: only the user activates it |
+| `fsh skill list` | a newer version of a skill waits (`waits`): the user activates it. For `fsh-cards` and `fsh-people` a gate is due first when the user has changed the pages: show them `fsh skill gate <skill>`, for a terminal of their own |
 | `fsh site list` | a site that is stopped, or whose posts are not found any more (`layout`): the user, or `fsh site learn <site>` |
 | `fsh audit --limit 30` | its `todo` list, in its order. The questions about people wait for the user: `fsh persons review` |
 | `fsh run list --since 7d` | runs that failed: the same error twice is a lesson |

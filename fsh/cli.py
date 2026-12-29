@@ -195,7 +195,7 @@ def _main() -> None:
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("browser", "The browser of fsh, a Firefox of its own: install | doctor"), ("site", "Sites with a warning: list | steps | warning | off; on | import | logout | resume | allow | add only you, in a terminal"),
                         ("agent", "An agent program reads with the tools of fsh and nothing else: read | cards | people | run | check | use | sessions"),
-                        ("skill", "The skills of fsh, and the version that the sessions follow: list | show; activate only you, in a terminal"),
+                        ("skill", "The skills of fsh, and the version that the sessions follow: list | show; activate and gate only you, in a terminal"),
                         ("read", "Read an open source: read <source> search | profile | list | fetch <what> [--ingest]"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:

@@ -197,6 +197,8 @@ An answer looks like this, whoever asks:
 
 **What it sends.** The text of the page or of the stored text, posts of others included, and your task go to the provider of the program that you have chosen, through that program and its login. fsh itself calls no model. `fsh agent check` sends no text and no key to a provider. One program, omp, asks several providers and a price list for their public lists of models at every start, in the check too. fsh does not switch this off: it would have to replace your own list of disabled providers.
 
+**The [gate](skills.md#the-gate-when-a-changed-version-counts) of a changed skill** sends more, and only when you start it: invented cases, and up to 18 times one text or one question from your store. Its sessions work on a store of their own in a temporary folder, a SQLite file also when yours is on a server, and learn neither its address nor its password. `fsh agent sessions` does not list them.
+
 **Who sees the words.** Every stored text is shown to you, in a terminal of your own and in the dashboard, and to a locked session, whoever has read it: the browser, a reader of an open source (`fsh read`), or a file that you gave. Every other agent gets less:
 
 | An agent outside a session gets | It gets none of |

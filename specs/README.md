@@ -217,11 +217,11 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 ### ADR-018 — Six skills, and a version for what a session follows. *(accepted plan, issue #49)*
 
-**Decision.** Six skills take the place of about fifty: `fsh`, `fsh-read`, `fsh-cards`, `fsh-people`, `fsh-answer`, `fsh-improve`. They hold pages and no script; every script is a command of `fsh`. What a locked session follows is kept in the store with a version, and only the owner activates another one. `fsh install` copies the skills. fsh installs no skills of others.
+**Decision.** Six skills take the place of about fifty: `fsh`, `fsh-read`, `fsh-cards`, `fsh-people`, `fsh-answer`, `fsh-improve`. They hold pages and no script; every script is a command of `fsh`. What a locked session follows is kept in the store with a version, and another one becomes active only by the owner, or by the record of a passed gate (`fsh-cards`, `fsh-people`; since issue #50, [06 §2.4](06-explore-improve-eval.md)). `fsh install` copies the skills. fsh installs no skills of others.
 **Why six.** An agent program loads the name and the description of every skill in every chat. Fifty of them took more room than the work, and an agent had to choose between five names for one question. A page that is needed only now and then is a reference inside a skill.
 **Why the pages of a session lie in the store.** They decide what becomes a card. An agent with a shell can write into the folder of a skill, and an update of fsh changes it without a word. A card that names its version can be found again when the version turns out to be bad.
 **Why copies and no links.** A link leads into the place where fsh is installed, which the next update may move, and whoever writes into the folder of their agent program would change fsh itself. A copy has a list of its sums, so an update replaces what nobody has changed and leaves the rest.
-**Revisit when** a gate for a new version exists (`fsh-cards` and `fsh-people` may then be activated by its record), or agent programs load descriptions only on demand.
+**Revisit when** agent programs load descriptions only on demand.
 
 ---
 

@@ -16,7 +16,7 @@ fsh is used through AI harnesses. The skills in `skills/` are the main interface
 | `fsh feedback <type> <id> <+1|-1> [comment]` | remote | user feedback |
 | `fsh agent read|cards|people|run|check|use` | where the browser runs | locked sessions (04 §9) |
 | `fsh install <harness|all>` | remote (and local if the user runs a harness locally against a remote over SSH) | register harness integrations (§2) |
-| `fsh skill list|show|activate` | remote | the skills of fsh and the version that the sessions follow (04 §9.1); `activate` is the owner's |
+| `fsh skill list|show|activate|gate` | remote | the skills of fsh and the version that the sessions follow (04 §9.1), and whether a changed one may count (06 §2.4); `activate` and `gate` are the owner's |
 | `fsh home [move]` | everywhere | the home folder in use and why; copy it to another folder (00 §6) |
 | `fsh` (no args) | remote | `kb stats` in text form |
 

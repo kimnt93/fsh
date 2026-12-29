@@ -108,7 +108,7 @@ fsh kb migrate
 
 - `fsh kb migrate` brings the database to the new version when it needs that, and makes a backup first.
 - `fsh install` with the name that you installed for brings the copies to the skills of the new version. **Run it after every upgrade.** It changes only what it made itself: a file or a link of yours with the same name stays, a skill or a slash command in which you have changed something too, and a line says so, with the command that replaces it. A second run changes nothing.
-- `fsh skill list` says when newer instructions for the sessions wait. They count when you type `fsh skill activate <skill>` in a terminal of your own.
+- `fsh skill list` says when newer instructions for the sessions wait. They count when you type `fsh skill activate <skill>` in a terminal of your own, or by themselves when fsh brings the record of a passed gate with them (`fsh-cards`, `fsh-people`; [Skills](docs/skills.md#the-gate-when-a-changed-version-counts)).
 
 **From a version with about fifty skills** (before migration 020):
 

@@ -1,5 +1,5 @@
 """The instructions of the locked sessions, and their versions (`skill_versions`). A page changes what a session stores, so the store keeps the pages it follows:
-a page that changes on the disk is a draft and changes no session before its version is activated (VER-R1), by the user in a terminal.
+a page that changes on the disk is a draft and changes no session before its version is activated (VER-R1), by the user in a terminal or by the record of a passed gate.
 
     draft ─► active ─► retired ─► active …
                 └────► frozen ─► active (only the user), or retired
@@ -32,7 +32,9 @@ class Follows(NamedTuple):
 
     @property
     def warnings(self) -> list[str]:
-        return [f"the pages of {self.skill} on this computer are version {self.waits}; the sessions follow {self.version} until the user types `fsh skill activate {self.skill}`"] if self.waits else []
+        from fsh.core import gate
+        other = ", or a gate has passed" if self.skill in gate.SKILLS else ""
+        return [f"the pages of {self.skill} on this computer are version {self.waits}; the sessions follow {self.version} until the user types `fsh skill activate {self.skill}`{other}"] if self.waits else []
 
 
 def _known(skill: str) -> str:

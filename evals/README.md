@@ -17,6 +17,20 @@ The other sets: `fsh eval prepare <set> --out DIR`, let the agent write outputs 
 Adding a case: copy an existing one, keep people and content ids fictional, never put a case in the same branch as the
 instruction change it is meant to test, and have the user review it.
 
+## The gate of a changed skill
+
+`fsh skill gate` lets two versions of `fsh-cards` or `fsh-people` do cases in real sessions and compares them ([how](../docs/skills.md#the-gate-when-a-changed-version-counts), rules in specs/06 §2.4).
+It uses three kinds: a mistake from the owner's own store, the open cases here, and hidden ones, which are not in this repository and have no word, name or number in it.
+
+- **The open cases** are for `fsh-cards` the 70 of `transform` and `dedup` as one set, for `fsh-people` the 200 of set C, which the gate reads by code and nobody opens. Solved means for a card case:
+  each expected card is met by another one of the session's own, as in the score of `transform` and also in `decision`, `target` and `speaker` where the case names them; all its cards are valid; and no more
+  others came than `extras` allows (0 when it is not there). For a question about a person: the outcome is right as defined below for set C.
+- **A case of `dedup` has no text.** The gate makes one of the claim and the conditions of the new card, stores the candidates beside it, and scores only the decision and its target.
+- **A case of the gate has the form of the open one,** with these fields more. `input.json`: `stored`, full cards with an `id` that lie in the store already. `expected.json`: `decision`, one word or a list
+  in which each is right, `target`, the `id` of a stored card (for `related` and `contradicts` the linked one), `speaker`, and `extras`. A mention: `text` with `title`, `around`, `topics`, `others`. A person: `beside`, who stands beside them in other texts.
+- **`--first`** measures a version that has none before it on the open cases, against the marks of specs/06 §3.4. The mark for speakers stays with `fsh eval`, because a session names a speaker only on a card.
+- The totals of each passed or failed gate: [`gates/`](gates/README.md).
+
 ## The set `people`: how each number is computed
 
 Written before the first run (FSH-08), and before the reviews with grounds (FSH-23). `fsh eval prepare people` asks the matcher (`judge` in `fsh/core/evidence.py`, the same function that the database uses) about
