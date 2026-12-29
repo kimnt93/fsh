@@ -136,6 +136,123 @@ def test_db_r7_the_note_of_the_doctor_holds_no_part_of_the_address(tmp_path):
     assert (tmp_path / ".lazyquant/db/fsh.db").is_file()
 
 
+ADDRESS = "postgresql://some-user:PL@nt ed@127.0.0.1:1/d"  # as somebody types it who does not know that `@` and a space are written as %40 and %20
+
+
+def at(folder: Path, *words: str, **env: str) -> subprocess.CompletedProcess[str]:
+    """A command in an empty home, with these settings and with SQLite when none of them says something else."""
+    folder.mkdir(exist_ok=True)
+    return subprocess.run([FSH, *words], capture_output=True, text=True, cwd=folder, env=clean_env(HOME=str(folder), COLUMNS="500", **{"DATABASE_BACKEND": "sqlite", **env}))
+
+
+def refused(p: subprocess.CompletedProcess[str], folder: Path) -> str:
+    """The message of the one error line. The password is in no output and in no name on the disk: nothing was made."""
+    assert p.returncode == 2 and not re.search("PL|nt ed|nt%20ed", p.stdout + p.stderr) and "Traceback" not in p.stderr, f"DB-R7: {p.args}: {p.stdout}{p.stderr}"
+    assert list(folder.rglob("*")) == [], f"DB-R7: {p.args}"
+    error = json.loads(p.stdout)["error"]
+    assert error["code"] == "USAGE" and len(error["message"].splitlines()) == 1
+    return error["message"]
+
+
+@pytest.mark.parametrize("words", [["stats"], ["kb", "init"], ["home"], ["daemon", "status"], []])
+def test_db_r7_an_address_as_the_backend(words, tmp_path):
+    for given_ in (ADDRESS, ADDRESS.upper(), "mysql://u:PL@h/d"):
+        assert "DATABASE_BACKEND is an address" in refused(at(tmp_path, *words, DATABASE_BACKEND=given_), tmp_path)
+    assert "DATABASE_BACKEND is 'mysql', and" in refused(at(tmp_path, *words, DATABASE_BACKEND="mysql"), tmp_path)
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+@pytest.mark.parametrize("name", config.PATHS)
+def test_db_r7_an_address_in_a_setting_that_takes_a_path(name, backend, tmp_path):
+    for words in (["stats"], ["kb", "init"], ["kb", "doctor"], ["home"], ["home", "move", "--from", "a", "--to", "b"], ["explore", "show"], []):
+        said = refused(at(tmp_path, *words, DATABASE_BACKEND=backend, **{name: ADDRESS}), tmp_path)
+        assert said == f"{name} holds the address of a server, which belongs in DATABASE_DSN together with DATABASE_BACKEND=postgres"
+
+
+@pytest.mark.parametrize("name", config.PARTS)
+def test_db_r7_an_address_in_one_value_of_a_server(name, tmp_path):
+    for words in (["stats"], ["kb", "init"], ["kb", "doctor"], ["home"], ["daemon", "status"], []):
+        assert refused(at(tmp_path, *words, DATABASE_BACKEND="postgres", **{name: ADDRESS}), tmp_path).startswith(f"{name} holds the address of a server, which belongs in DATABASE_DSN")
+    said = at(tmp_path, "home", **{name: ADDRESS})  # SQLite does not read it
+    assert said.returncode == 0 and "PL" not in said.stdout
+
+
+def test_db_r7_a_folder_of_the_old_setting_for_files_of_the_package(tmp_path):
+    """Two commands that ask for no database."""
+    for words in (["skills"], ["eval", "prepare", "search", "--out", "made/here"]):
+        assert refused(at(tmp_path, *words, FINSOCNET_ROOT=ADDRESS), tmp_path).startswith("FINSOCNET_ROOT holds the address")
+
+
+@pytest.mark.parametrize("name", [*config.PATHS, *config.PARTS])
+def test_db_r7_the_option_still_wins_over_an_address_in_a_setting(name, tmp_path):
+    home, file = tmp_path / "home", tmp_path / "good.db"
+    for words in (["kb", "init", "--db", str(file)], ["kb", "doctor", f"--db={file}"], ["stats", "--db", str(file)], ["home", "--db", str(file)]):
+        p = at(home, *words, DATABASE_BACKEND="postgres" if name in config.PARTS else "sqlite", **{name: ADDRESS})
+        assert p.returncode == 0 and "PL" not in p.stdout + p.stderr, f"{words}: {p.stdout}{p.stderr}"
+    assert file.is_file() and not [f for f in tmp_path.rglob("*") if "PL" in f.name or "postgres" in f.name]
+    env = {name: ADDRESS}
+    assert config.find_db(str(file), env, None, home) == (file, "--db") and env == {name: ADDRESS}
+
+
+@pytest.mark.parametrize("value, address", [("postgresql://h", True), ("postgres://h", True), ("PostgreSQL://u:p@h", True), ("postgresql+psycopg://h", True), ("POSTGRESQL+x://h", True), (" postgres://h", True),
+                                            ("postgresql:/h", False), ("postgresql", False), ("a/postgresql://h", False), ("./postgresql://h", False), ("mypostgresql://h", False), ("mysql://h", False), ("~/x", False), ("sqlite:///x", False)])
+def test_db_r7_only_the_address_of_a_server_is_no_path(value, address):
+    for name in config.PATHS:
+        if address:
+            with pytest.raises(CliError, match=name):
+                config.find_db(None, {name: value}, None, Path("/u"))
+        else:
+            assert config.find_db(None, {name: value}, None, Path("/u")).path.name  # as before
+
+
+TYPED = [["--db", ADDRESS, "stats"], ["kb", "init", ADDRESS], ["kb", "stats", "--dsn", ADDRESS], ["kb", "stats", f"--dsn={ADDRESS}"], ["dashboard", "--db", ADDRESS], ["daemon", ADDRESS], ["tui", "--db", ADDRESS], ["eval", ADDRESS],
+         ["eval", "score", ADDRESS], ["eval", "run", ADDRESS], ["install", ADDRESS], ["skills", "--type", ADDRESS], [ADDRESS], ["kb", ADDRESS], ["kb", "card", "get", ADDRESS], ["card", "get", ADDRESS, "--ui"], ["stats", "--db", ADDRESS],
+         ["home", "--db", ADDRESS], ["home", ADDRESS], ["site", ADDRESS], ["agent", ADDRESS], ["browser", ADDRESS], ["forget", "--db", ADDRESS], ["explore", ADDRESS], ["persons", ADDRESS], ["feedback", ADDRESS], ["read", ADDRESS],
+         ["read", "page", ADDRESS], ["read", "page", "fetch", "https://example.org", "--limit", ADDRESS], ["search", "x", "--limit", ADDRESS], ["search", "x", "--since", ADDRESS], ["graph", ADDRESS], ["review", "list", "--type", ADDRESS]]
+
+
+@pytest.mark.parametrize("words", TYPED, ids=lambda words: " ".join(words).replace(ADDRESS, "ADDRESS"))
+def test_db_r7_a_usage_error_repeats_no_password(words, tmp_path):
+    p = at(tmp_path, *words)
+    assert p.returncode in (2, 5), p.stdout + p.stderr
+    assert (p.stdout or "error: " in p.stderr) and not re.search("PL|nt ed", p.stdout + p.stderr) and "Traceback" not in p.stderr, f"DB-R7: {p.stdout}{p.stderr}"
+
+
+@settings(max_examples=CASES, deadline=None, suppress_health_check=list(HealthCheck))
+@given(password=passwords, user=st.sampled_from(["u", "some user", "", "me@corp"]), scheme=st.sampled_from(["postgresql", "postgres", "PostgreSQL", "postgresql+psycopg"]), command=st.sampled_from(["card get {}", "init {}", "stats --dsn {}", "{}"]))
+@example("p@ss w@rd", "u", "postgresql", "card get {}")
+@example("a'b\"c\\d", "u", "postgresql", "card get {}")
+def test_db_r7_a_usage_error_is_the_same_for_every_password(password, user, scheme, command):
+    from fsh.run import Ctx, run
+    if user == "me@corp":  # what stands before a space cannot be told from an address without a password there
+        password = password.replace(" ", "_")
+        if re.match(r"\d+/", password):
+            return
+    ctx = Ctx(db="/nowhere/x.db", home="/nowhere", cwd="/", provider="", model="", run_id=None, ui=False, width=0, now="2026-12-29T10:00:00Z", stdin=None)
+
+    def said(word: str) -> str:
+        reply = run([w.format(f"{scheme}://{user}:{word}@h.example:1/d") for w in command.split()], ctx)
+        assert reply.code == 2
+        return re.sub("[\"']", "", json.loads(reply.out)["error"]["message"])  # Python chooses its quotes by what stands between them
+    assert said(password) == said("other") and "***@h.example:1/d" in said(password), "DB-R7"
+
+
+def test_db_r7_an_answer_with_data_keeps_every_address(tmp_path):
+    """Only a usage error is cleaned: what somebody has published stays as it is (FPG-1, FPG-5)."""
+    from fsh.core.output import Look, Result, failure, success
+    link = "postgresql://u:word@h/d and password=word"
+    assert link in success("kb.x", Result({"link": link}), Look(), 0) and link in failure("kb.x", CliError("QUOTE_NOT_FOUND", link), Look(), 0)
+    assert "word@" not in failure("kb.x", CliError("USAGE", link, link), Look(), 0)
+
+
+def test_db_r7_a_start_loads_nothing_for_it(tmp_path):
+    assert at(tmp_path, "kb", "init").returncode == 0
+    for words, more in ((["--help"], {"typing", "urllib.parse", "dataclasses"}), (["kb", "stats"], set())):
+        code = f"import json, sys; sys.argv = ['fsh', *{words}]\nfrom fsh import cli\ntry:\n    cli.main()\nexcept SystemExit:\n    pass\nprint('\\n' + json.dumps(sorted(sys.modules)))"
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=clean_env(HOME=str(tmp_path), DATABASE_BACKEND="sqlite"))
+        assert out.returncode == 0 and not {"fsh.core.server", *more} & set(json.loads(out.stdout.splitlines()[-1])), out.stderr
+
+
 # --- DB-R4: which file ----------------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")

@@ -6,6 +6,10 @@ import argparse
 import os
 import sys
 
+TYPE_CHECKING = False  # as in `typing`, which `fsh --help` does without
+if TYPE_CHECKING:
+    from typing import NoReturn
+
 
 def terminal_width() -> int:
     """`COLUMNS`, else the width of the terminal, else 0."""
@@ -27,3 +31,11 @@ class PlainHelp(argparse.HelpFormatter):
 
     def _set_color(self, color: bool) -> None:
         self._theme, self._decolor = _NoColours(), lambda text: text
+
+
+class Parser(argparse.ArgumentParser):
+    """For a command that says what was typed wrong in the words of argparse. An address in them loses its password (DB-7)."""
+
+    def error(self, message: str) -> NoReturn:
+        from fsh.core.server import no_password
+        super().error(no_password(message))

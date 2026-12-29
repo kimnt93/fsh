@@ -191,13 +191,11 @@ def _main() -> None:
         getattr(importlib.import_module(mod), fn)(words[1:])
         return
 
-    import argparse
-
-    from fsh.commands._help import PlainHelp, terminal_width
+    from fsh.commands._help import Parser, PlainHelp, terminal_width
     look = {"formatter_class": lambda prog: PlainHelp(prog, width=(terminal_width() or 80) - 2)}
-    parser = argparse.ArgumentParser(prog="fsh", **look, description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.",
-                                     epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
-    sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: argparse.ArgumentParser(**look, **kw))
+    parser = Parser(prog="fsh", **look, description="fsh: agent-operated knowledge network (SQLite + FTS5 + embeddings, Knowledge Cards). Every command prints one JSON envelope; add --ui for a human terminal view.",
+                    epilog=f"Commands of the database, also as `fsh kb …` (help: fsh kb --help): {', '.join(GROUPS)}. `fsh rulebook` is a person's rulebook, the old `fsh kb skill`.")
+    sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: Parser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("browser", "The browser of fsh, a Firefox of its own: install | doctor"), ("site", "Sites with a warning: list | steps | warning | off; on | import | logout | resume | allow | add only you, in a terminal"),
                         ("agent", "An agent program reads with the tools of fsh and nothing else: read | cards | run | check | use | sessions"),

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Mapping, NamedTuple
+from typing import TYPE_CHECKING, Mapping, MutableMapping, NamedTuple
 
 if TYPE_CHECKING:
     from fsh.core.server import Server
@@ -43,6 +43,8 @@ SQLITE, POSTGRES = "sqlite", "postgres"
 BACKENDS = {"": SQLITE, "sqlite": SQLITE, "postgres": POSTGRES, "postgresql": POSTGRES, "pg": POSTGRES}
 SHARED_DB, OWN_DB = "fsh.db", "knowledge.db"  # its name in the folder of the three tools, and in a home folder of fsh
 SERVER = "postgresql://"
+PATHS = ("FSH_HOME", "FINSOCNET_ROOT", "FSH_DB", "KNOWLEDGE_DB_PATH", "DATABASE_DIR")  # each names a file or a folder
+PARTS = ("POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_DB")  # each is one part of an address
 
 
 def _wrong(message: str, hint: str | None = None) -> Exception:
@@ -50,11 +52,32 @@ def _wrong(message: str, hint: str | None = None) -> Exception:
     return CliError("USAGE", message, hint)
 
 
+def _is_address(value: str | None) -> bool:
+    """Does it begin as the address of a PostgreSQL server does: `postgresql://`, `postgres://`, `postgresql+<driver>://`?"""
+    scheme, sign, _ = (value or "").strip().lower().partition("://")
+    return bool(sign) and scheme.partition("+")[0] in ("postgresql", "postgres")
+
+
+def refuse_address(env: Mapping[str, str], *names: str) -> None:
+    """DB-7: with an address in one of these settings, its password would stand in the path of a file or in a message."""
+    for name in names:
+        if _is_address(env.get(name)):
+            raise _wrong(f"{name} holds the address of a server, which belongs in DATABASE_DSN together with DATABASE_BACKEND=postgres")
+
+
+def option_wins(env: MutableMapping[str, str]) -> None:
+    """`--db` goes before every setting. So with it an address in one of those counts as not set, and is no error."""
+    for name in (*PATHS, *PARTS):
+        if _is_address(env.get(name)):
+            del env[name]
+
+
 def backend(env: Mapping[str, str]) -> str:
     """DB-1: `sqlite` or `postgres`; anything else is an error of one line."""
     given = (env.get("DATABASE_BACKEND") or "").strip()
     if given.lower() not in BACKENDS:
-        raise _wrong(f"DATABASE_BACKEND is {given!r}, and fsh knows only sqlite and postgres")
+        said = "an address, which belongs in DATABASE_DSN" if "://" in given else repr(given)  # it may hold a password
+        raise _wrong(f"DATABASE_BACKEND is {said}, and fsh knows only sqlite and postgres")
     return BACKENDS[given.lower()]
 
 
@@ -89,6 +112,7 @@ class Choice(NamedTuple):
 
 def find_home(env: Mapping[str, str], checkout: Path | None, user_home: Path) -> Choice:
     """The folder of models, pictures and backups, and of a database from before the shared folder: the first of four places. `FINSOCNET_HOME` is none of them."""
+    refuse_address(env, "FSH_HOME", "FINSOCNET_ROOT")
     if env.get("FSH_HOME"):
         p = Path(env["FSH_HOME"]).expanduser()
         return Choice(p if p.is_absolute() else (checkout or user_home) / p, "FSH_HOME is set")
@@ -104,6 +128,9 @@ def find_db(flag: str | None, env: Mapping[str, str], checkout: Path | None, use
 
     `--db`; a `sqlite:///` address; an older setting of fsh, by itself or through the home folder that it names; `DATABASE_DIR`; the file in the folder
     that dth, hph and fsh share, when it is there; the one in the older home folder, when it is there; a new one in the shared folder."""
+    if flag:
+        env = dict(env)
+        option_wins(env)
     home = find_home(env, checkout, user_home).path
 
     def named(value: str) -> Path:
@@ -115,6 +142,7 @@ def find_db(flag: str | None, env: Mapping[str, str], checkout: Path | None, use
         if "://" in flag:
             raise _wrong("--db names a file; for PostgreSQL set DATABASE_BACKEND=postgres and DATABASE_DSN", "an address on the command line would show its password to every program of this computer")
         return Choice(named(flag), "--db")
+    refuse_address(env, *PATHS)
     dsn, kind = _dsn(env)
     if kind == SQLITE:
         return Choice(_file_of(dsn, user_home), "DATABASE_DSN names it")
@@ -157,9 +185,12 @@ def data_dir() -> Path:
 
 
 def db_path(flag: str | None = None) -> Path | Server:
-    """Where the database is: a file, or a server (`fsh/core/server.py`). `--db` always names a file."""
+    """Where the database is: a file, or a server (`fsh/core/server.py`). `--db` always names a file, and with it this process forgets an address in another setting."""
+    if flag:
+        option_wins(os.environ)
     if not flag and backend(os.environ) == POSTGRES:
         from fsh.core import server
+        refuse_address(os.environ, *PATHS)
         return server.settings(os.environ)
     return find_db(flag, os.environ, CHECKOUT, Path.home()).path
 
@@ -178,6 +209,7 @@ def db_at(name: str) -> Path | Server:
 
 def _root() -> Path | None:
     """Where relative paths count from: the old `FINSOCNET_ROOT`, else the checkout."""
+    refuse_address(os.environ, "FINSOCNET_ROOT")
     override = os.getenv("FINSOCNET_ROOT")
     return Path(override).resolve() if override else CHECKOUT
 

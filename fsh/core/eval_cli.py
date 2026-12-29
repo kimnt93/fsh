@@ -3,7 +3,6 @@ the harness agent produces the outputs, these functions only prepare inputs and 
 
 from __future__ import annotations
 
-import argparse
 import logging
 import json
 import os
@@ -15,6 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
+from fsh.commands._help import Parser
 from fsh.core import audit, cards as cards_mod, config, content as content_mod, evidence, migrations, output, persons
 from fsh.core.db import Connection, connect, fill
 from fsh.core.normalize import quote_in
@@ -649,7 +649,7 @@ def _quietly(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> None:
     output.begin()
     output.setup_logging(config.log_level())
-    p = argparse.ArgumentParser(prog="fsh eval")
+    p = Parser(prog="fsh eval")
     sub = p.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("prepare")
     a.add_argument("set", choices=(*SETS, "people"))

@@ -36,10 +36,14 @@ class Server:
         """A message of the driver, the server or Python without the password, in every way that one can be written."""
         for secret in self.secrets:
             text = text.replace(secret, "***")
-        return _anything_like_one(text)
+        return no_password(text)
 
 
-def _anything_like_one(text: str) -> str:
+def no_password(text: str) -> str:
+    """A text without whatever looks like the password of an address. For PostgreSQL also when it was typed with signs that belong in `%` form: a space or an
+    `@` in the password, up to the last `@` of the line, or an `@` in the user."""
+    for rest in (r"[^:@]*):.*@", r"[^\s:/]*):(?!\d+/)\S*@"):
+        text = re.sub(r"(postgres(?:ql)?(?:\+[^\s:/@]*)?://" + rest, r"\1:***@", text, flags=re.I)
     text = re.sub(r"(\w://[^\s:/@]*):[^\s@]*@", r"\1:***@", text)
     return re.sub(r"(\w*(?:password|passwd)\w*\s*=\s*)('(?:[^'\\]|\\.)*'|[^\s&]+)", r"\1***", text, flags=re.I)
 
@@ -72,6 +76,7 @@ def settings(env: Mapping[str, str]) -> Server:
     dsn, kind = config._dsn(env)
     if kind == config.POSTGRES:
         return _address(dsn)
+    config.refuse_address(env, *config.PARTS)
     said = {k: (env.get(f"POSTGRES_{k}") or "").strip() for k in ("HOST", "PORT", "USER", "DB", "SSLMODE")}
     host, port, password = said["HOST"] or HOST, _port(said["PORT"] or PORT), env.get("POSTGRES_PASSWORD") or ""
     user, name = said["USER"] or NAME, said["DB"] or NAME
@@ -81,7 +86,7 @@ def settings(env: Mapping[str, str]) -> Server:
 
 def _address(dsn: str) -> Server:
     """The address goes to the driver as it stands, so that every option of libpq works. What it leaves out is `lazyquant`."""
-    bad = _wrong("DATABASE_DSN is no address of the form postgresql://user:password@host:port/database; signs such as # / ? @ in a password are written as %23 %2F %3F %40")
+    bad = _wrong("DATABASE_DSN is no address of the form postgresql://user@host:port/database, with :password after the user; signs such as # / ? @ in a password are written as %23 %2F %3F %40")
     try:
         url = urlsplit(dsn)
         options = dict(parse_qsl(url.query, keep_blank_values=True, strict_parsing=bool(url.query)))

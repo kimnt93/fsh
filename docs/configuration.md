@@ -59,7 +59,7 @@ fsh kb init
 | **What fsh makes** | the schema `fsh` with its tables, and one more login (below). It touches no other schema |
 | **The first time** | `fsh kb init`. Every other command says that no store is there; nothing is made because fsh has looked |
 | **An existing SQLite store** | is not copied to the server. It stays where it is and is used again without `DATABASE_BACKEND` |
-| **The password** | write `#`, `/`, `?`, `@` and `%` in an address as `%23`, `%2F`, `%3F`, `%40`, `%25`. `~/.pgpass` works, too. fsh shows it in no answer, error or log. `--db` takes no address, because every program of the computer could read it there |
+| **The password** | write `#`, `/`, `?`, `@` and `%` in an address as `%23`, `%2F`, `%3F`, `%40`, `%25`. `~/.pgpass` works, too. fsh shows it in no answer, error or log. `--db` takes no address, because every program of the computer could read it there. In a setting for a path, a host, a user or a name an address is an error |
 | **An address for the other database** | is not used: `DATABASE_BACKEND` alone decides, and `fsh kb doctor` says so |
 | **Backups** | are yours to make: `pg_dump --schema=fsh --format=custom --file=<file>`. `fsh kb backup` answers `UNSUPPORTED`, and `fsh kb migrate` makes no copy there and says so ([Operations](operations.md#a-store-on-a-server)) |
 | **Speed** | a command in a new process needs about a quarter of a second more, and the [helper process](cli.md#the-helper-process) saves it for reading ones. With SQLite nothing of this is loaded |
