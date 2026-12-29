@@ -1,5 +1,5 @@
 # Semantic search (specs/10-semantic-search.md). Everything is embedded as English text: cards are English by contract,
-# segments and persons in other languages are embedded through their translation (skill `translator`).
+# segments and persons in other languages are embedded through their translation (a locked session gives it).
 #
 # Default model: BAAI/bge-small-en-v1.5 (384 numbers per text, 0.07 GB, MIT licence), which runs on CPU through ONNX (fastembed). On the 30
 # questions of `fsh eval` it finds as much as snowflake/snowflake-arctic-embed-m together with word search (0.978 in the first ten),

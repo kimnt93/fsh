@@ -18,12 +18,13 @@ The hard rules in [`AGENTS.md`](../../../AGENTS.md) and in [`specs/README.md`](.
 - **Several callers in one process:** `run()` answers them side by side. So no `print`, `os.environ`, `os.chdir` or state in a module below it.
 - **The helper process** (`fsh/daemon.py`, `fsh/commands/daemon.py`) must give the same answer as the command alone. Whatever else a reading command takes from its process goes into `Ctx` or into `alone()`.
 - **Every script answers with one JSON envelope** and the exit codes in `AGENTS.md`; logs go to stderr. A write asks for `--run`.
-- When a command changes, its SKILL.md changes with it.
+- When a command changes, the skill that names it changes with it.
+- **What an agent outside a session gets** is decided for each new command, or a test fails: `SHUT` in `fsh/commands/_call.py`, or an answer without a word of a stored text.
 
 ## The database
 
 - A command opens it only with `outside.opened` or `outside.opened_to_read` (`fsh/core/outside.py`): they decide what an agent may see.
-- **A new column that can hold words of a page** goes into `outside.COLUMNS`; a test fails until you decide. Every text column has its place in `forget.COLUMNS`, too.
+- **A new column that holds text** goes into `outside.COLUMNS`; a test fails until you decide. Every text column has its place in `forget.COLUMNS`, too.
 - The schema changes only with a numbered migration (`migrations/NNN_*.sql|py`), after a backup. A released migration is never edited. From `019` on it stands in `migrations/postgres/` with the same number, too: [`specs/01-database.md`](../../../specs/01-database.md) §1.4.
 - **One statement for both databases.** Write it once, in the words of SQLite, through `fsh.core.db`; import neither `sqlite3` nor `lite` or `pg` for it. Give every list an ORDER BY that decides alone, name every column of a GROUP BY, make a number of what comes out of JSON with `CAST`, and put a write whose error you catch into `savepoint(conn, …)`. What differs: [`specs/01-database.md`](../../../specs/01-database.md) §1.3.
 - No row of contents, segments, citations or decisions is deleted: use the status. Only `fsh forget`, given by the user, deletes.
@@ -56,4 +57,5 @@ It is in `web/` ([`web/README.md`](../../../web/README.md)). Its built form `web
 - `skills/` holds only skills for using fsh, `.agents/skills/` only skills for developing it. No name stands in both, and no link leads from one to the other.
 - Every command and path that a text names exists; `tests/unit/test_skill_folders.py` and `tests/unit/test_repo_invariants.py` look.
 - `fsh install` changes only what it made itself (`fsh/installer.py`).
-- A skill of somebody else that `skill-installer` has installed is never edited in place.
+- A skill of somebody else that an older fsh has installed is never edited in place.
+- How a skill for users is changed: [`fsh-contributing`](../fsh-contributing/changing-a-skill.md).

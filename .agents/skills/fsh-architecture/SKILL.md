@@ -23,15 +23,16 @@ The spec is the source of truth: [`specs/README.md`](../../../specs/README.md) a
 |---|---|---|
 | `fsh/core/` | the rules and the data: one concept, one module | [`specs/00-conventions.md`](../../../specs/00-conventions.md) §1 |
 | `fsh/commands/` | the commands of the database, one module per group; `fsh/run.py` runs one for a caller | [`specs/01-database.md`](../../../specs/01-database.md) §6, [`docs/cli.md`](../../../docs/cli.md) |
-| `fsh/adapters/` | the readers of the open sources; the scripts of the platform skills only call them | [`specs/05-platform-skills.md`](../../../specs/05-platform-skills.md) |
+| `fsh/adapters/` | the readers of the open sources, behind `fsh read` | [`specs/05-platform-skills.md`](../../../specs/05-platform-skills.md) |
 | `fsh/browser/` | the only code that starts a browser: folder, clicks, requests, steps of a site | [`specs/04-sessions-browser.md`](../../../specs/04-sessions-browser.md), ADR-011 |
 | `fsh/agent/` | the only code that starts an agent program: the locked sessions and their prompts | [`specs/04-sessions-browser.md`](../../../specs/04-sessions-browser.md) §9, ADR-015 |
 | `fsh/daemon.py`, `fsh/commands/daemon.py` | the helper process that answers reading commands fast | [`docs/cli.md`](../../../docs/cli.md#the-helper-process) |
-| `fsh/installer.py`, `commands/`, `install.sh` | the slash commands and the links to the skills in agent programs | [`specs/07-harness-integration.md`](../../../specs/07-harness-integration.md) |
-| `skills/` | the skills with which an agent **uses** fsh; `fsh install` and the package take skills from here only | [`docs/skills.md`](../../../docs/skills.md) |
+| `fsh/installer.py`, `commands/`, `install.sh` | the slash commands and the copies of the skills in agent programs | [`specs/07-harness-integration.md`](../../../specs/07-harness-integration.md) |
+| `skills/` | the six skills with which an agent **uses** fsh; `fsh install` and the package take skills from here only | [`docs/skills.md`](../../../docs/skills.md) |
+| `skills/*/session/` | the pages that a locked session follows; `fsh/core/versions.py` keeps each version, and the user activates one | [`docs/skills.md`](../../../docs/skills.md) |
 | `skills/fsh-read/sites/` | the pages of steps of the sites, read by `fsh/browser/steps.py`; no skill | [`specs/04-sessions-browser.md`](../../../specs/04-sessions-browser.md) §10 |
 | `.agents/skills/` | the skills for **developing** fsh, such as this page | [`AGENTS.md`](../../../AGENTS.md) |
-| `config/` | settings: `sources.yaml` alone says what fsh may read and how fast; `skills.lock.json` names the skills of others | [`docs/configuration.md`](../../../docs/configuration.md) |
+| `config/` | settings: `sources.yaml` alone says what fsh may read and how fast; `skills.lock.json` names skills of others that an older fsh has installed; nothing writes it any more | [`docs/configuration.md`](../../../docs/configuration.md) |
 | `.env` | settings of one computer, see `.env.example`; no credentials | [`docs/configuration.md`](../../../docs/configuration.md) |
 | `migrations/` | the schema, numbered; `migrations/postgres/` has it for a server | [`specs/01-database.md`](../../../specs/01-database.md) |
 | `web/` | the page of `fsh dashboard`; its built form `web/dist` is committed | [`web/README.md`](../../../web/README.md), ADR-016 |
@@ -45,7 +46,8 @@ Two places are kept apart (`fsh/core/config.py`, the only module that decides wh
 
 - **Scripts fetch, store, validate, search and score. The agent reads, judges and writes.** So a script never calls a model (ADR-002), detects a language or translates.
 - **One store** (ADR-001, ADR-009, ADR-017): a SQLite file, or a schema of a PostgreSQL server. No second store beside it, no vector database, no torch. `fsh/core/db.py` is the one interface; only `lite.py` and `pg.py` (with `wording.py` and `words.py`) know which of the two answers.
-- **One concept, one module.** Code for the database, the envelope, ids or the browser is not written a second time inside a skill script. Scripts import `fsh.core`, never each other.
-- **A new capability for users is a command and a skill:** the code in `fsh/`, a thin script or `fsh …`, a folder in `skills/` with a SKILL.md after the template in [`specs/00-conventions.md`](../../../specs/00-conventions.md) §9, and its group in `SKILL_GROUP` of `fsh/core/taxonomy.py`. A platform skill follows the contract in [`specs/05-platform-skills.md`](../../../specs/05-platform-skills.md).
+- **One concept, one module.** Code for the database, the envelope, ids or the browser is not written a second time. A skill holds no script.
+- **A new capability for users is a command, and a paragraph or a page in one of the six skills** ([how](../fsh-contributing/changing-a-skill.md)), not a skill of its own. A new source is a reader in `fsh/adapters/` after the contract in [`specs/05-platform-skills.md`](../../../specs/05-platform-skills.md), and a page in `skills/fsh-read/references/`.
+- **An agent outside a session gets no word of a stored text.** A new command or column is decided for that before it is written (`fsh/core/outside.py`).
 - **No folder per person** in `skills/` or here: rulebooks live in the table `person_skills` (P7).
 - **A decision that reaches further than one module** is an ADR in `specs/README.md`, accepted by the owner.

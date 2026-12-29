@@ -1,8 +1,8 @@
 ---
-description: "Run one self-improver pass"
+description: "Do what is due: check the store, judge a sample again, write lessons"
 argument-hint: ""
 ---
 
 fsh lives in `$FINSOCNET_HOME` (run every command with `uv run --project $FINSOCNET_HOME …`).
 
-Use the `self-improver` skill: collect signals, apply reversible data fixes, and propose instruction/few-shot changes only on a git branch with eval results. Never merge.
+Read `$FINSOCNET_HOME/skills/fsh-improve/SKILL.md` and do what is due first. Put data right only with commands that can be taken back, write everything else down as a lesson, and change no skill.

@@ -1,21 +1,23 @@
-"""Harness registration (specs/07 §2–§3): renders the slash commands in `commands/` for every harness and links the system
-skills from `skills/` (symlinks, never copies). Everything created is recorded in `~/.config/finsocnet/installed.json`: only that is
-replaced, repaired or removed, and a file or link of the user with the same name stays, with a line that says so. Nothing
-person-specific is exported (private_source persons stay out)."""
+"""What `fsh install` gives an agent program (specs/07 §2–§3): a copy of each skill in `skills/`, and the slash commands of `commands/` in its own form.
+Everything made is recorded in `~/.config/finsocnet/installed.json`: only that is replaced, repaired or removed, and what the user has put there or changed
+stays, with a line that says so. Nothing person-specific is exported (private_source persons stay out)."""
 
 from __future__ import annotations
 
 import json
 import os
-import shlex
+import shutil
 import sys
+from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
 from fsh.core import config
 
 REPO_ROOT = config.PACKAGE_ROOT
-SKILLS = ("skills", ".agents/skills")  # where the skills stand, and where they stood until FSH-32: a link of an older install leads there
+SKILLS = ("skills", ".agents/skills")  # where the skills stand, and where they stood until FSH-32. An older fsh made a link to each of them instead of a copy
+SUMS = ".fsh.json"  # in each copy: the SHA-256 of every file that fsh wrote into it
 CONFIG = Path("~/.config/finsocnet").expanduser()
 MANIFEST = CONFIG / "installed.json"
 HARNESSES = ["claude", "omp", "pi", "hermes", "codex", "openclaw", "shared"]
@@ -26,12 +28,9 @@ def home() -> Path:
 
 
 def _with_paths(text: str) -> str:
-    """`$FINSOCNET_HOME` resolved, and the full path of a script: a folder `skills/` where the agent stands is somebody else's. An installed
-    package is no uv project, so its commands run without `uv run --project`."""
-    text = text.replace("uv run --project $FINSOCNET_HOME skills/", "uv run --project $FINSOCNET_HOME $FINSOCNET_HOME/skills/")
+    """`$FINSOCNET_HOME` resolved. An installed package is no uv project, so its commands run without `uv run --project`."""
     if config.CHECKOUT is None:
-        for a, b in (("fsh ", "fsh "), ("$FINSOCNET_HOME/skills/", f"{shlex.quote(sys.executable)} $FINSOCNET_HOME/skills/"), ("…", "fsh …")):
-            text = text.replace(f"uv run --project $FINSOCNET_HOME {a}", b)
+        text = text.replace("uv run --project $FINSOCNET_HOME …", "fsh …").replace("uv run --project $FINSOCNET_HOME fsh ", "fsh ")
     return text.replace("$FINSOCNET_HOME", str(REPO_ROOT))
 
 
@@ -50,8 +49,17 @@ def load_commands() -> dict[str, dict[str, str]]:
 
 
 def system_skills() -> list[Path]:
-    from fsh.core.skill_install import skill_dirs
-    return skill_dirs(REPO_ROOT)
+    """The skills of fsh, those for using it. A folder that somebody else's skill stands in, put there by an older fsh, is none of them."""
+    theirs = _foreign(REPO_ROOT)
+    return [d for d in sorted((REPO_ROOT / SKILLS[0]).iterdir()) if d.name not in theirs and (d / "SKILL.md").is_file()]
+
+
+def _foreign(root: Path) -> set[str]:
+    """The skills of others that an older fsh could install into its own checkout, by its list `config/skills.lock.json`. Nothing writes that list any more."""
+    try:
+        return set(json.loads((root / "config" / "skills.lock.json").read_text(encoding="utf-8"))["skills"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
 
 
 def _load_manifest() -> dict[str, Any]:
@@ -63,31 +71,125 @@ def _load_manifest() -> dict[str, Any]:
 
 def _save_manifest(m: dict[str, Any]) -> None:
     if m != _load_manifest():
-        CONFIG.mkdir(parents=True, exist_ok=True)
-        MANIFEST.write_text(json.dumps(m, indent=1))
+        _put(MANIFEST, json.dumps(m, indent=1).encode())
+
+
+def _sum(data: bytes) -> str:
+    return sha256(data).hexdigest()
+
+
+class Copy:
+    """A folder with a copy of one skill, and what fsh knows of it by the sums that lie in it."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        try:
+            said = json.loads((folder / SUMS).read_text(encoding="utf-8"))["files"]
+            self.sums: dict[str, list[str]] | None = {str(name): [str(x) for x in sums] for name, sums in said.items() if not Path(name).is_absolute() and ".." not in Path(name).parts}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self.sums = None
+
+    @property
+    def made_by_fsh(self) -> bool:
+        return not self.folder.is_symlink() and self.folder.is_dir() and self.sums is not None
+
+    def changed(self, new: dict[str, bytes] | None = None) -> list[str]:
+        """The files that are not as fsh wrote them: another text, a link, or one of the user where a new version has a file of its own. One that is gone is no change."""
+        out = []
+        for name in sorted({*(self.sums or {}), *(new or {})}):
+            p = self.folder / name
+            if any(x.is_symlink() for x in [p, *p.parents][:len(Path(name).parts)]) or p.exists() and not p.is_file():
+                out.append(name)
+            elif p.is_file() and _sum(p.read_bytes()) not in {*(self.sums or {}).get(name, []), *([_sum(new[name])] if new and name in new else [])}:
+                out.append(name)
+        return out
+
+    def _write_sums(self, sums: dict[str, list[str]]) -> None:
+        text = json.dumps({"by": "fsh install", "files": dict(sorted(sums.items()))}, indent=1) + "\n"
+        if self.sums != sums or not (self.folder / SUMS).is_file():
+            _put(self.folder / SUMS, text.encode())
+            self.sums = sums
+
+    def bring(self, new: dict[str, bytes]) -> None:
+        """The files of today into it. Until all are there the sums name the old ones too: whatever stops this, the next install still knows each file as one of fsh."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        now = {name: [_sum(data)] for name, data in new.items()}
+        old = self.sums or {}
+        if any(not (self.folder / n).is_file() or _sum((self.folder / n).read_bytes()) != s[0] for n, s in now.items()) or old.keys() - now.keys():
+            self._write_sums({n: sorted({*old.get(n, []), *now.get(n, [])}) for n in {*old, *now}})
+        for name, data in new.items():
+            if not (self.folder / name).is_file() or (self.folder / name).read_bytes() != data:
+                _put(self.folder / name, data)
+        for name in old.keys() - now.keys():
+            (self.folder / name).unlink(missing_ok=True)
+            _no_empty_folder((self.folder / name).parent, self.folder)
+        self._write_sums(now)
+
+    def take_away(self) -> int:
+        """Every file of fsh, and the folder when nothing else is in it. A changed file stays."""
+        changed, n = set(self.changed()), 0
+        for name in self.sums or {}:
+            if name not in changed and (self.folder / name).is_file():
+                (self.folder / name).unlink()
+                n += 1
+                _no_empty_folder((self.folder / name).parent, self.folder)
+        if not changed:
+            (self.folder / SUMS).unlink(missing_ok=True)
+        _no_empty_folder(self.folder, self.folder)
+        return n
+
+
+def _put(path: Path, data: bytes) -> None:
+    """The whole file or nothing of it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(f".{path.name}.fsh-new")
+    try:
+        new.write_bytes(data)
+        os.replace(new, path)
+    finally:
+        new.unlink(missing_ok=True)
+
+
+def _no_empty_folder(folder: Path, top: Path) -> None:
+    while folder == top or top in folder.parents:
+        try:
+            folder.rmdir()
+        except OSError:
+            return
+        folder = folder.parent
 
 
 class Made:
     """What `fsh install` made for one harness: what the list of the last time names, as long as it is still that. What stands there now may be the user's."""
 
-    def __init__(self, entry: dict[str, Any]):
+    def __init__(self, entry: dict[str, Any], save: Any = lambda: None):
         self.before = [str(f) for f in entry.get("files", [])]
         self.roots = [str(r) for r in (entry.get("repo"), *entry.get("repos", [])) if r]
         self.now: list[str] = []
+        self.gone: list[str] = []  # links to skills that fsh has no more
         self.warnings: list[str] = []
+        self.save = save
 
     def owns(self, path: Path) -> bool:
         if str(path) not in self.before:
             return False
-        if path.is_symlink():  # fsh links only skills, each under its own name
+        if path.is_symlink():  # fsh linked only skills, each under its own name
             return os.readlink(path) in {str(Path(root) / place / path.name) for root in self.roots for place in SKILLS}
-        return path.is_file() and path.suffix in (".md", ".ts")  # and writes only these
+        if path.is_dir():  # a copy, or one that was begun
+            return Copy(path).made_by_fsh or not any(path.iterdir())
+        return path.is_file() and path.suffix in (".md", ".ts")  # and wrote only these
 
     def may_take(self, path: Path) -> bool:
-        if not os.path.lexists(path) or self.owns(path):
+        if not os.path.lexists(path) or self.owns(path) or Copy(path).made_by_fsh:
             return True
         self.warnings.append(f"{path} was not made by fsh and stays as it is; move it away and run this again to get the one of fsh")
         return False
+
+    def takes(self, path: Path) -> None:
+        """On the list before it is there: whatever stops this install, the next one knows whose it is."""
+        self.now.append(str(path))
+        if str(path) not in self.before:
+            self.save()
 
     def entry(self, done: bool) -> dict[str, Any]:
         """For the list. After an install that broke off, what the last one made is still fsh's."""
@@ -99,45 +201,82 @@ class Made:
 def _write(path: Path, content: str, made: Made) -> None:
     if not made.may_take(path):
         return
+    made.takes(path)
     if not path.is_file() or path.read_bytes() != content.encode():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-    made.now.append(str(path))
+        _put(path, content.encode())
 
 
-def _link_skills(target_dir: Path, made: Made) -> int:
-    """A link to each skill for using fsh. A link of an older install is led to the place of today, and goes away when its skill is gone."""
-    skills = {d.name: d for d in system_skills()}
+def _files(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
+
+
+def _copy_skills(target_dir: Path, made: Made, harness: str, replace: str | None) -> int:
+    """A copy of each skill. An unchanged copy of an older fsh is brought to the version of today, one that the user has changed stays. The links of an older
+    fsh go: those skills are among the six of today."""
+    names = {d.name for d in system_skills()}
     n = 0
-    for name, folder in skills.items():
-        link = target_dir / name
-        right = link.is_symlink() and os.readlink(link) == str(folder)
-        if right and str(link) not in made.before:  # the user's own, and just what fsh would make
-            n += 1
+    for folder in system_skills():
+        to, new = target_dir / folder.name, _files(folder)
+        if not made.may_take(to):
             continue
-        if not right:
-            if not made.may_take(link):
+        copy = Copy(to)
+        if changed := copy.changed(new) if to.is_dir() and not to.is_symlink() else []:
+            if replace not in (folder.name, "all"):
+                made.now.append(str(to))
+                made.warnings.append(f"{to}: you have changed {', '.join(changed)}, so this copy stays as it is. `fsh install {harness} --replace {folder.name}` keeps your files elsewhere and brings the skill of today")
                 continue
-            target_dir.mkdir(parents=True, exist_ok=True)
-            if link.is_symlink():
-                link.unlink()
-            link.symlink_to(folder, target_is_directory=True)
-        made.now.append(str(link))
+            made.warnings.append(f"{to}: your changed files lie in {_kept(copy, changed, harness)}")
+        made.takes(to)
+        if to.is_symlink():
+            to.unlink()
+        copy.bring(new)
         n += 1
-        if folder.parent != REPO_ROOT / SKILLS[0]:
-            made.warnings.append(f"{name}: installed by you, lies in {folder}, the old place; the link leads there, and its next update moves it to {REPO_ROOT / SKILLS[0]}")
     for f in made.before:
         link = Path(f)
-        if link.parent != target_dir or link.name in skills or not link.is_symlink() or not made.owns(link):
+        if link.parent != target_dir or link.name in names or not made.owns(link):
             continue
-        to = Path(os.readlink(link))
-        if to.parent == REPO_ROOT / SKILLS[1] and (to / "SKILL.md").is_file():  # no skill of fsh, so somebody put it there
-            made.now.append(f)
-            made.warnings.append(f"{link.name}: a skill in {to}, the old place, that config/skills.lock.json does not name; the link stays. Install it again with the skill skill-installer")
-            continue
-        link.unlink()
-        made.warnings.append(f"{link.name}: fsh has no skill of this name any more; its link {link} is removed")
+        if link.is_symlink():
+            _old_link(link, made)
+        elif not link.is_file():
+            _old_copy(Copy(link), made)
+    if made.gone:
+        made.warnings.append(f"{len(made.gone)} link(s) of an older fsh are removed, docs/skills.md says which skill does their work now: {', '.join(sorted(made.gone))}")
     return n
+
+
+def _kept(copy: Copy, changed: list[str], harness: str) -> Path:
+    """Moves what the user has changed out of the way, to a folder that no agent program reads."""
+    n, to = 0, CONFIG / "replaced" / f"{harness}-{copy.folder.name}-{datetime.now():%Y%m%d-%H%M%S}"
+    while to.exists():
+        n, to = n + 1, to.with_name(f"{to.name}-{n + 1}")
+    for name in changed:
+        parts = Path(name).parts
+        links = [x for x in (Path(*parts[:i]) for i in range(1, len(parts))) if (copy.folder / x).is_symlink()]
+        what = links[0] if links else Path(name)  # a folder that is a link goes as a link: what it leads to stands elsewhere, and stays there
+        if os.path.lexists(copy.folder / what):
+            (to / what).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(copy.folder / what, to / what)
+    return to
+
+
+def _old_link(link: Path, made: Made) -> None:
+    to = Path(os.readlink(link))
+    if (to / "SKILL.md").is_file() and to.is_relative_to(REPO_ROOT) and (link.name in _foreign(REPO_ROOT) or to.parent == REPO_ROOT / SKILLS[1]):
+        made.now.append(str(link))
+        made.warnings.append(f"{link.name}: a skill of somebody else that an older fsh installed into {to}. Its link stays; fsh installs and updates no such skills any more")
+        return
+    link.unlink()
+    made.gone.append(link.name)
+
+
+def _old_copy(copy: Copy, made: Made) -> None:
+    changed = copy.changed()
+    copy.take_away()
+    if changed:
+        made.now.append(str(copy.folder))
+        made.warnings.append(f"{copy.folder}: fsh has no skill of this name any more; what you changed there stays: {', '.join(changed)}")
+    else:
+        made.warnings.append(f"{copy.folder}: fsh has no skill of this name any more; its copy is removed")
 
 
 def render_claude_command(name: str, c: dict[str, str]) -> str:
@@ -177,31 +316,30 @@ export default function (harness: unknown): void {{
 """
 
 
-def render_bridge_skill() -> str:
-    src = (REPO_ROOT / "skills" / "finsocnet" / "SKILL.md").read_text(encoding="utf-8")
-    cmds = load_commands()
-    table = "\n".join(f"| `/finsocnet:{k}` {v['argument_hint']} | {v['description']} |" for k, v in cmds.items() if k != "finsocnet")
-    return _with_paths(src) + f"\n\n## Installed commands (generated)\n\n| Command | What it does |\n|---|---|\n{table}\n\nFINSOCNET_HOME = `{REPO_ROOT}`; run commands with `" + _with_paths("uv run --project $FINSOCNET_HOME …") + "`.\n"
-
-
-def install_one(name: str) -> dict[str, Any]:
+def install_one(name: str, replace: str | None = None) -> dict[str, Any]:
     m = _load_manifest()
-    made = Made(m.get(name, {}))
+
+    def save() -> None:
+        m[name] = made.entry(False)
+        _save_manifest(m)
+    made = Made(m.get(name, {}), save)
     done = False
     try:
-        skills = _install(name, made)
+        skills = _install(name, made, replace)
         for f in sorted({*made.before} - {*made.now}):  # a command of an older fsh
-            if made.owns(Path(f)) and not Path(f).is_symlink():
-                Path(f).unlink()
+            p = Path(f)
+            if made.owns(p) and p.is_file() and not p.is_symlink():
+                p.unlink()
+                _no_empty_folder(p.parent, p.parent)
                 made.warnings.append(f"{f}: fsh has no such command any more; its file is removed")
         done = True
     finally:
         m[name] = made.entry(done)
         _save_manifest(m)
-    return {"harness": name, "files": len(made.now), "skills_linked": skills, "warnings": made.warnings}
+    return {"harness": name, "files": len(made.now), "skills": skills, "warnings": made.warnings}
 
 
-def _install(name: str, made: Made) -> int:
+def _install(name: str, made: Made, replace: str | None) -> int:
     h = home()
     cmds = load_commands()
     if name in ("omp", "pi"):
@@ -218,9 +356,7 @@ def _install(name: str, made: Made) -> int:
     if any(root.resolve().is_relative_to(REPO_ROOT / place) for place in SKILLS):
         made.warnings.append(f"{root} is a link into {REPO_ROOT}: fsh puts nothing into its own folders. Make it a folder of its own and run this again")
         return 0
-    if name != "claude":
-        _write(root / "finsocnet-bridge" / "SKILL.md", render_bridge_skill().replace("name: finsocnet\n", "name: finsocnet-bridge\n", 1), made)
-    return _link_skills(root, made)
+    return _copy_skills(root, made, name, replace)
 
 
 def uninstall_one(name: str) -> dict[str, Any]:
@@ -230,12 +366,15 @@ def uninstall_one(name: str) -> dict[str, Any]:
     for f in sorted(made.before, reverse=True):
         p = Path(f)
         if made.owns(p):
-            p.unlink()
+            if p.is_dir() and not p.is_symlink():
+                copy = Copy(p)
+                if changed := copy.changed():
+                    made.warnings.append(f"{p}: what you changed there stays: {', '.join(changed)}")
+                copy.take_away()
+            else:
+                p.unlink()
             removed += 1
-            try:
-                p.parent.rmdir()
-            except OSError:
-                pass
+            _no_empty_folder(p.parent, p.parent)
         elif os.path.lexists(p):
             made.warnings.append(f"{p} is not what fsh made there, and stays")
     m.pop(name, None)
@@ -243,7 +382,7 @@ def uninstall_one(name: str) -> dict[str, Any]:
     return {"harness": name, "removed": removed, "warnings": made.warnings}
 
 
-def install_harness(name: str = "all", uninstall: bool = False) -> list[dict[str, Any]]:
+def install_harness(name: str = "all", uninstall: bool = False, replace: str | None = None) -> list[dict[str, Any]]:
     target = name.lower().strip()
     names = HARNESSES if target == "all" else [target]
     if any(n not in HARNESSES for n in names):
@@ -252,13 +391,13 @@ def install_harness(name: str = "all", uninstall: bool = False) -> list[dict[str
     results = []
     for n in names:
         try:
-            r = uninstall_one(n) if uninstall else install_one(n)
+            r = uninstall_one(n) if uninstall else install_one(n, replace)
         except OSError as e:
             r = {"harness": n, "error": str(e)}
             print(f"  [WARN] {n}: {e}", file=sys.stderr)
         results.append(r)
         if "error" not in r:
-            print(f"  ✓ {n}: " + (f"removed {r['removed']} file(s)" if uninstall else f"{r['files']} file(s), {r['skills_linked']} skill link(s)"))
+            print(f"  ✓ {n}: " + (f"removed {r['removed']} thing(s) of fsh" if uninstall else f"{r['skills']} skill(s), {r['files'] - r['skills']} other file(s)"))
             for line in r["warnings"]:
                 print(f"      {line}")
     return results
