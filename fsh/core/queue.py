@@ -54,7 +54,7 @@ def add(conn: Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
 
 def next_items(conn: Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None, only: Callable[[Row], bool] | None = None) -> list[dict[str, Any]]:
     """Hands out what waits and is due, and what a lease that has ended has left behind; highest priority first. Items of a source whose budget
-    is used up stay where they are and are not counted, and so does what `only` does not want. Without `run_id` the lease is held by its number alone."""
+    is used up stay where they are and are not counted, and so do those of a paused source (DRF-R3) and what `only` does not want. Without `run_id` the lease is held by its number alone."""
     out: list[dict[str, Any]] = []
     with transaction(conn):
         now = now or utc_now()  # only now: this process may have waited for another one
@@ -62,12 +62,14 @@ def next_items(conn: Connection, limit: int = 5, platform: str | None = None, ru
         rows = conn.execute("SELECT * FROM explore_queue WHERE (status = 'in_progress' OR status IN ('pending', 'deferred') AND (not_before IS NULL OR not_before <= ?)) " +
                             ("AND platform = ? " if platform else "") + "ORDER BY priority DESC, id", ([now, platform] if platform else [now])).fetchall()
         blocked: dict[str, bool] = {}
+        from fsh.core import drift
+        paused = drift.Paused(conn)
         for r in rows:
             if len(out) >= limit:
                 break
             if outside.is_locked(conn) and (r["origin_ref"] or "").startswith(SESSION):
                 continue  # an agent does not see its address: `fsh agent read --item` and `fsh agent run` take it
-            if only and not only(r):
+            if only and not only(r) or paused.item(r):
                 continue
             pf = r["platform"]
             if pf and pf not in blocked:
