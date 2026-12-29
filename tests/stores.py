@@ -541,6 +541,15 @@ def impatient(conn: Any) -> None:
         conn._wait = "50ms"
 
 
+def patient(conn: Any) -> None:
+    """Waits again as fsh does. On a server the tests beside this one write, too."""
+    if isinstance(conn, sqlite3.Connection):
+        conn.execute("PRAGMA busy_timeout = 10000")
+    else:
+        from fsh.core import pg
+        conn._wait = pg.WAIT
+
+
 def with_clock(conn: Any, now: Callable[[], str]) -> Callable[[], None]:
     """`now` is the time of this store in its triggers and defaults, too. The answer is to be called whenever the clock has moved."""
     if isinstance(conn, sqlite3.Connection):

@@ -359,6 +359,7 @@ def test_fpg_r2_it_never_says_forgotten_while_the_server_keeps_the_rows(store, w
         assert e.value.code == "CONFLICT" and forget.begun(conn, forget.Item("content", "web:locked")) is False, "FPG-R2"
         assert bytes_with(where, WORD), "it was right: the bytes are there"
         other.rollback()
+    stores.patient(conn)
     assert forget.forget(conn, forget.Item("content", "web:locked"))["forgotten"] == "content:web:locked"
     assert bytes_with(where, WORD) == [], "FPG-R2: a file of a table still holds it"
 
