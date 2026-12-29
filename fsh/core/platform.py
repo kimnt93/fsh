@@ -223,6 +223,8 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
         conn = None
         try:
             conn = outside.opened(config.db_path(args.db), caller.caller()) if (args.db or config.db_path().exists()) else None
+        except CliError:  # a setting that names no database, or one of another program
+            raise
         except Exception:  # noqa: BLE001
             conn = None
         try:

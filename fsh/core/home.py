@@ -31,8 +31,14 @@ STAGING = ".move-"  # + the process id; inside the target, so that publishing a 
 
 def status(flag: str | None = None) -> dict[str, Any]:
     home = config.find_home(os.environ, config.CHECKOUT, Path.home())
-    db = config.find_db(flag, os.environ, config.CHECKOUT, Path.home())
-    return {"home": str(home.path), "why": home.why, "exists": home.path.is_dir(), "db": str(db.path), "db_why": db.why, "db_exists": db.path.is_file(), "package": str(config.PACKAGE_ROOT)}
+    out = {"home": str(home.path), "why": home.why, "exists": home.path.is_dir()}
+    if not flag and config.backend(os.environ) == config.POSTGRES:
+        out |= {"db": str(config.db_path()), "db_why": "DATABASE_BACKEND is postgres"}  # this command does not ask a server
+    else:
+        db = config.find_db(flag, os.environ, config.CHECKOUT, Path.home())
+        others = config.other_dbs(db.path, os.environ, config.CHECKOUT, Path.home())
+        out |= {"db": str(db.path), "db_why": db.why, "db_exists": db.path.is_file(), **({"not_used": [str(p) for p in others]} if others else {})}
+    return {**out, **({"note": aside} if (aside := config.left_aside(os.environ)) else {}), "package": str(config.PACKAGE_ROOT)}
 
 
 # --- reading a database without changing it -------------------------------------------------------------
@@ -139,7 +145,7 @@ def _make_dir(old: Path, new: Path) -> None:
     """A new folder with the mode of the old one, never more open in between; one that is there already stays as it is."""
     if not new.is_dir():
         new.mkdir(mode=0o700)
-        new.chmod(stat.S_IMODE(old.stat().st_mode) | 0o700)
+        new.chmod(stat.S_IMODE(old.stat().st_mode) | 0o700 if old.is_dir() else 0o700)
 
 
 def _publish(tmp: Path, dest: Path) -> None:
@@ -236,8 +242,8 @@ def _is_there(e: Entry, source: Path, target: Path) -> bool:
 
 # --- move -----------------------------------------------------------------------------------------------
 
-def _places(source: str | None, target: str | None) -> tuple[Path, Path]:
-    """From where to where. Without --to: into the folder that FSH_HOME names, else the default one."""
+def _places(source: str | None, target: str | None) -> tuple[Path, Path, dict[str, str]]:
+    """From where to where, and the settings with which the old folder was used. Without --to: into the folder that FSH_HOME names, else the default one."""
     env, user = dict(os.environ), Path.home()
     if target is None and env.get("FSH_HOME"):
         to = config.find_home(env, config.CHECKOUT, user).path
@@ -245,17 +251,35 @@ def _places(source: str | None, target: str | None) -> tuple[Path, Path]:
     else:
         to = Path(os.path.abspath(Path(target).expanduser())) if target else config.find_home({}, None, user).path
     from_ = Path(source).expanduser() if source else config.find_home(env, config.CHECKOUT, user).path
-    return from_.resolve(), to.resolve()
+    return from_.resolve(), to.resolve(), env
 
 
-def _next_steps(target: Path) -> list[str]:
-    """What the user has to set so that fsh uses the new folder."""
-    env, steps = dict(os.environ), []
-    if config.find_home(env, config.CHECKOUT, Path.home()).path.resolve() != target:
+NAMES_DB = ("DATABASE_DSN", "FSH_DB", "KNOWLEDGE_DB_PATH")
+
+
+def _database_of(src: Path, env: dict[str, str]) -> Path | None:
+    """The database that goes along: the one in the folder, else the one that this home folder uses in the folder of dth, hph and fsh. None: it is on a server."""
+    if (src / DB).is_file():
+        return src / DB
+    if src == config.find_home(env, config.CHECKOUT, Path.home()).path.resolve():
+        if config.backend(env) == config.POSTGRES:
+            return None
+        if (found := config.find_db(None, env, config.CHECKOUT, Path.home()).path).name == config.SHARED_DB and found.is_file():
+            return found
+    raise CliError("NOT_FOUND", f"{src} holds no {DB}", "name the old folder with --from; `fsh home` shows what is used now")
+
+
+def _next_steps(target: Path, on_server: bool = False) -> list[str]:
+    """What the user has to set so that fsh uses the new folder, and the database in it."""
+    env, steps, user = dict(os.environ), [], Path.home()
+    free = {k: v for k, v in env.items() if k not in NAMES_DB}
+    if config.find_home(env, config.CHECKOUT, user).path.resolve() != target or not on_server and config.find_db(None, free, config.CHECKOUT, user).path.resolve() != target / DB:
         steps.append(f"set FSH_HOME={target} (in your shell profile); until then fsh uses the old folder")
         env["FSH_HOME"] = str(target)
-    for name in ("FSH_DB", "KNOWLEDGE_DB_PATH"):
-        if env.get(name) and config.find_db(None, {k: v for k, v in env.items() if k == name or k == "FINSOCNET_ROOT"}, config.CHECKOUT, Path.home()).path.resolve() != target / DB:
+    for name in () if on_server else NAMES_DB:
+        if not env.get(name) or name == "DATABASE_DSN" and config._dsn(env)[1] != config.SQLITE:
+            continue
+        if config.find_db(None, {k: v for k, v in env.items() if k == name or k == "FINSOCNET_ROOT"}, config.CHECKOUT, user).path.resolve() != target / DB:
             steps.append(f"remove {name} from the environment and the .env file; it still names {env[name]}")
     return steps or ["nothing: fsh uses the new folder from now on"]
 
@@ -276,29 +300,31 @@ def _drop_old_staging(target: Path) -> None:
 
 
 def move(source: str | None = None, target: str | None = None) -> dict[str, Any]:
-    src, dst = _places(source, target)
+    src, dst, env = _places(source, target)
     if src == dst:
         return {"from": str(src), "to": str(dst), "moved": False, "why": "this is already the home folder", "next": _next_steps(dst)}
     if src.is_relative_to(dst) or dst.is_relative_to(src):
         raise CliError("USAGE", f"{src} and {dst} lie inside each other", "choose another folder with --to")
-    if not (src / DB).is_file():
-        raise CliError("NOT_FOUND", f"{src} holds no {DB}", "name the old folder with --from; `fsh home` shows what is used now")
+    db = _database_of(src, env)
     try:
-        return _move(src, dst)
+        return _move(src, dst, db)
     except (OSError, sqlite3.Error) as e:
         raise CliError("INTERNAL", f"the move stopped: {type(e).__name__}: {e}",
                        f"the old folder is unchanged and still complete; {dst} is not finished. Remove the cause, then run the same command again") from e
 
 
-def _move(src: Path, dst: Path) -> dict[str, Any]:
+def _move(src: Path, dst: Path, old_db: Path | None) -> dict[str, Any]:
     left = _left_behind(src)
-    entries = _entries(src, left)
+    entries = _entries(src, left) if src.is_dir() else []
     db = dst / DB
-    if os.path.lexists(db) and (not db.is_file() or _contents_of(db) != _contents_of(src / DB)):
+    if old_db is None:
+        return _move_files(src, dst, entries, left)
+    if os.path.lexists(db) and (not db.is_file() or _contents_of(db) != _contents_of(old_db)):
         raise CliError("CONFLICT", f"{db} already exists and holds other data", "nothing was changed; choose another folder with --to, or go on with that one")
     todo = [e for e in entries if not _is_there(e, src, dst)]
     _drop_old_staging(dst)
     done = {"from": str(src), "to": str(dst), "left_behind": [{"path": str(p), "why": why} for p, why in left.items()], "old_files": "unchanged; delete them yourself when you no longer need them"}
+    done["database"] = {"from": str(old_db), "to": str(db), "used": f"{db}, as soon as what `next` says is done; {old_db} stays as it is and gets no new rows then"}
     if db.is_file() and not todo:
         return {**done, "moved": False, "why": "the target already holds the same data", "next": _next_steps(dst)}
 
@@ -309,17 +335,9 @@ def _move(src: Path, dst: Path) -> dict[str, Any]:
     try:
         contents, backup = None, None
         if not db.is_file():
-            contents = _copy_db(src / DB, staging / "backup.db")
+            contents = _copy_db(old_db, staging / "backup.db")
             _copy_db(staging / "backup.db", staging / DB)
-        for i, e in enumerate(todo):
-            old, new, tmp = src / e.rel, dst / e.rel, staging / str(i)
-            if e.kind == "dir":
-                _make_dir(old, new)
-            elif e.kind == "link":
-                os.symlink(_link_text(old, src), new)
-            else:
-                _copy_db(old, tmp) if e.kind == "db" else _copy_file(old, tmp)
-                _publish(tmp, new)
+        _copy(todo, src, dst, staging)
         if contents:
             backup = _keep_backup(staging / "backup.db", dst, contents)  # after the files: one of them can be this backup already
             # last: only now the target looks complete
@@ -329,6 +347,38 @@ def _move(src: Path, dst: Path) -> dict[str, Any]:
         shutil.rmtree(staging, ignore_errors=True)
     return {**done, "moved": True, "files": sum(e.kind != "dir" for e in todo) + bool(contents), "tables": len(contents.rows) if contents else None,
             "rows": sum(contents.rows.values()) if contents else None, "backup": str(backup) if backup else None, "next": _next_steps(dst)}
+
+
+def _copy(todo: list[Entry], src: Path, dst: Path, staging: Path) -> None:
+    for i, e in enumerate(todo):
+        old, new, tmp = src / e.rel, dst / e.rel, staging / str(i)
+        if e.kind == "dir":
+            _make_dir(old, new)
+        elif e.kind == "link":
+            os.symlink(_link_text(old, src), new)
+        else:
+            _copy_db(old, tmp) if e.kind == "db" else _copy_file(old, tmp)
+            _publish(tmp, new)
+
+
+def _move_files(src: Path, dst: Path, entries: list[Entry], left: dict[Path, str]) -> dict[str, Any]:
+    """The home folder of somebody whose database is on a server: the database stays where it is."""
+    todo = [e for e in entries if not _is_there(e, src, dst)]
+    _drop_old_staging(dst)
+    done = {"from": str(src), "to": str(dst), "left_behind": [{"path": str(p), "why": why} for p, why in left.items()], "old_files": "unchanged; delete them yourself when you no longer need them",
+            "database": {"used": f"{config.db_path()}, as before: it is on a server, and only files were copied"}}
+    if not todo and dst.is_dir():
+        return {**done, "moved": False, "why": "the target already holds the same files", "next": _next_steps(dst, True)}
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    _make_dir(src, dst)
+    staging = dst / f"{STAGING}{os.getpid()}"
+    staging.mkdir(mode=0o700)
+    try:
+        _copy(todo, src, dst, staging)
+        _to_disk(dst)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return {**done, "moved": True, "files": sum(e.kind != "dir" for e in todo), "tables": None, "rows": None, "backup": None, "next": _next_steps(dst, True)}
 
 
 def _keep_backup(copy: Path, dst: Path, contents: Contents) -> Path:

@@ -44,7 +44,8 @@ def test_hom_r1_r2_every_combination(places):
             counts_from = root if old_root else checkout
             return counts_from / value if counts_from else want_home / value.removeprefix("data/")
 
-        want_db = first((flag, file(flag or "/")), (fsh_db, file(fsh_db or "/")), (kdb, file(kdb or "/")), (True, want_home / "knowledge.db"))
+        want_db = first((flag, file(flag or "/")), (fsh_db, file(fsh_db or "/")), (kdb, file(kdb or "/")), (fsh_home or old_root or kind == "with", want_home / "knowledge.db"),
+                        (True, user / ".lazyquant/db/fsh.db"))  # DB-4; `test_database_rules.py` has the rest of it
         case = f"checkout {kind}, {env}, --db {flag}"
         assert config.find_home(env, checkout, user).path == want_home, f"HOM-R1: {case}"
         assert config.find_db(flag, env, checkout, user).path == want_db, f"HOM-R2: {case}"
@@ -83,7 +84,7 @@ def test_hom_r2_fsh_home_names_the_database_that_is_used(home_by, db_by, tmp_pat
         if db_by == "FSH_DB":
             monkeypatch.setenv("KNOWLEDGE_DB_PATH", str(tmp_path / "loses.db"))
     else:
-        db = folder / "knowledge.db"
+        db = folder / "knowledge.db" if home_by != "default" else tmp_path / "user/.lazyquant/db/fsh.db"
 
     home.main(flag)
     said = json.loads(capsys.readouterr().out)["data"]

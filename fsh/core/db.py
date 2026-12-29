@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from fsh.core import config
+from fsh.core import config, lite
 
 MIN_SQLITE = (3, 38, 0)
 
@@ -21,7 +21,8 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     The connection is in autocommit mode (`isolation_level=None`); use `transaction()` for writes.
     """
     p = Path(path) if path else config.db_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
+    lite.check_owner(p)
+    lite.make_file(p)
     conn = sqlite3.connect(p, timeout=10.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
@@ -61,8 +62,8 @@ def savepoint(conn: sqlite3.Connection, name: str = "sp") -> Iterator[sqlite3.Co
 def backup_new(conn: sqlite3.Connection, dest: str | Path) -> Path:
     """The same into a file that this call makes: one that is there, a link too, is a `FileExistsError` and stays as it is (PPL-R10). A copy that fails leaves no file."""
     d = Path(dest)
-    d.parent.mkdir(parents=True, exist_ok=True)
-    os.close(os.open(d, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+    lite.make_folder(d.parent)
+    os.close(os.open(d, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     try:
         return backup(conn, d)
     except BaseException:
@@ -72,19 +73,13 @@ def backup_new(conn: sqlite3.Connection, dest: str | Path) -> Path:
 
 def backup(conn: sqlite3.Connection, dest: str | Path) -> Path:
     """Copy the database with the SQLite backup API."""
-    d = Path(dest)
-    d.parent.mkdir(parents=True, exist_ok=True)
-    target = sqlite3.connect(d)
-    try:
-        conn.backup(target)
-    finally:
-        target.close()
-    return d
+    return lite.copy(conn, Path(dest))
 
 
 def default_backup_path(conn_path: Path, suffix: str = "") -> Path:
+    """In `backups/` beside the database. In the folder that dth, hph and fsh share, the name says whose it is."""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    return conn_path.parent / "backups" / f"knowledge-{stamp}{suffix}.db"
+    return conn_path.parent / "backups" / f"{'fsh' if conn_path.name == config.SHARED_DB else 'knowledge'}-{stamp}{suffix}.db"
 
 
 def dumps(obj: Any) -> str:

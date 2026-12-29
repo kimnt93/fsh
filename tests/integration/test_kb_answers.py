@@ -24,6 +24,8 @@ from tests.integration import kb_cases as kb
 FSH = str(Path(sys.executable).parent / "fsh")
 OLD_PARSER = json.loads((kb.ANSWERS / "parsers.json").read_text(encoding="utf-8"))
 # The one wanted difference: `query --db X` read the default database and now reads X, where nobody is stored.
+# Since the three tools share a folder (DB-4), the help of `--db` says something else.
+DB_HELP = ("database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)", "a database file, before every setting (`fsh home` shows which one is used, and why)")
 WANTED = {("new", ("query", "--db", "{dir}/named.db", "--sql", "SELECT COUNT(*) AS n FROM persons")): ('"rows":[{"n":1}]', '"rows":[{"n":0}]')}
 
 
@@ -78,6 +80,24 @@ def old_parser() -> argparse.ArgumentParser:
     return built
 
 
+def wanted_parser() -> dict[str, Any]:
+    text = json.dumps(OLD_PARSER)
+    assert DB_HELP[0] in text
+    return json.loads(text.replace(*DB_HELP))
+
+
+NEW_PARSER = _build(wanted_parser(), _Old(prog=OLD_PARSER["prog"], description=OLD_PARSER["description"]))
+
+
+def says(parser: argparse.ArgumentParser, argv: list[str]) -> tuple[str, str]:
+    """What the parser itself answers: ("help" or "error", its text), or nothing."""
+    try:
+        parser.parse_args(argv)
+    except _Said as e:
+        return e.args  # type: ignore[return-value]
+    return "", ""
+
+
 # A usage error of argparse is compared by its kind and by all that fsh gives it: the argument, the value, each choice in its order. Python 3.14.4 writes
 # the choices without quotes, 3.14.7 with them, and 3.12 a number that is the wrong value without them, too.
 SAYS = {"wrong choice": r"argument (\S+): invalid choice: (.*?) \(choose from (.*)\)", "wrong type": r"argument (\S+): invalid (\w+) value: (.*)", "no value": r"argument (\S+): expected (one argument|at least one argument|\d+ arguments)",
@@ -108,12 +128,11 @@ def expected(name: str, old_parser: argparse.ArgumentParser) -> list[dict[str, A
         if change := WANTED.get((name, tuple(want["argv"]))):
             assert want["out"].count(change[0]) == 1
             want["out"] = want["out"].replace(*change)
-        try:
-            old_parser.parse_args([a for a in want["argv"] if a != "--ui"])
-        except _Said as e:
-            kind, text = e.args
+        argv = [a for a in want["argv"] if a != "--ui"]
+        kind, text = says(old_parser, argv)
+        if kind:
             if kind == "help":
-                then, want["out"] = want["out"], text
+                then, want["out"] = want["out"], says(NEW_PARSER, argv)[1]
             elif want["out"].startswith("{"):
                 then = json.loads(want["out"])["error"]["message"]
                 want["out"] = want["out"].replace(*(json.dumps(t, ensure_ascii=False) for t in (then, text)))
@@ -210,7 +229,7 @@ COMMANDS = leaves(OLD_PARSER)
 
 
 def test_every_command_and_option_is_still_there():
-    assert kb.tree(commands.whole_parser(118)) == OLD_PARSER
+    assert kb.tree(commands.whole_parser(118)) == wanted_parser()
 
 
 def test_every_command_has_recorded_answers():

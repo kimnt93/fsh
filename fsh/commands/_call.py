@@ -14,6 +14,7 @@ from fsh.core import config
 from fsh.core.output import CliError, Result
 
 if TYPE_CHECKING:
+    from fsh.core.server import Server
     from fsh.run import Ctx, Vectors
 
 _late.install()  # every group imports this file first, so also a caller that imports a group without `fsh.run` loads `embed` late
@@ -55,10 +56,10 @@ class Call:
         self._conn: sqlite3.Connection | None = None
 
     @property
-    def db(self) -> Path:
+    def db(self) -> Path | Server:
         """`--db`, else the database of the caller. The client has made a relative `--db` absolute; for others it counts as in `find_db`."""
         if not self.args.db:
-            return Path(self.ctx.db)
+            return config.db_at(self.ctx.db)
         return config.find_db(self.args.db, {"FSH_HOME": self.ctx.home}, config.CHECKOUT, Path(self.ctx.home)).path
 
     def conn(self, create: bool = False, require_v2: bool = True) -> sqlite3.Connection:
@@ -175,7 +176,7 @@ class Leaves:
 
 
 def _common(p: argparse.ArgumentParser, answer: Handler, words: tuple[str, ...]) -> argparse.ArgumentParser:
-    p.add_argument("--db", help="database path (default: FSH_DB, else knowledge.db in the home folder; see `fsh home`)")
+    p.add_argument("--db", help="a database file, before every setting (`fsh home` shows which one is used, and why)")
     p.add_argument("--run", type=int, help="run id (or env FSH_RUN_ID); required by write commands")
     p.add_argument("--format", choices=["json", "text"], default="json")
     p.set_defaults(answer=answer, words=words)

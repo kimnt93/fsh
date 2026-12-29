@@ -246,7 +246,18 @@ def _may_start(folder: str, now: float) -> bool:
 
 
 KEPT = ("PATH", "HOME", "PYTHONHOME", "LD_LIBRARY_PATH", "TMPDIR")
-EMPTY = ("FSH", "FINSOCNET", "KNOWLEDGE")  # how the settings begin; those of this command do not count for the next, and an empty one also beats a `.env`
+EMPTY = ("FSH", "FINSOCNET", "KNOWLEDGE", "DATABASE", "POSTGRES")  # how the settings begin; those of this command do not count for the next, and an empty one also beats a `.env`
+
+
+def _own_db(ctx: Ctx) -> str:
+    """The database whose new cards the daemon embeds: the one that belongs to the home folder, not one that a setting of the caller names."""
+    from pathlib import Path
+
+    from fsh.core import config
+    env = {k: v for k, v in os.environ.items() if k not in ("FSH_DB", "KNOWLEDGE_DB_PATH", "DATABASE_DSN")}
+    if os.environ.get("FSH_HOME") != ctx.home and str(config.data_dir()) != ctx.home:
+        return ""
+    return str(config.find_db(None, env, config.CHECKOUT, Path.home()).path)
 
 
 def _start(ctx: Ctx, code: str) -> None:
@@ -267,7 +278,7 @@ def _start(ctx: Ctx, code: str) -> None:
     from fsh.core import config
     env = {**{k: os.environ[k] for k in KEPT if k in os.environ}, **{k: "" for k in os.environ if k.startswith(EMPTY)}, "LANG": "C.UTF-8", "FSH_HOME": ctx.home, "FSH_DB": ctx.db,
            "FSH_EMBED_PROVIDER": ctx.provider, "FSH_EMBED_MODEL": ctx.model, "FSH_NO_DAEMON": "1", "FSH_DAEMON_CODE": code, "ORT_DISABLE_TELEMETRY": "1", "HF_HUB_OFFLINE": "1",
-           "FSH_DAEMON_IDLE_SEC": config.setting("DAEMON_IDLE_SEC") or ""}
+           "FSH_DAEMON_IDLE_SEC": config.setting("DAEMON_IDLE_SEC") or "", "FSH_DAEMON_DB": _own_db(ctx)}
     if os.environ.get("PYTHONPATH"):  # its folders may count from the one of this command
         env["PYTHONPATH"] = os.pathsep.join(os.path.abspath(p) for p in os.environ["PYTHONPATH"].split(os.pathsep))
     subprocess.Popen([sys.executable, "-P", "-c", "from fsh.commands.daemon import serve; serve()"], cwd="/", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
