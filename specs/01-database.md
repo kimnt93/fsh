@@ -55,6 +55,7 @@ FTS5 is a part of SQLite. On a server the tables with the same names hold for ea
 | the hour `24:00`, the year `0000`, a number alone (the Julian day) as a time | read | no time, `NULL`. fsh looks at the form of a day before it reads one |
 | `fsh query`: a number, true or false out of JSON | a number | a text, unless `CAST` makes a number of it |
 | `fsh query`: a text compared with a number, a text as a truth | works | refused |
+| `fsh query` without `ORDER BY` | mostly by the number of the row | in any order. For an agent the tables with words from outside come by their key, so the order says nothing of a hidden word |
 | `fsh query`: names | `main.` and `temp.` before a table, `sqlite_master`, `[name]` | `fsh.` before a table, `pg_tables`, `"name"` |
 | `fsh query`: functions | all of SQLite | those of PostgreSQL, and `json_extract`, `json_each`, `json_array_length`, `json_set`, `json_remove`, `instr`, `substr`, `iif`, `ifnull`, `group_concat`, `strftime`, `date`, `datetime`, `julianday`, `unixepoch`, `hex`, `round`, `max` and `min` of two values |
 | the tables of a word index | with those of FTS5 | with `words` and `size`; there are none beside them |

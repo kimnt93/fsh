@@ -192,6 +192,12 @@ def tables(db: sqlite3.Connection) -> list[str]:
     return [t for t in all_tables(db, views=True) if "_fts" not in t and t != "common_words" and not t.startswith("sqlite")]
 
 
+def in_order(db: sqlite3.Connection, table: str) -> str:
+    """A server gives the rows of a table without locked words in the order of the room it found for them, which is not the same twice. Those with such words come
+    in the order of their key by themselves."""
+    return "" if not stores.POSTGRES or table in {**outside.COLUMNS, **outside.ASKED} else " ORDER BY " + ", ".join(stores.column_names(db, table))
+
+
 def reads(name: str) -> bool:
     return tuple(name.replace("skill", "rulebook").split()) in READS
 
@@ -442,7 +448,7 @@ def test_agt_r3_no_command_answers_by_a_locked_word(ui, monkeypatch, tmp_path):
     """Every line of `ASKED`, to both databases. And each planted word in every search: the one of a quote finds its card, as `specs/04` says, and no other one anything."""
     monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
     pair = Asked(tmp_path)
-    calls = {**ASKED, "query": [[f"--sql=SELECT * FROM {t}"] for t in tables(pair.worlds[0].db)]}
+    calls = {**ASKED, "query": [[f"--sql=SELECT * FROM {t}{in_order(pair.worlds[0].db, t)}"] for t in tables(pair.worlds[0].db)]}
     readers = [n for n in sorted(calls) if reads(n)]
     for name in [*readers, *(n for n in sorted(calls) if not reads(n)), *readers]:
         for call in calls[name]:
