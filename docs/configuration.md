@@ -62,7 +62,7 @@ fsh kb init
 | **The password** | write `#`, `/`, `?`, `@` and `%` in an address as `%23`, `%2F`, `%3F`, `%40`, `%25`. `~/.pgpass` works, too. fsh shows it in no answer, error or log. `--db` takes no address, because every program of the computer could read it there |
 | **An address for the other database** | is not used: `DATABASE_BACKEND` alone decides, and `fsh kb doctor` says so |
 | **Backups** | are yours to make: `pg_dump --schema=fsh --format=custom --file=<file>`. `fsh kb backup` answers `UNSUPPORTED`, and `fsh kb migrate` makes no copy there and says so ([Operations](operations.md#a-store-on-a-server)) |
-| **Speed** | a command needs about a second more to start, and the [helper process](cli.md#the-helper-process) saves it for reading ones. With SQLite nothing of this is loaded |
+| **Speed** | a command in a new process needs about a quarter of a second more, and the [helper process](cli.md#the-helper-process) saves it for reading ones. With SQLite nothing of this is loaded |
 
 **The login for the questions of an agent.** `fsh query` takes SQL. On a server the only sure way to keep [locked texts](sessions.md#an-agent-reads-for-you) out of the answer to an agent is a login that cannot read them. So `fsh kb init` and `fsh kb migrate` make `fsh_reader_<database>`; they say so before they do it and again in the answer. It may read the views `fsh.fsh_ask_…` and the tables without such texts, it writes nothing, makes nothing and inherits nothing. Its password comes from yours by calculation and is stored nowhere.
 
