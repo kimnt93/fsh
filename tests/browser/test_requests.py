@@ -34,6 +34,8 @@ SOCKETS = """
 SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>' + SOCKETS.replace("&", "&amp;").replace("<", "&lt;").replace("=>", "=&gt;") + "all(window, 'svg');</script></svg>"
 XHTML = '<html xmlns="http://www.w3.org/1999/xhtml"><body><script>' + SOCKETS.replace("&", "&amp;").replace("<", "&lt;").replace("=>", "=&gt;") + "all(window, 'xhtml');</script></body></html>"
 
+QUIET = guard.QUIET  # as fsh has it, before a fixture makes it shorter
+
 
 def allowed(hits: list[str], *known: str) -> list[str]:
     return [h for h in hits if h not in known]
@@ -455,8 +457,9 @@ def test_brw_r7_a_firefox_that_asks_at_once_is_not_kept_waiting(home, net_site, 
 
 
 @pytest.mark.parametrize("stylesheet", ["", "/static/ReactCrop-718b.css"])
-def test_a_page_counts_as_loaded_only_when_its_answers_are_there(reader, net_site, stylesheet):
+def test_a_page_counts_as_loaded_only_when_its_answers_are_there(reader, net_site, stylesheet, monkeypatch):
     """An application that a slow script builds: no request starts while it loads, and still nothing is shown before. A part that is stopped does not matter."""
+    monkeypatch.setattr(guard, "QUIET", QUIET)  # on a busy computer Firefox may need longer than the 0.2 s of these tests to ask for the script, and to run it
     def slow(hit):
         time.sleep(1.5)
         return (200, {"Content-Type": "text/javascript"}, "document.querySelector('main').innerHTML = '<p>built by the script</p>'")
