@@ -10,8 +10,8 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from fsh.commands._call import Call, Leaves
-from fsh.core import contradictions, evidence, persons
+from fsh.commands._call import PEOPLE, Call, Leaves
+from fsh.core import contradictions, evidence, outside, persons
 from fsh.core.output import CliError, Result
 
 FIELDS = ("id", "as", "person", "ground", "reason", "quote", "in", "record")
@@ -40,6 +40,10 @@ def list_(call: Call) -> Result:
         raise CliError("USAGE", "--blind belongs to --status owner: the questions as the user sees them before they answer")
     if a.by and a.status != "settled":
         raise CliError("USAGE", "--by owner belongs to --status settled")
+    if not outside.sees(call.ctx.caller):  # the words of a text and whom they may mean. How many wait for a session and for the owner is no word (LCK-R1)
+        said = persons.review_list(call.conn(), a.status, 0, person=a.person)
+        return Result({**said, "waiting": None} if a.person is not None else said,  # how many may mean this person could tell whether a guess at a name is right (LCK-R2)
+                      [f"the questions hold words of texts: {PEOPLE}"])
     return Result(persons.review_list(call.conn(), a.status, a.limit, a.after, a.person, bool(a.by), a.blind))
 
 

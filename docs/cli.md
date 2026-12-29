@@ -66,7 +66,7 @@ fsh read hackernews search "pairs trading" --limit 5 --ui
 
 Use `fsh <group> --help` for flags. Files passed with `--file` may be `-` for stdin; nothing else reads stdin. `--db <file>` names another database than the one `fsh home` shows.
 
-**For an agent outside a session** `content view`, `chunks` and `search`, `translate` and all below it, `card validate`, `candidates` and `commit`, and `review … --type person` answer `TEXT_LOCKED`, before anything is opened. The hint names the session that does the work. Every other command answers without the words of a text ([Sessions](sessions.md#an-agent-reads-for-you)).
+**For an agent outside a session** `content view`, `chunks` and `search`, `translate` and all below it, `card validate`, `candidates` and `commit`, and `review decide --type person` answer `TEXT_LOCKED`, before anything is opened. The hint names the session that does the work. Every other command answers without the words of a text ([Sessions](sessions.md#an-agent-reads-for-you)).
 
 ### How fast they start
 

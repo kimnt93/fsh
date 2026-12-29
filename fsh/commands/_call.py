@@ -26,11 +26,11 @@ WHOLE_FILE = {("init",), ("migrate",), ("backup",), ("doctor",), ("prune",)}
 
 # What these answer or store is the words of a text, or tells whether a guess at them is right (LCK-R1, LCK-R2). An agent outside a session hears so, before
 # anything is opened, loaded or compared, and which command starts the session that does it.
-TEXT, PEOPLE = "a locked session reads a text for you: `fsh agent cards {}`", "a locked session answers these questions: `fsh agent people`"
+TEXT, PEOPLE = "a locked session reads a text for you: `fsh agent cards {}`", "a locked session answers these questions: `fsh agent people`"  # `review list` counts them for an agent
 SHUT: dict[tuple[str, ...], str] = {
     ("content", "view"): TEXT, ("content", "chunks"): TEXT, ("content", "search"): "`fsh search` finds cards; a locked session makes them of a text: `fsh agent cards <content id>`",
     ("translate", "get"): TEXT, ("translate", "pending"): TEXT, ("translate", "detect-pending"): TEXT, ("translate", "put"): TEXT, ("translate", "set-language"): TEXT,
-    ("card", "validate"): TEXT, ("card", "candidates"): TEXT, ("card", "commit"): TEXT, ("review", "list"): PEOPLE, ("review", "decide"): PEOPLE,
+    ("card", "validate"): TEXT, ("card", "candidates"): TEXT, ("card", "commit"): TEXT, ("review", "decide"): PEOPLE,
 }
 # They read every word, and answer with nothing but numbers.
 IN_NUMBERS = {("embed", "sync"), ("embed", "status")}
