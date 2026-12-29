@@ -320,10 +320,10 @@ def search(conn: Connection, query: str, *, types: list[str] | None = None, mode
         raise CliError("USAGE", f"unknown type(s) {', '.join(bad)}", f"one of {', '.join(TYPES)}")
     warnings: list[str] = []
     if "contents" in types and outside.is_locked(conn):
+        if set(types) == {"contents"}:  # one answer, whatever was asked: nothing is looked up (LCK-R2)
+            return {"query": "", "mode": "lexical", "types": ["contents"], "filters": {}, "total": 0, "facets": {}, "results": [], "warnings": [f"nothing was searched, because the texts are locked: {NO_TEXTS}"]}
         types = [t for t in types if t != "contents"]
-        if not types:
-            raise outside.error("a hit in a text says that a word stands there", NO_TEXTS)
-        warnings.append(f"texts are left out: {NO_TEXTS}")
+        warnings.append(f"texts are left out, because they are locked: {NO_TEXTS}")
     filters = {k: v for k, v in (filters or {}).items() if v not in (None, "", [])}
     ignored = sorted(k for k in filters if not any(k in FILTERS[t] for t in types))
     warnings += [f"filter(s) {', '.join(ignored)} do not apply to the selected types and were ignored"] if ignored else []
