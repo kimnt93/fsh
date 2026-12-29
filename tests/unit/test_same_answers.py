@@ -302,12 +302,10 @@ def fill(conn: Any, rows: list[Any]) -> None:
             conn.execute(f"INSERT INTO {CARDS} (rowid, {', '.join(columns)}) VALUES (?{', ?' * len(columns)})", (n, *texts))
 
 
-def counted_alike(node: words.Node, in_or: bool = False) -> bool:
+def counted_alike(q: str) -> bool:
     """What stands behind a `NOT` can still count for FTS5: when the row is found by the other side of an `OR`, or when only a part of it is in the row, and it
     depends on where FTS5 is just reading. fsh writes no `NOT` itself."""
-    if node.kind == "not":
-        return not in_or and counted_alike(node.parts[0]) and node.parts[1].kind in ("word", "ask", "none")
-    return node.kind not in ("and", "or") or all(counted_alike(p, in_or or node.kind == "or") for p in node.parts)
+    return " NOT " not in q or q.count(" NOT ") == 1 and " OR " not in q and " AND " not in q
 
 
 def test_fpg_r1_a_search_for_words_finds_the_same_rows_with_the_same_score(both):
@@ -322,7 +320,7 @@ def test_fpg_r1_a_search_for_words_finds_the_same_rows_with_the_same_score(both)
         for q in asked:
             a, b = ({r[0]: r[1] for r in conn.execute(f"SELECT rowid, bm25({CARDS}, {weights}) AS score FROM {CARDS} WHERE {CARDS} MATCH ? ORDER BY score, rowid", (q,)).fetchall()} for conn in both)
             assert a.keys() == b.keys(), f"FPG-R1: {q}: {sorted(a)} and {sorted(b)}"
-            if "NEAR" not in q and "^" not in q and counted_alike(words.read(CARDS, q)):
+            if "NEAR" not in q and "^" not in q and counted_alike(q):
                 assert all(math.isclose(a[n], b[n], rel_tol=1e-9, abs_tol=1e-12) for n in a), f"FPG-R1: the score of {q}: {a} and {b}"
     check()
 

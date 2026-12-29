@@ -94,7 +94,7 @@ def find_home(env: Mapping[str, str], checkout: Path | None, user_home: Path) ->
         return Choice(p if p.is_absolute() else (checkout or user_home) / p, "FSH_HOME is set")
     if env.get("FINSOCNET_ROOT"):
         return Choice(Path(env["FINSOCNET_ROOT"]).resolve() / "data", "data/ under FINSOCNET_ROOT, the old setting")
-    if checkout and (checkout / "data" / OWN_DB).is_file():
+    if checkout and os.path.isfile(checkout / "data" / OWN_DB):
         return Choice(checkout / "data", "data/ of the checkout holds a knowledge.db")
     return Choice(user_home / ".local" / "share" / "fsh", "the default")
 
@@ -126,7 +126,7 @@ def find_db(flag: str | None, env: Mapping[str, str], checkout: Path | None, use
     if (folder := (env.get("DATABASE_DIR") or "").strip()):
         return Choice(_from_here(folder, user_home) / SHARED_DB, "DATABASE_DIR is set")
     shared = user_home / ".lazyquant" / "db" / SHARED_DB
-    if not shared.is_file() and (home / OWN_DB).is_file():
+    if not os.path.isfile(shared) and os.path.isfile(home / OWN_DB):
         return Choice(home / OWN_DB, "knowledge.db in the home folder")
     return Choice(shared, "fsh.db in the folder that dth, hph and fsh share")
 
@@ -137,7 +137,7 @@ def other_dbs(used: Path, env: Mapping[str, str], checkout: Path | None, user_ho
               user_home / ".local" / "share" / "fsh" / OWN_DB]
     if (folder := (env.get("DATABASE_DIR") or "").strip()):
         places.insert(0, _from_here(folder, user_home) / SHARED_DB)
-    return [p for p in dict.fromkeys(places) if p.is_file() and not (p == used or used.exists() and p.samefile(used))]
+    return [p for p in dict.fromkeys(places) if os.path.isfile(p) and not (p == used or os.path.exists(used) and p.samefile(used))]
 
 
 def left_aside(env: Mapping[str, str]) -> str | None:

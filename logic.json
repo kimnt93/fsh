@@ -388,7 +388,7 @@
     {"id": "DB-F7", "file": "fsh/core/server.py", "find": "    if kind == config.POSTGRES:\n", "replace": "    if dsn:\n", "noticed_by": ["DB-R3"]},
     {"id": "DB-F8", "file": "fsh/core/server.py", "find": "url.netloc.count(\"@\") > 1", "replace": "False", "noticed_by": ["DB-R3"]},
     {"id": "DB-F9", "file": "fsh/core/config.py", "find": "for name in (\"FSH_DB\", \"KNOWLEDGE_DB_PATH\"):", "replace": "for name in (\"KNOWLEDGE_DB_PATH\", \"FSH_DB\"):", "noticed_by": ["DB-R4"]},
-    {"id": "DB-F10", "file": "fsh/core/config.py", "find": "    if not shared.is_file() and (home / OWN_DB).is_file():\n", "replace": "    if (home / OWN_DB).is_file():\n", "noticed_by": ["DB-R4"]},
+    {"id": "DB-F10", "file": "fsh/core/config.py", "find": "    if not os.path.isfile(shared) and os.path.isfile(home / OWN_DB):\n", "replace": "    if os.path.isfile(home / OWN_DB):\n", "noticed_by": ["DB-R4"]},
     {"id": "DB-F11", "file": "fsh/core/config.py", "find": "places.insert(0, _from_here(folder, user_home) / SHARED_DB)", "replace": "pass", "noticed_by": ["DB-R4"]},
     {"id": "DB-F12", "file": "fsh/core/lite.py", "find": "mode=ro{'&immutable=1' if quiet else ''}\", uri=True, timeout=10.0", "replace": "mode=ro\", uri=True, timeout=10.0", "noticed_by": ["DB-R5"]},
     {"id": "DB-F13", "file": "fsh/core/lite.py", "find": "    check_owner(path)\n    make_file", "replace": "    make_file", "noticed_by": ["DB-R5"]},
