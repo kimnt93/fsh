@@ -668,7 +668,7 @@ def test_agt_r3_the_other_commands_and_the_terminal_view(world, monkeypatch, cap
             except SystemExit:
                 pass
         shown = capsys.readouterr()
-        return shown.out + shown.err
+        return shown.out + shown.err + world.ask("card", "get", "2", "--citations", caller=who, ui=True).out
     assert not seen_in(said("agent")) and "explore_queue.target" in seen_in(said("person")) and "card_citations.quote" in seen_in(said("person"))
 
 

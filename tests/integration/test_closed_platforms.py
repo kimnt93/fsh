@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
-from fsh.core import dispatch
+from fsh.core import dispatch, sources
 from fsh.core.kb_cli import main as kb_main
 from tests.conftest import make_card, make_decision, old_database
 
 CLOSED = ["youtube", "x", "reddit", "medium", "substack", "discord", "telegram", "tradingview", "facebook", "sec", "stocktwits", "tiktok", "instagram", "threads", "linkedin", "seekingalpha", "file", "book"]
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -54,5 +57,7 @@ def test_what_the_earlier_version_stored_stays_readable(kb, repo):
 @pytest.mark.parametrize("address", ["https://www.youtube.com/watch?v=abc123def45", "https://www.reddit.com/r/x/comments/1xg9xq1/t/", "https://x.com/somebody/status/1", "https://www.sec.gov/Archives/edgar/data/1/2.txt",
                                      "https://example.medium.com/a-story", "https://t.me/s/channel", "https://www.linkedin.com/in/somebody"])
 def test_an_address_of_a_closed_site_gets_the_skill_that_says_so(address):
-    from tests.unit.test_repo_invariants import CLOSED as skills
-    assert dispatch.classify(address)["skill"] in skills
+    said = dispatch.classify(address)
+    text = (ROOT / "skills" / said["skill"] / "SKILL.md").read_text(encoding="utf-8")
+    assert "**Closed sites.**" in text and "look for no other way" in text
+    assert said["platform"] not in {name for name, entry in sources.entries().items() if not entry.own}
