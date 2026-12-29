@@ -138,6 +138,8 @@ def _beside(db: sqlite3.Connection, rid: int) -> None:
     two("person_reviews", "id kind subject source said_json candidates_json why status run_id", (1, "mention", "1", OPEN, "{}", "[]", "x", "owner", rid), (2, "mention", "2", READ, "{}", "[]", "x", "owner", rid))
     two("person_review_keys", "key review_id", ("name:one", 1), ("name:two", 2))
     two("person_decisions", "id review_id answer reason quote by run_id", (1, 1, "owner", "x", "", "agent", rid), (2, 2, "owner", "x", "", "agent", rid))
+    two("worked_texts", "id content_id site author new_card run_id at", (1, OPEN, "invented", "x", 0, rid, at), (2, READ, "invented", "x", 0, rid, at))
+    two("source_pauses", "id site author texts paused_at", (1, "invented", "x", 20, at), (2, "invented", "y", 20, at))
     two("legacy_users", "id name", ("user-1", "x"), ("user-2", "x"))
     two("legacy_contents", "id user_id title url", ("old-1", "user-1", "x", "https://one.example/"), ("old-2", "user-2", "x", "https://two.example/"))
     two("legacy_hypotheses", "id content_id user_id title category direction hypothesis_statement verbatim_quote", (1, "old-1", "user-1", "x", "x", "long", "x", "x"), (2, "old-2", "user-2", "x", "x", "long", "x", "x"))

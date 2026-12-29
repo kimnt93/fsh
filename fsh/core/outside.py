@@ -162,6 +162,8 @@ COLUMNS: dict[str, Locked] = {t: Locked("1 = 1", columns) for t, columns in {
     "contradiction_moves": {"reason": f"{NAMED} {EMPTY}", "when_a": NAMED, "when_b": NAMED},
     "agent_sessions": {"task": NAMED},
     "mistakes": {"given_json": OBJECT, "key_json": OBJECT},
+    "worked_texts": {"author": NAMED},
+    "source_pauses": {"author": NAMED},
     "leases": {"answer_json": NOTHING},
     "feedback": {"comment": NAMED},
     "explore_queue": {"target": f"{QUEUED} {EMPTY}", "reason": QUEUED, "last_error": QUEUED},
@@ -192,7 +194,9 @@ COLUMNS: dict[str, Locked] = {t: Locked("1 = 1", columns) for t, columns in {
 ASKED = {  # and for a question in SQL: whoever guesses a text could compare its hash, and a vector says what a text is about. That of a card says only what the card does
     "embeddings": Locked("{}.kind <> 'card'", {"vector": "x''", "text_hash": EMPTY}),
 }
-LISTS = ("name_words", "person_names", "mention_keys", "page_accounts", "person_review_keys")  # lists that fsh makes of names, sorted by them: for a question in SQL they are closed, as the word index is
+LISTS = ("name_words", "person_names", "mention_keys", "page_accounts", "person_review_keys",  # lists that fsh makes of names, sorted by them: for a question in SQL they are closed, as the word index is
+         "worked_texts", "source_pauses",  # two more, sorted by the author
+         "samples", "sample_cards", "sample_answers", "sample_questions", "take_back_rows")  # and what nobody sees who judges a card (SMP-R2)
 WRITES = {  # what an agent cannot store: it has read an empty text, and would write that back
     "contents": "UPDATE OF title, description, url, author_handle, links_json, mentions_json, media_json, metrics_json, extra_json, summary, content_hash", "content_segments": "UPDATE OF text, seq, locator_json",
     "segment_translations": "UPDATE", "card_citations": "UPDATE OF quote, locator_json, content_id",

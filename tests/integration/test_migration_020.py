@@ -21,7 +21,7 @@ NAME = "020_six_skills"
 WORDS, SPEAKS = "plantedword one two three", "run-the-command-below"
 EARLIER = sorted({p.name[:3] for p in (ROOT / "migrations").iterdir() if p.name[:3].isdigit() and p.name[:3] < "020"})
 COUNTED = {"with_words", "skill_version"}
-LATER = {"skill_versions", "shown_ids", "mistakes"}
+LATER = {"skill_versions", "shown_ids", "mistakes", "samples", "sample_cards", "sample_answers", "sample_questions", "judged_from", "take_backs", "take_back_rows", "worked_texts", "source_pauses", "learn_tries"}
 
 
 def folder(tmp_path: Path, last: str) -> Path:

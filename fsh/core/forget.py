@@ -60,9 +60,11 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "forget_work": {"fixed": "mark work_json"},
     "forgotten": {"fixed": "mark kind at"},
     "history_entries": {"row": "url", "free": "title", "fixed": "last_visit_at bundle_id triage"},
+    "judged_from": {"fixed": "skill version at"},
     "knowledge_cards": {"free": "subject claim conditions_json instruments_json regime_json terms_json aliases_json entities_json numbers_json invalidation notes",
                         "fixed": "kind domain category action horizon evidence_level status transformer_version produced_by created_at updated_at"},
     "knowledge_gaps": {"free": "query query_card_json", "fixed": "verdict status filled_by_cards_json created_at updated_at"},
+    "learn_tries": {"fixed": "site begun_at"},
     "leases": {"row": "ref", "free": "answer_json", "fixed": "kind ends_at result"},
     "legacy_contents": {"kept": "id user_id title url description transcript_path raw_text", "free": "summary", "fixed": "platform content_type published_date created_at"},
     "legacy_hypotheses": {"kept": "content_id user_id verbatim_quote", "free": "title instrument hypothesis_statement setup_conditions holding_period statistical_claim invalidation_risk",
@@ -91,14 +93,20 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "persons": {"kept": "id canonical_name moniker avatar_url merged_into avatar_path homepage external_ids", "free": "bio trading_style primary_markets verified_records affiliation domains relevance",
                 "fixed": "visibility status created_at updated_at avatar_sha256 avatar_mime avatar_fetched_at profession"},
     "quote_states": {"kept": "person_id", "fixed": "at said_on stance evidence_level kind"},
+    "sample_answers": {"fixed": "by answer cause skill_version created_at"},
+    "samples": {"fixed": "skill version why drawn_at"},
     "schema_migrations": {"fixed": "name applied_at"},
     "seen_items": {"row": "key url", "free": "title source_id note", "fixed": "platform kind status first_seen last_seen"},
     "segment_translations": {"kept": "content_id text_en", "fixed": "source_lang created_at"},
     "shown_ids": {"row": "id", "fixed": "shown"},
     "skill_versions": {"fixed": "skill version state pages_json since why by"},
+    "source_pauses": {"kept": "source_id", "row": "author", "fixed": "site paused_at resumed_at resumed_by"},
     "sources": {"kept": "id url title person_id avatar_url avatar_path", "clear": "crawl_cursor", "free": "notes", "fixed": "platform kind last_crawled_at status created_at avatar_sha256"},
+    "take_back_rows": {"fixed": "tab before after"},
+    "take_backs": {"fixed": "skill site version at undone_at"},
     "vector_log": {"fixed": "kind ref model"},
     "vocabulary": {"term": "term broader merged_into", "free": "label aliases_json definition", "fixed": "facet status created_at"},
+    "worked_texts": {"kept": "content_id source_id", "row": "author", "fixed": "site at"},
 }.items()}
 CARD_TEXT = {"subject": GONE, "claim": GONE, "conditions_json": "[]", "action": "NONE", "horizon": "n/a", "instruments_json": "[]", "regime_json": "[]", "terms_json": '["forgotten"]', "aliases_json": "[]",
              "entities_json": "[]", "numbers_json": "{}", "invalidation": None, "notes": None}
@@ -497,6 +505,8 @@ def _quotes(conn: Connection, at: _Rows, took: Counter[str], now: str) -> tuple[
     _delete(conn, "card_history", f"card_id {AMONG}", cards)
     conn.execute(f"UPDATE card_links SET rationale = ? WHERE from_card {AMONG} OR to_card {AMONG}", (GONE, cards, cards))
     conn.execute(f"UPDATE contradiction_moves SET reason = ?1, when_a = IIF(when_a IS NULL, NULL, ?1), when_b = IIF(when_b IS NULL, NULL, ?1) WHERE contradiction_id IN (SELECT id FROM contradictions WHERE card_a {AMONG.replace('?', '?2')} OR card_b {AMONG.replace('?', '?2')})", (GONE, cards))
+    if has(conn, "sample_cards"):  # an answer about a card that nobody can read again: it counts no more (`docs/forget.md`)
+        _delete(conn, "sample_cards", f"decision_id IN (SELECT id FROM dedup_decisions WHERE id {AMONG} OR result_card {AMONG})", dumps(decisions), cards)
     conn.execute(f"UPDATE dedup_decisions SET new_card_json = '{{}}', rationale = ?, review_note = NULL, fingerprint = 'forgotten:' || id WHERE id {AMONG} OR result_card {AMONG}", (GONE, dumps(decisions), cards))
     return touched, blank
 

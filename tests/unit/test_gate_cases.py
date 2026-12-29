@@ -14,7 +14,6 @@ from fsh.core.output import CliError
 from tests.agent import invented_gate as inv
 
 
-
 @pytest.fixture
 def at(tmp_path) -> Path:
     return tmp_path / "sealed"

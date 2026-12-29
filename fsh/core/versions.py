@@ -16,7 +16,7 @@ from fsh.core.db import Connection, IntegrityError, dumps, has, loads, transacti
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
-PAGES = {"fsh-cards": ("cards.md",), "fsh-people": ("people.md", "review.md"), "fsh-read": ("learn.md", "read.md")}  # skill -> what a session of it cannot do without
+PAGES = {"fsh-cards": ("cards.md",), "fsh-people": ("people.md", "review.md"), "fsh-read": ("learn.md", "read.md"), "fsh-improve": ("judge.md",)}  # skill -> what a session of it cannot do without
 BY_HAND = "by-hand"  # a person typed the command: no session, no version, no state
 MOVES = {("draft", "active"), ("active", "retired"), ("active", "frozen"), ("frozen", "active"), ("frozen", "retired"), ("retired", "active")}
 NEEDS_THE_OWNER = {("frozen", "active")}
@@ -156,9 +156,22 @@ def move(conn: Connection, skill: str, version: str, to: str, why: str, by: str,
                 if before:
                     _to(conn, skill, before, "retired", f"{version} took its place", by, now)
             _to(conn, skill, version, to, why, by, now)
+            if to == "active" and by == "owner" and r["state"] != "draft":
+                from fsh.core import drift
+                drift.goes_on(conn, skill, version, r["state"])
             return {**_shown(_rows(conn, skill)[version]), "changed": True, **({"retired": before} if to == "active" and before else {})}
     except IntegrityError:
         raise CliError("CONFLICT", f"another version of {skill} has become active at the same time", f"look again: `fsh skill show {skill}`") from None
+
+
+def freeze(conn: Connection, skill: str, version: str, why: str, by: str) -> bool:
+    """Stops a version in the transaction that shows its cards to be wrong, or that takes them back (`fsh/core/drift.py`): also a retired one, because a run that began
+    before may still store by it. True when it was not frozen before."""
+    r = conn.execute("SELECT state FROM skill_versions WHERE skill = ? AND version = ?", (skill, version)).fetchone()
+    if r is None or r["state"] not in ("active", "retired"):
+        return False
+    _to(conn, skill, version, "frozen", why, by, utc_now())
+    return True
 
 
 def _to(conn: Connection, skill: str, version: str, state: str, why: str, by: str, now: str) -> None:

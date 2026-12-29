@@ -148,9 +148,43 @@ def _of_people(conn: Connection) -> list[Mistake]:
     return out
 
 
+CAUSES = {"quote": "the quote does not say it", "condition": "a condition is missing or wrong", "person": "it names the wrong person", "worthless": "it is worth no card"}  # what the owner has marked
+
+
 def _of_cards(conn: Connection) -> list[Mistake]:
-    """The cards of a sample that the owner has marked wrong. No sample is stored yet."""
-    return []
+    """The cards of a sample that the owner has marked wrong, from the moment of the answer on. What a judge session has marked, or what nobody could tell, is none."""
+    from fsh.core import drift
+    out = []
+    for w in drift.marked_wrong(conn):
+        if given := _around(conn, w["made"]["citation"]):
+            wrong = {**w["made"], "citation": {**w["made"]["citation"], "segment_seq": given["segment"]}}
+            out.append(Mistake("fsh-cards", w["card"], CAUSES[w["cause"]], w["at"], given, None, wrong))
+    return out
+
+
+def _around(conn: Connection, quoted: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What a session gets that does the text of a wrong card again: the part with the quote, and who is known to appear. No other card. Its
+    segments are counted from 0, as they are in the store of such a session."""
+    c = conn.execute("SELECT id, source_id, platform, content_type, fetch_method, title, published_at FROM contents WHERE id = ?", (quoted["content_id"],)).fetchone()
+    at = quoted.get("segment_seq")
+    rows = {r["seq"]: r for r in conn.execute("SELECT seq, kind, locator_json, person_id, text FROM content_segments WHERE content_id = ? ORDER BY seq", (quoted["content_id"],))} if c else {}
+    if at not in rows:
+        return None
+    start = max(0, min(max(rows[at]["text"].find(quoted["quote"]), 0) - PART // 2, len(rows[at]["text"]) - PART))
+    part = {at: rows[at]["text"][start:start + PART]}
+    left, before, after = PART - len(part[at]), at - 1, at + 1
+    while (near := [s for s in (before, after) if s in rows and len(rows[s]["text"]) <= left]):  # on both sides as far as whole segments fit
+        for s in near:
+            if len(rows[s]["text"]) <= left:
+                part[s] = rows[s]["text"]
+                left -= len(part[s])
+        before, after = before - (before in part), after + (after in part)
+    numbers = {s: i for i, s in enumerate(sorted(part))}
+    segments = [{"seq": numbers[s], "kind": rows[s]["kind"], "locator": loads(rows[s]["locator_json"], {}), "text": part[s]} for s in sorted(part)]
+    people = [dict(r) for r in conn.execute("SELECT DISTINCT p.id AS person_id, p.canonical_name AS name, a.role FROM person_appearances a JOIN persons p ON p.id = a.person_id WHERE a.match_status = 'confirmed' "
+                                            "AND (a.content_id = ? OR a.content_id IS NULL AND a.source_id = ?) ORDER BY p.id, a.role LIMIT 20", (c["id"], c["source_id"]))]
+    return {"segment": numbers[at], "content": {**{k: c[k] for k in ("id", "platform", "content_type", "fetch_method", "title", "published_at")}, "segments": segments},
+            "speakers": {numbers[s]: rows[s]["person_id"] for s in sorted(part) if rows[s]["person_id"]}, "people": people, "stored": []}
 
 
 def there_are(conn: Connection, skill: str) -> list[Mistake]:

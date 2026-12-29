@@ -1524,9 +1524,11 @@ def question(conn: Connection, review_id: int) -> dict[str, Any] | None:
 
 
 def proposal(conn: Connection, review_id: int) -> dict[str, Any] | None:
-    """What an agent has answered to a question that waits for the owner. Only for after the owner's answer."""
-    d = conn.execute("SELECT * FROM person_decisions WHERE review_id = ? AND proposed IS NOT NULL AND removed_at IS NULL ORDER BY id DESC", (review_id,)).fetchone()
-    return {"answer": d["proposed"].replace("_", "-"), "person_id": d["person_id"] and resolve_id(conn, d["person_id"]), "ground": d["ground"], "reason": d["reason"], "quote": d["quote"]} if d else None
+    """What an agent has answered to a question that waits for the owner. Only for after the owner's answer. One that was drawn for the sample of the week has the same
+    form, else it would say that the answer was `new` (SMP-R2)."""
+    drawn = " OR id IN (SELECT decision_id FROM sample_questions)" if has(conn, "sample_questions") else ""
+    d = conn.execute(f"SELECT * FROM person_decisions WHERE review_id = ? AND (proposed IS NOT NULL{drawn}) AND removed_at IS NULL ORDER BY id DESC", (review_id,)).fetchone()
+    return {"answer": (d["proposed"] or d["answer"]).replace("_", "-"), "person_id": d["person_id"] and d["proposed"] and resolve_id(conn, d["person_id"]), "ground": d["ground"], "reason": d["reason"], "quote": d["quote"]} if d else None
 
 
 def owner_seconds(conn: Connection, since: str) -> int:
@@ -1596,18 +1598,19 @@ def _row_of(conn: Connection, r: Row | Mapping[str, Any]) -> dict[str, Any] | No
 
 def decide(conn: Connection, review_id: int, answer: str, reason: str, quote: str = "", *, person: str | None = None, record: dict[str, Any] | None = None, within: str | None = None,
            ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, shown: dict[str, Any] | None = None,
-           made_by: versions.Follows | None = None) -> dict[str, Any]:
+           made_by: versions.Follows | None = None, proposes: bool = False) -> dict[str, Any]:
     """Answer one question. An agent's answer is a proposal, but for what `evidence.ALONE` names (PPL-R4 to PPL-R6). The same answer again gives the same reply;
     another one is a `CONFLICT`, unless the owner types it (PPL-R2). `seconds`: how long the question stood before the owner; `shown`: what they saw of it, which
-    must be as it is now. `made_by`: the instructions of the session that answers; they are asked in the same step whether they still may (SKL-R9)."""
+    must be as it is now. `made_by`: the instructions of the session that answers; they are asked in the same step whether they still may (SKL-R9). `proposes`: the session began while their version was frozen,
+    so each of its answers waits for the owner, `new`, too."""
     _must_have_reviews(conn)
     with transaction(conn):
-        version, last = versions.may_store(conn, made_by, run_id or 0), conn.execute("SELECT COALESCE(MAX(id), 0) FROM person_decisions").fetchone()[0]
+        version, last = made_by.version if proposes and made_by else versions.may_store(conn, made_by, run_id or 0), conn.execute("SELECT COALESCE(MAX(id), 0) FROM person_decisions").fetchone()[0]
         if shown is not None:
             r = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.id = ? AND r.status = 'owner' AND NOT {GONE}", (review_id,)).fetchone()
             if r is None or _for_owner(conn, r) != shown:
                 raise CliError("CONFLICT", f"review {review_id} has changed since it was shown", "look at it again")
-        out = _decide(conn, review_id, answer, reason, quote, person=person, record=record, within=within, ground=ground, by=by, run_id=run_id, seconds=seconds)
+        out = _decide(conn, review_id, answer, reason, quote, person=person, record=record, within=within, ground=ground, by=by, run_id=run_id, seconds=seconds, proposes=proposes)
         if has_versions(conn):
             conn.execute("UPDATE person_decisions SET skill_version = ? WHERE id > ? AND review_id = ?", (version, last, review_id))
         if run_id is not None:
@@ -1690,7 +1693,7 @@ def _after_the_others(conn: Connection, a: Answer, reason: str, run_id: int, too
 
 
 def _decide(conn: Connection, review_id: int, answer: str, reason: str, quote: str = "", *, person: str | None = None, record: dict[str, Any] | None = None, within: str | None = None,
-            ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, made: str | None = None) -> dict[str, Any]:
+            ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, made: str | None = None, proposes: bool = False) -> dict[str, Any]:
     """Every answer to a question goes through here, whichever command it came with. `made`: the record of this very person, when the owner has just said `new` to
     another question about them."""
     _must_have_proposals(conn)
@@ -1731,7 +1734,7 @@ def _decide(conn: Connection, review_id: int, answer: str, reason: str, quote: s
         if pid and answer == "same" and pid in known.refused(s):
             raise CliError("CONFLICT", f"{pid} is decided to be not the same person", "only the user takes that back, in a terminal")
         _must_quote(conn, r, quote, within)
-        if answer == "owner" or not (answer in evidence.ALONE and r["kind"] == "mention" and known.free(s)):
+        if answer == "owner" or proposes or not (answer in evidence.ALONE and r["kind"] == "mention" and known.free(s)):
             return _wait(conn, review_id, answer, pid, reason, quote, ground, run_id)
         if record and (ties := known.tied_to(_facts(_checked(record)))):  # the question is free, and yet the record names more than it does (PPL-R11)
             raise CliError("CONFLICT", f"the record names an account, a page or an id that is tied to {', '.join(f'{i} ({name_of(conn, i)})' for i in ties)}, and only the user makes a second record for them",
@@ -1787,6 +1790,8 @@ def _decide(conn: Connection, review_id: int, answer: str, reason: str, quote: s
         _judge_again(conn, s if answer == "not-same" else None, run_id, waiting)
     if by == "owner" and answer != "owner":
         _settle_others(conn, s, review_id, run_id)
+        from fsh.core import drift
+        drift.looked_at_a_person(conn, review_id)
     return _reply(conn, did)
 
 

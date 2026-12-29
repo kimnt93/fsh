@@ -444,6 +444,12 @@ def learned(steps: Steps, kinds: Iterable[Kind]) -> Steps:
     return _change(steps, how)
 
 
+def taken_back(site: str, number: int) -> None:
+    """The owner has taken back what these steps have read (`fsh improve take-back`): they count as broken, so the site is learned again before it is read."""
+    if (now := of(site)) and now.version == number:
+        _change(now, lambda db, now: now._replace(state="broken", why="what was read by them was taken back") if now.state != "broken" else None)
+
+
 def again(site: str) -> None:
     """The user has allowed one more list, so the pages of this site show something else than before: broken steps get another try."""
     if (now := of(site)) and now.state == "broken":
