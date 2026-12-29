@@ -25,7 +25,7 @@ fsh skill activate fsh-cards         # you alone, in a terminal: follow the page
 
 - **A changed page changes nothing by itself.** The first version ever seen becomes active. Every later one waits as a draft, whoever changed the page: an update of fsh, you, or an agent that has written into the folder. The commands that start a session say so.
 - **Every new card names its version.** `fsh card get <id> --why` shows it for each quote. What a person writes by hand in a terminal says `by-hand`.
-- **A session keeps the version with which it began** only as long as that one is active. When you activate another one meanwhile, the old session stores nothing any more (`CONFLICT`).
+- **A session that has begun may finish.** When you activate another version meanwhile, its cards are stored with the version that it began with. Every session that starts later follows the new one, and the old one stores nothing in a new run (`CONFLICT`).
 
 ## Where the skills of before went
 
