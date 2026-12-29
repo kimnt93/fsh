@@ -60,6 +60,15 @@ def test_a_missed_target_ends_with_1(tmp_path, fast, capsys):
     assert "a target is missed" in capsys.readouterr().out
 
 
+def test_the_invented_home_is_written_by_the_real_commands(tmp_path):
+    """Whoever starts it: an agent, as in CI, may not write a card, and then nothing could be measured."""
+    fsh = str(Path(sys.executable).parent / "fsh")
+    env = speed.invented_home(fsh, str(tmp_path))
+    assert b"sell a third of a breakout after 0 days" in speed.answer([fsh, *speed.CARD], env, str(tmp_path))
+    assert b"Example Trader 1" in speed.answer([fsh, "kb", "person", "get", speed.PERSON], env, str(tmp_path))
+    assert b"sell a third" in speed.answer([fsh, "kb", "search", "breakout"], env, str(tmp_path))
+
+
 @pytest.mark.parametrize("said, code", [("every one", 0), ("not one", 2)])
 def test_a_warm_time_counts_only_when_the_helper_process_has_answered(said, code, tmp_path, capfd):
     """A command that ran without the helper would be a wrong time, not a slow one."""
