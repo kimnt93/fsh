@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fsh.core import caller, config, content, forget, output, outside, persons, queue, runs, seen
+from fsh.core import caller, config, content, forget, output, outside, persons, queue, runs, seen, shown, told
 from fsh.core.db import OperationalError, has, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError, Result
@@ -72,6 +72,8 @@ class PlatformAdapter:
     capabilities: frozenset[str] = frozenset()
     #: extra argparse options per subcommand: {"search": [(("--type",), {"default": "video"}), ...]}
     opts: dict[str, Opts] = {}
+    #: what only this reader can do: {name: (its options, handler)}. The handler gets the adapter, the arguments and a connection that sees everything
+    verbs: dict[str, tuple[Opts, Callable[..., Any]]] = {}
 
     def search(self, query: str, *, limit: int = 20, since: str | None = None, **opts: Any) -> list[dict[str, Any]]:
         raise self._unsupported("search")
@@ -106,8 +108,8 @@ def _add_opts(p: argparse.ArgumentParser, opts: Opts | None) -> None:
         p.add_argument(*flags, **kw)
 
 
-def build_parser(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[..., Any]]] | None = None) -> _Parser:
-    root = _Parser(prog=f"{adapter.platform}.py")
+def build_parser(adapter: PlatformAdapter, called: str | None = None) -> _Parser:
+    root = _Parser(prog=f"fsh read {called or adapter.platform}")
     sub = root.add_subparsers(dest="cmd", required=True, parser_class=_Parser)
     common = _Parser(add_help=False)
     common.add_argument("--format", choices=["json", "text"], default="json")
@@ -139,9 +141,8 @@ def build_parser(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argp
     f.add_argument("--ingest", action="store_true")
     f.add_argument("--full", action="store_true", help="print the whole ContentRecord instead of a summary")
     _add_opts(f, adapter.opts.get("fetch"))
-    for name, (setup, _handler) in (extra or {}).items():
-        e = sub.add_parser(name, parents=[common])
-        setup(e)
+    for name, (own, _handler) in adapter.verbs.items():
+        _add_opts(sub.add_parser(name, parents=[common]), own)
     return root
 
 
@@ -203,13 +204,109 @@ def write_record(rec: dict[str, Any]) -> str:
     return config.shown_path(p)
 
 
-def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[argparse.ArgumentParser], None], Callable[..., Any]]] | None = None,
-                     argv: list[str] | None = None) -> None:
-    """Builds argparse with the standard subcommands, marks `known`, emits the envelope."""
+def act(adapter: PlatformAdapter, args: argparse.Namespace, conn: Any, who: str) -> Result:
+    """One call of a reader. `conn` sees every word; `who` asks."""
+    skip = STD_SKIP
+    if args.cmd in adapter.verbs:
+        return Result(adapter.verbs[args.cmd][1](adapter, args, conn))
+    if args.cmd == "search":
+        items = _with_ids(conn, forget.allowed(conn, adapter.search(args.query, limit=args.limit, since=args.since, **_opts(args, skip))))
+        _mark_known(conn, items)
+        seen.annotate(conn, items)
+        _track(conn, args, adapter.platform, items)
+        total = len(items)
+        if args.new_only:
+            items = [i for i in items if not i["known"]]
+        return Result({"items": items, "count": len(items), "hidden_known": total - len(items)})
+    if args.cmd == "profile":
+        prof = adapter.profile(args.target, **_opts(args, skip))
+        data: dict[str, Any] = {"profile": prof}
+        if conn is not None and has(conn, "persons"):
+            data["person_candidates"], prof["known_person_id"] = _people(conn, args, adapter.platform, prof, who)
+        if args.ingest:
+            if conn is None:
+                raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
+            run_id = runs.resolve_run(conn, args.run)
+            data["ingest"] = _ingest_source(conn, prof, run_id)
+        return Result(data)
+    if args.cmd == "list":
+        forget.refuse_item(conn, args.source, adapter.platform)
+        place = adapter.goes_on_at(args.source, **_opts(args, skip)) if args.save_cursor else None
+        goes_on = place is not None and args.cursor is None
+        res = adapter.list(args.source, limit=args.limit, cursor=args.cursor, since=args.since, **({"position": _position(conn, place)} if goes_on else {}), **_opts(args, skip))
+        position = res.pop("position", None)
+        res["items"] = _with_ids(conn, forget.allowed(conn, res["items"]))
+        _mark_known(conn, res["items"])
+        seen.annotate(conn, res["items"])
+        _track(conn, args, adapter.platform, res["items"], (res.get("source") or {}).get("id"))
+        data = dict(res)
+        if args.new_only:
+            data["items"] = [i for i in res["items"] if not i["known"]]
+            data["hidden_known"] = len(res["items"]) - len(data["items"])
+        if args.catalog:
+            if conn is None:
+                raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
+            data["cataloged"] = _catalog_items(conn, adapter.platform, res, runs.resolve_run(conn, args.run))
+            for it in res["items"]:
+                if not it["known"] and it.get("visited") != "fetched":
+                    _visit(conn, args, it["id"], "seen", platform=adapter.platform, url=it.get("ref"), title=it.get("title"))
+        if args.enqueue or args.save_cursor:
+            if conn is None:
+                raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
+            run_id = runs.resolve_run(conn, args.run)
+            if args.enqueue:
+                data["enqueued"] = [queue.add(conn, {"target": it["ref"], "target_kind": "url", "platform": adapter.platform, "action": "fetch",
+                                                      "origin": "source_refresh", "origin_ref": (res.get("source") or {}).get("id") or args.source,
+                                                      "reason": it.get("title") or "new item from source refresh", "priority": 0.4}, run_id)
+                                    for it in res["items"] if not it["known"] and it.get("visited") != "queued"]
+                for it in res["items"]:
+                    if not it["known"] and it.get("visited") != "queued":
+                        _visit(conn, args, it["id"], "queued", platform=adapter.platform, url=it.get("ref"), title=it.get("title"))
+            if place is not None and not (goes_on and position is not None and (args.enqueue or args.catalog and not data["cataloged"]["failed"])):
+                # The position passes only what was stored or queued, and paging by hand does not move it (SRC-R8).
+                return Result(data, ["position_kept: the position of this source stays where it was. It moves on when a list that began there, without --cursor, queues or stores its entries (--enqueue, --catalog)"])
+            if args.save_cursor and (res.get("source") or {}).get("id"):
+                from fsh.core.db import transaction
+                with transaction(conn):
+                    content.upsert_source(conn, {"id": res["source"]["id"], "title": _new_source_title(conn, res["source"])})
+                    content.set_source_cursor(conn, res["source"]["id"], position if goes_on else res.get("next_cursor"))
+        return Result(data)
+    forget.refuse_item(conn, args.item, adapter.platform)
+    if args.full and not outside.sees(who):
+        raise outside.error("the whole answer is not for an agent outside a session", "--ingest stores the text, and `fsh agent cards <content id>` makes cards of it")
+    rec = adapter.fetch(args.item, **_opts(args, skip))
+    forget.refuse_record(conn, rec)
+    rec["id"] = shown.stored(conn, rec["id"]) if conn is not None else shown.neutral(rec["id"])
+    path = write_record(rec)
+    _visit(conn, args, rec["id"], "fetched" if args.ingest else "seen", platform=adapter.platform, url=rec.get("url"), title=rec.get("title"))
+    out = rec if args.full else summarize(rec, path)
+    data = {"content": out}
+    if args.ingest:
+        if conn is None:
+            raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
+        run_id = runs.resolve_run(conn, args.run)
+        ing = content.add_content(conn, rec, run_id)
+        data["ingest"] = ing
+        return Result(data, ing.pop("warnings", []))
+    return Result(data)
+
+
+def _with_ids(conn: Any, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each id as the store has it: one that would be an order to a machine has another form there (`fsh/core/shown.py`)."""
+    for it in items:
+        it["id"] = shown.stored(conn, it["id"]) if conn is not None else shown.neutral(it["id"])
+    return items
+
+
+def run_platform_cli(adapter: PlatformAdapter, argv: list[str] | None = None, called: str | None = None) -> None:
+    """Builds argparse with the standard subcommands, marks `known`, emits the envelope. It stores with a connection that sees every word, and an agent
+    outside a session hears of the answer of the source only what `told` lets through (LCK-R1)."""
     output.begin()
-    output.setup_logging(config.log_level())
+    who = caller.caller()
+    sees = outside.sees(who)
+    output.setup_logging(config.log_level() if sees else "ERROR")  # at INFO the libraries write down what a site answers
     argv = list(sys.argv[1:] if argv is None else argv)
-    parser = build_parser(adapter, extra)
+    parser = build_parser(adapter, called)
     fmt = "text" if "--format" in argv and argv[argv.index("--format") + 1:][:1] == ["text"] else "json"
     try:
         args = parser.parse_args(argv)
@@ -221,100 +318,37 @@ def run_platform_cli(adapter: PlatformAdapter, extra: dict[str, tuple[Callable[[
     def run() -> Result:
         conn = None
         try:
-            conn = outside.opened(config.db_path(args.db), caller.caller()) if (args.db or config.db_path().exists()) else None
+            conn = outside.opened(config.db_path(args.db), "session") if (args.db or config.db_path().exists()) else None
         except CliError:  # a setting that names no database, or one of another program
             raise
         except Exception:  # noqa: BLE001
             conn = None
         try:
-            skip = STD_SKIP
-            if extra and args.cmd in extra:
-                return Result(extra[args.cmd][1](adapter, args, conn))
-            if args.cmd == "search":
-                items = forget.allowed(conn, adapter.search(args.query, limit=args.limit, since=args.since, **_opts(args, skip)))
-                _mark_known(conn, items)
-                seen.annotate(conn, items)
-                _track(conn, args, adapter.platform, items)
-                total = len(items)
-                if args.new_only:
-                    items = [i for i in items if not i["known"]]
-                return Result({"items": items, "count": len(items), "hidden_known": total - len(items)})
-            if args.cmd == "profile":
-                prof = adapter.profile(args.target, **_opts(args, skip))
-                data: dict[str, Any] = {"profile": prof}
-                if conn is not None and has(conn, "persons"):
-                    cands = persons.candidates(conn, name=prof.get("display_name"), handle=prof.get("handle"), platform=adapter.platform)
-                    data["person_candidates"] = cands
-                    if known := persons.known_account(conn, adapter.platform, prof):
-                        prof["known_person_id"] = known
-                if args.ingest:
-                    if conn is None:
-                        raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-                    run_id = runs.resolve_run(conn, args.run)
-                    data["ingest"] = _ingest_source(conn, prof, run_id)
-                return Result(data)
-            if args.cmd == "list":
-                forget.refuse_item(conn, args.source, adapter.platform)
-                place = adapter.goes_on_at(args.source, **_opts(args, skip)) if args.save_cursor else None
-                goes_on = place is not None and args.cursor is None
-                res = adapter.list(args.source, limit=args.limit, cursor=args.cursor, since=args.since, **({"position": _position(conn, place)} if goes_on else {}), **_opts(args, skip))
-                position = res.pop("position", None)
-                res["items"] = forget.allowed(conn, res["items"])
-                _mark_known(conn, res["items"])
-                seen.annotate(conn, res["items"])
-                _track(conn, args, adapter.platform, res["items"], (res.get("source") or {}).get("id"))
-                data = dict(res)
-                if args.new_only:
-                    data["items"] = [i for i in res["items"] if not i["known"]]
-                    data["hidden_known"] = len(res["items"]) - len(data["items"])
-                if args.catalog:
-                    if conn is None:
-                        raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-                    data["cataloged"] = _catalog_items(conn, adapter.platform, res, runs.resolve_run(conn, args.run))
-                    for it in res["items"]:
-                        if not it["known"] and it.get("visited") != "fetched":
-                            _visit(conn, args, it["id"], "seen", platform=adapter.platform, url=it.get("ref"), title=it.get("title"))
-                if args.enqueue or args.save_cursor:
-                    if conn is None:
-                        raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-                    run_id = runs.resolve_run(conn, args.run)
-                    if args.enqueue:
-                        data["enqueued"] = [queue.add(conn, {"target": it["ref"], "target_kind": "url", "platform": adapter.platform, "action": "fetch",
-                                                              "origin": "source_refresh", "origin_ref": (res.get("source") or {}).get("id") or args.source,
-                                                              "reason": it.get("title") or "new item from source refresh", "priority": 0.4}, run_id)
-                                            for it in res["items"] if not it["known"] and it.get("visited") != "queued"]
-                        for it in res["items"]:
-                            if not it["known"] and it.get("visited") != "queued":
-                                _visit(conn, args, it["id"], "queued", platform=adapter.platform, url=it.get("ref"), title=it.get("title"))
-                    if place is not None and not (goes_on and position is not None and (args.enqueue or args.catalog and not data["cataloged"]["failed"])):
-                        # The position passes only what was stored or queued, and paging by hand does not move it (SRC-R8).
-                        return Result(data, ["position_kept: the position of this source stays where it was. It moves on when a list that began there, without --cursor, queues or stores its entries (--enqueue, --catalog)"])
-                    if args.save_cursor and (res.get("source") or {}).get("id"):
-                        from fsh.core.db import transaction
-                        with transaction(conn):
-                            content.upsert_source(conn, {"id": res["source"]["id"], "title": _new_source_title(conn, res["source"])})
-                            content.set_source_cursor(conn, res["source"]["id"], position if goes_on else res.get("next_cursor"))
-                return Result(data)
-            forget.refuse_item(conn, args.item, adapter.platform)
-            rec = adapter.fetch(args.item, **_opts(args, skip))
-            forget.refuse_record(conn, rec)
-            path = write_record(rec)
-            _visit(conn, args, rec["id"], "fetched" if args.ingest else "seen", platform=adapter.platform, url=rec.get("url"), title=rec.get("title"))
-            out = rec if args.full else summarize(rec, path)
-            data = {"content": out}
-            if args.ingest:
-                if conn is None:
-                    raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-                run_id = runs.resolve_run(conn, args.run)
-                ing = content.add_content(conn, rec, run_id)
-                data["ingest"] = ing
-                return Result(data, ing.pop("warnings", []))
-            return Result(data)
+            return act(adapter, args, conn, who)
         finally:
             if conn is not None:
                 conn.close()
 
-    output.run_command(command, run, fmt)
+    output.run_command(command, run if sees else lambda: for_an_agent(run, " ".join(argv)), fmt)
+
+
+def for_an_agent(run: Callable[[], Result], said: str) -> Result:
+    """What an agent outside a session hears of it. `said`: its own call."""
+    res = told.plainly(run, said)
+    data = told.told(res.data) | ({"person_candidates": res.data["person_candidates"]} if "person_candidates" in res.data else {})
+    return Result(data, [told.known(w, "") for w in res.warnings], res.meta)
+
+
+def _people(conn: Any, args: argparse.Namespace, platform: str, prof: dict[str, Any], who: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Who in the store could this be, and whose account it is, as whoever asks sees the people there."""
+    view = conn if outside.sees(who) else outside.opened(config.db_path(args.db), who)
+    try:
+        cands = persons.candidates(view, name=prof.get("display_name"), handle=prof.get("handle"), platform=platform)
+        known = persons.known_account(view, platform, prof)
+        return shown.turned(cands, shown.hidden(view)), shown.turned(known, shown.hidden(view))
+    finally:
+        if view is not conn:
+            view.close()
 
 
 _CONTENT_TYPES = {"video", "short", "stream", "episode", "post", "thread", "chat_window", "article", "paper", "book", "filing", "page", "question", "repo", "file", "idea", "script"}
@@ -328,7 +362,7 @@ def _new_source_title(conn: Any, src: dict[str, Any]) -> str | None:
 
 
 def _position(conn: Any, source_id: str) -> str:
-    row = conn.execute("SELECT crawl_cursor FROM sources WHERE id = ?", (source_id,)).fetchone() if conn is not None else None
+    row = conn.execute("SELECT crawl_cursor FROM sources WHERE id = ?", (shown.stored(conn, source_id),)).fetchone() if conn is not None else None
     return row[0] or "" if row else ""
 
 

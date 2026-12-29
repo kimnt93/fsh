@@ -1,13 +1,13 @@
-"""The sessions from end to end: who runs (`Agent`), one reading session, one card session, and the plain loop that does both while nobody watches.
+"""The sessions from end to end: who runs (`Agent`), one session of each kind, and the plain loop that takes them in turn while nobody watches.
 
 Whoever asks for a session gets numbers and codes (contract C12), never a word of a page. An address that the agent has named goes into the queue."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import time
+from itertools import cycle
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Mapping, NamedTuple, Sequence
 from urllib.parse import urlsplit
@@ -15,8 +15,8 @@ from urllib.parse import urlsplit
 from fsh.agent import check, launch
 from fsh.agent.launch import CALLS, SECONDS, Ended
 from fsh.agent.programs import PROGRAMS, Start
-from fsh.core import content, queue, runs, sites, sources
-from fsh.core.db import Connection, transaction
+from fsh.core import content, persons, queue, runs, sites, sources, versions
+from fsh.core.db import Connection, Row, transaction
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
 
@@ -24,11 +24,12 @@ if TYPE_CHECKING:
     from fsh.core import embed
     from fsh.core.sites import Site
 
-PROMPTS = Path(__file__).with_name("prompts")
+PAGES = {"read": ("fsh-read", "read.md"), "learn": ("fsh-read", "learn.md"), "cards": ("fsh-cards", "cards.md"), "people": ("fsh-people", "people.md", "review.md")}  # kind -> its skill and what it reads there
 TASK = 500  # letters
 SHORTEST = 60  # seconds: with less than that left the loop begins no session
 LATER = 3600  # seconds until an item that was begun and not finished is handed out again
 LEAVE_OUT = frozenset("SITE_OFF SITE_STOPPED SITE_BUSY LOGIN_REQUIRED LOGIN_EXPIRED LIMIT_REACHED LAYOUT_CHANGED".split())  # what holds for the site, not for the one page
+BUSY = ("RATE_LIMITED", "BUDGET_EXHAUSTED")  # what holds for every page of a host
 
 
 # --- the agent program that the user has chosen -----------------------------------------------------------
@@ -74,24 +75,25 @@ def chosen() -> Agent:
 
 # --- one session ------------------------------------------------------------------------------------------
 
-def _prompt(kind: str, **words: str) -> tuple[str, str]:
-    """The instructions, and their version."""
-    text = (PROMPTS / f"{kind}.md").read_text(encoding="utf-8")
-    version = hashlib.sha256(text.encode()).hexdigest()[:8]
+def _prompt(conn: Connection, kind: str, **words: str) -> tuple[str, versions.Follows]:
+    """The instructions as the store keeps them for the active version (VER-R1)."""
+    skill, *names = PAGES[kind]
+    follows = versions.follow(conn, skill)
+    text = "\n\n".join(follows.pages[n].strip() for n in names) + "\n"
     for name, word in words.items():
         text = text.replace("{" + name + "}", word)
-    return text, version
+    return text, follows
 
 
 class _Row:
     """The line of `agent_sessions`. `task` is what the caller has asked for."""
 
-    def __init__(self, conn: Connection, run: int, kind: str, agent: Agent, version: str, site: str | None = None, content_id: str | None = None, task: str | None = None) -> None:
+    def __init__(self, conn: Connection, run: int, kind: str, agent: Agent, follows: versions.Follows, site: str | None = None, content_id: str | None = None, task: str | None = None) -> None:
         self.conn = conn
         with transaction(conn):
             self.id = int(conn.execute(
                 "INSERT INTO agent_sessions (run_id, kind, site, content_id, task, program, program_version, model, prompt_version, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (run, kind, site, content_id, task, agent.program, agent.version, agent.model or "default", version, utc_now())).lastrowid or 0)
+                (run, kind, site, content_id, task, agent.program, agent.version, agent.model or "default", follows.version, utc_now())).lastrowid or 0)
 
     def end(self, report: Mapping[str, Any], ended: Ended | None, stopped: str | None) -> None:
         with transaction(self.conn):
@@ -130,11 +132,11 @@ def read(conn: Connection, site: Site, task: str, agent: Agent, run: int, addres
             new.append(kept)
         return kept
 
-    prompt, version = _prompt("read", site=site.name, task=task, start="A page of the site is open already: begin with `look`." if address else "No page is open yet: begin with `find` or `open`; `open` takes `/` for the front page.")
+    prompt, follows = _prompt(conn, "read", site=site.name, task=task, start="A page of the site is open already: begin with `look`." if address else "No page is open yet: begin with `find` or `open`; `open` takes `/` for the front page.")
     reader = Reader(site, run, store)
     ended, stopped = None, "INTERRUPTED"
     try:
-        row = _Row(conn, run, "read", agent, version, site=site.name, task=f"queue item {item}" if item else task)
+        row = _Row(conn, run, "read", agent, follows, site=site.name, task=f"queue item {item}" if item else task)
         try:
             with reader._browser.within(seconds + 1):  # a page that hangs is ended with its session
                 first = reader.call("open", {"address": address}) if address else ""
@@ -167,12 +169,12 @@ def _enqueue(conn: Connection, site: Site, addresses: Sequence[str], session: in
 def cards(conn: Connection, content_id: str, agent: Agent, run: int, seconds: float = SECONDS, vectors: embed.Vectors | None = None) -> dict[str, Any]:
     """One card session."""
     from fsh.agent.cards import Cards
-    prompt, version = _prompt("cards")
-    tools = Cards(conn, content_id, run, vectors)
+    prompt, follows = _prompt(conn, "cards")
+    tools = Cards(conn, content_id, run, vectors, follows)
     ended, stopped = None, "INTERRUPTED"
     row: _Row | None = None
     try:
-        row = _Row(conn, run, "cards", agent, version, content_id=content_id)
+        row = _Row(conn, run, "cards", agent, follows, content_id=content_id)
         ended = _start(agent, tools, prompt, seconds)
         stopped = _stopped(tools.report(), ended)
     finally:
@@ -181,6 +183,21 @@ def cards(conn: Connection, content_id: str, agent: Agent, run: int, seconds: fl
             row.end(tools.report(), ended, stopped)
     report = tools.report()
     return {"session": row.id, "site": None, "content": content_id, "items": report["items"], "result": report["result"], "next": [], "stopped": stopped, "calls": ended.calls, "blocked": 0}
+
+
+def people(conn: Connection, agent: Agent, run: int, seconds: float = SECONDS) -> dict[str, Any]:
+    """One session for the open questions about people, best hints first."""
+    from fsh.agent.people import People
+    prompt, follows = _prompt(conn, "people")
+    tools, ended, stopped = People(conn, run, follows), None, "INTERRUPTED"
+    row = _Row(conn, run, "people", agent, follows)
+    try:
+        ended = _start(agent, tools, prompt, seconds)
+        stopped = _stopped(tools.report(), ended)
+    finally:
+        row.end(tools.report(), ended, stopped)
+    report = tools.report()
+    return {"session": row.id, "site": None, "items": report["items"], "result": report["result"], "next": [], "stopped": stopped, "calls": ended.calls, "blocked": 0}
 
 
 # --- an item of the queue ---------------------------------------------------------------------------------
@@ -245,70 +262,153 @@ def read_item(conn: Connection, item: Mapping[str, Any], agent: Agent, run: int,
     return answer, new
 
 
+def fetch_item(conn: Connection, item: Mapping[str, Any], run: int) -> dict[str, Any]:
+    """An item of an open source: its reader fetches it, and no program starts. The end of the item is as with a session."""
+    from fsh.commands import read as readers
+    code, wait = None, None
+    source = readers.reader_of(item)
+    try:
+        readers.of_item(conn, item["id"], run, True, "session")
+    except CliError as e:
+        code, wait = e.code, e.retry_after_sec
+    except BaseException:
+        queue.update(conn, item["id"], "pending", "INTERRUPTED", None, run)
+        raise
+    if code is None:
+        queue.update(conn, item["id"], "done", None, None, run)
+    elif code in ("URL_REFUSED", "NOT_FOUND", "GONE", "UNSUPPORTED"):
+        queue.update(conn, item["id"], "skipped", code, None, run)
+    else:
+        queue.update(conn, item["id"], "deferred", code, wait or LATER, run)
+    return {"item": item["id"], "source": source, "stopped": code}
+
+
 # --- the loop ---------------------------------------------------------------------------------------------
 
-def _waiting(conn: Connection, tried: set[str]) -> str | None:
-    """A text of the browser that has no cards yet: also one that an earlier loop could not finish."""
-    for r in conn.execute("SELECT c.id FROM browser_texts b JOIN contents c ON c.id = b.content_id WHERE c.process_status IN ('new', 'processing') ORDER BY b.read_at, c.id"):
-        if r[0] not in tried:
-            return r[0]
-    return None
+TURNS = ("cards", "read", "people")
 
 
-def _on(conn: Connection, left_out: Mapping[str, str]) -> list[str]:
-    """The sites with a warning that are on, the one with the most urgent item first."""
-    with sites.opened(make=False) as db:
-        on = [s.name for s in sites.every(sites.added_hosts()) if s.name not in left_out and sites.state(sites._row(db, s.name), s)[0] == "on"]
-    best = {r[0]: r[1] for r in conn.execute("SELECT platform, max(priority) FROM explore_queue WHERE status IN ('pending', 'deferred', 'in_progress') GROUP BY platform")}
-    return sorted((n for n in on if n in best), key=lambda n: -best[n])
+def _host(item: Mapping[str, Any]) -> str | None:
+    return urlsplit(item["target"]).hostname if item["target_kind"] == "url" else None
+
+
+class _Loop:
+    """What the next session of each kind is, and what is left out until the end."""
+
+    def __init__(self, conn: Connection, run: int, agent: Callable[[], Agent], vectors: embed.Vectors | None) -> None:
+        self.conn, self.run, self.agent, self.vectors = conn, run, agent, vectors
+        self.did: list[dict[str, Any]] = []
+        self.fetched: list[dict[str, Any]] = []
+        self.left_out: dict[str, str] = {}  # a site, a source or a skill -> why
+        self.tried: set[str] = set()
+        self._busy: set[str | None] = set()  # hosts of open sources; the caller gets no name of one, because a page may have named it
+        self._where: dict[tuple[str | None, str | None], tuple[str, bool] | None] = {}
+
+    def turn(self, kind: str, seconds: float) -> bool:
+        """One session or one item of this kind. False: nothing of it waits."""
+        skill = PAGES[kind][0]
+        if skill not in self.left_out:
+            try:
+                versions.follow(self.conn, skill)
+            except CliError as e:
+                self.left_out[skill] = e.code  # no version of it is active: the other kinds go on
+        if kind == "read":
+            return self._read(seconds)
+        return skill not in self.left_out and (self._cards if kind == "cards" else self._people)(seconds)
+
+    def _cards(self, seconds: float) -> bool:
+        """A text that has no cards yet, the newest first: also one that an earlier loop could not finish."""
+        for (text,) in self.conn.execute("SELECT id FROM contents WHERE process_status IN ('new', 'processing') ORDER BY fetched_at DESC, id").fetchall():
+            if text in self.tried:
+                continue
+            self.tried.add(text)
+            ready = self.agent()  # before anything is taken: a program that changed or was put away begins no session
+            try:
+                self.did.append(cards(self.conn, text, ready, self.run, seconds, self.vectors))
+            except CliError as e:
+                if e.code != "CONFLICT":  # another run has it
+                    raise
+                continue
+            return True
+        return False
+
+    def _people(self, seconds: float) -> bool:
+        if "people" in self.tried or not persons.review_list(self.conn, "open", 1)["reviews"]:
+            return False
+        self.did.append(people(self.conn, self.agent(), self.run, seconds))
+        if not self.did[-1]["items"]:
+            self.tried.add("people")  # the same questions would come again
+        return True
+
+    def _belongs(self, item: Mapping[str, Any]) -> tuple[str, bool] | None:
+        """The site or the open source of an item, and whether only a session reads it. None: an agent has to say what to do with it."""
+        from fsh.commands import read as readers
+        if (key := (item["platform"], _host(item))) not in self._where:
+            try:
+                self._where[key] = (readers.reader_of(item), False)
+            except CliError as e:
+                try:
+                    self._where[key] = (site_of(item).name, True) if e.code == "SITE_OFF" or item["platform"] in sites.added_hosts() else None
+                except CliError:
+                    self._where[key] = None
+        return self._where[key]
+
+    def _wanted(self, on: set[str]) -> Callable[[Row], bool]:
+        def wanted(r: Row) -> bool:
+            there = self._belongs(r)
+            if there is None or there[0] in self.left_out:
+                return False
+            if there[1]:
+                return there[0] in on and "fsh-read" not in self.left_out
+            return r["action"] != "search" and r["target_kind"] not in ("person", "query", "book") and _host(r) not in self._busy  # what a search finds, and who a name is, only an agent can say
+        return wanted
+
+    def _read(self, seconds: float) -> bool:
+        """The next item: of a site with a warning in a session, when it is on, and of an open source without one."""
+        with sites.opened(make=False) as db:
+            on = {s.name for s in sites.every(sites.added_hosts()) if sites.state(sites._row(db, s.name), s)[0] == "on"}
+        ready = self.agent() if on else None
+        items = queue.next_items(self.conn, 1, None, self.run, only=self._wanted(on))
+        if not items:
+            return False
+        there = self._belongs(items[0])
+        assert there
+        name, own = there
+        if not own:
+            self.fetched.append(fetch_item(self.conn, items[0], self.run))
+            if self.fetched[-1]["stopped"] in BUSY:
+                self._busy.add(_host(items[0]) or name)
+            return True
+        assert ready
+        try:
+            self.did.append(read_item(self.conn, items[0], ready, self.run, seconds)[0])
+        except CliError as e:
+            if e.code in LEAVE_OUT:
+                self.left_out[name] = e.code
+            elif e.code not in ("URL_REFUSED", "NOT_FOUND", "USAGE"):
+                raise
+        else:
+            if self.did[-1]["stopped"] in LEAVE_OUT:
+                self.left_out[name] = self.did[-1]["stopped"]
+        return True
 
 
 def go(conn: Connection, seconds: float, agent: Callable[[], Agent], run: int, clock: Callable[[], float] = time.monotonic, vectors: embed.Vectors | None = None) -> dict[str, Any]:
-    """One session after the other until the time is up or nothing waits: first the texts without cards, then the next item whose site is on. A stopped
-    site is left out, the others go on. Two programs in a row that end without `done` end the loop, because the third would, too."""
-    until, dead = clock() + seconds, 0
-    did: list[dict[str, Any]] = []
-    left_out: dict[str, str] = {}
-    tried: set[str] = set()
-    ended = "TIME"
+    """One after the other until the time is up or nothing waits, in turn: a text without cards, an item of the queue, questions about people. A kind of which nothing
+    waits is passed over. A stopped site is left out, the others go on. Two programs in a row that end without `done` end the loop, because the third would, too."""
+    until, empty = clock() + seconds, 0
+    work, ended = _Loop(conn, run, agent, vectors), "TIME"
     try:
-        while (left := until - clock()) >= SHORTEST:
-            left = min(left, SECONDS)
-            answer = None
-            ready = agent()  # before anything is taken: a program that changed or was put away begins no session
-            if text := _waiting(conn, tried):
-                tried.add(text)
-                try:
-                    answer = cards(conn, text, ready, run, left, vectors)
-                except CliError as e:
-                    if e.code != "CONFLICT":  # another run has it
-                        raise
-                    continue
-            else:
-                for name in _on(conn, left_out):
-                    if not (items := queue.next_items(conn, 1, name, run)):
-                        left_out[name] = "EMPTY"
-                        continue
-                    try:
-                        answer, _ = read_item(conn, items[0], ready, run, left)
-                    except CliError as e:
-                        if e.code in LEAVE_OUT:
-                            left_out[name] = e.code
-                        elif e.code not in ("URL_REFUSED", "NOT_FOUND", "USAGE"):
-                            raise
-                    else:
-                        if answer["stopped"] in LEAVE_OUT:
-                            left_out[name] = answer["stopped"]
-                    break
-                else:
-                    ended = "EMPTY"
-                    break
-            if answer:
-                did.append(answer)
-                dead = dead + 1 if answer["stopped"] == "AGENT_ENDED" else 0
-                if dead == 2:
-                    ended = "AGENT_ENDED"
-                    break
+        for kind in cycle(TURNS):
+            if (left := until - clock()) < SHORTEST:
+                break
+            empty = 0 if work.turn(kind, min(left, SECONDS)) else empty + 1
+            if empty == len(TURNS):
+                ended = "EMPTY"
+                break
+            if [a["stopped"] for a in work.did[-2:]] == ["AGENT_ENDED"] * 2:
+                ended = "AGENT_ENDED"
+                break
     except KeyboardInterrupt:
         ended = "INTERRUPTED"
-    return {"sessions": did, "ended": ended, "left_out": {n: c for n, c in left_out.items() if c != "EMPTY"}}
+    return {"sessions": work.did, "fetched": work.fetched, "ended": ended, "left_out": work.left_out}

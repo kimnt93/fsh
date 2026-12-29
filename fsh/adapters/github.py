@@ -9,7 +9,7 @@ from itertools import count
 from typing import Any
 
 from fsh.adapters.hackernews import Entry, Position, read_position, take_new
-from fsh.core import evidence, http
+from fsh.core import evidence, http, told
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import code_segments, paragraph_segments, refs
@@ -133,5 +133,7 @@ class GitHub(PlatformAdapter):
         owner, repo, _p = parse_ref(item)
         branch = branch or self._get(f"/repos/{owner}/{repo}")["default_branch"]
         d = self._get(f"/repos/{owner}/{repo}/git/trees/{branch}", recursive=1)
-        files = [{"path": t["path"], "size": t.get("size"), "readable": "." + t["path"].rsplit(".", 1)[-1].lower() in CODE_EXT} for t in d.get("tree", []) if t["type"] == "blob"]
+        files = [{"path": t["path"], "ref": told.file_address(f"{owner}/{repo}", branch, t["path"]), "size": t.get("size"), "readable": "." + t["path"].rsplit(".", 1)[-1].lower() in CODE_EXT} for t in d.get("tree", []) if t["type"] == "blob"]
         return {"repo": f"{owner}/{repo}", "branch": branch, "files": files, "truncated": d.get("truncated", False)}
+
+    verbs = {"tree": ([(("item",), {}), (("--branch",), {})], lambda self, args, conn: self.tree(args.item, branch=args.branch))}

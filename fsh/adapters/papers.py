@@ -109,5 +109,7 @@ class Papers(PlatformAdapter):
         if unknown:
             rec["extra"]["github_repo_unknown"] = unknown
         if pdf:
-            rec["extra"]["pdf_download_hint"] = f"uv run skills/document-reader/scripts/document.py fetch {paper['pdf']} --source-id arxiv:{aid}"
+            rec["extra"]["pdf_download_hint"] = f"fsh read document fetch {paper['pdf']} --source-id arxiv:{aid}"
         return rec
+
+    verbs = {"trending": ([(("--limit",), {"type": int, "default": 10}), (("--has-code",), {"action": "store_true"})], lambda self, args, conn: {"items": self.trending(limit=args.limit, has_code=args.has_code)})}

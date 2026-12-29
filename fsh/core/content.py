@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from fsh.core import fts, runs
+from fsh.core import fts, outside, runs, shown
 from fsh.core.db import Connection, Row, dumps, loads, savepoint, snippet, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import clean_text, hash_text
@@ -46,6 +46,7 @@ def _upsert_source(conn: Connection, src: dict[str, Any]) -> dict[str, Any]:
         raise CliError("VALIDATION_ERROR", "source needs an id like '<platform>:<kind>:<native>'",
                        details=[{"path": "/id", "problem": "missing or malformed"}])
     status = src.get("status")
+    sid = shown.stored(conn, sid)
     if status is not None and status not in SOURCE_STATUSES:
         raise CliError("VALIDATION_ERROR", f"source status must be one of {', '.join(SOURCE_STATUSES)}")
     parts = sid.split(":")
@@ -104,6 +105,7 @@ def list_sources(conn: Connection, platform: str | None = None, person: str | No
 
 
 def set_source_cursor(conn: Connection, source_id: str, cursor: str | None) -> dict[str, Any]:
+    source_id = shown.stored(conn, source_id)
     if conn.execute("SELECT 1 FROM sources WHERE id = ?", (source_id,)).fetchone() is None:
         raise CliError("NOT_FOUND", f"source {source_id} not found")
     conn.execute("UPDATE sources SET crawl_cursor = ?, last_crawled_at = ? WHERE id = ?", (cursor, utc_now(), source_id))
@@ -124,14 +126,15 @@ def _content_hash(texts: list[str]) -> str | None:
     return hash_text("\n".join(texts)) if texts else None
 
 
-def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None) -> dict[str, Any]:
+def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None, by_hand: bool = False) -> dict[str, Any]:
     """Store a ContentRecord. Returns `{id, status: created|updated|duplicate, segments_added, duplicate_of, warnings}`. `beside` writes in the same
-    transaction what belongs to this content."""
+    transaction what belongs to this content. `by_hand`: an agent outside a session has given the words, and it hears nothing of those that are there."""
     errs = schema_errors("content_record", record) + check_contiguous(record.get("segments", []))
     if errs:
         raise CliError("VALIDATION_ERROR", f"content record failed validation ({len(errs)} problem(s))", details=errs)
     from fsh.core import forget
     record = forget.without(conn, record)
+    record = {**record, "id": shown.stored(conn, record["id"]), **({"source": {**record["source"], "id": shown.stored(conn, record["source"]["id"])}} if (record.get("source") or {}).get("id") else {})}
 
     segments = []
     for i, s in enumerate(record["segments"]):
@@ -156,6 +159,8 @@ def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: C
         existing = conn.execute("SELECT * FROM contents WHERE id = ?", (cid,)).fetchone()
         if existing is None:
             result = _insert_content(conn, record, segments, source_id, author)
+        elif by_hand and conn.execute("SELECT 1 FROM content_segments WHERE content_id = ?", (cid,)).fetchone():
+            raise outside.error(f"the text {cid} is stored, and only its reader takes a new state of it", "`fsh read <source> fetch <address> --ingest` reads it again")  # LCK-R2: whether it is the same is not said
         else:
             persons.store_mentions(conn, cid, None, loads(existing["links_json"], []), run_id)  # a page from before migration 011 has its links nowhere else (PPL-R10)
             result = _update_content(conn, existing, record, segments, source_id, author, warnings)
@@ -387,6 +392,11 @@ NO_CLAIM = "json_remove(extra_json, '$._claim')"  # where a claim stood before m
 CLAIM_FIRST = "Claim it first: `fsh kb content claim <id> --run <run>` answers with the number and the end of the lease."
 
 
+def _no_claim(conn: Connection) -> str:
+    """An agent outside a session changes nothing of `extra_json`, which it does not see. Nobody reads the old claim any more."""
+    return "" if outside.is_locked(conn) else f", extra_json = {NO_CLAIM}"
+
+
 def claim_content(conn: Connection, content_id: str, run_id: int, reprocess: bool = False, now: str | None = None) -> dict[str, Any]:
     """Hands the content to the run for 30 minutes, which each of its writes begins anew. The run that holds it keeps its lease; every other one
     waits for the end. `reprocess` begins again at the first segment; for a content that is processed or failed it is new work."""
@@ -412,10 +422,10 @@ def claim_content(conn: Connection, content_id: str, run_id: int, reprocess: boo
             runs.keep_lease(conn, "content", content_id, lease, now)
         if said == "handed":
             upto = -1 if reprocess else c["processed_upto_seq"]
-            conn.execute(f"UPDATE contents SET process_status = 'processing', extra_json = {NO_CLAIM}, processed_upto_seq = ?, updated_at = ? WHERE id = ?", (upto, now, content_id))
+            conn.execute(f"UPDATE contents SET process_status = 'processing'{_no_claim(conn)}, processed_upto_seq = ?, updated_at = ? WHERE id = ?", (upto, now, content_id))
         elif said == "spent":
             why = f"handed out {lease.hand_outs} times and never finished" + (f"; before that: {c['process_error']}" if c["process_error"] else "")
-            conn.execute(f"UPDATE contents SET process_status = 'failed', process_error = ?, extra_json = {NO_CLAIM}, updated_at = ? WHERE id = ?", (why, now, content_id))
+            conn.execute(f"UPDATE contents SET process_status = 'failed', process_error = ?{_no_claim(conn)}, updated_at = ? WHERE id = ?", (why, now, content_id))
     if said == "held":
         raise CliError("CONFLICT", f"{content_id} is being processed by run {lease.run} until {lease.ends_at}", "Pick another content: each write of that run gives it 30 more minutes.")
     if said == "spent":

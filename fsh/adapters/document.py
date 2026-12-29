@@ -87,7 +87,7 @@ def child() -> None:
     except Exception as e:  # a broken file breaks a reader in many ways
         if _no_memory(e):
             return
-        said = {"error": ["VALIDATION_ERROR", f"{Path(path).name} is no {kind} that fsh can read: {type(e).__name__}: {str(e)[:200]}", "the file is broken or something else than its name says"]}
+        said = {"error": ["VALIDATION_ERROR", f"{Path(path).name} is no {kind} that fsh can read ({type(e).__name__})", "the file is broken or something else than its name says"]}
     sys.stdout.write(json.dumps(said))
 
 
@@ -379,3 +379,23 @@ class Document(PlatformAdapter):
             except CliError as e:
                 out.append((p, None, e.message))
         return out
+
+    def _scan(self, args, conn):
+        from fsh.core import content, runs, shown
+        from fsh.core.platform import write_record
+        results = []
+        for path, rec, err in self.scan_dir(args.dir):
+            if rec is None:
+                results.append({"file": path.name, "status": "skipped", "reason": err})
+                continue
+            entry = {"file": path.name, "id": rec["id"], "segments": len(rec["segments"]), "record_path": write_record(rec)}
+            if args.ingest:
+                entry["ingest"] = content.add_content(conn, rec, runs.resolve_run(conn, args.run))
+                entry["id"] = shown.stored(conn, rec["id"])
+                done = path.parent / "done"
+                done.mkdir(exist_ok=True)
+                path.rename(done / path.name)
+            results.append(entry)
+        return {"files": results, "moved_to_done": bool(args.ingest)}
+
+    verbs = {"scan": ([(("--dir",), {"help": "folder to scan (default: data/inbox/documents)"}), (("--ingest",), {"action": "store_true"})], _scan)}

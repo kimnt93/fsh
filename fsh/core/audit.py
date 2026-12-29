@@ -142,13 +142,13 @@ def run(conn: Connection, limit: int = 15) -> dict[str, Any]:
     if out["links"]["confirmed_with_thin_evidence"]:
         todo.append(f"{out['links']['confirmed_with_thin_evidence']} confirmed links have thin evidence: open each page and write what you saw")
     if out["links"]["needs_review"]:
-        todo.append(f"{out['links']['needs_review']} links wait for review: open them (person-profiler)")
+        todo.append(f"{out['links']['needs_review']} links wait for review: the user decides them with `fsh persons review`")
     if out["persons"]["without_active_card"]:
         todo.append(f"{out['persons']['without_active_card']} people have no active card: fetch and mine their best content")
     if out["contents"]["fetched_not_mined"]:
-        todo.append(f"{out['contents']['fetched_not_mined']} fetched contents are not mined yet (market-idea-miner)")
+        todo.append(f"{out['contents']['fetched_not_mined']} fetched contents are not mined yet (skill fsh-cards)")
     if out["sources"]["without_person"]:
-        todo.append(f"{out['sources']['without_person']} sources have no person: person-explorer / person-matcher")
+        todo.append(f"{out['sources']['without_person']} sources have no person: skill fsh-people")
     from fsh.core import taxonomy
     unlisted = {k: v["unlisted_values"] for k, v in taxonomy.build(conn).items() if v.get("unlisted_values") and not k.startswith("skills")}
     out["unlisted_values"] = unlisted

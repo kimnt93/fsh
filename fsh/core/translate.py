@@ -1,6 +1,6 @@
 """Language and translation bookkeeping (specs/10-semantic-search.md §3).
 
-Scripts never detect a language and never translate: the agent does both with the `translator` skill and stores the results here.
+Scripts never detect a language and never translate: a locked session does both, or a person, and stores the results here.
 `contents.language` is the agent's verdict for a whole content (BCP-47, `en`, `vi`, `mixed`); a segment can override it through its
 row in `segment_translations` (`source_lang` = `en` with the original text, or any other language with the English text).
 Only English text is embedded, so a content whose language is still unknown is not embedded until the agent has looked at it.

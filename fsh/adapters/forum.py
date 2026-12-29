@@ -210,3 +210,5 @@ class Forum(PlatformAdapter):
         rec["extra"]["engine"] = engine
         rec["extra"]["warning"] = "generic engine: only the first page was read; paginate with the agent"
         return rec
+
+    verbs = {"detect": ([(("url",), {})], lambda self, args, conn: self.detect(args.url))}

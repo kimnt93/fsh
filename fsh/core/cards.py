@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from fsh.core import config, contradictions, embed, fts, outside, support, vocab
+from fsh.core import contradictions, embed, fts, outside, support, versions, vocab
 from fsh.core.db import Connection, OperationalError, Row, dumps, loads, savepoint, transaction
 from fsh.core.ids import parse_since, utc_now
 from fsh.core.normalize import quote_in, quote_key
@@ -45,16 +45,6 @@ CARD_JSON_FIELDS = {"conditions": "conditions_json", "instruments": "instruments
                     "terms": "terms_json", "aliases": "aliases_json", "entities": "entities_json", "numbers": "numbers_json"}
 SEG_LOOKAHEAD = 2
 MAX_TERMS = 15
-
-
-def transformer_version() -> str:
-    """`metadata.version` of the knowledge-transformer SKILL.md (e.g. `kt-1.0`)."""
-    p = config.repo_root() / "skills" / "knowledge-transformer" / "SKILL.md"
-    try:
-        m = re.search(r'^\s+version:\s*"?([^"\n]+)"?', p.read_text(encoding="utf-8"), re.M)
-        return m.group(1).strip() if m else "kt-1.0"
-    except OSError:
-        return "kt-1.0"
 
 
 # --- validation -----------------------------------------------------------------------------------------
@@ -145,8 +135,8 @@ def _check_citation(conn: Connection, cit: dict[str, Any], legacy_cit: bool, leg
     content = conn.execute("SELECT id, fetch_method FROM contents WHERE id = ?", (cid,)).fetchone() if cid else None
     if content is None:
         out.append(_problem("/citation/content_id", "VALIDATION_ERROR", f"content {cid} does not exist"))
-    elif outside.withheld(conn, cid):  # an answer to "does this quote stand there" would give the words away, one by one
-        out.append(_problem("/citation/content_id", outside.TOLD, f"content {cid} was read by the browser: an agent cannot quote what it does not see", outside.HINT))
+    elif outside.is_locked(conn):  # an answer to "does this quote stand there" would give the words away, one by one
+        out.append(_problem("/citation/content_id", outside.TOLD, "an agent outside a session cannot quote what it does not see", outside.HINT))
     elif not content["fetch_method"] and not legacy:
         out.append(_problem("/citation/content_id", "VALIDATION_ERROR", f"content {cid} has no fetch provenance (fetch_method is empty): its text was not fetched by a platform skill",
                             "fetch it with the platform skill (`fetch <url> --ingest --run R`); never write content text yourself (docs/agent-guide.md)"))
@@ -286,11 +276,20 @@ def spec_from_text(conn: Connection, text: str) -> Spec:
     return Spec(_expand_terms(conn, _phrases_to_terms(conn, text)), [text], fts.significant_words(text), fts.significant_words(text, 15), [])
 
 
-def _sub_queries(spec: Spec) -> list[tuple[str, list[str], str]]:
-    """(name, words or phrases of which any may match, columns)."""
+def _sub_queries(spec: Spec, locked: bool = False) -> list[tuple[str, list[str], str]]:
+    """(name, words or phrases of which any may match, columns). `locked`: for an agent, whom a card that comes would tell that its guess stands in a quote (LCK-R2)."""
     q = [("q_terms", spec.terms, "terms"), ("q_subject", spec.subject_words, "subject"), ("q_claim", spec.claim_words, "{claim conditions}"),
-         ("q_alias", [a for a in spec.aliases if a.strip()], "{aliases quotes}"), ("q_entities", spec.entities, "entities")]
+         ("q_alias", [a for a in spec.aliases if a.strip()], "aliases" if locked else "{aliases quotes}"), ("q_entities", spec.entities, "entities")]
     return [(name, words, column) for name, words, column in q if any(words)]
+
+
+OPEN_COLUMNS = "{subject claim conditions terms aliases entities}"
+
+
+def _without_quotes(conn: Connection, expr: str) -> str:
+    """The same expression, asked of every column but the quotes. It has to be a whole one first: else a bracket of its own could end the one around it."""
+    conn.execute("SELECT 1 FROM knowledge_cards_fts WHERE knowledge_cards_fts MATCH ? AND rowid < 0", (expr,)).fetchone()
+    return f"{OPEN_COLUMNS} : ({expr})"
 
 
 def _best_cards(conn: Connection, words: list[str], column: str, depth: int, also: str, args: list[Any], total: int) -> list[int]:
@@ -385,11 +384,13 @@ def retrieve(conn: Connection, spec: Spec, limit: int = 10, filters: dict[str, A
     if mode != "semantic":
         also, args = (f"AND +rowid {ACTIVE_SQL}", []) if allowed is None else (f"AND +rowid {AMONG_SQL}", [dumps(allowed)])
         depth, total = max(LEX_DEPTH, limit), conn.execute("SELECT COUNT(*) FROM knowledge_cards").fetchone()[0]
-        for name, words, column in _sub_queries(spec):
+        for name, words, column in _sub_queries(spec, outside.is_locked(conn)):
             for rank, cid in enumerate(_best_cards(conn, words, column, depth, also, args, total), 1):
                 ranks.setdefault(cid, {})[name] = rank
         for i, expr in enumerate(spec.fts_queries):  # written by the agent, so it may be no valid expression
             try:
+                if outside.is_locked(conn):
+                    expr = _without_quotes(conn, expr)
                 rows = conn.execute(f"SELECT rowid FROM knowledge_cards_fts WHERE knowledge_cards_fts MATCH ? {also} ORDER BY {SCORE}, rowid LIMIT ?", (expr, *args, depth)).fetchall()
             except OperationalError as e:
                 warnings.append(f"q_agent_{i} skipped (FTS syntax error: {e})")
@@ -427,7 +428,7 @@ def search_cards(conn: Connection, query_card: dict[str, Any] | None = None, tex
                  limit: int = 30, mode: str = "auto", extra_filters: dict[str, Any] | None = None,
                  vectors: embed.Vectors | None = None, today: str | None = None) -> dict[str, Any]:
     """`mode`: lexical (BM25 only) | semantic (vectors only) | hybrid (RRF of both) | auto (hybrid when vectors exist).
-    The query must already be English: a Query Card is, free `--text` is the agent's responsibility (skill `translator`)."""
+    The query must already be English: a Query Card is, of a free `--text` the caller has seen to it."""
     if mode not in ("auto", "lexical", "semantic", "hybrid"):
         raise CliError("USAGE", f"unknown mode {mode!r}", "auto | lexical | semantic | hybrid")
     if query_card is not None:
@@ -456,7 +457,7 @@ def _snapshot(conn: Connection, card_id: int, reason: str, run_id: int | None) -
     return int(cur.lastrowid)
 
 
-def _insert_card(conn: Connection, card: dict[str, Any], run_id: int) -> int:
+def _insert_card(conn: Connection, card: dict[str, Any], run_id: int, version: str) -> int:
     cur = conn.execute(
         """INSERT INTO knowledge_cards (card_version, kind, domain, category, subject, claim, conditions_json, action, horizon,
                instruments_json, regime_json, terms_json, aliases_json, entities_json, numbers_json, evidence_level,
@@ -466,7 +467,7 @@ def _insert_card(conn: Connection, card: dict[str, Any], run_id: int) -> int:
          dumps(card.get("conditions", [])), card.get("action") or "NONE", card.get("horizon") or "n/a",
          dumps(card.get("instruments", [])), dumps(card.get("regime", [])), dumps(card["terms"]),
          dumps(card.get("aliases", [])), dumps(card.get("entities", [])), dumps(card.get("numbers", {})),
-         card["evidence_level"], card.get("invalidation"), card.get("notes"), transformer_version(),
+         card["evidence_level"], card.get("invalidation"), card.get("notes"), version,
          produced_by(conn, run_id), run_id),
     )
     return int(cur.lastrowid)
@@ -478,7 +479,7 @@ SAID_ON = """CASE WHEN published_at GLOB '[12][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0
            WHEN published_at GLOB '[12][0-9][0-9][0-9]' THEN published_at || '-12-31' END"""
 
 
-def _insert_citation(conn: Connection, card_id: int, cit: dict[str, Any], stance: str, level: str, run_id: int) -> int | None:
+def _insert_citation(conn: Connection, card_id: int, cit: dict[str, Any], stance: str, level: str, run_id: int, version: str) -> int | None:
     """The quote with the evidence that it brings itself. The same place supports a card once; nobody turns it round or brings it back by saying it again."""
     seq = cit.get("segment_seq")
     old = conn.execute("SELECT id, stance, withdrawn_at FROM card_citations WHERE card_id = ? AND content_id = ? AND segment_seq = ?", (card_id, cit["content_id"], seq)).fetchone()
@@ -502,10 +503,10 @@ def _insert_citation(conn: Connection, card_id: int, cit: dict[str, Any], stance
         r[0] for r in conn.execute("SELECT text FROM content_segments WHERE content_id = ? AND seq BETWEEN ? AND ? ORDER BY seq", (cit["content_id"], seq, seq + SEG_LOOKAHEAD)))))
     cur = conn.execute(
         """INSERT OR IGNORE INTO card_citations (card_id, content_id, segment_seq, locator_json, person_id, author_handle,
-               speaker_role, attribution_confidence, quote, quote_verified, stance, evidence_level, said_on, run_id, added_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               speaker_role, attribution_confidence, quote, quote_verified, stance, evidence_level, said_on, run_id, skill_version, added_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (card_id, cit["content_id"], seq, dumps(locator), sp.get("person_id"), sp.get("handle"), role, sp["confidence"],
-         cit["quote"], verified, stance, level, said_on(conn, cit["content_id"], now := utc_now()), run_id, now),
+         cit["quote"], verified, stance, level, said_on(conn, cit["content_id"], now := utc_now()), run_id, version, now),
     )
     return int(cur.lastrowid) if cur.rowcount else None
 
@@ -606,7 +607,7 @@ def _raise_evidence(conn: Connection, card_id: int, run_id: int, kept: tuple[int
         into = card["merged_into"]
 
 
-def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool = False) -> dict[str, Any]:
+def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool = False, version: str = versions.BY_HAND) -> dict[str, Any]:
     """Apply one decision. Caller provides the transaction/savepoint."""
     probe = dec
     cit = (dec.get("new_card") or {}).get("citation") if isinstance(dec, dict) else None
@@ -648,11 +649,11 @@ def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool 
         if more:
             _snapshot(conn, target_id, "dedup same: union aliases/entities", run_id)
             _set_cols(conn, target_id, merged)
-        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
+        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id, version)
         _raise_evidence(conn, target_id, run_id, (target_id,) if more else ())
     elif kind == "disputes":  # somebody rejects the claim and has none of their own: only the quote is new
         result = target_id
-        _insert_citation(conn, result, card["citation"], "disputes", card["evidence_level"], run_id)
+        _insert_citation(conn, result, card["citation"], "disputes", card["evidence_level"], run_id, version)
     elif kind == "refines":
         result = target_id
         updates = dict(dec.get("updates") or {})
@@ -661,11 +662,11 @@ def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool 
         changes = apply_updates(conn, target, updates)
         _snapshot(conn, target_id, "dedup refines", run_id)
         _set_cols(conn, target_id, changes)
-        _insert_citation(conn, result, card["citation"], "refines", card["evidence_level"], run_id)
+        _insert_citation(conn, result, card["citation"], "refines", card["evidence_level"], run_id, version)
         _raise_evidence(conn, target_id, run_id, (target_id,))
     else:
-        result = _insert_card(conn, card, run_id)
-        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
+        result = _insert_card(conn, card, run_id, version)
+        _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id, version)
 
     from_card, settled = result, []
     for l in links:
@@ -680,20 +681,23 @@ def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool 
     conn.execute(
         """INSERT INTO dedup_decisions (fingerprint, new_card_json, candidate_ids_json, decision, target_card, result_card,
                rationale, produced_by, run_id, transformer_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (fp, dumps(card), dumps(dec["candidate_ids"]), kind, target_id if target else None, result, dec["rationale"], produced_by(conn, run_id), run_id, transformer_version()),
+        (fp, dumps(card), dumps(dec["candidate_ids"]), kind, target_id if target else None, result, dec["rationale"], produced_by(conn, run_id), run_id, version),
     )
     return {"status": "committed", "decision": kind, "result_card": result, "target_card": target_id if target else None,
             **({"settled_before": settled, "note": "these contradictions stay as they were decided; `fsh review decide <id> --type contradiction --as open` opens one again"} if settled else {})}
 
 
-def commit_decisions(conn: Connection, decisions: list[dict[str, Any]], run_id: int, legacy: bool = False) -> list[dict[str, Any]]:
-    """One BEGIN IMMEDIATE for the file, one SAVEPOINT per decision: a failed decision rolls back only itself."""
+def commit_decisions(conn: Connection, decisions: list[dict[str, Any]], run_id: int, legacy: bool = False, made_by: versions.Follows | None = None) -> list[dict[str, Any]]:
+    """One BEGIN IMMEDIATE for the file, one SAVEPOINT per decision: a failed decision rolls back only itself. `made_by`: the instructions of the session that hands
+    them in; whether these still may store is asked in this very step (SKL-R9)."""
+    versions.must_have(conn)
     results: list[dict[str, Any]] = []
     with transaction(conn):
+        version = versions.may_store(conn, made_by, run_id)
         for i, dec in enumerate(decisions):
             try:
                 with savepoint(conn, "decision"):
-                    res = commit_one(conn, dec, run_id, legacy)
+                    res = commit_one(conn, dec, run_id, legacy, version)
                 results.append({"index": i, **res})
             except CliError as e:
                 err = {"code": e.code, "message": e.message}
@@ -761,11 +765,14 @@ def _name_the_others(conn: Connection, card_id: int, links: list[dict[str, Any]]
 
 
 def _reasons(conn: Connection, card_id: int) -> dict[int, str]:
-    """Why each quote was taken back, the last time that it was: `change_quote` writes it into the history of the card."""
-    out = {}
-    for (text,) in conn.execute(f"{support.FAMILY} SELECT h.reason FROM family f JOIN card_history h ON h.card_id = f.id WHERE h.reason LIKE 'quote % taken back%' ORDER BY h.id", (dumps([card_id]),)):
+    """Why each quote was taken back, the last time that it was: `change_quote` writes it into the history of the card. An agent does not see each reason, and of
+    one that it does not see it could be any quote's: so none from before it counts."""
+    out: dict[int, str] = {}
+    for (text,) in conn.execute(f"{support.FAMILY} SELECT h.reason FROM family f JOIN card_history h ON h.card_id = f.id WHERE h.reason LIKE 'quote % taken back%' OR h.reason = '' ORDER BY h.id", (dumps([card_id]),)):
         if m := re.fullmatch(r"quote (\d+) taken back[^:]*: (.*)", text, re.S):
             out[int(m[1])] = m[2]
+        else:
+            out.clear()
     return out
 
 
@@ -791,19 +798,14 @@ def _why(conn: Connection, card_id: int, quotes: list[support.Said], day: int) -
             "content_id": c["content_id"], "title": c["title"], "link": c["url"], "place": {"segment_seq": c["segment_seq"], **loads(c["locator_json"], {})},
             "day_said": c["said_on"], "day_given_by_source": c["published_at"], "day_read": c["fetched_at"], "day_stored": c["added_at"], "read_with": method or None, "logged_in_browser": method.startswith("browser"),
             "person": {"id": c["person_id"], "name": c["canonical_name"], "handle": c["author_handle"], "role": c["speaker_role"], **persons.speaks(conn, c["person_id"], c["content_id"])},
-            "run": {"id": c["run_id"], "skill": c["skill"], "harness": c["harness"], "model": c["model"], "started_at": c["started_at"]} if c["run_id"] is not None else None,
+            "run": {"id": c["run_id"], "skill": c["skill"], "harness": c["harness"], "model": c["model"], "started_at": c["started_at"], "instructions": c["skill_version"] if "skill_version" in c.keys() else None} if c["run_id"] is not None else None,
             "decision": decisions.get((c["content_id"], c["segment_seq"])),
             "counts": {"side": "against" if q.against else "for", "person": q.person or "not settled: counts together with all others who are not", "evidence_level": q.level, "days_old": day - q.said,
                        "age_share": support.age_share(q.kind, day - q.said), "weight": support.weight(q, day)} if q else None,
-            **({"taken_back": c["withdrawn_at"], "taken_back_why": _shown(conn, (back or {}).get(c["id"]), c["content_id"])} if c["withdrawn_at"] else {}),
+            **({"taken_back": c["withdrawn_at"], "taken_back_why": (back or {}).get(c["id"])} if c["withdrawn_at"] else {}),
             **({"changes": [{**dict(s), "live": bool(s["live"])} for s in states]} if len(states) > 1 else {}),
         })
     return out
-
-
-def _shown(conn: Connection, reason: str | None, content_id: str) -> str | None:
-    """A reason may repeat words of its quote: when the browser has read that text, an agent gets the reason only when it stands the check of a name."""
-    return None if reason and outside.withheld(conn, content_id) and outside.why_not(reason, outside.NAME) else reason
 
 
 MOST_COUNTED, LOOKED_AT = 4000, 2000
@@ -863,7 +865,7 @@ def attach_people(conn: Connection, cards: list[dict[str, Any]]) -> None:
     people: dict[int, list[dict[str, Any]]] = {}
     for r in conn.execute(
             f"SELECT c.card_id, p.id, p.canonical_name AS name, p.avatar_path AS avatar, p.profession FROM card_backing c "
-            f"JOIN persons p ON p.id = c.person_id WHERE c.card_id IN ({marks}) GROUP BY c.card_id, p.id ORDER BY c.card_id, MAX(c.attribution_confidence) DESC, p.id", ids):
+            f"JOIN persons p ON p.id = c.person_id WHERE c.card_id IN ({marks}) GROUP BY c.card_id, p.id, p.canonical_name, p.avatar_path, p.profession ORDER BY c.card_id, MAX(c.attribution_confidence) DESC, p.id", ids):
         people.setdefault(r["card_id"], []).append({"id": r["id"], "name": r["name"], "avatar": r["avatar"], "profession": r["profession"]})
     first: dict[int, dict[str, Any]] = {}
     for r in conn.execute(
@@ -1017,7 +1019,7 @@ def merge_cards(conn: Connection, src: int, dst: int, reason: str, run_id: int) 
 
 
 def link_cards(conn: Connection, src: int, dst: int, relation: str, reason: str, run_id: int) -> dict[str, Any]:
-    """Add a link between two active cards after the fact (self-improver data fix). The source card is snapshotted first; `unlink_cards` reverts it."""
+    """Add a link between two active cards after the fact (a repair). The source card is snapshotted first; `unlink_cards` reverts it."""
     if relation not in ("related", "contradicts", "prerequisite", "example_of", "refines"):
         raise CliError("VALIDATION_ERROR", f"unknown relation {relation!r}")
     if src == dst:
@@ -1059,7 +1061,7 @@ def unlink_cards(conn: Connection, src: int, dst: int, relation: str, reason: st
 
 def undo(conn: Connection, history_id: int, run_id: int) -> dict[str, Any]:
     """Restore a card's fields from a snapshot and move its citations back (links are re-added, never removed)."""
-    h = conn.execute("SELECT * FROM card_history WHERE id = ?", (history_id,)).fetchone()
+    h = conn.execute("SELECT card_id, snapshot_json FROM main.card_history WHERE id = ?", (history_id,)).fetchone()
     if h is None:
         raise CliError("NOT_FOUND", f"history entry {history_id} not found")
     snap = loads(h["snapshot_json"], {})

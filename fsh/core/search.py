@@ -17,7 +17,7 @@ import unicodedata
 from itertools import groupby
 from typing import Any
 
-from fsh.core import cards as cards_mod, embed, fts, support
+from fsh.core import cards as cards_mod, embed, fts, outside, support
 from fsh.core.db import Connection, dumps, snippet
 from fsh.core.ids import utc_now
 from fsh.core.output import CliError
@@ -54,7 +54,7 @@ def _rrf(lex: list[str], vec: list[str]) -> dict[str, tuple[float, dict[str, int
 
 def _use_vectors(conn: Connection, mode: str, kind: str, warnings: list[str], vectors: embed.Vectors | None) -> embed.Vectors | None:
     """The vectors to search in; None when this type is searched by words. The mode comes first: a search by words loads nothing for vectors."""
-    if mode == "lexical":
+    if mode == "lexical" or kind == "segment" and outside.is_locked(conn):
         return None
     if cards_mod.have_vectors(conn, kind, vectors):
         return vectors or embed.shared()
@@ -204,11 +204,33 @@ def _as_list(v: Any) -> list[Any]:
     return v if isinstance(v, list) else [v]
 
 
+NO_TEXTS = "an agent outside a session finds cards, people and rulebooks; `fsh agent cards <content id>` turns a text into cards"
+
+
+def _seen_people(conn: Connection, expr: str, words: list[str], limit: int) -> list[str]:
+    """`_persons` by words for an agent: the index also holds names that it does not see, and its order counts them. So the index only says who may be meant."""
+    may = [r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ?", (expr,))]
+    said: dict[str, list[str]] = {r[0]: [r[1], r[2] or ""] for r in conn.execute(f"SELECT id, canonical_name, bio FROM persons WHERE status = 'active' AND id {AMONG}", (dumps(may),))}
+    for pid, alias in conn.execute(f"SELECT person_id, alias FROM person_aliases WHERE person_id {AMONG}", (dumps(may),)):
+        said.get(pid, []).append(alias)
+    people = conn.execute("SELECT COUNT(*) FROM persons").fetchone()[0]
+    return _ranked([(pid, " ".join(texts)) for pid, texts in sorted(said.items())], words, people)[:limit]
+
+
+def _ranked(rows: list[tuple[str, str]], words: list[str], total: int) -> list[str]:
+    """The rows that hold any of the words, best first, by nothing but what stands in them."""
+    texts = [t for _, t in rows]
+    lines = [" " + "  ".join(_index_words(t)) + " " for t in texts]
+    counts = {w: sum(" " + "  ".join(_index_words(w)) + " " in line for line in lines) for w in words}
+    return [ref for score, (ref, _) in sorted(zip(_bm25(texts, counts, total), rows), key=lambda x: (-x[0], x[1][0])) if score > 0]
+
+
 def _persons(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
-        lex = [r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ? AND +person_id NOT IN (SELECT id FROM persons WHERE status <> 'active') "
+        lex = _seen_people(conn, expr, fts.significant_words(q, 12), max(OTHER_DEPTH, limit)) if outside.is_locked(conn) else [
+               r[0] for r in conn.execute("SELECT person_id FROM persons_fts WHERE persons_fts MATCH ? AND +person_id NOT IN (SELECT id FROM persons WHERE status <> 'active') "
                                           "ORDER BY bm25(persons_fts), rowid LIMIT ?", (expr, max(OTHER_DEPTH, limit)))]
     vec = []
     if use := _use_vectors(conn, mode, "person", warnings, vectors):
@@ -228,19 +250,30 @@ def _persons(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int,
     return out
 
 
+def _seen_books(conn: Connection, expr: str, words: list[str], allowed: list[int], limit: int) -> list[str]:
+    """`_skills` by words for an agent, among the rulebooks that it may read; how many others there are, and what they hold, changes no order."""
+    hits = [r[0] for r in conn.execute(f"SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ? AND +rowid {AMONG}", (expr, dumps(allowed)))]
+    rows = [(str(r[0]), " ".join(x or "" for x in tuple(r)[1:])) for r in conn.execute(f"SELECT id, skill_name, category, title, summary, content_markdown FROM person_skills WHERE id {AMONG} ORDER BY id", (dumps(hits),))]
+    found = _ranked(rows, words, len(allowed))
+    return [*found, *(r for r, _ in rows if r not in set(found))][:limit]  # the index also knows other forms of a word
+
+
 def _skills(conn: Connection, q: str, mode: str, f: dict[str, Any], limit: int, warnings: list[str], vectors: embed.Vectors | None) -> list[dict[str, Any]]:
     where, args = [], []
     for key in ("person_id", "category"):
         if f.get(key):
             where.append(f"k.{key} {AMONG}")
             args.append(dumps(_as_list(f[key])))
+    if outside.is_locked(conn):
+        where.append("k.with_words = 0")
     allowed = [r[0] for r in conn.execute(f"SELECT k.id FROM person_skills k WHERE {' AND '.join(where)}", args)] if where else None
     if allowed == []:
         return []
     lex: list[str] = []
     expr = _expr(q)
     if mode != "semantic" and expr:
-        lex = [str(r[0]) for r in conn.execute(f"SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ?{'' if allowed is None else f' AND +rowid {AMONG}'} "
+        lex = _seen_books(conn, expr, fts.significant_words(q, 12), allowed or [], max(OTHER_DEPTH, limit)) if outside.is_locked(conn) else [
+               str(r[0]) for r in conn.execute(f"SELECT rowid FROM person_skills_fts WHERE person_skills_fts MATCH ?{'' if allowed is None else f' AND +rowid {AMONG}'} "
                                                "ORDER BY bm25(person_skills_fts), rowid LIMIT ?", (expr, *([] if allowed is None else [dumps(allowed)]), max(OTHER_DEPTH, limit)))]
     vec = []
     if use := _use_vectors(conn, mode, "skill", warnings, vectors):
@@ -285,9 +318,15 @@ def search(conn: Connection, query: str, *, types: list[str] | None = None, mode
     bad = [t for t in types if t not in TYPES]
     if bad:
         raise CliError("USAGE", f"unknown type(s) {', '.join(bad)}", f"one of {', '.join(TYPES)}")
+    warnings: list[str] = []
+    if "contents" in types and outside.is_locked(conn):
+        types = [t for t in types if t != "contents"]
+        if not types:
+            raise outside.error("a hit in a text says that a word stands there", NO_TEXTS)
+        warnings.append(f"texts are left out: {NO_TEXTS}")
     filters = {k: v for k, v in (filters or {}).items() if v not in (None, "", [])}
     ignored = sorted(k for k in filters if not any(k in FILTERS[t] for t in types))
-    warnings: list[str] = [f"filter(s) {', '.join(ignored)} do not apply to the selected types and were ignored"] if ignored else []
+    warnings += [f"filter(s) {', '.join(ignored)} do not apply to the selected types and were ignored"] if ignored else []
     cap = per_type or max(limit, 30)
     merged: list[dict[str, Any]] = []
     facets: dict[str, int] = {}
@@ -301,7 +340,7 @@ def search(conn: Connection, query: str, *, types: list[str] | None = None, mode
             h["score"] = round(h["score"], 6)
         merged.extend(hits)
     merged.sort(key=lambda h: (-h["relevance"], h["type"], h["id"]))
-    effective = mode if mode != "auto" else ("hybrid" if cards_mod.have_vectors(conn, "card", vectors) or cards_mod.have_vectors(conn, "segment", vectors) else "lexical")
+    effective = mode if mode != "auto" else ("hybrid" if cards_mod.have_vectors(conn, "card", vectors) or not outside.is_locked(conn) and cards_mod.have_vectors(conn, "segment", vectors) else "lexical")
     shown = merged[:limit]
     _complete(conn, shown, today or utc_now())
     return {"query": query, "mode": effective, "types": types, "filters": filters, "total": len(merged), "facets": facets, "results": shown, "warnings": list(dict.fromkeys(warnings))}

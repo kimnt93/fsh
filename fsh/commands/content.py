@@ -12,11 +12,11 @@ from fsh.core.output import Result
 def add_(call: Call) -> Result:
     run_id = call.run_id()
     records, many = call.json_items(call.args.file)
-    conn = call.conn()
+    conn = call.conn_to_store()
     results: list[Any] = []
     warnings: list[str] = []
     for rec in records:
-        r = content.add_content(conn, rec, run_id)
+        r = content.add_content(conn, rec, run_id, by_hand=call.is_agent)
         warnings.extend(f"{r['id']}: {w}" for w in r.pop("warnings", []))
         results.append(r)
     return Result({"contents": results} if many else results[0], warnings)

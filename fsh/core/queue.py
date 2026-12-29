@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any
+from typing import Any, Callable
 
 from fsh.core import budgets, outside, runs
-from fsh.core.db import Connection, dumps, loads, transaction
+from fsh.core.db import Connection, Row, dumps, loads, transaction
 from fsh.core.ids import utc_now
 from fsh.core.normalize import quote_key
 from fsh.core.output import CliError
@@ -52,9 +52,9 @@ def add(conn: Connection, item: dict[str, Any], run_id: int) -> dict[str, Any]:
     return {"id": int(cur.lastrowid), "status": "created"}
 
 
-def next_items(conn: Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None) -> list[dict[str, Any]]:
+def next_items(conn: Connection, limit: int = 5, platform: str | None = None, run_id: int | None = None, now: str | None = None, only: Callable[[Row], bool] | None = None) -> list[dict[str, Any]]:
     """Hands out what waits and is due, and what a lease that has ended has left behind; highest priority first. Items of a source whose budget
-    is used up stay where they are and are not counted. Without `run_id` the lease is held by its number alone."""
+    is used up stay where they are and are not counted, and so does what `only` does not want. Without `run_id` the lease is held by its number alone."""
     out: list[dict[str, Any]] = []
     with transaction(conn):
         now = now or utc_now()  # only now: this process may have waited for another one
@@ -67,6 +67,8 @@ def next_items(conn: Connection, limit: int = 5, platform: str | None = None, ru
                 break
             if outside.is_locked(conn) and (r["origin_ref"] or "").startswith(SESSION):
                 continue  # an agent does not see its address: `fsh agent read --item` and `fsh agent run` take it
+            if only and not only(r):
+                continue
             pf = r["platform"]
             if pf and pf not in blocked:
                 blocked[pf] = budgets.exhausted(conn, pf)
@@ -81,7 +83,8 @@ def next_items(conn: Connection, limit: int = 5, platform: str | None = None, ru
                 conn.execute("UPDATE explore_queue SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ?", (why, now, r["id"]))
             elif said == "handed":
                 conn.execute("UPDATE explore_queue SET status = 'in_progress', attempts = attempts + 1, updated_at = ? WHERE id = ?", (now, r["id"]))
-                out.append({**dict(r), "status": "in_progress", "attempts": r["attempts"] + 1, "lease": lease.number, "lease_until": lease.ends_at})
+                hidden = {"read_with": f"fsh read --item {r['id']}"} if not r["target"] else {}  # an agent outside a session does not see every address
+                out.append({**dict(r), **hidden, "status": "in_progress", "attempts": r["attempts"] + 1, "lease": lease.number, "lease_until": lease.ends_at})
     return out
 
 

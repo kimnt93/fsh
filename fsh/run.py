@@ -79,7 +79,7 @@ def _parse(argv: list[str], width: int) -> argparse.Namespace:
     from fsh.core.output import CliError
     words = _named(argv)
     if words[:1] == ["skill"]:
-        raise CliError("USAGE", "unknown command 'skill'", "a person's rulebook is `fsh rulebook …`")
+        raise CliError("USAGE", "unknown command 'skill'", "a person's rulebook is `fsh rulebook …`; `fsh skill list` stands alone")
     if words[:1] == ["rulebook"]:
         words[0] = "skill"  # the parser, its help and the answers keep the name
     if words and words[0] in commands.TABLE:

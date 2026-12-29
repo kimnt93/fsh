@@ -2,7 +2,7 @@
 
 Vectors are float32 BLOBs in the `embeddings` table (one row per kind/ref/model) and are scored by brute force with numpy: the
 corpus is cards, not billions of chunks. Scripts never call an LLM: the embedding model is a local ONNX encoder (fastembed), and
-translation into English is done by the agent (skill `translator`) before anything is embedded.
+translation into English is done in a locked session before anything is embedded.
 
 `Vectors` holds the model and the vectors of one process. It loads nothing before it is used, and then only what changed since:
 each write of a vector has a number (`embeddings.seq`, `vector_log`, migration 008). The commands load this file only when they search by
@@ -19,12 +19,12 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Collection, Iterable, Iterator, NamedTuple, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Collection, Iterable, Iterator, NamedTuple, Sequence
 from urllib.parse import urljoin, urlsplit
 
 import numpy as np
 
-from fsh.core import config, fts
+from fsh.core import config, fts, outside
 from fsh.core.db import Connection, Cursor, dumps, has, loads, transaction
 from fsh.core.db import moved as moved_by_others
 from fsh.core.output import CliError
@@ -242,6 +242,22 @@ def _texts(conn: Connection, kind: str, refs: Sequence[str] | None = None) -> It
 
 # --- the stored vectors ------------------------------------------------------------------------------------------------
 
+# For an agent (LCK-R2): the refs whose vector was made of nothing that it does not see.
+OPEN = {"person": "SELECT s.id FROM persons s JOIN main.persons m ON m.id = s.id WHERE s.canonical_name = m.canonical_name AND s.moniker IS m.moniker AND s.id",
+        "skill": "SELECT CAST(id AS TEXT) FROM person_skills WHERE with_words = 0 AND CAST(id AS TEXT)"}
+
+
+def _seen_by_an_agent(conn: Connection, kind: str, near: Callable[[str, int], list[tuple[float, str]]], limit: int) -> list[tuple[float, str]]:
+    asked = limit
+    while True:
+        there = near(kind, asked)
+        seen = {r[0] for r in conn.execute(f"{OPEN[kind]} IN (SELECT value FROM json_each(?))", (dumps([ref for _, ref in there]),))}
+        found = [x for x in there if x[1] in seen]
+        if len(found) >= limit or len(there) < asked:
+            return found[:limit]
+        asked *= 4
+
+
 LIVE = "length(vector) > 0"  # a row that is no longer active stays, with an empty vector
 
 
@@ -363,11 +379,14 @@ class Vectors:
     def search(self, conn: Connection, text: str, kinds: Sequence[str], limit: int, only: Collection[str] | None = None) -> list[dict[str, Any]]:
         """Cosine ranking of `text` (English) against the stored vectors, changed rows included: `{kind, ref, score}`, best first.
         `only`: nothing but these refs. Empty when nothing is embedded yet."""
+        if "segment" in kinds and outside.is_locked(conn):  # first: before a vector is loaded or compared
+            raise outside.error("how near a text is to a guess says what stands in it", "`fsh search` finds cards by their meaning")
         kinds = [k for k in dict.fromkeys(kinds) if has_vectors(conn, k, self)]
         if not kinds or limit <= 0 or (only is not None and not only):
             return []
         q = self._query(text)
-        hits = [{"kind": k, "ref": ref, "score": score} for k in kinds for score, ref in self._current(conn, k, len(q)).closest(q, limit, only)]
+        near = lambda k, n: self._current(conn, k, len(q)).closest(q, n, only)
+        hits = [{"kind": k, "ref": ref, "score": score} for k in kinds for score, ref in (_seen_by_an_agent(conn, k, near, limit) if k in OPEN and outside.is_locked(conn) else near(k, limit))]
         return sorted(hits, key=lambda h: -h["score"])[:limit]
 
     def _current(self, conn: Connection, kind: str, dim: int) -> _Loaded:

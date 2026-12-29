@@ -32,7 +32,7 @@ MOST_CANDIDATES = 10  # shown for one mention; everybody with proof is always sh
 # What an agent's answer may do without the owner (issue 20). Empty: nothing.
 ALONE = ("new",)
 _NOT_THEM = ("name", "other-id", "not-true")
-GROUNDS = {"same": ("page", "link", "detail", "id"), "new": _NOT_THEM, "not-same": _NOT_THEM, "no-person": ("company", "parody")}  # the words of `references/review.md`
+GROUNDS = {"same": ("page", "link", "detail", "id"), "new": _NOT_THEM, "not-same": _NOT_THEM, "no-person": ("company", "parody")}  # the words of `skills/fsh-people/session/review.md`
 
 FIELDS = ("content_id", "seq", "role", "name", "platform", "account_id", "handle", "affiliation", "registry", "links")
 ROLES = ("account", "author", "host", "guest", "filer", "speaker")

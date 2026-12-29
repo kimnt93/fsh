@@ -18,7 +18,7 @@ def answer(call: Call) -> Result:
 
 def search(g: Leaves) -> None:
     p = g.single(answer)
-    p.add_argument("query", help="English text (use the translator skill for other languages)")
+    p.add_argument("query", help="English text; say a question in another language in English first")
     p.add_argument("--types", default="cards,contents,persons,skills", help="data types to search: cards,contents,persons,skills")
     p.add_argument("--mode", default="auto", choices=["auto", "lexical", "semantic", "hybrid"])
     p.add_argument("--limit", type=int, default=30)

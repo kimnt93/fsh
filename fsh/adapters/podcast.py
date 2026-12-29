@@ -9,7 +9,7 @@ from functools import lru_cache
 from typing import Any
 
 from fsh.adapters import rss
-from fsh.core import evidence, http
+from fsh.core import evidence, http, transcribe
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
 from fsh.core.segments import html_paragraphs, refs, transcript_windows
@@ -171,3 +171,6 @@ class Podcast(PlatformAdapter):
             except (CliError, KeyError, ValueError, TypeError, AttributeError):  # refused, gone or no transcript: the next one, or none
                 continue
         return episode_record(feed_url, f, entry, transcript, save_raw("podcast", guid or "episode", r.text, "xml"), people)
+
+    verbs = {"transcribe": ([(("audio",), {"help": "a file on this computer, or the address of an audio file such as the enclosure of an episode"}), (("--language",), {"default": "auto"}), (("--content-id",), {})],
+                            lambda self, args, conn: transcribe.transcribe(args.audio, args.language, args.content_id))}

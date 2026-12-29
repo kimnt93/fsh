@@ -30,6 +30,7 @@ PASSTHROUGH = {
     "forget": ("fsh.commands.forget", "main"),  # it asks the user in a terminal, and ends the helper process
     "agent": ("fsh.commands.agent", "main"),  # it starts a browser and an agent program, and waits up to 15 minutes
     "read": ("fsh.commands.read", "main"),  # it waits for its turn, up to minutes
+    "skill": ("fsh.commands.skill", "main"),  # it asks the user in a terminal
 }
 # The groups of `fsh kb --help` that need no `kb`. `skill` keeps it: a person's rulebook is `fsh rulebook` now.
 GROUPS = ("init migrate backup doctor stats audit query taxonomy schema prune run lesson feedback source content vocab card citation decision "
@@ -105,7 +106,7 @@ def kb(argv: list[str]) -> None:
 # --- the others -----------------------------------------------------------------------------------------
 
 def print_stats() -> None:
-    from fsh.core import config, outside
+    from fsh.core import config, outside, shown
     from fsh.core.db import has
     if not config.db_path().exists():
         print("No database yet. Create it with: fsh kb init")
@@ -127,31 +128,20 @@ def print_stats() -> None:
             print(f"  - {r[0]:<18}: {r[1]:,}")
         print("\nTop persons by cards:")
         for r in conn.execute("SELECT p.canonical_name, s.cards FROM person_stats s JOIN persons p ON p.id = s.person_id WHERE s.cards > 0 ORDER BY s.cards DESC LIMIT 10"):
-            print(f"  - {r[0]:<28}: {r[1]}")
+            print(f"  - {shown.turned(r[0], shown.hidden(conn)):<28}: {r[1]}")
         print("=" * 72)
     finally:
         conn.close()
 
 
-def print_skills(skill_type: str | None = None) -> None:
-    from fsh.skills import list_all_skills
-    rows = list_all_skills(skill_type=skill_type)
-    print("=" * 100)
-    print(f"{'Skill':<30} | {'Type':<9} | {'Version':<9} | {'Description':<45}")
-    print("-" * 100)
-    for s in rows:
-        print(f"{s['name'][:29]:<30} | {s['type']:<9} | {s['version'][:9]:<9} | {s['description'][:44]:<45}")
-    print("=" * 100)
-    print(f"Total: {len(rows)} skills ({sum(r['type'] == 'core' for r in rows)} core, {sum(r['type'] == 'installed' for r in rows)} installed).")
-
-
 def print_strategy(name: str) -> int:
-    from fsh.core import config, outside, person_skills, persons
+    from fsh.core import config, outside, person_skills, persons, shown
     from fsh.core.output import CliError
     from fsh.core.server import no_password
     conn = outside.opened(config.db_path(), asks())
     try:
-        found = persons.named(conn, name)
+        ids = shown.hidden(conn)
+        found = shown.turned(persons.named(conn, shown.turned(name, {v: k for k, v in ids.items()})), ids)
         if len(found) > 1:  # never the first one: a name says too little
             print(no_password(f"{name!r} may be one of {len(found)} people; give the id:\n" + "\n".join(f"  {p['id']}  {p['name']}" for p in found)), file=sys.stderr)
             return 2
@@ -160,7 +150,7 @@ def print_strategy(name: str) -> int:
             print(no_password(f"No person matches {name!r}. List them with: fsh kb person list"), file=sys.stderr)
             return 5
         try:
-            print(person_skills.render_markdown(conn, persons.resolve_id(conn, pid)))
+            print(shown.turned(person_skills.render_markdown(conn, persons.resolve_id(conn, shown.turned(pid, {v: k for k, v in ids.items()}))), ids))
         except CliError as e:
             print(no_password(f"{e.message}. {e.hint or ''}"), file=sys.stderr)
             return 5
@@ -186,6 +176,11 @@ def _main() -> None:
     if "--ui" in sys.argv:
         from fsh.core import output
         sys.argv[:] = [sys.argv[0], *output.take_ui(sys.argv[1:])]
+    if words[:1] == ["skills"]:  # the name of before
+        words[:1] = ["skill", "list"]
+    if words[:1] == ["tui"]:
+        from fsh.core import output
+        return output.fail("tui", "USAGE", "fsh has no view of its own for the terminal any more", "`fsh dashboard` shows your knowledge in the browser, and `--ui` draws the answer of any command")
     if words and words[0] in PASSTHROUGH:
         import importlib
         mod, fn = PASSTHROUGH[words[0]]
@@ -199,35 +194,29 @@ def _main() -> None:
     sub = parser.add_subparsers(dest="cmd", parser_class=lambda **kw: Parser(**look, **kw))
     for name, help_ in [("kb", "Database CLI: runs, contents, cards, vocabulary, persons, queue (fsh kb --help)"), ("eval", "Evaluation sets: prepare inputs, score agent outputs"),
                         ("browser", "The browser of fsh, a Firefox of its own: install | doctor"), ("site", "Sites with a warning: list | steps | warning | off; on | import | logout | resume | allow | add only you, in a terminal"),
-                        ("agent", "An agent program reads with the tools of fsh and nothing else: read | cards | run | check | use | sessions"),
+                        ("agent", "An agent program reads with the tools of fsh and nothing else: read | cards | people | run | check | use | sessions"),
+                        ("skill", "The skills of fsh, and the version that the sessions follow: list | show; activate only you, in a terminal"),
                         ("read", "Read an open source: read <source> search | profile | list | fetch <what> [--ingest]"), ("explore", "Add a seed to the exploration queue: explore add <target>"),
                         ("persons", "Review uncertain person matches: persons review"), ("feedback", "Record feedback: feedback <type> <id> <+1|-1> [comment]"), ("search", "Search everything (alias of kb search); add --ui for a terminal view"), ("daemon", "The helper process that answers reading commands fast: daemon status | stop"),
                         ("home", "Which home folder and database are used, and why; `home move` copies them to another folder")]:
         sub.add_parser(name, help=help_)
     sub.add_parser("dashboard", help="Your knowledge in the browser, on this computer alone: it only shows, and opens with the link that this prints")
-    sub.add_parser("tui", help="Terminal UI over the v2 data")
     sub.add_parser("stats", help="Counts and distributions (alias of kb stats); add --ui for tables")
-    sk = sub.add_parser("skills", help="Core vs installed skills")
-    sk.add_argument("--type", choices=["core", "installed"])
     st = sub.add_parser("strategy", help="Print a person's rulebook")
     st.add_argument("name")
-    inst = sub.add_parser("install", help="Register slash commands and link skills in AI harnesses")
+    inst = sub.add_parser("install", help="Put the skills and slash commands of fsh into the folders of an agent program")
     inst.add_argument("harness", nargs="?", default="all", choices=["claude", "omp", "pi", "hermes", "codex", "openclaw", "shared", "all"])
     inst.add_argument("--uninstall", action="store_true")
+    inst.add_argument("--replace", metavar="SKILL", help="bring this skill (or `all`) also where you have changed its copy; your files are kept elsewhere, and a line says where")
     args = parser.parse_args()
 
-    if args.cmd == "tui":
-        from fsh.tui import run_tui
-        run_tui()
-    elif args.cmd is None:
+    if args.cmd is None:
         print_stats()
-    elif args.cmd == "skills":
-        print_skills(args.type)
     elif args.cmd == "strategy":
         sys.exit(print_strategy(args.name))
     elif args.cmd == "install":
         from fsh.installer import install_harness
-        install_harness(args.harness, uninstall=args.uninstall)
+        install_harness(args.harness, uninstall=args.uninstall, replace=args.replace)
 
 
 if __name__ == "__main__":

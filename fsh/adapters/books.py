@@ -137,7 +137,7 @@ class Books(PlatformAdapter):
         if kind == "doi":
             w = http.get_json("crossref", f"{CROSSREF}/works/{quote(value, safe='')}").get("message") or {}
             if w.get("type") not in KINDS:
-                raise CliError("UNSUPPORTED", f"{value} is no book at Crossref but `{w.get('type')}`", f"uv run skills/research-explorer/scripts/research.py fetch doi:{value}")
+                raise CliError("UNSUPPORTED", f"{value} is no book at Crossref but `{w.get('type')}`", f"fsh read openalex fetch doi:{value}")
             return crossref_record(w, save_raw("book", f"doi_{value}", w))
         edition = self._open("isbn" if kind == "isbn" else "books", value)
         raw = save_raw("book", edition["key"].rsplit("/", 1)[-1], edition)

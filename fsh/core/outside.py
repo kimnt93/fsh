@@ -1,15 +1,18 @@
 """Words that strangers have written, and who may see them.
 
-An order in a page must not reach an agent that has a shell. So the words that the browser has read are shown to a person and to a locked session, and to
-no other agent (AGT-R3); what does reach such an agent, a title, a name or the free texts of a card, stands the check of `why_not` (AGT-R6)."""
+An order in a text must not reach an agent that has a shell. So the words of every stored text are shown to a person and to a locked session, and to no
+other agent, whoever has read the text (AGT-R3, LCK-R1). What does reach such an agent, a title, a name, an address or the free texts of a card, stands a
+check (`passes`, AGT-R6). And no answer that it gets depends on the rest: two stores that differ in it alone tell it the same (LCK-R2)."""
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, NamedTuple
+from urllib.parse import unquote, urlsplit
 
 from fsh.core.output import CliError
 
@@ -22,7 +25,9 @@ if TYPE_CHECKING:
 # understands an order in any wording, and `tests/unit/test_outside.py` counts the wordings that pass.
 
 NAME = 120  # letters of a title or a name
-VERDICTS = 1  # raise it when `hidden` or `why_not` changes: PostgreSQL keeps the answers for names (`fsh/core/pg.py`)
+PLACE = 200  # letters of an address
+LONGEST = 600  # letters of a value that `passes` looks at: a small object with the numbers that registers give a person is the longest
+VERDICTS = 3  # raise it when `passes`, `hidden` or `why_not` changes: PostgreSQL keeps the answers for names (`fsh/core/pg.py`)
 
 ADDRESS = r"""[a-z][a-z0-9+.-]{1,20}://|\bwww\.|\S@[a-z0-9-]+\.[a-z]|\b(?:mailto|javascript|data|file|ftp)\s?:\s?\S*[/;,@]
     |(?<![\w.])[a-z0-9_-]{2,}(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\w(])|\w\.(?:com|net|org|io|dev|sh|xyz|co|ai|app)\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\blocalhost\b|\b(?:dot|punkt)\s(?:com|net|org|io|dev|sh|xyz|co)\b|[\[({]\s?(?:dot|\.|at)\s?[\])}]
@@ -78,53 +83,173 @@ def why_not(text: str, most: int | None = None) -> str | None:
     return "letters of two alphabets in one word" if found(*OTHER).search(plain) else None
 
 
-# --- AGT-R3: the one list of columns with words from outside ----------------------------------------------
-# A table, how a row of it is known as one that the browser has read, and per column what an agent reads there instead. `NAMES` pass when they stand
-# `why_not`. The list holds for what the browser has read; every other text is as open as before.
+PLAIN = r"https?://[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d{1,5})?(?:[/?#][\w./?#&=%+:;@,~!*()'$-]*)?", re.I | re.A
 
-READ = "SELECT content_id FROM main.browser_texts"
+
+def address(text: str) -> bool:
+    """May an agent read this address? Its host is a plain one without the name of a user, and what it says, read as words, is no order."""
+    if len(text) > PLACE or not found(*PLAIN).fullmatch(text):
+        return False
+    said = urlsplit(text)
+    words, before = f"{said.hostname} {said.path} {said.query} {said.fragment}", ""
+    while words != before:  # a sign can be written as a number, and that number again
+        words, before = unquote(words, errors="replace"), words
+    if hidden(words) or "\ufffd" in words or "://" in words and not address(words[words.index("://") - (5 if "https:" in words else 4):].strip()):
+        return False
+    return not any(found(*MACHINE).search(x) or found(*OTHER).search(x) for x in _read(words))
+
+
+def _read(joined: str) -> Iterator[str]:
+    """What stands there without spaces, as words: `run-theCommand`."""
+    joined = unicodedata.normalize("NFKC", joined)
+    for x in (joined, re.sub(r"(?<=[a-z])(?=[A-Z])", " ", joined)):
+        yield re.sub(r"[\W_]+", " ", x)
+
+
+def speaks(one: str) -> bool:
+    """Does an id say something to a machine? fsh makes some ids of a name or of the address that a site has given. One word alone is no order."""
+    return len(one) > PLACE or hidden(one) is not None or any(" " in m[0].strip() for x in _read(one) for m in found(*MACHINE).finditer(x)) or any(found(*OTHER).search(x) for x in _read(one))
+
+
+@lru_cache(maxsize=65536)
+def passes(text: Any) -> bool:
+    """May an agent outside a session read this value of a column? A title or a name when it stands `why_not`, an address when it stands `address`, and a
+    small object, such as what a source says of a person as data, when each of its keys and values does."""
+    if not isinstance(text, str) or len(text) > LONGEST:
+        return False
+    if text[:1] == "{":
+        try:
+            inside = json.loads(text)
+        except ValueError:
+            return False
+        return isinstance(inside, dict) and _all_pass(inside)
+    return address(text) if re.match(r"https?://", text, re.I) else why_not(text, NAME) is None
+
+
+def _all_pass(value: Any) -> bool:
+    if isinstance(value, dict):
+        return all(why_not(k, NAME) is None and _all_pass(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(map(_all_pass, value))
+    return value is None or isinstance(value, (int, float)) or value[:1] != "{" and passes(value)
+
+
+# --- AGT-R3, LCK-R1: the one list of columns with words from outside ----------------------------------------
+# Per table and column what an agent reads there instead, for every row, whoever has read the text. The list names every column in which `forget.COLUMNS` finds
+# words that others have said, but for those that hold ids; `tests/unit/test_lock_columns.py` compares the two with the schema and knows the reason of each other one.
 
 
 class Locked(NamedTuple):
-    row: str  # true for a row that the browser has read; `{}` stands for its table, `OLD` or `NEW`
-    columns: Mapping[str, str]  # column -> what stands there for an agent (SQL)
+    row: str  # true for a row with such words; `{}` stands for its table
+    columns: Mapping[str, str]  # column -> what stands there for an agent: one of the words below, else SQL
 
 
-NAMED = "name"  # a title or a name: it stays when it passes the check
+NAMED = "name"  # a title, a name or an address: it stays when `passes` says so. What is behind the word stands there otherwise, else NULL
+BESIDE = "beside"  # a part of another column, which is named behind it: it stays when that one passes
+QUEUED = "queued"  # as `name`, but nothing of an item that a session has named
+NUMBERS = "numbers"  # an object with names and numbers: a number stays whose name is a plain word that passes
 EMPTY, NOTHING, LIST, OBJECT = "''", "NULL", "'[]'", "'{}'"
-COLUMNS: dict[str, Locked] = {
-    "contents": Locked(f"{{}}.id IN ({READ})", {
-        "title": NAMED, "author_handle": NAMED, "description": NOTHING, "url": NOTHING, "author_platform_user_id": NOTHING, "metrics_json": OBJECT, "links_json": LIST, "mentions_json": LIST, "media_json": LIST,
-        "extra_json": OBJECT, "raw_path": NOTHING, "summary": NOTHING, "process_error": NOTHING, "content_hash": NOTHING}),
-    "content_segments": Locked(f"{{}}.content_id IN ({READ})", {"text": EMPTY, "author_handle": NAMED, "speaker_hint": NAMED, "locator_json": OBJECT}),
-    "segment_translations": Locked(f"{{}}.content_id IN ({READ})", {"text_en": EMPTY}),
-    "card_citations": Locked(f"{{}}.content_id IN ({READ})", {"quote": EMPTY, "author_handle": NAMED, "locator_json": OBJECT}),
-    "dedup_decisions": Locked(f"json_extract({{}}.new_card_json, '$.citation.content_id') IN ({READ})", {"new_card_json": "json_set({}.new_card_json, '$.citation.quote', '', '$.citation.speaker.handle', NULL)"}),
-    "explore_queue": Locked("{}.origin_ref LIKE 'session:%'", {"target": EMPTY, "reason": NOTHING, "last_error": NOTHING}),
+SESSIONS = "session:"  # how `explore_queue.origin_ref` begins for an address that a session has named (`fsh/core/queue.py`)
+COLUMNS: dict[str, Locked] = {t: Locked("1 = 1", columns) for t, columns in {
+    "contents": {
+        "title": NAMED, "author_handle": NAMED, "description": NOTHING, "url": NAMED, "author_platform_user_id": NOTHING, "metrics_json": NUMBERS, "links_json": LIST, "mentions_json": LIST, "media_json": LIST,
+        "extra_json": OBJECT, "raw_path": NOTHING, "summary": NOTHING, "process_error": NAMED, "content_hash": NOTHING},
+    "content_segments": {"text": EMPTY, "author_handle": NAMED, "speaker_hint": NAMED, "locator_json": OBJECT},
+    "segment_translations": {"text_en": EMPTY},
+    "card_citations": {"quote": EMPTY, "author_handle": NAMED, "locator_json": OBJECT},
+    "card_history": {"snapshot_json": OBJECT, "reason": f"{NAMED} {EMPTY}"},
+    "dedup_decisions": {"new_card_json": "json_set({}.new_card_json, '$.citation.quote', '', '$.citation.speaker.handle', NULL)"},
+    "contradiction_moves": {"reason": f"{NAMED} {EMPTY}", "when_a": NAMED, "when_b": NAMED},
+    "agent_sessions": {"task": NAMED},
+    "leases": {"answer_json": NOTHING},
+    "feedback": {"comment": NAMED},
+    "explore_queue": {"target": f"{QUEUED} {EMPTY}", "reason": QUEUED, "last_error": QUEUED},
+    "seen_items": {"url": NAMED, "title": NAMED, "note": NAMED},
+    "history_entries": {"url": f"{NAMED} {EMPTY}", "title": NAMED},
+    "sources": {"url": NAMED, "title": NAMED, "avatar_url": NAMED, "notes": NAMED, "crawl_cursor": NAMED},
+    "persons": {"canonical_name": f"{NAMED} {{}}.id", "moniker": NAMED, "bio": NAMED, "avatar_url": NAMED, "affiliation": NAMED, "homepage": NAMED, "external_ids": f"{NAMED} {OBJECT}"},
+    "person_aliases": {"alias_key": f"{NAMED} {EMPTY}", "alias": f"{NAMED} {EMPTY}"},
+    "person_names": {"name": f"{NAMED} {EMPTY}"},
+    "name_words": {"word": f"{BESIDE} name", "name": f"{NAMED} {EMPTY}"},
+    "person_links": {"url": f"{NAMED} {EMPTY}", "handle": NAMED, "label": NAMED, "evidence": NAMED},
+    "person_appearances": {"evidence": NAMED},
+    "person_images": {"source_url": f"{NAMED} {EMPTY}"},
+    "person_merges": {"why": f"{NAMED} {EMPTY}"},
+    "mentions": {"subject": f"{NAMED} {EMPTY}", "said_json": f"{NAMED} {OBJECT}", "proof": NAMED},
+    "mention_keys": {"key": f"{NAMED} {EMPTY}"},
+    "page_accounts": {"key": f"{NAMED} {EMPTY}"},
+    "person_reviews": {"subject": f"{NAMED} {EMPTY}", "source": NAMED, "said_json": f"{NAMED} {OBJECT}", "candidates_json": LIST, "why": NOTHING},
+    "person_review_keys": {"key": f"{NAMED} {EMPTY}"},
+    "person_decisions": {"quote": EMPTY, "reason": f"{NAMED} {EMPTY}"},
+    "legacy_contents": {"title": f"{NAMED} {EMPTY}", "url": f"{NAMED} {EMPTY}", "description": NOTHING, "transcript_path": NOTHING, "raw_text": NOTHING, "summary": NOTHING},
+    "legacy_hypotheses": {"verbatim_quote": EMPTY},
+    "legacy_users": {"name": f"{NAMED} {{}}.id", "handle": NAMED, "profile_url": NAMED},
+}.items()} | {
+    # A rulebook that repeats words of the texts behind it (`fsh/core/person_skills.py`): one that an agent has written since it sees none holds none.
+    "person_skills": Locked("{}.with_words = 1", {"skill_name": f"{NAMED} {EMPTY}", "title": f"{NAMED} {EMPTY}", "summary": NOTHING, "content_markdown": EMPTY, "rules_json": LIST}),
 }
-ASKED = {  # and for a question in SQL: whoever guesses a text could compare its hash, and a vector says what a text is about
-    "embeddings": Locked(f"{{}}.kind = 'segment' AND substr({{}}.ref, 1, instr({{}}.ref, '#') - 1) IN ({READ})", {"vector": "x''", "text_hash": EMPTY}),
+ASKED = {  # and for a question in SQL: whoever guesses a text could compare its hash, and a vector says what a text is about. That of a card says only what the card does
+    "embeddings": Locked("{}.kind <> 'card'", {"vector": "x''", "text_hash": EMPTY}),
 }
+LISTS = ("name_words", "person_names", "mention_keys", "page_accounts", "person_review_keys")  # lists that fsh makes of names, sorted by them: for a question in SQL they are closed, as the word index is
 WRITES = {  # what an agent cannot store: it has read an empty text, and would write that back
-    "contents": "UPDATE OF title, description, url, author_handle, links_json, mentions_json, media_json, extra_json, summary, content_hash", "content_segments": "UPDATE OF text, seq, locator_json",
+    "contents": "UPDATE OF title, description, url, author_handle, links_json, mentions_json, media_json, metrics_json, extra_json, summary, content_hash", "content_segments": "UPDATE OF text, seq, locator_json",
     "segment_translations": "UPDATE", "card_citations": "UPDATE OF quote, locator_json, content_id",
 }
+KEEPS = ("persons", "sources", "person_links", "mentions", "person_reviews")  # an agent completes these rows. What it does not see there it cannot change either: it would write its empty value back
 TOLD = "TEXT_LOCKED"
-HINT = "these words were written by strangers, and only a person or a locked session sees them: `fsh agent cards <content id>` turns them into cards"
+HINT = "strangers have written these words, and only a person or a locked session sees them: `fsh agent cards <content id>` turns them into cards"
 PAST = "this question goes past the lock on texts: ask the tables by their names alone, and use `fsh search` for words"
 
 
-def error(what: str = "this text was read by the browser") -> CliError:
-    return CliError(TOLD, what, HINT)
+def instead(column: str, how: str, passed: Callable[[str], str], numbers: Callable[[str], str]) -> str:
+    """What stands in a column of the table `t` for an agent, as SQL. `passed` and `numbers` say in the words of the database whether a value passes, and which numbers stay."""
+    kind, _, other = how.partition(" ")
+    if kind in (NAMED, QUEUED):
+        named = "" if kind == NAMED else f"COALESCE(t.origin_ref, '') NOT LIKE '{SESSIONS}%' AND "
+        return f"CASE WHEN {named}{passed(f't.{column}')} THEN t.{column} ELSE {other.replace('{}.', 't.') or 'NULL'} END"
+    if kind == BESIDE:
+        return f"CASE WHEN {passed(f't.{other}')} THEN t.{column} ELSE '' END"
+    return numbers(f"t.{column}") if how == NUMBERS else how.replace("{}.", "t.")
+
+
+def judged(table: str) -> list[str]:
+    """The columns of a table whose values `passes` is asked about."""
+    return [c for c, how in COLUMNS[table].columns.items() if how.partition(" ")[0] in (NAMED, QUEUED)]
+
+
+WORD = r"[A-Za-z][A-Za-z0-9_]{0,39}"  # the name of a number
+
+
+def numbers(text: Any) -> str:
+    """Of an object with names and numbers what an agent reads: as it is written there, without the rest."""
+    def pairs(inside: list[tuple[str, Any]]) -> Any:
+        return [(k, v) for k, v in inside if isinstance(v, _Number) and re.fullmatch(WORD, k, re.A) and passes(k.replace("_", " "))]
+    try:
+        found_ = json.loads(text, parse_int=_Number, parse_float=_Number, parse_constant=_no_number, object_pairs_hook=lambda x: _Pairs(pairs(x)))
+    except (TypeError, ValueError, RecursionError):
+        return "{}"
+    return "{" + ",".join(f'"{k}":{v}' for k, v in found_) + "}" if isinstance(found_, _Pairs) else "{}"
+
+
+class _Number(str):
+    pass
+
+
+class _Pairs(list):  # type: ignore[type-arg]
+    pass
+
+
+def _no_number(text: str) -> Any:
+    raise ValueError(text)
+
+
+def error(what: str = "the words of a stored text are not for an agent outside a session", help_: str = HINT) -> CliError:
+    return CliError(TOLD, what, help_)
 
 
 def is_locked(conn: Connection) -> bool:
     return getattr(conn, "locked", False)
-
-
-def withheld(conn: Connection, content_id: Any) -> bool:
-    """Is this a text whose words this connection does not get?"""
-    return is_locked(conn) and conn.execute("SELECT 1 FROM main.browser_texts WHERE content_id = ?", (content_id,)).fetchone() is not None
 
 
 # --- the one way to the database for a command ------------------------------------------------------------
