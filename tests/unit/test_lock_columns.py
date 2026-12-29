@@ -50,6 +50,7 @@ OPEN: dict[str, dict[str, str]] = {
     "legacy_users": {"id": ID, "topics": AGENT, "platform created_at updated_at": FIXED},
     "lessons": {"observation evidence proposal ref": AGENT, "skill kind status created_at updated_at": FIXED},
     "mentions": {"content_id person_id": ID, "role status created_at": FIXED},
+    "mistakes": {"skill version old_version cause token program model added_at": "which mistake was tried with which versions, and how it is called in a list of causes"},
     "name_words": {"person_id": ID}, "page_accounts": {"content_id": ID},
     "person_aliases": {"person_id": ID, "platform": FIXED},
     "person_appearances": {"person_id content_id source_id": ID, "role match_status created_at": FIXED},

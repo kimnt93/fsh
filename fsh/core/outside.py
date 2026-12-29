@@ -161,6 +161,7 @@ COLUMNS: dict[str, Locked] = {t: Locked("1 = 1", columns) for t, columns in {
     "dedup_decisions": {"new_card_json": "json_set({}.new_card_json, '$.citation.quote', '', '$.citation.speaker.handle', NULL)"},
     "contradiction_moves": {"reason": f"{NAMED} {EMPTY}", "when_a": NAMED, "when_b": NAMED},
     "agent_sessions": {"task": NAMED},
+    "mistakes": {"given_json": OBJECT, "key_json": OBJECT},
     "leases": {"answer_json": NOTHING},
     "feedback": {"comment": NAMED},
     "explore_queue": {"target": f"{QUEUED} {EMPTY}", "reason": QUEUED, "last_error": QUEUED},

@@ -12,7 +12,7 @@ import sys
 import tempfile
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, NamedTuple
+from typing import Any, Callable, Iterable, Iterator, Mapping, NamedTuple
 
 from fsh.commands._help import Parser
 from fsh.core import audit, cards as cards_mod, config, content as content_mod, evidence, migrations, output, persons
@@ -92,6 +92,53 @@ def parse_chunk_view(view: str) -> list[dict[str, Any]]:
     return segs
 
 
+HEAD_RE = re.compile(r'^CONTENT \S+ \| [^|]* \| "(.*)" \| *(\d{4}-\d{2}-\d{2})? *$')
+NO_NAME = re.compile(r"(score -?\d+|\?|)$")
+
+
+def written_by(view: str) -> dict[int, str]:
+    """Who wrote or said each segment, as the text view says it: `speaker X`, or the name behind the number of a comment or a message."""
+    out = {}
+    for line in view.splitlines():
+        if m := LINE_RE.match(line):
+            bits = [b.strip() for b in m.group(2).split(" | ")]
+            said = next((b.removeprefix("speaker ") for b in bits if b.startswith("speaker ")), bits[1] if len(bits) > 1 and bits[0].startswith(("comment ", "message ")) else "")
+            if not NO_NAME.match(said):
+                out[int(m.group(1))] = said
+    return out
+
+
+def text_of(case: Mapping[str, Any]) -> dict[str, Any]:
+    """The text of a card case in the form in which a session on a store of its own gets it (`fsh/agent/trial.py`): the record, who wrote each segment, who is known to
+    appear, and the cards that the store holds before."""
+    view, cid = case["chunk_view"], case["content_id"]
+    head = next((m for line in view.splitlines() if (m := HEAD_RE.match(line))), None)
+    cast = case.get("cast") or []
+    by = {str(p[k]).lstrip("@"): p["person_id"] for p in cast if p.get("person_id") for k in ("name", "handle", "person_id") if p.get(k)}
+    segments, speakers = [], {}
+    wrote, spoken = written_by(view), {int(m.group(1)) for line in view.splitlines() if (m := LINE_RE.match(line)) and "| speaker " in line}
+    for s in parse_chunk_view(view):
+        who = wrote.get(s["seq"])
+        if who and (person := by.get(who.lstrip("@"))):
+            speakers[s["seq"]] = person
+        segments.append({"seq": s["seq"], "kind": s["kind"], "locator": {}, "text": s["text"], **({} if not who else {"speaker_hint": who} if s["seq"] in spoken else {"author": {"handle": who}})})
+    plat = cid.split(":")[0]
+    record = {"id": cid, "platform": plat, "content_type": CONTENT_TYPE.get(plat, "post"), "fetch_method": "eval-fixture", "title": (head and head.group(1)) or None, "published_at": head and head.group(2), "segments": segments}
+    return {"content": record, "speakers": speakers, "people": [{k: p.get(k) or p["person_id"] for k in ("person_id", "name", "role")} for p in cast if p.get("person_id")], "stored": case.get("stored") or []}
+
+
+def text_of_dedup(case: Mapping[str, Any]) -> dict[str, Any]:
+    """A case of `dedup` has no text: one is made from the claim and the conditions of its new card."""
+    card = case["new_card"]
+    said = f"{card['subject']}: {card['claim']}" + "".join(f"\nCondition: {c}" for c in card.get("conditions", []))
+    return {"content": {"id": "web:00000000000000de", "platform": "web", "content_type": "post", "fetch_method": "eval-fixture", "title": None, "published_at": None, "segments": [{"seq": 0, "kind": "post", "locator": {}, "text": said}]},
+            "speakers": {}, "people": [], "stored": case["candidates"]}
+
+
+def key_of_dedup(case: Mapping[str, Any]) -> dict[str, Any]:
+    return {"cards": [{"decision": case["expected_decision"], **({"target": t} if (t := case.get("expected_target")) else {})}]}
+
+
 def scratch_db(root: Path) -> Connection:
     logging.getLogger("fsh.migrations").setLevel(logging.WARNING)
     conn = connect(root / "eval.db")
@@ -108,11 +155,8 @@ def _accepts(expected: Any, actual: Any) -> bool:
 
 
 def card_matches(expected: dict[str, Any], produced: dict[str, Any]) -> bool:
-    if not _accepts(expected["kind"], produced.get("kind")):
-        return False
-    if not _accepts(expected["category"], produced.get("category")):
-        return False
-    if "action" in expected and not _accepts(expected["action"], produced.get("action")):
+    """Only what the key names is asked: that of a `dedup` case names none of it."""
+    if any(field in expected and not _accepts(expected[field], produced.get(field)) for field in ("kind", "category", "action")):
         return False
     exp_terms = set(expected.get("terms", []))
     if exp_terms and len(exp_terms & set(produced.get("terms", []))) / len(exp_terms) < TERMS_MATCH:
@@ -529,6 +573,21 @@ def _answers_file(name: str) -> Path:
     return recorded[-1] if recorded else evals_dir() / "baseline" / f"people_{name}.json"
 
 
+def unusable(question: Mapping[str, Any], a: Mapping[str, Any]) -> str | None:
+    """Why this answer to this question is not taken, as `persons.decide` would not take it from an agent. A candidate stands there under `who`."""
+    said, of_a_row = a.get("as"), question.get("about") in ("appearance", "link")
+    if said not in REVIEWED and not (said == "not-same" and of_a_row):
+        return "this is no answer to this question"
+    if a.get("person") not in {c["who"] for c in question["candidates"]} if said in ("same", "not-same") else a.get("person"):
+        return "`same` names a candidate of the question, the other answers name nobody"
+    if a.get("ground") not in evidence.GROUNDS.get(said, ()) and not (said == "owner" and not a.get("ground")):
+        return f"`{said}` needs a ground: {', '.join(evidence.GROUNDS.get(said, ())) or 'none, leave it out'}"
+    quote = str(a.get("quote") or "").strip()
+    if not str(a.get("reason") or "").strip() or not (said == "owner" and not quote or quote and any(quote_in(quote, t) for t in persons.quotable(dict(question)))):
+        return "an answer needs a reason, and a quote that stands word for word in the question"
+    return None
+
+
 def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]]) -> tuple[dict[int, dict[str, Any]] | None, str | None]:
     """The answers by number, or why this review does not count. `behind`: whom the labels of each question mean."""
     if not path.exists():
@@ -539,13 +598,7 @@ def read_review(path: Path, q: dict[str, Any], behind: dict[int, dict[str, str]]
     answers = {a["number"]: a for a in given["answers"]}
     if len(answers) != len(given["answers"]) or set(answers) != {x["number"] for x in q["questions"]}:
         return None, "the review does not answer every question once"
-    wrong = 0
-    for x in q["questions"]:
-        a = answers[x["number"]]
-        named = a.get("person") in {c["who"] for c in x["candidates"]} if a.get("as") == "same" else not a.get("person")
-        ground = a.get("ground") in evidence.GROUNDS.get(a.get("as"), ()) or a.get("as") == "owner" and not a.get("ground")
-        quote = str(a.get("quote") or "").strip()
-        wrong += not (a.get("as") in REVIEWED and named and ground and str(a.get("reason") or "").strip() and (a["as"] == "owner" and not quote or quote and any(quote_in(quote, t) for t in persons.quotable(x))))
+    wrong = sum(unusable(x, answers[x["number"]]) is not None for x in q["questions"])
     return (None, f"{wrong} answers have no reason, no ground, no quote from the question, or name nobody of the candidates") if wrong else (
         {n: {**a, "person": behind[n][a["person"]]} if a["as"] == "same" else a for n, a in answers.items()}, None)
 

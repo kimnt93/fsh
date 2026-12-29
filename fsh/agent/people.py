@@ -54,7 +54,7 @@ class People:
     def _question(self) -> str:
         while self._left:
             number = self._left.pop(0)
-            if (q := persons.question(self.conn, number)) is None:  # settled meanwhile
+            if (q := self._asked(number)) is None:  # settled meanwhile
                 continue
             names = {f"c{i}": c["who"] for i, c in enumerate(q["candidates"], 1)}
             self._labels[number] = names
@@ -72,8 +72,15 @@ class People:
             raise CliError("USAGE", f"question {id_} has no candidate {person}")
         if why := outside.why_not(reason):
             raise CliError("VALIDATION_ERROR", "the reason is not stored", details=[{"path": "/reason", "problem": f"this text holds {why}"}])
-        said = persons.decide(self.conn, id_, as_, reason, quote, person=self._labels[id_][person] if person else None, ground=ground, run_id=self.run, made_by=self.follows)
+        said = self._keep(id_, as_, reason, quote, self._labels[id_][person] if person else None, ground)
         self._items += 1
+        return said
+
+    def _asked(self, number: int) -> dict[str, Any] | None:
+        return persons.question(self.conn, number)
+
+    def _keep(self, number: int, as_: str, reason: str, quote: str, person: str | None, ground: str | None) -> str:
+        said = persons.decide(self.conn, number, as_, reason, quote, person=person, ground=ground, run_id=self.run, made_by=self.follows)
         return "stored: it waits for the user" if said["status"] == "owner" else "stored: it holds"
 
     def _done(self) -> str:

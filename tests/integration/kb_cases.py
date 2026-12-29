@@ -14,7 +14,7 @@ second record for somebody known (FSH-26). The dashboard (FSH-17, FSH-18) added 
 answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else.
 A quote corrected to `backtested` raises its card in four answers of `support`, and `audit` counts the cards that stand too low (FSH-37).
 Since FSH-14 they are the answers of a person, because an agent outside a session is told less. Migration 020 added its name to the lists, a card and its quotes
-say which version of the instructions made them (`by-hand` without a session), and two hints name the new place of a page."""
+say which version of the instructions made them (`by-hand` without a session), and two hints name the new place of a page. Migration 021 (FSH-15) added its name to the lists, and the count of those that an old store lacks is one higher."""
 
 from __future__ import annotations
 

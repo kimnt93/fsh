@@ -74,6 +74,20 @@ def _lacks(skill: str, pages: Mapping[str, str]) -> list[str]:
     return [p for p in PAGES[skill] if not pages.get(p, "").strip()]
 
 
+def pages_of(row: Mapping[str, Any]) -> dict[str, str]:
+    return loads(row["pages_json"], {})
+
+
+def whole(skill: str, pages: Mapping[str, str]) -> bool:
+    return not _lacks(skill, pages)
+
+
+def in_use(rows: Mapping[str, Mapping[str, Any]]) -> str | None:
+    """The active version, else the frozen one that was active last: with it a changed version is compared."""
+    frozen = [(r["last_run"] or 0, r["since"], v) for v, r in rows.items() if r["state"] == "frozen"]
+    return _active(rows) or (max(frozen)[2] if frozen else None)
+
+
 def look(conn: Connection, skill: str) -> tuple[dict[str, dict[str, Any]], str | None]:
     """What the store knows of a skill, and the version on the disk. A version that it does not know is entered: the first one that ever came with its pages as
     active, every later one as a draft."""
@@ -90,8 +104,17 @@ def look(conn: Connection, skill: str) -> tuple[dict[str, dict[str, Any]], str |
 
 
 def follow(conn: Connection, skill: str) -> Follows:
-    """The version that a session begins with: the active one as the store keeps it."""
+    """The version that a session begins with: the active one as the store keeps it. A draft on the disk whose gate has passed becomes that one here (VER-R1); a
+    version that was in use before never does so by its record, because whoever took it out of use had a reason."""
+    from fsh.core import gate
     rows, here = look(conn, skill)
+    if here and rows[here]["state"] == "draft" and gate.has_passed(skill, in_use(rows), here):
+        try:
+            move(conn, skill, here, "active", "its gate has passed", "gate", seen=_active(rows))
+        except CliError as e:
+            if e.code != "CONFLICT":  # somebody else was quicker
+                raise
+        rows = _rows(conn, skill)
     if (now := _active(rows)) is None:
         frozen = next((v for v, r in rows.items() if r["state"] == "frozen"), None)
         raise CliError("CONFLICT", f"version {frozen} of {skill} is frozen" if frozen else f"no version of {skill} is active", f"the user types `fsh skill activate {skill}{f' {frozen}' if frozen else ''}`")

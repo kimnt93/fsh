@@ -77,12 +77,15 @@ def chosen() -> Agent:
 
 def _prompt(conn: Connection, kind: str, **words: str) -> tuple[str, versions.Follows]:
     """The instructions as the store keeps them for the active version (VER-R1)."""
-    skill, *names = PAGES[kind]
-    follows = versions.follow(conn, skill)
-    text = "\n\n".join(follows.pages[n].strip() for n in names) + "\n"
+    follows = versions.follow(conn, PAGES[kind][0])
+    text = instructions(kind, follows.pages)
     for name, word in words.items():
         text = text.replace("{" + name + "}", word)
     return text, follows
+
+
+def instructions(kind: str, pages: Mapping[str, str]) -> str:
+    return "\n\n".join(pages[n].strip() for n in PAGES[kind][1:]) + "\n"
 
 
 class _Row:
