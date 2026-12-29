@@ -577,6 +577,35 @@ def _set_cols(conn: Connection, card_id: int, changes: dict[str, Any]) -> None:
         conn.execute(f"UPDATE knowledge_cards SET {sets}, updated_at = ? WHERE id = ?", [*changes.values(), utc_now(), card_id])
 
 
+def _strongest(conn: Connection, ids: list[int]) -> dict[int, str]:
+    """The strongest evidence of each card: of its live quotes for it and of the cards that were merged into it, with their quotes. Its own level counts, too."""
+    out: dict[int, str] = {}
+    for card_id, level in conn.execute(f"{support.FAMILY} SELECT f.top, k.evidence_level FROM family f JOIN knowledge_cards k ON k.id = f.id UNION SELECT f.top, c.evidence_level FROM family f "
+                                       "JOIN card_citations c ON c.card_id = f.id WHERE c.withdrawn_at IS NULL AND c.stance <> 'disputes'", (dumps(ids),)):
+        out[card_id] = max(out.get(card_id, level), level, key=EVIDENCE_ORDER.index)
+    return out
+
+
+def too_low(conn: Connection, ids: list[int]) -> list[int]:
+    """Those of these cards that show less than CNF-R7 asks for: an older version left them so, or an undo took the level back while the quote stayed."""
+    shown = {r["id"]: r["evidence_level"] for r in conn.execute(f"SELECT id, evidence_level FROM knowledge_cards WHERE id {AMONG_SQL}", (dumps(ids),))}
+    return sorted(i for i, level in _strongest(conn, ids).items() if level != shown[i])
+
+
+def _raise_evidence(conn: Connection, card_id: int, run_id: int, kept: tuple[int, ...] = ()) -> None:
+    """CNF-R7: a card shows at least the evidence of its strongest live quote for it, and of a card merged into it. Never lower. `kept`: the cards of which the
+    caller has a snapshot from before its change. Goes on to the card that this one was merged into. Part of the caller's transaction."""
+    into: int | None = card_id
+    while into is not None:
+        card = conn.execute("SELECT id, evidence_level, merged_into FROM knowledge_cards WHERE id = ?", (into,)).fetchone()
+        level = _strongest(conn, [into])[into]
+        if level != card["evidence_level"]:
+            if into not in kept:
+                _snapshot(conn, into, f"evidence {level}, from a quote", run_id)
+            _set_cols(conn, into, {"evidence_level": level})
+        into = card["merged_into"]
+
+
 def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool = False) -> dict[str, Any]:
     """Apply one decision. Caller provides the transaction/savepoint."""
     probe = dec
@@ -615,19 +644,25 @@ def commit_one(conn: Connection, dec: dict[str, Any], run_id: int, legacy: bool 
         result = target_id
         merged = {"aliases_json": dumps(_union(target["aliases"], card.get("aliases", []))[:20]),
                   "entities_json": dumps(_union(target["entities"], card.get("entities", []))[:20])}
-        if merged["aliases_json"] != dumps(target["aliases"]) or merged["entities_json"] != dumps(target["entities"]):
+        more = merged["aliases_json"] != dumps(target["aliases"]) or merged["entities_json"] != dumps(target["entities"])
+        if more:
             _snapshot(conn, target_id, "dedup same: union aliases/entities", run_id)
             _set_cols(conn, target_id, merged)
         _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
+        _raise_evidence(conn, target_id, run_id, (target_id,) if more else ())
     elif kind == "disputes":  # somebody rejects the claim and has none of their own: only the quote is new
         result = target_id
         _insert_citation(conn, result, card["citation"], "disputes", card["evidence_level"], run_id)
     elif kind == "refines":
         result = target_id
-        changes = apply_updates(conn, target, dec.get("updates") or {})
+        updates = dict(dec.get("updates") or {})
+        if updates.get("evidence_level_upgrade") == target["evidence_level"]:  # an earlier quote has raised the card already
+            del updates["evidence_level_upgrade"]
+        changes = apply_updates(conn, target, updates)
         _snapshot(conn, target_id, "dedup refines", run_id)
         _set_cols(conn, target_id, changes)
         _insert_citation(conn, result, card["citation"], "refines", card["evidence_level"], run_id)
+        _raise_evidence(conn, target_id, run_id, (target_id,))
     else:
         result = _insert_card(conn, card, run_id)
         _insert_citation(conn, result, card["citation"], "supports", card["evidence_level"], run_id)
@@ -939,6 +974,7 @@ def change_quote(conn: Connection, citation_id: int, reason: str, run_id: int, l
             what = ", ".join("taken back" if k == "withdrawn_at" and v else "brought back" if k == "withdrawn_at" else f"{k} {v}" for k, v in changes.items())
             _snapshot(conn, c["card_id"], f"quote {citation_id} {what}: {reason.strip()}", run_id)
             conn.execute(f"UPDATE card_citations SET {', '.join(f'{k} = ?' for k in changes)} WHERE id = ?", (*changes.values(), citation_id))
+            _raise_evidence(conn, c["card_id"], run_id, (c["card_id"],))
             done = _settle_cards(conn, [c["card_id"]])
             renew(conn, run_id)
     day = support.day_number(utc_now())
@@ -974,6 +1010,7 @@ def merge_cards(conn: Connection, src: int, dst: int, reason: str, run_id: int) 
                               "entities_json": dumps(_union(b["entities"], a["entities"])[:20]),
                               "terms_json": dumps(_union(b["terms"], a["terms"])[:MAX_TERMS])})
         _set_cols(conn, src, {"status": "merged", "merged_into": dst})
+        _raise_evidence(conn, src, run_id, (src, dst))
         contradictions.align_links(conn, [dst])
         renew(conn, run_id)
     return {"merged": src, "into": dst, "citations_moved": moved, "citations_skipped": skipped}

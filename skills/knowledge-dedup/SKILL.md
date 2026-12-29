@@ -56,7 +56,7 @@ metadata:
 6. No candidates → `new` with `"candidate_ids": []` and rationale `"no candidates"`.
 7. Different numbers for the same rule (10% vs 8%) → `refines` with `notes_append`, never overwrite the number.
 8. A speaker with a rule of their own ("do not hold, sell before") → `contradicts`, not `disputes`. The two cards get an open contradiction, which lowers the support of both.
-9. `evidence_level` of the new card is that of *this quote*: what the speaker shows here, not what others showed for the same claim.
+9. `evidence_level` of the new card is that of *this quote*: what the speaker shows here, not what others showed for the same claim. A `same` or `refines` with stronger evidence raises the card by itself: fsh keeps the strongest live quote for it.
 
 ## Contradictions
 
@@ -92,7 +92,7 @@ A quote that is not in the source, or not about this: `kb card quote <citation> 
 }]
 ```
 
-Allowed `updates` (refines only): `conditions_add`, `numbers_set` (new keys only), `aliases_add`, `terms_add`, `entities_add`, `notes_append`, `evidence_level_upgrade` (upward only), `invalidation_set` (only if empty). `claim`, `subject`, `kind` and `action` never change through dedup.
+Allowed `updates` (refines only): `conditions_add`, `numbers_set` (new keys only), `aliases_add`, `terms_add`, `entities_add`, `notes_append`, `evidence_level_upgrade` (upward only; not needed for the evidence of the new quote), `invalidation_set` (only if empty). `claim`, `subject`, `kind` and `action` never change through dedup.
 
 Link relations: `related`, `contradicts`, `prerequisite`, `example_of`, `refines`.
 

@@ -606,11 +606,11 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 1. Validate `decision.schema.json`; validate `new_card` with `validate_card` (schema, grammar, vocabulary, quote check against `content_segments(content_id, segment_seq)` and the next 2 segments).
 2. Compute `fingerprint`. If it exists in `dedup_decisions` → return `status: "already_committed"` with the stored result (idempotent retry).
 3. By `decision`:
-   - `same`: target must be `active` (else `CONFLICT`). Insert citation (stance `supports`). Union `aliases` and `entities` from new card into target (snapshot to `card_history` first if changed).
-   - `refines`: target must be `active`. Snapshot target to `card_history`. Apply `updates` (only fields allowed in 03 §3.4). Insert citation (stance `refines`).
+   - `same`: target must be `active` (else `CONFLICT`). Insert citation (stance `supports`). Union `aliases` and `entities` from new card into target (snapshot to `card_history` first if changed). Raise the card to the evidence of its strongest live quote (`CNF-R7`; with a snapshot, too).
+   - `refines`: target must be `active`. Snapshot target to `card_history`. Apply `updates` (only fields allowed in 03 §3.4). Insert citation (stance `refines`). Raise the card as for `same`.
    - `related` / `contradicts`: insert new card + citation; insert every entry of `links` (at least one link required whose relation equals the decision).
    - `new`: insert new card + citation; insert `links` if any.
-   - `disputes`: target must be `active`. Insert citation (stance `disputes`); no card is made.
+   - `disputes`: target must be `active`. Insert citation (stance `disputes`); no card is made, and the target keeps its evidence level.
    - Every citation brings the `evidence_level` of `new_card` as its own. A place that was taken back, or stands on the other side of the same card, is a `CONFLICT`.
    - A `contradicts` link is a contradiction (03 §3.6). One that is explained or withdrawn stays so; the answer names it under `settled_before`.
    - For `same` / `refines`, any `links` in the decision are inserted with `from_card = target` (e.g. the new citation's card also contradicts another card).
@@ -619,11 +619,11 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 
 ### 3.3 Merges and retirements (self-improver, `kb card merge|retire`)
 
-- `merge --from A --into B`: snapshot both; move A's citations to B (`UPDATE card_citations SET card_id = B` — skip rows that would violate the UNIQUE key and record them in the result); repoint `card_links` (drop self-links); `A.status = 'merged', A.merged_into = B`; union aliases/entities/terms into B.
+- `merge --from A --into B`: snapshot both; move A's citations to B (`UPDATE card_citations SET card_id = B` — skip rows that would violate the UNIQUE key and record them in the result); repoint `card_links` (drop self-links); `A.status = 'merged', A.merged_into = B`; union aliases/entities/terms into B; raise B to the evidence of A and of its strongest live quote (`CNF-R7`).
   Refused while a contradiction stands between A and B.
 - `retire --id A`: snapshot; `status = 'retired'`; citations stay (history).
-- `quote ID --withdraw|--restore|--evidence|--stance`: snapshot, change the citation from today on. An active card without a live quote is suspended (`retired` and an open row in `card_suspensions`), and comes back with one (`CNF-R4`).
-- `undo --history-id H`: restore snapshot H (fields only; citations moved by merge are moved back using the snapshot's `citation_ids`).
+- `quote ID --withdraw|--restore|--evidence|--stance`: snapshot, change the citation from today on. A correction may raise the card (`CNF-R7`), and the card that it was merged into; a quote that is taken back never lowers it. An active card without a live quote is suspended (`retired` and an open row in `card_suspensions`), and comes back with one (`CNF-R4`).
+- `undo --history-id H`: restore snapshot H (fields only; citations moved by merge are moved back using the snapshot's `citation_ids`). The evidence level of the snapshot comes back, too; a quote that a decision has stored stays, so the next decision for the card, or a correction of one of its quotes, raises it again.
 
 ### 3.4 Leases: who works on what (`fsh/core/runs.py`, migration `010`)
 
