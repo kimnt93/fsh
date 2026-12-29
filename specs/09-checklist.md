@@ -268,6 +268,17 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] The scan of a skill of somebody else finds the skills of fsh in both places (`SKL-6`). `fsh install` repairs its own links of an older version and changes nothing that it did not make (`SKL-7`).
 - [ ] `fsh install` with a real agent program (the tests look at the folders, no program was started).
 
+### 2.9m Six skills, versions, and the lock for every text (issues 49, 58, 60)
+
+- [x] A card shows the strongest evidence among its live quotes, whichever text was read first (`CNF-R7`).
+- [x] The container says in its log what its start makes.
+- [x] Six skills take the place of about fifty; `fsh install` copies them; the installer for skills of others and `fsh tui` are gone (ADR-018, 07 §2). What a repaired link was in `SKL-7` is a copy now, and `SKL-6` is held by `VER-R1`.
+- [x] Migration `020`; the pages of the sessions have versions, every new quote and answer names its version, and only the owner activates one (`SKL-R8`, `SKL-R9`, `VER-R1`, 04 §9.1).
+- [x] No command tells an agent outside a session a word of a stored text, or answers by one, on both databases (`LCK-R1`, `LCK-R2`, 04 §9).
+- [x] `fsh agent people`: a locked session proposes an answer to the questions about people.
+- [ ] No gate activates a version yet; the kind `judge` of a session is there and unused.
+- [ ] No session with a real model has followed the six skills.
+
 ### 2.9c People first (specs/16)
 
 - [x] Migration 006: `persons.profession`, `affiliation`, `domains`, `homepage`, `relevance`, `external_ids`; `person.schema.json`, `kb person upsert|get|list --profession`; web persons page shows and filters by profession; test.

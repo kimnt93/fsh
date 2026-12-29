@@ -617,7 +617,7 @@ Runs inside one `BEGIN IMMEDIATE` transaction (batch files: one SAVEPOINT per de
 4. Insert `dedup_decisions` row with `result_card`.
 5. If the citation's `person_id` is set, ensure a `person_appearances` row (`role = speaker_role`) exists for (person, content): `confirmed` with proof or a decision (03 §5), else `needs_review` with a question in the review list. The card is stored in any case. After a "not the same person" the citation names nobody.
 
-### 3.3 Merges and retirements (self-improver, `kb card merge|retire`)
+### 3.3 Merges and retirements (skill `fsh-improve`, `kb card merge|retire`)
 
 - `merge --from A --into B`: snapshot both; move A's citations to B (`UPDATE card_citations SET card_id = B` — skip rows that would violate the UNIQUE key and record them in the result); repoint `card_links` (drop self-links); `A.status = 'merged', A.merged_into = B`; union aliases/entities/terms into B; raise B to the evidence of A and of its strongest live quote (`CNF-R7`).
   Refused while a contradiction stands between A and B.
@@ -748,7 +748,7 @@ Every way in asks `forget` first: `add_content`, `upsert_source`, the readers be
 
 ## 6. `kb` CLI Reference
 
-`uv run fsh kb <group> <command> …` (wrapper: `skills/knowledge-db/scripts/kb.py`). All output uses the envelope. `W` = write command, requires `--run`.
+`fsh kb <group> <command> …`, or `fsh <group> <command> …`. What an agent outside a session gets of each: 04 §9. All output uses the envelope. `W` = write command, requires `--run`.
 
 ### 6.1 Admin
 | Command | Data returned |
@@ -865,7 +865,7 @@ Migration `008` (FSH-03) keeps search fast at full size:
 
 Migration `010` (FSH-07): `leases(kind, ref, number, hand_outs, run_id, ends_at, result, answer_json)` PK `(kind, ref)`, the newest lease of each queue item and content (§3.4). It adds this table and its index and changes no row.
 
-`contents.language` (existing column) is now decided by the agent (skill `translator`), per content or per source. Migration `006` (not written) will drop the `legacy_*` tables once the user approved the legacy conversion (09 §3).
+`contents.language` (existing column) is now decided by an agent, in a session, per content or per source. Migration `006` (not written) will drop the `legacy_*` tables once the user approved the legacy conversion (09 §3).
 
 Migration `011` (FSH-08) holds who is meant (03 §5). It adds these tables and changes no row and no column of an older one; the links from before that have only a name as evidence, or no reason, get a question, and an old `rejected` becomes a "not the same person".
 
@@ -890,5 +890,7 @@ Migration `012` (FSH-09) adds these tables and changes no row. A merge from befo
 Migration `016` (FSH-19) adds `browser_texts(content_id, site, steps_version, session, read_at)`: for each text that the browser has read its site, the version of the steps (0: the general rule for every page; 1 to 999: the page of steps that came with fsh; from 1,000: marks that were learned on this computer, a number made from the marks, so that none ever means two sets) and the session, which migration 019 fills. The row goes with its text, also by `fsh forget`. It is newer than `017`: a database that has `017` gets it as well, once.
 
 Migration `019` (FSH-27) adds `agent_sessions`: one row for each locked session (04 §9) with its run, its kind (`read`, `cards`; `fsh site learn` is a `read` that stores nothing, and its task says so), the site or the text, the task of the caller, the program with version and model, the version of the instructions, begin, end, `result`, `stopped` and the counts of items, calls, refused calls and stopped requests. It holds no word of a page. `fsh forget` empties the id of a forgotten text and takes it out of the task; the rest of the row stays.
+
+Migration `020` (FSH-14) adds `skill_versions(skill, version, state, pages_json, since, last_run, why, by)`: each version of the pages that a session follows, with the pages themselves (04 §9.1); an index allows one `active` row for each skill. `card_citations.skill_version` and `person_decisions.skill_version` name the version that brought a quote or an answer, or `by-hand`. `person_skills.with_words` is 1 for a rulebook that repeats five or more words in a row of a text behind it, or whose Markdown does: an agent does not see such a rulebook. `shown_ids(id, shown)` holds the neutral form of an old id that says something to a machine. `agent_sessions.kind` also takes `people`, `judge` and `learn`, and `result` `answers`, `no_answers` and `verdict`. The step looks at every stored rulebook and id once.
 
 Migration `017` (FSH-23) adds three columns to `person_decisions` and changes no row. `proposed` (`same`, `new`, `not_same`, `no_person`): what an agent proposed; such a row has `by = 'agent'` and `answer = 'owner'`, and `person_id` is whom it means. `ground`: the word of the page for reviewers that settles it. `seconds`: how long the question stood before the owner in `fsh persons review`, at most 300; only there the agent's answer is hidden, so only a row with it is a case for the audit. The numbers 014 to 016 belong to other packages.

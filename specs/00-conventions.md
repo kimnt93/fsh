@@ -29,7 +29,9 @@ fsh/                              # Python package (installed by `uv run`, edita
     persons.py                          # candidates(), upsert(), link_appearance(), aliases
     person_skills.py                    # upsert_skill(), render()
     queue.py                            # explore_queue, knowledge_gaps
-    skill_install.py                    # skill-installer: resolve, fetch, scan, verify review, install, lock (07 §5)
+    outside.py                          # which words an agent outside a session gets, and the only ways to the database (04 §9)
+    shown.py                            # the neutral form of an id that is made of outside words (04 §9)
+    versions.py                         # the versions of the pages that a session follows (04 §9.1)
     runs.py                             # agent_runs, lessons, feedback
     sources.py                          # config/sources.yaml: whose address it is, its limits and counts (04 §7)
     budgets.py                          # the arithmetic of the limits, and their files (04 §7)
@@ -47,7 +49,6 @@ fsh/                              # Python package (installed by `uv run`, edita
       person.schema.json
       person_skill.schema.json
       eval_case.schema.json
-      skill_review.schema.json
     kb_cli.py                           # `fsh kb …` (01 §6)
     eval_cli.py                         # `fsh eval …` (06)
 skills/<skill>/
@@ -57,7 +58,7 @@ skills/<skill>/
 config/
   sources.yaml                          # the one list of open sources and sites with a warning (04 §7)
   forums.yaml                           # known forums and engines (05)
-  skills.lock.json                      # third-party skills installed by skill-installer (07 §5); core skills are not listed
+  skills.lock.json                      # skills of others that an older fsh has installed; nothing writes it any more, `fsh install` leaves them alone
 migrations/
   001_initial_schema.sql  002_add_skill_classification.sql  003_v2_schema.py  004_…
 evals/
@@ -138,7 +139,7 @@ Implement with `fsh.core.output.emit(command, data, warnings)` and `fail(command
 | 0 | — | success | continue |
 | 1 | `INTERNAL` | unexpected exception (traceback on stderr) | log lesson `script_bug`, skip item |
 | 2 | `USAGE`, `RUN_REQUIRED`, `UNSUPPORTED` | bad arguments / subcommand not supported by this platform | fix the call |
-| 2 | `AGENT_REFUSED`, `TEXT_LOCKED` | the agent program kept a tool of its own and may not start a session / the browser has read this text, and an agent asks for its words (04 §9) | tell the user / `fsh agent cards <content id>` |
+| 2 | `AGENT_REFUSED`, `TEXT_LOCKED` | the agent program kept a tool of its own and may not start a session / an agent outside a session asks for the words of a stored text (04 §9) | tell the user / `fsh agent cards <content id>` |
 | 2 | `URL_REFUSED`, `CLICK_REFUSED` | fsh does not read this address / does not click this (04 §4, §7) | leave it and say why |
 | 3 | `LOGIN_REQUIRED`, `LOGIN_EXPIRED`, `CHECKPOINT` | the site wants a login / the login has ended / the site wants a check | stop this platform, tell the user |
 | 3 | `WITH_USER`, `SITE_OFF`, `SITE_STOPPED`, `HANDOVER` | the browser is with the user (no command says it any more) / the user has not turned the site on / it is stopped / the user must go on in the browser (04) | tell the user; stop this site |
@@ -287,7 +288,7 @@ data/
   audio/                        # downloaded audio (cache, may be pruned)
   transcripts/                  # Whisper outputs
   books/  papers/               # downloaded documents
-  inbox/documents/              # user drop folder for documents (document-reader watches)
+  inbox/documents/              # user drop folder for documents (`fsh read document` reads it)
   sessions/  browser-profile/     # of an earlier version, not used any more (04); only the user deletes them
   work/<run_id>/                # agent work files: chunk inputs, cards, decisions (kept for audit)
   screenshots/
@@ -306,10 +307,6 @@ data/
 name: <skill-name>                      # = directory name, lowercase-hyphen
 description: <≤1024 chars: what it does AND when to use it, with trigger words>
 license: MIT
-metadata:
-  author: finsocnet
-  version: "2.0.0"
-  priority: "P1"
 ---
 
 # <Title>
@@ -323,7 +320,7 @@ metadata:
 ## Commands
 | Command | What it returns |
 |---|---|
-| `uv run skills/<skill>/scripts/<name>.py search "<q>" --limit 20` | ItemRef[] |
+| `fsh read <source> search "<q>" --limit 20` | ItemRef[] |
 
 ## Procedure
 1. numbered steps the agent follows, including which kb commands to call and when to stop
@@ -335,7 +332,7 @@ metadata:
 - references/<file>.md — purpose
 ```
 
-Rules: the description must contain the trigger words a user would type ("Discord", "server", "channel", …). Procedures are imperative and numbered. Every command shown must exist and be covered by a test.
+Rules: no `metadata`; the version of a skill whose pages a session follows is made of these pages (04 §9.1). The names and descriptions of all skills in `skills/` together have at most 3,000 characters, because every agent program loads them in every chat. A skill holds no script. The description must contain the trigger words a user would type ("Discord", "server", "channel", …). Procedures are imperative and numbered. Every command shown must exist and be covered by a test.
 
 ---
 

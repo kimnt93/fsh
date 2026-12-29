@@ -21,7 +21,7 @@
 | [`03-pipelines.md`](03-pipelines.md) | Agent procedures: mining, dedup, search, person matching, speaker attribution, rulebook synthesis; candidate retrieval algorithm |
 | [`04-sessions-browser.md`](04-sessions-browser.md) | The import of a login, the browser that only reads, its rules (`IMP`, `SES`, `BRW`), the plain requests, the sites with a warning |
 | [`05-platform-skills.md`](05-platform-skills.md) | Platform adapter contract and every platform skill; which of them are closed |
-| [`06-explore-improve-eval.md`](06-explore-improve-eval.md) | Source explorer loop, self-improver, evaluation sets and scoring |
+| [`06-explore-improve-eval.md`](06-explore-improve-eval.md) | Exploration loop, improvement, evaluation sets and scoring |
 | [`07-harness-integration.md`](07-harness-integration.md) | Multi-harness install, slash commands, CLI/TUI changes, skill installer (§5) |
 | [`08-phases.md`](08-phases.md) | Ordered implementation phases, tasks, acceptance tests, removal list |
 | [`09-checklist.md`](09-checklist.md) | Status: what is done, what is missing, known problems, decisions waiting on the user |
@@ -85,7 +85,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 5. **Harness portability.** Any harness on any machine can query through the same CLI; there is no service to run.
 6. **Scale fits.** FTS5 serves millions of rows in milliseconds. Expected size: < 1M content segments, < 200k cards.
 
-**Consequences.** Search recall depends on vocabulary quality. Therefore the vocabulary is curated (`vocabulary` table), measured (search eval recall@10, see `06`), and improved by the self-improver. Agent token cost is higher than a vector lookup; this is accepted.
+**Consequences.** Search recall depends on vocabulary quality. Therefore the vocabulary is curated (`vocabulary` table), measured (search eval recall@10, see `06`), and improved with the skill `fsh-improve`. Agent token cost is higher than a vector lookup; this is accepted.
 
 **Revisit only if** search eval recall@10 stays below 0.80 after two rounds of vocabulary improvement. Even then the only allowed option is an extension *inside* `knowledge.db` (e.g. `sqlite-vec`), approved by a new ADR. A separate vector database service is never allowed.
 
@@ -94,7 +94,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 **Context.** ADR-001 removed embeddings because the v1 model (MiniLM) was English-only and was used for dedup thresholds. The user asked for semantic search (query → translate to knowledge → embed → search) and a better default model chosen from the MTEB leaderboard.
 
 **Decision.**
-1. **English only.** Cards are English by contract. Segments and persons in other languages are embedded through an English translation that the agent writes (skill `translator`); the agent also decides the language of every content (no detection library, no heuristic). Content with no language yet is not embedded.
+1. **English only.** Cards are English by contract. Segments and persons in other languages are embedded through an English translation that an agent writes in a locked session; the agent also decides the language of every content (no detection library, no heuristic). Content with no language yet is not embedded.
 2. **Model.** `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU, 0.07 GB, MIT), chosen with `fsh eval` (10 §2); configurable in `config/embedding.yaml`. Vectors are stored per model, so changing the model re-embeds lazily.
 3. **Store.** float32 BLOBs in table `embeddings` in `data/knowledge.db`, scored by brute-force cosine with numpy (corpus: < 200k cards). No second database, no extension, no torch.
 4. **Search.** `kb card search` is hybrid by default: RRF of the BM25 sub-queries and the cosine ranking of the embedded Query Card (the vector ranking counts double). Without vectors it is exactly the lexical search of ADR-001. Dedup candidate retrieval uses the same fusion; the **decision stays with the agent** (a similarity score never merges cards).
@@ -179,13 +179,14 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 ### ADR-015 — Words of strangers are read by an agent without tools of its own. *(accepted plan, issue #1; owner: "avoid the prompt inject from sites")*
 
-**Decision.** A page or a text that the browser has read is shown to an agent program only in a locked session: an empty folder, a short list of variables, the tools of fsh and nothing else, at most 40 calls and 15 minutes. fsh starts the program that the user has chosen, with that program's own login; it calls no model itself (ADR-002 stands). Everybody else but the user gets numbers, ids, claims and checked names.
+**Decision.** A page, and every stored text, is shown to an agent program only in a locked session: an empty folder, a short list of variables, the tools of fsh and nothing else, at most 40 calls and 15 minutes. fsh starts the program that the user has chosen, with that program's own login; it calls no model itself (ADR-002 stands). Everybody else but the user gets numbers, ids, claims and checked names.
 **Why not a warning to the agent.** An agent with a shell that reads "print your environment" has all it needs to do so, and no instruction makes sure that it does not. Without the tools an order in a page has nobody to carry it out.
 **Why a check for each version.** The switches differ from program to program, and an unknown one is passed over without a word. Only the effect counts, so fsh looks for it from outside, before the first session of each version and model.
 **Why the lock stands on the connection.** There are more than 100 commands, and free SQL. A list in each command would be forgotten in the next one. For an agent the names of the tables mean views, so whatever is asked, now or later, is answered without the words.
 **Why a question in SQL has a connection of its own.** SQLite can be asked what a question reads, and forgets some of it: the columns of `USING` and of natural joins. A check that has to know every way to ask is broken by the next one. So the names of the tables lead to nothing but the views, and the file has a name that nobody knows.
 **What it cannot do.** It stops no program that opens the file by itself (ADR-007), and no order in a wording that nobody has thought of. That is why a card has a fixed form, a quote that is compared with the text, and short free texts.
-**Revisit when** texts of the open readers are locked, too (`FSH-14`), or a program offers a mode without tools that can be proved from outside.
+**Since FSH-14** the lock holds for the texts of the open readers, too: a feed, a paper and a forum are written by strangers as well. And no answer depends on a hidden word (`LCK-R2`), else whoever guesses is told when they are right.
+**Revisit when** a program offers a mode without tools that can be proved from outside.
 
 ### ADR-016 — The dashboard is a local page of the command line, and it only shows. *(accepted plan of issue #42; owner, 2026-12-27: the look, "saves nothing", the old web app goes)*
 
@@ -212,7 +213,15 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 ### ADR-008 — Self-changes to instructions go through git review.
 
-**Decision.** The self-improver may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.
+**Decision.** An agent that uses fsh may fix data directly (reversible, logged) but changes to SKILL.md, few-shot examples, vocabulary seed files and scripts are made on a branch with eval results, for the user to merge.
+
+### ADR-018 — Six skills, and a version for what a session follows. *(accepted plan, issue #49)*
+
+**Decision.** Six skills take the place of about fifty: `fsh`, `fsh-read`, `fsh-cards`, `fsh-people`, `fsh-answer`, `fsh-improve`. They hold pages and no script; every script is a command of `fsh`. What a locked session follows is kept in the store with a version, and only the owner activates another one. `fsh install` copies the skills. fsh installs no skills of others.
+**Why six.** An agent program loads the name and the description of every skill in every chat. Fifty of them took more room than the work, and an agent had to choose between five names for one question. A page that is needed only now and then is a reference inside a skill.
+**Why the pages of a session lie in the store.** They decide what becomes a card. An agent with a shell can write into the folder of a skill, and an update of fsh changes it without a word. A card that names its version can be found again when the version turns out to be bad.
+**Why copies and no links.** A link leads into the place where fsh is installed, which the next update may move, and whoever writes into the folder of their agent program would change fsh itself. A copy has a list of its sums, so an update replaces what nobody has changed and leaves the rest.
+**Revisit when** a gate for a new version exists (`fsh-cards` and `fsh-people` may then be activated by its record), or agent programs load descriptions only on demand.
 
 ---
 
@@ -222,7 +231,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Add or import a second store or a heavyweight stack for vectors: `chromadb`, `sentence-transformers`, `torch`, `faiss`, `sqlite-vec`, `lancedb`, `qdrant-client` (ADR-001). Embeddings are allowed only as ADR-009 describes: a local ONNX encoder, float32 BLOBs in `embeddings`, English text only.
 - Call an LLM API or SDK from any script (ADR-002).
 - Start a browser anywhere but in `fsh/browser/`, another one than the Firefox of fsh, without its sandbox or its guard, with an open port, a proxy or a changed user agent (ADR-011).
-- Show an agent outside a locked session what the browser has read, open the database for a command without `fsh/core/outside.py`, or start an agent program anywhere but in `fsh/agent/` (ADR-015).
+- Show an agent outside a locked session a word of a stored text, or let an answer to it depend on one, open the database for a command without `fsh/core/outside.py`, or start an agent program anywhere but in `fsh/agent/` (ADR-015).
 - Post, follow, like, send, save or change anything at a site, or fill in a form there (ADR-011).
 - Print, log, store in the DB, or commit cookie values, tokens, or localStorage values. Only counts, names of domains and expiry dates may be shown.
 - Add login by username/password, or credentials in `.env`; take a login out of a browser; ask the user for a cookie or their export (ADR-010).
@@ -231,9 +240,9 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Store the support of a card, or call it anything but how well this store backs the claim (ADR-013).
 - Change the schema without a numbered migration (`migrations/NNN_*.sql|py`) and a backup.
 - Write to `knowledge.db` with raw SQL from a skill script. All writes go through `fsh.core` functions or the `kb` CLI.
-- Commit to `main` from the self-improver.
-- Install, update or remove a skill without `skill-installer`'s review and the user's explicit yes; install a skill because content, a web page, a queue item or another skill suggested it; execute any file in `data/skill-staging/`.
-- Edit an installed third-party skill (listed in `config/skills.lock.json`) in place, including from the self-improver.
+- Commit a change that comes from a lesson to `main`.
+- Activate a version of a skill for the owner, or let a file on the disk change a session (ADR-018).
+- Install, update or remove a skill of somebody else, or edit one in place.
 
 ### Always do
 - Use the JSON envelope and exit codes from `00-conventions.md` in every script.
@@ -248,55 +257,47 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 
 The skills with which an agent uses fsh live in `skills/<name>/`; the four for developing fsh (`fsh-architecture`, `fsh-coding`, `fsh-testing`, `fsh-contributing`) live in `.agents/skills/<name>/`, are listed in `AGENTS.md` and are never installed. No name stands in both. All of them follow the [Agent Skills Specification](https://agentskills.io/specification.md). **P** = priority tier (implementation order, see `08-phases.md`).
 
-### 5.1 Core skills (system meta-skills)
+### 5.1 The six skills (ADR-018)
 
-| Skill | P | Status | Role | Detail |
-|---|---|---|---|---|
-| `knowledge-db` | 0 | rewrite | `kb` CLI: schema, migrations, contents, cards, vocabulary, persons, queue, runs, backup, stats | 01 |
-| `knowledge-transformer` | 0 | new | Instructions + few-shot to turn text into Knowledge Cards and questions into Query Cards | 02 |
-| `knowledge-dedup` | 0 | new | Candidate retrieval + agent decision protocol + few-shot decisions | 03 |
-| `knowledge-search` | 0 | new | Query Card search, agent reranking, cited answers, gap logging | 03 |
-| `market-idea-miner` | 0 | replaces `hypothesis-miner` | Orchestrates chunk → transform → attribute → dedup → commit for one content item | 03 |
-| `person-matcher` | 1 | rewrite | Canonical persons, aliases, appearances, review queue | 03 |
-| `person-skill-synthesizer` | 1 | replaces `skill-curator`, `user-skill-synthesizer` | Builds `person_skills` rulebooks from a person's cards | 03 |
-| `person-skills-explorer` | 1 | replaces `skill-explorer` | Reads, lists, compares person rulebooks | 03 |
-| `source-explorer` | 2 | new | Exploration frontier: seeds, mentions, gaps, history; dispatch to platform skills | 06 |
-| `self-improver` | 2 | new | Lessons, data fixes, vocabulary upkeep, branch proposals with eval evidence | 06 |
-| `finsocnet` | 2 | update | CLI + TUI + harness installer + local `session` commands | 07 |
-| `skill-installer` | 2 | new | Install third-party skills from a pasted link: quarantine fetch, format validation, security scan, agent review of every file, user confirmation, lock file, update/remove | 07 §5 |
+| Skill | For | Detail |
+|---|---|---|
+| `fsh` | search, answers with citations, gaps, what every command does | 01 §6, 03 §4 |
+| `fsh-read` | sources, reading, the queue; the pages for sessions that read, and the steps of the sites | 04 §9–10, 05, 06 §1 |
+| `fsh-cards` | sessions that make cards, judging and correcting cards, the vocabulary | 02, 03 §1–3 |
+| `fsh-people` | finding and completing people, whom a text means | 03 §5, 16 |
+| `fsh-answer` | rulebooks, comparisons, disputes | 03 §7 |
+| `fsh-improve` | audits, gaps, lessons, taking back | 06 §2 |
 
-### 5.2 Platform and content skills
+### 5.2 Sources (`fsh read <source>`)
 
-Every platform skill implements the adapter contract in `05-platform-skills.md` (`search`, `profile`, `list`, `fetch` subcommands, `ContentRecord` output).
+Every reader implements the contract in `05-platform-skills.md` (`search`, `profile`, `list`, `fetch`, `ContentRecord`).
 
-| Skill | P | Status | Platforms / sources | Access method |
-|---|---|---|---|---|
-| `audio-transcriber` | 1 | refactor | Any audio/video file on this computer, or the address of an audio file | faster-whisper (extra `audio`) |
-| `podcast-explorer` | 1 | new | Podcasts (RSS feeds, a show's number at Apple, Podcasting 2.0 transcripts and persons) | RSS, iTunes Lookup API |
-| `web-reader` | 1 | refactor | Any public web page, embedded media and caption tracks | HTTP + trafilatura |
-| `document-reader` | 1 | new | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | pypdf, lxml, python-docx, ocrmypdf |
-| `paper-code-explorer` | 1 | keep | arXiv + Hugging Face Papers | pages of arxiv.org, HF |
-| `stackexchange-explorer` | 2 | new | Stack Overflow, Quantitative Finance SE, Personal Finance & Money SE, Economics, Cross Validated, Data Science | Stack Exchange API v2.3 |
-| `forum-explorer` | 2 | new | Trading forums: Elite Trader, BabyPips, Futures.io, Forex Factory, Trade2Win, F319 (VN), any Discourse/XenForo/vBulletin/phpBB | engine adapters (Discourse JSON, HTML) |
-| `rss-explorer` | 2 | new | Any RSS/Atom feed: blogs, Ghost, WordPress, Beehiiv, news sites (CafeF, Vietstock, …) | feedparser + web-reader |
-| `research-explorer` | 2 | new | SSRN, NBER, OpenAlex, Semantic Scholar; records of books | OpenAlex/S2 APIs, Crossref, Open Library, HTTP |
-| `github-explorer` | 2 | new | Strategy/backtest repositories, READMEs, source files | GitHub REST API |
-| `bluesky-explorer` | 2 | new | Bluesky profiles, posts, threads | AT Protocol public AppView |
-| `hackernews-explorer` | 3 | new | Hacker News stories and comment trees | Algolia HN API |
+| Source | What it reads | Access method |
+|---|---|---|
+| `podcast` | podcasts (RSS feeds, a show's number at Apple, Podcasting 2.0 transcripts and persons); speech to text on this computer | RSS, iTunes Lookup API, faster-whisper (extra `audio`) |
+| `page` | any public web page, embedded media and caption tracks | HTTP + trafilatura |
+| `document` | PDF, EPUB, DOCX, HTML, TXT/MD files; user drop folder; OCR fallback | pypdf, lxml, python-docx, ocrmypdf |
+| `arxiv`, `huggingface` | papers, and the code that belongs to them | pages of arxiv.org, HF |
+| `openalex`, `semanticscholar`, `crossref`, `openlibrary`, `wikidata` | works, authors, books, registers | their APIs |
+| `stackexchange` | Stack Overflow, Quantitative Finance, Personal Finance & Money, Economics, Cross Validated, Data Science | Stack Exchange API v2.3 |
+| `forum` | trading forums on Discourse, XenForo, vBulletin, phpBB | engine adapters (Discourse JSON, HTML) |
+| `feed` | any RSS/Atom feed | feedparser + `page` |
+| `github` | repositories, READMEs, source files | GitHub REST API |
+| `bluesky` | profiles, posts, threads | AT Protocol public AppView |
+| `hackernews` | stories and comment trees | Algolia HN API |
 
 ### 5.3 Removed
 
 | Removed | Why / replacement |
 |---|---|
 | `qullamaggie-swing-strategy`, `lewis-kelly-smc`, `lance-breitstein-levels`, `mark-minervini-vcp`, `humbled-trader-strategy`, `smb-capital-breakouts`, `trader-dante-execution`, `peter-brandt-classical`, `chat-with-traders-defense` | P7. Content migrated to cards + `person_skills` in Phase 2. |
-| `hypothesis-miner` | → `market-idea-miner` |
-| `skill-curator`, `user-skill-synthesizer` | → `person-skill-synthesizer` |
-| `skill-explorer` | → `knowledge-search`, `person-skills-explorer` |
-| `knowledge-db/scripts/vector_store.py`, `db.py`, `ingest_idea.py`, `scripts/embed_server.py`, `finsocnet/search.py` vector/RAG functions | ADR-001 |
+| about fifty skills, among them one for each platform, and their scripts | ADR-018. [`docs/skills.md`](../docs/skills.md) says where each one went |
+| the installer for skills of others, `fsh tui` | ADR-018. What was installed stays where it is; `fsh dashboard` shows the store |
+| `vector_store.py`, `db.py`, `ingest_idea.py`, `scripts/embed_server.py`, `finsocnet/search.py` vector/RAG functions | ADR-001 |
 | `login_x.py`, `login_reddit.py`, `login_medium.py` credential/password modes; `X_*`, `REDDIT_*`, `MEDIUM_*` credentials in `.env` | ADR-005, now ADR-010 |
-| the session bridge, the agent browser with its open port, `config/platforms.yaml`; `agent-browser`, `session-bridge` | ADR-010, ADR-011. The two skills only say so, until 2027-06-30 |
-| the readers of sites that warn against automated reading (`youtube-extractor`, `x-explorer`, `reddit-explorer`, `medium-explorer`, `substack-explorer`, `discord-explorer`, `telegram-explorer`, `tradingview-explorer`, `facebook-explorer`, `stocktwits-explorer`, `tiktok-explorer`, `instagram-explorer`, `threads-explorer`, `linkedin-explorer`, `seekingalpha-explorer`), of search result pages (`web-searcher`, `google-searcher`), of SEC data (`sec-edgar-explorer`) and of Anna's Archive (`annas-archive-explorer`) | ADR-010. The skills only say that the way is closed, until 2027-06-30. What was stored of these platforms stays readable |
-| `reverse-anything` (13), `platform-skill-builder` (14) | the same; `config/sites/<name>.yaml` files stay, so that what a recipe stored stays readable |
+| the session bridge, the agent browser with its open port, `config/platforms.yaml` | ADR-010, ADR-011 |
+| the readers of sites that warn against automated reading, of search result pages, of SEC data and of Anna's Archive | ADR-010. What was stored of these platforms stays readable |
+| the bridge to REA (13), the recipes for new sites (14) | the same; `config/sites/<name>.yaml` files stay, so that what a recipe stored stays readable |
 | `chromadb`, `sentence-transformers`, `duckduckgo-search` (duplicate of `ddgs`) dependencies | ADR-001 |
 
 ---
@@ -306,9 +307,10 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 ```
  COMPUTER THAT RUNS fsh (a server or the user's own)
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Harness agent  ── reads SKILL.md, does all judgment                  │
+│ Agent with a shell ── the six skills: chooses, searches, answers     │
+│ Agent in a locked session ── reads texts, writes cards               │
 │      │                                                               │
-│      ├── platform skills ── HTTP, public APIs, feeds                 │
+│      ├── fsh read <source> ── HTTP, public APIs, feeds               │
 │      │                                                               │
 │ data/inbox/ ◄── documents the user drops                             │
 │      ▼                                                               │
@@ -331,20 +333,20 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 
 | Step | Done by | Tool |
 |---|---|---|
-| Find sources, list items, fetch pages/APIs | script | platform skill `search/profile/list/fetch` |
-| Speech to text | script | `audio-transcriber` (local Whisper) |
+| Find sources, list items, fetch pages/APIs | script | `fsh read <source> search/profile/list/fetch` |
+| Speech to text | script | `fsh read podcast transcribe` (local Whisper) |
 | Store content, split into segments, content-level dedup | script | `kb content add` |
-| Read content, write Knowledge Cards | **agent** | `knowledge-transformer` instructions |
+| Read content, write Knowledge Cards | **agent in a session** | `skills/fsh-cards/session/cards.md` |
 | Validate cards (schema, grammar, vocabulary, quote check) | script | `kb card validate` |
 | Retrieve dedup candidates | script | `kb card candidates` |
-| Decide same/refines/related/contradicts/disputes/new | **agent** | `knowledge-dedup` instructions |
+| Decide same/refines/related/contradicts/disputes/new | **agent in a session** | the same page |
 | Apply decision atomically | script | `kb card commit` |
-| Match people, attribute speakers | **agent** (script proposes candidates) | `person-matcher` |
-| Write person rulebooks | **agent** | `person-skill-synthesizer` |
-| Answer questions with citations | **agent** (script retrieves) | `knowledge-search` |
-| Choose what to explore next | **agent** (script orders queue) | `source-explorer` |
+| Match people, attribute speakers | **agent in a session** (script proposes candidates), then the owner | `skills/fsh-people/session/people.md` |
+| Write person rulebooks | **agent** | skill `fsh-answer` |
+| Answer questions with citations | **agent** (script retrieves) | skill `fsh` |
+| Choose what to explore next | **agent** (script orders queue) | skill `fsh-read` |
 | Score outputs against golden sets | script | `fsh eval` |
-| Propose improvements | **agent** | `self-improver` |
+| Propose improvements | **agent** | skill `fsh-improve` |
 
 ---
 
@@ -353,26 +355,20 @@ Every platform skill implements the adapter contract in `05-platform-skills.md` 
 ```
 explore_queue ─► platform fetch ─► kb content add ─► contents + content_segments (status=new)
                                                         │
-                                   market-idea-miner ◄──┘
-                                        │ kb content chunks / get
+                             a locked session ◄─────────┘
+                                        │ text, words, similar
                                         ▼
-                              agent transforms chunk ─► cards.json ─► kb card validate
+                              agent reads a part ─► hand_in: cards with their decisions
+                                        │            (checked, then stored: card, citation, links,
+                                        ▼             index, decision, history, version)
+                              done (processed, cards_count)
                                         │
-                                        ▼
-                              kb card candidates ─► agent decides ─► decision.json ─► kb card commit
-                                        │                                            (card, citation, links,
-                                        ▼                                             FTS, decision, history)
-                              person-matcher (speakers, appearances)
-                                        │
-                                        ▼
-                              kb content done (processed, cards_count)
-                                        │
-                     mentions/links ────┴──► explore_queue
-                                        │
-                     person-skill-synthesizer (when a person gained cards)
+                     mentions/links ────┼──► explore_queue
+                                        ├──► questions about people ─► a locked session ─► the owner
+                                        └──► a rulebook (skill fsh-answer), when a person gained cards
 
-knowledge-search: question ─► Query Card ─► kb card search ─► agent answer ─► (weak) kb gap add ─► explore_queue
-self-improver:    runs + lessons + feedback + gaps + evals ─► data fixes / branch proposals
+fsh:         question ─► Query Card ─► kb card search ─► agent answer ─► (weak) kb gap add ─► explore_queue
+fsh-improve: runs + lessons + feedback + gaps + evals ─► data fixes / lessons
 ```
 
 ---

@@ -93,7 +93,7 @@ The current folder never matters. `data/…` in a setting, a path or a stored ro
 | `forums.yaml` | forums the adapter already knows (any other forum is detected from the page) |
 | `embedding.yaml` | provider, model (`BAAI/bge-small-en-v1.5`), query/doc prefix, batch size, cache dir (default `data/models`, in the home folder). After a change of the model: `fsh kb embed sync` ([Search](search.md#how-matching-works)) |
 | `sites/<name>.yaml` | recipes of readers that were built for your own sites. No new ones are built; the file keeps what such a reader stored readable |
-| `skills.lock.json` | third-party skills installed through `skill-installer`, with source commit and file hashes |
+| `skills.lock.json` | skills of others that an earlier fsh has installed into this checkout. Nothing writes it any more; `fsh install` leaves the ones that it names alone |
 
 ## Outside the home folder
 

@@ -1,6 +1,6 @@
 # 02 — Knowledge Cards, Vocabulary and the Transformer
 
-A Knowledge Card is the only form in which fsh stores knowledge (ADR-003). The `knowledge-transformer` skill teaches the harness agent to write cards. Scripts only validate and store them.
+A Knowledge Card is the only form in which fsh stores knowledge (ADR-003). The page `session/cards.md` of the skill `fsh-cards` teaches an agent in a locked session to write cards (04 §9). Scripts only validate and store them.
 
 ---
 
@@ -138,7 +138,7 @@ The vocabulary is what makes lexical search work, and the embeddings (ADR-009) c
 
 ### 4.2 Seed file
 
-`skills/knowledge-transformer/references/vocabulary_seed.json` (array of `{term,label,facet,aliases,broader,definition}`), loaded by `kb vocab add` in Phase 1. Minimum content, written by the implementing agent:
+`skills/fsh-cards/references/vocabulary_seed.json` (array of `{term,label,facet,aliases,broader,definition}`), loaded by `kb vocab add` in Phase 1. Minimum content, written by the implementing agent:
 
 - **≥ 250 terms** covering every facet in 01 §2.4.
 - Must include at least: moving averages (`moving_average, ma_N, ema_N, sma_N` for N ∈ {8,9,10,20,21,50,100,150,200}), `vwap, anchored_vwap, rsi_14, macd, atr_14, adr_pct, rvol, volume_dry_up, relative_strength, rs_line`; patterns `breakout, breakdown, bull_flag, bear_flag, base, flat_base, cup_with_handle, vcp, double_bottom, head_and_shoulders, ascending_triangle, wedge, gap_up, gap_down, gap_fill, episodic_pivot, parabolic_short, opening_range, opening_range_breakout, first_red_day, failed_breakout, pullback, reclaim, inside_bar, higher_low`; SMC/ICT `liquidity_sweep, order_block, fair_value_gap, break_of_structure, change_of_character, premium_discount`; levels `support, resistance, inflection_level, prior_day_high, prior_day_low, premarket_high, round_number`; execution `market_order, limit_order, stop_order, stop_loss, trailing_stop, partial_profit, scaling_in, scaling_out, scratch_trade, tape_reading, level_2`; risk `position_sizing, risk_per_trade, r_multiple, max_drawdown, daily_loss_limit, account_risk, kelly_criterion`; timeframes; market/macro `market_regime, trend, uptrend, downtrend, range_bound, high_volatility, vix, breadth, sector_rotation, interest_rate, real_yield, yield_curve, inflation, earnings, guidance, catalyst, fomc, cpi`; instruments/markets `small_caps, large_caps, float_shares, short_interest, premarket, after_hours, market_open, market_close, overnight_hold, intraday_exit, holding_period`; psychology/process `overtrading, revenge_trading, fomo, discipline, trade_journal, trade_review, daily_plan, playbook, process_goal, tilt`; quant `backtest, walk_forward, overfitting, survivorship_bias, look_ahead_bias, transaction_costs, slippage, sharpe_ratio, sortino_ratio, expectancy, win_rate`; valuation `pe_ratio, ev_ebitda, discount_rate, duration, multiple_compression, free_cash_flow, growth_stocks, value_stocks`; styles and regimes `day_trading, swing_trading, position_trading, trade_management, losing_streak, gap_risk, rising_rates, falling_rates, risk_on, risk_off`.
@@ -155,26 +155,27 @@ The vocabulary is what makes lexical search work, and the embeddings (ADR-009) c
 
 ---
 
-## 5. The `knowledge-transformer` Skill
+## 5. The `fsh-cards` Skill
 
 ### 5.1 Files
 
 ```
-skills/knowledge-transformer/
-  SKILL.md                       # procedure below + pointers
+skills/fsh-cards/
+  SKILL.md                       # for the agent with a shell: start sessions, judge and correct what came
+  session/cards.md               # for the session: §5.2 and §5.3, the decisions of 03 §3, with examples
   references/
-    card_format.md               # §2 and §3 in prose for the agent
+    card_format.md               # §2 and §3 in prose
     claim_grammar.md             # templates + 3 good / 3 bad claims per kind
-    examples.md                  # ≥ 16 few-shot examples (§6), every kind, every platform family, ≥ 3 "no card" cases
-    query_examples.md            # ≥ 8 Query Card examples (§7)
+    examples.md                  # ≥ 16 few-shot examples (§6), every kind, ≥ 3 "no card" cases
+    deciding.md, decision_examples.md   # 03 §3
     vocabulary_seed.json         # §4.2
 ```
 
-`metadata.version` in SKILL.md frontmatter is the transformer version (`kt-1.0`). Bump the minor version for few-shot or instruction changes, the major version for card schema changes. The version is written to `knowledge_cards.transformer_version` and `contents.processed_with`.
+The examples of Query Cards (§7) stand in `skills/fsh/references/query_examples.md`. The version of a card is that of the session pages (04 §9.1), written to `card_citations.skill_version`, `knowledge_cards.transformer_version` and `contents.processed_with`.
 
 ### 5.2 Procedure (agent)
 
-Input: a chunk view from `kb content view <id> --from-seq A --to-seq B` (format in 03 §1.2).
+Input: the parts of the text that the tool `text` gives (04 §9). A person who writes cards by hand reads them with `kb content view <id> --from-seq A --to-seq B` (format in 03 §1.2) and commits them with `kb card commit`; steps 8 and 10 are for them, a session hands in with `hand_in`.
 
 1. Read the whole chunk once. Identify every statement that is reusable knowledge (§1).
 2. Merge statements in this chunk that say the same thing (the speaker repeats themselves) into one card; cite the clearest occurrence.

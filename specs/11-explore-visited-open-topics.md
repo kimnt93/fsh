@@ -1,6 +1,6 @@
 # 11 — Visited items and open-topic exploration
 
-Code: `fsh/core/seen.py`, hooks in `fsh/core/platform.py`, `kb seen …`. Migration `004` (`seen_items`). Skills: `source-explorer` (discovery recipe), every platform skill (`--new-only`, `--no-track`).
+Code: `fsh/core/seen.py`, hooks in `fsh/core/platform.py`, `kb seen …`. Migration `004` (`seen_items`). Skill: `fsh-read` (discovery recipe); every reader takes `--new-only` and `--no-track`.
 
 ## 1. Visited-item tracking
 
@@ -34,6 +34,6 @@ Exploration is topic-agnostic. Finance is the miner's interest, not a filter on 
 
 - No adapter restricts by topic by default (the GitHub `algorithmic-trading` topic default and the Anna's Archive English default were removed; Stack Exchange accepts any site slug; forums are detected from the page).
 - Skill descriptions state "any topic"; finance communities are examples.
-- `source-explorer` carries a **discovery recipe** (per platform: search for communities/channels/threads on a free-text topic, enqueue the live ones, `kb seen mark … skipped` the dead ones).
-- Everything fetched is stored (ADR-007). `market-idea-miner` writes cards only where there is finance knowledge; non-finance content remains searchable by its text (`kb search --types contents`, semantic once translated/embedded).
-- Unknown sites are read with `web-reader`, as far as they show their pages to everybody.
+- `fsh-read` carries a **discovery recipe** (per platform: search for communities/channels/threads on a free-text topic, enqueue the live ones, `kb seen mark … skipped` the dead ones).
+- Everything fetched is stored (ADR-007). A session writes cards only where there is finance knowledge; other content remains searchable by its text, for a person (`kb search --types contents`, semantic once translated/embedded).
+- Unknown sites are read with `fsh read page`, as far as they show their pages to everybody.

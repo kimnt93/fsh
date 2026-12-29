@@ -4,9 +4,11 @@ Three ways to look things up, from precise to broad.
 
 | Want | Use |
 |---|---|
-| a cited answer to a question | skill `knowledge-search` (the agent) → `kb card search` |
+| a cited answer to a question | skill [`fsh`](../skills/fsh/SKILL.md) (the agent) → `kb card search` |
 | the best matches across everything stored, ranked, with filters | `fsh search` / `kb search` / the [dashboard](dashboard.md) |
-| one exact thing by id | `kb card get`, `kb content view`, `kb person get` |
+| one exact thing by id | `kb card get`, `kb person get`, and for you `kb content view` |
+
+**Who finds what.** The words of stored texts are for you (in a terminal, in the dashboard) and for a [locked session](sessions.md#an-agent-reads-for-you). An agent finds cards, people and rulebooks: its search looks into no text and no quote, by word or by meaning, and `--types contents` answers `TEXT_LOCKED`
 
 ## How matching works
 
@@ -48,7 +50,7 @@ fsh kb embed sync              # incremental: only new or edited rows (cards, pe
 fsh kb embed sync --kinds segment    # content text (English only, see Languages)
 ```
 
-The `market-idea-miner` procedure runs `embed sync` after committing cards. The first sync downloads the model (once, into `data/models/`). A sync that was stopped goes on where it was.
+The skill `fsh-cards` runs `embed sync` after new cards came. The first sync downloads the model (once, into `data/models/`). A sync that was stopped goes on where it was.
 
 **After an update of fsh** that brings migration 008 and the smaller model: `fsh kb migrate` (a backup is taken first), then `fsh kb embed sync`, with `--kinds segment` as well when you embed content text. Until the first, a search by meaning works as before and loads all vectors each time; until the second, search uses words only and says so in `warnings`.
 
@@ -78,17 +80,17 @@ The result has `results[]` (`type`, `id`, `title`, `snippet`, `relevance`, `rank
 
 `question → translate to English → Query Card → embed → search → read the cards → cited answer`
 
-1. If the question is not English the agent restates it in English ([translator](../skills/translator/SKILL.md) §3).
+1. If the question is not English the agent restates it in English ([terms in other languages](../skills/fsh/references/glossary_vi_es_zh.md)).
 2. It writes a **Query Card** (subject, vocabulary terms, aliases).
 3. `kb card search --query-card q.json` runs BM25 and the embedded Query Card together.
-4. The agent reads each hit, drops irrelevant ones, follows contradictions, and answers with quote, person, source and a timestamped link; a weak answer becomes a **gap** (`kb gap add`) that drives exploration.
+4. The agent reads each hit, drops irrelevant ones, follows contradictions, and answers with the people, the source, its address and the card numbers; the quote it does not see, you do (`fsh card get <id> --citations`); a weak answer becomes a **gap** (`kb gap add`) that drives exploration.
 
 ## Languages
 
 All embedded text is English. Cards already are. For other content:
 
-1. The agent decides the language of every content, per **source** where possible: `kb translate detect-pending --by-source`, then `kb translate set-language --file languages.json --run R`. (No detector is built in; the agent reads samples.) Until a content has a language it is not embedded.
-2. For non-English contents the agent translates segments and stores them: `kb translate pending`, `kb translate put --file translations.json --run R`.
+1. The session that makes the cards of a text says in which language it is. No detector is built in. Until a content has a language it is not embedded.
+2. When it is not English, the session also gives the English of the important segments. You can do both by hand, in a terminal: `kb translate detect-pending --by-source`, `set-language`, `pending` and `put`.
 3. `kb embed sync --kinds segment` embeds the English text. Original text and quotes are never replaced.
 
 Queries typed into the dashboard or `fsh search` are matched as typed: write them in English (or let the agent translate).

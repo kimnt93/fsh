@@ -59,7 +59,7 @@ await browser.close();
 def build(path: Path) -> None:
     db = connect(path)
     migrations.migrate(db)
-    runs = [start_run(db, skill, goal, "claude-code", "invented-model") for skill, goal in (("people-discoverer", "find who writes about breakouts"), ("market-idea-miner", "mine Second Close, episode 12"))]
+    runs = [start_run(db, skill, goal, "claude-code", "invented-model") for skill, goal in (("fsh-people", "find who writes about breakouts"), ("fsh-cards", "mine Second Close, episode 12"))]
     for run in runs:
         end_run(db, run, "success", {})
     for id_, name, profession, firm in PEOPLE:

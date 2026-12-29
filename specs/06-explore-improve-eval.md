@@ -1,66 +1,66 @@
 # 06 — Exploration, Self-Improvement and Evaluation
 
-These three skills close the loop: search finds gaps, exploration fills them, evaluation measures quality, and the self-improver turns lessons into better data and better instructions.
+Search finds gaps, exploration fills them (skill `fsh-read`), evaluation measures quality, and the skill `fsh-improve` turns lessons into better data. Better instructions are a change of fsh, by a pull request.
 
 ---
 
-## 1. `source-explorer`
+## 1. `fsh-read`
 
 ### 1.1 Responsibilities
 
 - Own the exploration frontier (`explore_queue`).
 - Turn gaps, mentions, history and crosslinks into queue items with a priority and a reason.
-- Pick the next items, dispatch each to the right platform skill, and hand fetched content to `market-idea-miner`.
+- Pick the next items, read each with the reader that fits, and start a session for the cards.
 - Keep sources fresh (`source_refresh`).
 
 ### 1.2 Commands used
 
 `kb queue add|next|update|list`, `kb gap list|update`, `kb history pending|mark`, `kb source list|cursor`, `kb content list --status new`, platform `search/profile/list/fetch`.
 
-### 1.3 Dispatch rules (`skills/source-explorer/references/dispatch.md`)
+### 1.3 Which reader takes an address (`fsh/core/dispatch.py`)
 
-| URL / target pattern | Skill · subcommand |
+| URL / target pattern | Source · verb |
 |---|---|
-| `youtube.com/watch`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/live/` | youtube-extractor · fetch |
-| `youtube.com/@…`, `/channel/UC…`, `/c/…` | youtube-extractor · profile, then list |
-| `x.com/<h>/status/<id>`, `twitter.com/…/status/…` | x-explorer · fetch |
-| `x.com/<h>` | x-explorer · profile, list |
-| `reddit.com/r/<s>/comments/<id>` | reddit-explorer · fetch |
-| `reddit.com/r/<s>`, `reddit.com/user/<u>` | reddit-explorer · profile, list |
-| `medium.com/…` with 12-hex suffix | medium-explorer · fetch |
-| `*.substack.com/p/…` or custom domain with `/p/` and Substack markers | substack-explorer · fetch |
-| `discord.com/channels/…`, `discord.gg/…` | discord-explorer |
-| `t.me/<c>`, `t.me/s/<c>` | telegram-explorer |
-| `*.stackexchange.com/questions/…`, `stackoverflow.com/questions/…` | stackexchange-explorer · fetch |
-| host in `config/forums.yaml` | forum-explorer |
-| `tradingview.com/chart/…` (ideas), `/script/…` | tradingview-explorer · fetch |
-| `facebook.com/groups/…`, `fb.com/…` | facebook-explorer |
-| `sec.gov/…` | sec-edgar-explorer |
-| `arxiv.org/abs|pdf/…` | paper-code-explorer · fetch |
-| `ssrn.com/abstract=…`, `doi.org/…`, `openalex.org/…` | research-explorer · fetch |
-| `github.com/<o>/<r>` | github-explorer |
-| `bsky.app/profile/…` | bluesky-explorer |
-| podcast feed URL / `podcasts.apple.com/…` | podcast-explorer |
-| `news.ycombinator.com/item?id=…` | hackernews-explorer · fetch |
-| URL ending `.pdf`, `.epub`, `.docx` | document-reader · fetch |
-| any other URL | web-reader · discover, then fetch |
-| `target_kind = query` | source-explorer: the agent searches the open sources that fit → enqueue results |
+| `youtube.com/watch`, `youtu.be/`, `youtube.com/shorts/`, `youtube.com/live/` | youtube · fetch |
+| `youtube.com/@…`, `/channel/UC…`, `/c/…` | youtube · profile, then list |
+| `x.com/<h>/status/<id>`, `twitter.com/…/status/…` | x · fetch |
+| `x.com/<h>` | x · profile, list |
+| `reddit.com/r/<s>/comments/<id>` | reddit · fetch |
+| `reddit.com/r/<s>`, `reddit.com/user/<u>` | reddit · profile, list |
+| `medium.com/…` with 12-hex suffix | medium · fetch |
+| `*.substack.com/p/…` or custom domain with `/p/` and Substack markers | substack · fetch |
+| `discord.com/channels/…`, `discord.gg/…` | discord |
+| `t.me/<c>`, `t.me/s/<c>` | telegram |
+| `*.stackexchange.com/questions/…`, `stackoverflow.com/questions/…` | stackexchange · fetch |
+| host in `config/forums.yaml` | forum |
+| `tradingview.com/chart/…` (ideas), `/script/…` | tradingview · fetch |
+| `facebook.com/groups/…`, `fb.com/…` | facebook |
+| `sec.gov/…` | sec |
+| `arxiv.org/abs|pdf/…` | arxiv · fetch |
+| `ssrn.com/abstract=…`, `doi.org/…`, `openalex.org/…` | openalex · fetch |
+| `github.com/<o>/<r>` | github |
+| `bsky.app/profile/…` | bluesky |
+| podcast feed URL / `podcasts.apple.com/…` | podcast |
+| `news.ycombinator.com/item?id=…` | hackernews · fetch |
+| URL ending `.pdf`, `.epub`, `.docx` | document · fetch |
+| any other URL | page · discover, then fetch |
+| `target_kind = query` | fsh-read: the agent searches the open sources that fit → enqueue results |
 | `target_kind = person` | profile on every known open platform of the person |
-| `target_kind = book` | source-explorer: an edition the user gives or its publisher offers → document-reader |
+| `target_kind = book` | fsh-read: an edition the user gives or its publisher offers → document |
 
 ### 1.4 Explore step (agent procedure)
 
 ```
-1. kb run start --skill source-explorer --goal "explore step"
+1. kb run start --skill fsh-read --goal "explore step"
 2. kb queue next --limit 5 --run R             (each item is a lease of 30 minutes, renewed by every write of the run: 01 §3.4)
 3. For each item:
-   a. choose the skill with the dispatch rules (or the item's platform)
+   a. choose the reader (`kb queue next` names it)
    b. run it (profile/list/fetch/search as the item's action says), with --ingest for fetch
    c. results:
-        fetch      → content stored → run market-idea-miner on it (03 §1) now, or leave status=new for a miner run
+        fetch      → content stored → `fsh agent cards <id>` now (03 §1), or leave status=new for `fsh agent run`
         list       → enqueue unknown items (agent filters obviously irrelevant ones, but records them as 'skipped'
                      rather than dropping them, so the decision is visible)
-        profile    → kb source upsert; person-matcher (the owner: `person appearance add`; without proof it waits for the user, 03 §5.2); enqueue crawl of the source if relevant
+        profile    → kb source upsert; the owner ( `person appearance add`; without proof it waits for the user, 03 §5.2); enqueue crawl of the source if relevant
         search     → enqueue results the agent judges promising (priority by relevance)
    d. kb queue update <id> --status done|failed|deferred [--retry-after S] --run R   (CONFLICT: another run has the item by now)
 4. Error handling: exit 3 → stop the platform, tell the user (04); exit 4 → deferred with retry_after; exit 5 → failed; exit 7 → `fsh browser doctor`
@@ -95,12 +95,12 @@ These three skills close the loop: search finds gaps, exploration fills them, ev
 
 Harness-specific; examples:
 - Claude Code: `/loop 30m /finsocnet:explore-step` or a scheduled routine.
-- Cron on the remote host invoking the harness CLI in non-interactive mode with the prompt "Run one source-explorer step".
+- Cron on the remote host invoking the harness CLI in non-interactive mode with the prompt "Do one step through the queue of fsh".
 The skill must be safe to run repeatedly and concurrently (`queue next` and `content claim` give each item to one run at a time and take it back 30 minutes after that run's last write: 01 §3.4).
 
 ---
 
-## 2. `self-improver`
+## 2. `fsh-improve`
 
 ### 2.1 Inputs (signals)
 
@@ -122,18 +122,18 @@ The skill must be safe to run repeatedly and concurrently (`queue next` and `con
 |---|---|---|
 | `data_fix` | merge/split/retire/update cards, take back or correct a quote, decide a contradiction, fix citations' attribution, merge persons | `kb card merge|retire|update`, `kb card quote`, `fsh review decide --type contradiction`, `kb citation attribute`, `kb person merge`; each with `--reason` referencing the lesson/feedback id; reversible through `card_history` |
 | `vocabulary` | add aliases, add terms, set `broader`, merge duplicate terms | `kb vocab add|update|merge` |
-| `few_shot` | add/replace examples in `references/examples.md`, `decision_examples.md`, `query_examples.md` | git branch + eval report (§2.4) |
-| `instruction` | edit SKILL.md procedures | git branch + eval report |
-| `script_bug` / `platform_change` | fix adapters (selectors, endpoints), validators | git branch + tests + eval report |
+| `few_shot`, `instruction`, `script_bug`, `platform_change` | none: the lesson says what should change | `kb lesson add`; the change itself is work on fsh (§2.4) |
 
 ### 2.3 Re-dedup sweep
 
 1. Sample N = 30 recent `dedup_decisions` (stratified by decision type).
 2. For each, rebuild the input (new card + candidate cards as they were — from `new_card_json` and `card_history` snapshots) and decide again **without looking at the stored decision**.
 3. Compare. Agreement → `kb decision review <id> --verdict agreed`. Disagreement → think again with both rationales; if the new decision is better → `overturned` + `data_fix` (e.g. merge or split) + a lesson; if the old one stands → `agreed`.
-4. Agreement rate is reported in the run stats; < 85% → lesson of kind `few_shot` for `knowledge-dedup`.
+4. Agreement rate is reported in the run stats; < 85% → lesson of kind `few_shot` for `fsh-cards`.
 
-### 2.4 Proposal workflow (instruction/few-shot/script changes)
+### 2.4 From a lesson to a change (instructions, examples, code)
+
+This is work on fsh and not on somebody's store, so it stands in `.agents/skills/fsh-contributing/changing-a-skill.md`. A changed page of a session reaches a store only when its owner activates it (04 §9.1).
 
 ```
 1. git switch -c self-improve/<YYYYMMDD>-<topic>

@@ -14,9 +14,11 @@ discover ──► capture ──► transform ──► deduplicate ──► s
 
 ## Who does what
 
-| Scripts (`fsh`, skill scripts) | The agent (your harness) |
+| Scripts (`fsh`) | The agent |
 |---|---|
 | fetch pages, APIs, transcripts; store; validate JSON; run BM25 and vector search; score evaluations; enforce budgets and run ids | read content, identify people, write cards, decide duplicates, detect languages, translate, judge relevance, write answers and rulebooks, decide what to explore next |
+
+**The agent is two.** The program that you chat with has a shell, so it sees no word of a stored text: it chooses, searches the cards, judges and answers. An agent program [without a shell](sessions.md#an-agent-reads-for-you), which fsh starts, reads the texts and writes the cards.
 
 Scripts print one JSON envelope and never call a model API (ADR-002). The only models scripts run are local and narrow: Whisper for speech-to-text and the embedding encoder for search.
 
@@ -43,7 +45,7 @@ A **claim** looks like `IF breakout position AND 3-5 days since entry THEN EXIT_
 
 ## Languages
 
-Cards are English. A Vietnamese forum post yields English cards quoting the Vietnamese text. For search, non-English segments are embedded through an English translation that the agent writes; search questions in any language are first restated in English by the agent ([Search](search.md#languages)).
+Cards are English. A Vietnamese forum post yields English cards quoting the Vietnamese text. For search, non-English segments are embedded through an English translation that a session writes; search questions in any language are first restated in English by the agent ([Search](search.md#languages)).
 
 
 ## Static classifications

@@ -174,7 +174,8 @@ fsh agent use claude                     # choose one: claude, codex, pi, omp, o
 fsh agent read x "new posts about rates" # one session on a site that is on: it stores posts and queues links
 fsh agent read --item 812                # the same for an item of the queue
 fsh agent cards web:0123456789abcdef     # one session that turns a stored text into cards
-fsh agent run --for 30m                  # one session after the other: the next item whose site is on, then cards of each new text
+fsh agent people                         # one session that answers up to 15 open questions about people
+fsh agent run --for 30m                  # one after the other, in turn: a text without cards, an item of the queue, questions about people
 fsh agent sessions                       # who read what, with which program, and how it ended
 ```
 
@@ -192,10 +193,21 @@ An answer looks like this, whoever asks:
 - A switch that a version does not know would be passed over without a word. So fsh **tries every version** before it starts a session with it: a stand-in for the model on 127.0.0.1 asks for a shell, files, web addresses, sub-agents and whatever else the program still offers, and fsh looks from outside whether anything happened. If it did, the program starts no session (`AGENT_REFUSED`). An update of the program is checked again by itself, and every check counts for seven days.
 - A session ends when the program says so, after 40 calls, or after 15 minutes. Then fsh ends every process that the program has started. A program that hinders this, for example by ending the part of fsh that watches over it, fails the check and starts no session.
 - What the program prints is thrown away.
+- It follows the active [version of its instructions](skills.md#versions-what-a-session-follows), from the store and not from the disk.
 
 **What it sends.** The text of the page or of the stored text, posts of others included, and your task go to the provider of the program that you have chosen, through that program and its login. fsh itself calls no model. `fsh agent check` sends no text and no key to a provider. One program, omp, asks several providers and a price list for their public lists of models at every start, in the check too. fsh does not switch this off: it would have to replace your own list of disabled providers.
 
-**Who sees the words.** What the browser has read is shown to you, in a terminal of your own and in the dashboard, and to a locked session. Every other agent gets numbers, ids, claims, and titles or names of at most 120 characters that hold no address, no code and no words to a machine; quotes, texts, links and descriptions come out empty, and a command that would show nothing but such words says `TEXT_LOCKED`. This holds for every command, `fsh query` included: there a table is asked for by its bare name (`knowledge_cards`, not `main.knowledge_cards`), and an index of words answers `TEXT_LOCKED`. Texts from the open readers (`fsh read`) are shown to agents as before. A dashboard that an agent program has started counts as an agent.
+**Who sees the words.** Every stored text is shown to you, in a terminal of your own and in the dashboard, and to a locked session, whoever has read it: the browser, a reader of an open source (`fsh read`), or a file that you gave. Every other agent gets less:
+
+| An agent outside a session gets | It gets none of |
+|---|---|
+| numbers, ids, days, counts, claims, terms, the support of a card | texts, quotes, translations, descriptions, links, summaries, metadata of a source |
+| titles and names of at most 120 characters, and plain web addresses of at most 200, that hold no code and no words to a machine | the ones that do; an id made of such a name is shown in another form |
+| a rulebook that an agent has written since it sees no texts | an older one that repeats words of a text; write it anew with `fsh-answer` |
+
+A command that would show nothing but such words says `TEXT_LOCKED` and names the one that starts a session. **Nor does an answer tell whether a guess is right:** two stores that differ only in these words give an agent the same answers, in the search, in counts, in the order of rows, in errors and in the check of a card. This holds for every command, `fsh query` included: there a table is asked for by its bare name (`knowledge_cards`, not `main.knowledge_cards`), and an index of words answers `TEXT_LOCKED`. A dashboard that an agent program has started counts as an agent.
+
+`fsh kb backup` still makes a copy of the whole store for whoever asks. An agent that opens that file itself reads everything, as it could with the store ([below](#what-this-does-not-protect-against)).
 
 **On a timer.** fsh installs none. For a line of your own in `crontab -e`, with the folders in which `fsh` and the program lie:
 
@@ -219,7 +231,7 @@ Firefox runs with its sandbox and with an environment that fsh writes itself: no
 - **Programs that run under your user name can read the folder.** That includes an agent that may run any command. The cookies in it are as good as your login. fsh keeps its own commands away from them; it cannot keep away a program that ignores them.
 - **The same programs can turn a site on.** They can write `sites.db`, imitate a terminal outside every agent program and type the name, or change the code of fsh. The switch binds fsh and an agent that uses its commands. It is no lock against another program.
 - **A copy of a login is a second key to your account.** Some sites bind a login to the browser it came from and end it, or ask you to log in again. When you change your password or choose "log out everywhere", the copy in fsh ends as well.
-- **An agent with a shell can still open the database file itself.** The lock on texts binds the commands of fsh. It keeps the words of a page from reaching an agent that works as it should; it is no wall against one that has already gone wrong.
+- **An agent with a shell can still open the database file itself.** The lock on texts binds the commands of fsh. It keeps the words of a stranger from reaching an agent that works as it should; it is no wall against one that has already gone wrong.
 - **The dashboard shows these words to the browser that has its key.** Its link works once, its address answers nobody else, and another computer cannot reach it. A program under your user name that reads the storage of your browser finds the key ([Dashboard](dashboard.md#who-sees-what)).
 - **A claim can carry an order.** The check of the free texts of a card finds addresses, code and the usual words to a machine. A model understands an order in any wording: nine wordings are known to pass, and a test counts them.
 - **The program in the session can write a wrong card** when a page misleads it. The quote is checked against the text word for word, and nothing but cards, translations and queue items can come out.

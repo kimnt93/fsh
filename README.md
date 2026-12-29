@@ -25,15 +25,17 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 | **Knowledge Cards** | one atomic statement (`rule`, `setup`, `observation`, `mechanism`, `definition`, `metric`, `practice`) in a fixed grammar such as `IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position`, controlled vocabulary, citations with exact quote, segment and speaker |
 | **Agent-judged deduplication** | `same / refines / related / contradicts / new`, logged with a rationale, atomic, undoable |
 | **Search by keyword and meaning** | BM25 plus local embeddings (default model chosen from the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard)) fused in the same database; one query across cards, content text, people and rulebooks with filters and ranking → [Search](docs/search.md) |
-| **Everything in English for search** | the agent detects languages and translates; questions are translated into a Query Card before embedding → [Search → Languages](docs/search.md#languages) (skill `translator`) |
+| **Everything in English for search** | a session finds the language of a text and gives its English; questions are translated into a Query Card before embedding → [Search → Languages](docs/search.md#languages) |
 | **Explore any topic** | no topic limit in any explorer; knowledge gaps drive exploration; a discovery recipe per platform; **visited-item tracking** so nothing is looked at twice → [Exploring](docs/exploring.md) |
-| **Open sources first** | podcasts, RSS and newsletters with a feed, forums, Stack Exchange, Hacker News, Bluesky, GitHub, papers, web pages and documents. Sites that warn against automated reading are closed: their skills say so, and what is stored of them stays readable → [Skills](docs/skills.md) |
+| **Open sources first** | podcasts, RSS and newsletters with a feed, forums, Stack Exchange, Hacker News, Bluesky, GitHub, papers, web pages and documents. Sites that warn against automated reading are off until you turn one on → [Sessions](docs/sessions.md) |
 | **Honest data** | every card cites text a skill fetched (`fetch_method`), quotes are verified verbatim, and `fsh kb audit` measures completeness and provenance instead of trusting an agent's summary → [Agent guide](docs/agent-guide.md) |
 | **People first, not channels** | discover the people who publish market and economics knowledge (traders, portfolio managers, executives, economists, professors, authors), then their channels and papers; canonical persons across platforms, roles per citation, rulebooks per person, **avatars stored as files** → [People](docs/persons.md) |
 | **CLI first** | one JSON envelope per command; add `--ui` for a terminal view; the only server is the local page of its owner, and no API for others → [CLI](docs/cli.md) |
 | **Dashboard** | `fsh dashboard`: overview, search while you type, cards with every quote, people, the graph, your sites, and the questions that wait for you, in your browser; it runs on your computer alone, opens with a link that works once, and saves nothing: you confirm your answers in a terminal → [Dashboard](docs/dashboard.md) |
 | **Your logins stay yours** | you log in in your own browser and bring the cookies of one site at a time; they stay in one protected folder of this computer. fsh reads there and changes nothing, with a Firefox of its own that has its sandbox and no open port, and it asks for no password → [Sessions](docs/sessions.md) |
-| **Self-improving** | failed searches become gaps; lessons become reviewed changes on git branches with evaluation results; the self-improver never merges → [Operations](docs/operations.md) |
+| **Self-improving** | failed searches become gaps, and gaps say what is read next; past decisions are judged again; what an agent finds wrong in its instructions it writes down as a lesson, and changes nothing itself → [Operations](docs/operations.md) |
+| **Six skills** | an agent learns fsh from six short pages; the instructions of a session have a version, every new card names it, and only you activate another one → [Skills](docs/skills.md) |
+| **Words of strangers stay away from your shell** | the agent that you chat with gets claims, names, titles and numbers, no word of a stored text; an agent program without a shell reads for it → [Sessions](docs/sessions.md#an-agent-reads-for-you) |
 
 <div align="center">
 <img src="docs/assets/dashboard-search.png" alt="The dashboard on an invented store: hits for the word breakout, each with its support" width="80%" />
@@ -42,7 +44,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 ## How it works
 
 ```
-platform skills ──fetch──► contents + segments ──► agent writes Knowledge Cards ──► validate ──► dedup (agent decides) ──► commit
+fsh read  ────────fetch──► contents + segments ──► a session writes Knowledge Cards ─► validate ──► dedup (agent decides) ──► commit
  (podcasts, feeds,         (knowledge.db:           (claim grammar, controlled       kb card      same / refines / related       atomic,
   forums, papers, code,      SQLite + FTS5 +          vocabulary, exact quotes,        validate     / contradicts / new            logged
   web pages, files)          embeddings)              English)                                                                      │
@@ -58,7 +60,7 @@ Read [Concepts](docs/concepts.md) for the model, [`specs/`](specs/README.md) for
 git clone https://github.com/lazyquant-org/fsh && cd fsh && ./install.sh          # or: uv sync
 uv run fsh kb init                                                       # creates the database (fsh home shows where)
 uv run fsh kb doctor                                                     # "ok": true
-uv run fsh install all                                                   # slash commands + skill links for your harnesses
+uv run fsh install all                                                   # slash commands and the six skills for your harnesses
 
 uv run fsh explore add "pairs trading"                                   # any topic, URL, @handle or query
 # in your harness:  /finsocnet:explore-step     /finsocnet:search should I hold overnight?     /finsocnet:strategy <person>

@@ -10,7 +10,9 @@ Common rules for every pipeline:
 
 ---
 
-## 1. Mining One Content Item (`market-idea-miner`)
+## 1. Mining One Content Item (`fsh-cards`)
+
+> An agent does this in a locked session, with the tools of 04 §9 in the place of the commands below: `text` for `content view`, `hand_in` for `validate`, `candidates` and `commit`, `done` for `content done`. Outside a session these commands answer an agent `TEXT_LOCKED`; a person in a terminal uses them as they stand here. The order and the rules are the same.
 
 ### 1.1 Procedure
 
@@ -22,12 +24,12 @@ Common rules for every pipeline:
 4. kb content chunks <id> --max-chars 12000 --overlap 2
 5. for each chunk:
      a. kb content view <id> --from-seq A --to-seq B
-     b. transform (knowledge-transformer, 02 §5.2) → chunk_NNN.cards.json → kb card validate (fix until valid)
+     b. transform (02 §5.2) → chunk_NNN.cards.json → kb card validate (fix until valid)
      c. dedup (§3) → chunk_NNN.decisions.json → kb card commit
      d. kb content done <id> --upto-seq B --cards <total so far>   (checkpoint; safe to resume)
 6. Mentions: collect people, books, papers, tools, channels, URLs mentioned in the content that look useful
      → kb queue add --origin mention --origin-ref <id> --reason "<one line>" --priority <0..1>
-7. If any person gained ≥ 5 new cards in this run → note it for person-skill-synthesizer (§7)
+7. If any person gained ≥ 5 new cards in this run → note it for a rulebook (§7)
 ```
 
 On any script error, follow the exit-code table (00 §3.3). If the content cannot be processed (unreadable, wrong language detection, empty transcript): `kb content fail <id> --error "<reason>"`.
@@ -96,7 +98,7 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 
 ---
 
-## 3. Deduplication (`knowledge-dedup`)
+## 3. Deduplication (`fsh-cards`)
 
 ### 3.1 Procedure (agent, per chunk)
 
@@ -165,9 +167,9 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 | `evidence_level_upgrade` | raise `evidence_level` | only upward; the level that the card has already is no error and changes nothing. The evidence of the new quote raises the card without it (`CNF-R7`) |
 | `invalidation_set` | set when currently null | |
 
-`claim`, `subject`, `kind`, `action` are never changed by `refines`. If they need to change, the self-improver uses `kb card update` with a reason.
+`claim`, `subject`, `kind`, `action` are never changed by `refines`. If they need to change, `kb card update` does it, with a reason.
 
-### 3.5 Few-shot decisions (`knowledge-dedup/references/decision_examples.md`, ≥ 10)
+### 3.5 Few-shot decisions (`skills/fsh-cards/references/decision_examples.md`, ≥ 10)
 
 Required cases: same claim from two people (→ same); same rule with an added variant (→ refines); same setup, different exit (→ related); same conditions, opposite action (→ contradicts); general vs special case (→ related, `example_of`); same subject, different timeframe (→ related); paraphrase with different numbers (→ refines with `notes_append`, not `numbers_set`); no candidates (→ new); a candidate that is `merged` (→ CONFLICT handling); topic-only overlap (→ new); paraphrase with stronger evidence (→ same); somebody rejects a claim and offers none (→ disputes).
 
@@ -193,7 +195,7 @@ The formula, the choices and their reasons: ADR-013; the tables: 01 §3.7; for p
 
 ---
 
-## 4. Search (`knowledge-search`)
+## 4. Search (`fsh`)
 
 ### 4.1 Procedure
 
@@ -234,7 +236,7 @@ A view of the tables of 01 §2, with no table of its own (FSH-13). `docs/graph.m
 
 ---
 
-## 5. Person Matching (`person-matcher`)
+## 5. Person Matching (`fsh-people`)
 
 ### 5.1 Who is meant (`fsh/core/evidence.py`)
 
@@ -322,11 +324,11 @@ Whisper and YouTube captions do not label speakers. The agent attributes segment
 5. When `speaker_hint` (diarization) exists, map each `SPEAKER_n` to a person once per content and reuse it.
 6. The link of the text to the speaker counts with proof or a decision (§5); until then the appearance is `needs_review`. The card is committed in any case.
 
-Optional later script: `audio-transcriber --diarize` (whisperX/pyannote) fills `speaker_hint`. Not required for v2.
+Optional later: `fsh read podcast transcribe --diarize` (whisperX/pyannote) fills `speaker_hint`. Not required for v2.
 
 ---
 
-## 7. Person Rulebooks (`person-skill-synthesizer`)
+## 7. Person Rulebooks (`fsh-answer`)
 
 ### 7.1 Procedure
 
@@ -361,10 +363,10 @@ Optional later script: `audio-transcriber --diarize` (whisperX/pyannote) fills `
 ### 7.3 When to rebuild
 
 - After a mining run that gave a person ≥ 5 new citations.
-- After any merge/retire/update touching the person's cards (self-improver lists affected persons).
+- After any merge/retire/update touching the person's cards (skill `fsh-improve`).
 - On request: `/finsocnet:strategy <person> --rebuild`.
 
-### 7.4 Exploring rulebooks (`person-skills-explorer`)
+### 7.4 Exploring rulebooks (`fsh-answer`)
 
 | Command | Behaviour |
 |---|---|
