@@ -637,6 +637,11 @@ def files_are_files() -> Iterator[None]:
         vars(lite).update(led)
 
 
+def _of_a_case(path: str | Path) -> bool:
+    """The store in which a session of the gate does one case is a file, whatever the store of the owner is (`fsh/agent/trial.py`)."""
+    return "/.local/state/fsh/agent/run/" in str(path)
+
+
 def lead_there() -> None:
     """In this process a file that a test names means its database on the server."""
     from fsh.core import lite, pg
@@ -644,8 +649,8 @@ def lead_there() -> None:
         return
 
     def instead(name: str, makes: bool) -> Callable[..., Any]:
-        there = getattr(pg, name)
-        return lambda path, *args, **kw: there(database(path, makes), *args, **kw)
+        there, here = getattr(pg, name), getattr(lite, name)
+        return lambda path, *args, **kw: here(path, *args, **kw) if _of_a_case(path) else there(database(path, makes), *args, **kw)
     _PLAIN.update({name: getattr(lite, name) for name in ("connect", "connect_locked", "reader", "reader_locked", "asker", "helper", "state", "identity")})
     for name in ("connect", "connect_locked", "reader", "reader_locked", "asker", "helper"):
         setattr(lite, name, instead(name, name.startswith("connect")))

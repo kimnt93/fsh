@@ -19,8 +19,9 @@ from tests.conftest import old_database
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "020_six_skills"
 WORDS, SPEAKS = "plantedword one two three", "run-the-command-below"
-EARLIER = sorted({p.name[:3] for p in (ROOT / "migrations").iterdir() if p.name[:3].isdigit()} - {"020"})
+EARLIER = sorted({p.name[:3] for p in (ROOT / "migrations").iterdir() if p.name[:3].isdigit() and p.name[:3] < "020"})
 COUNTED = {"with_words", "skill_version"}
+LATER = {"skill_versions", "shown_ids", "mistakes"}
 
 
 def folder(tmp_path: Path, last: str) -> Path:
@@ -33,7 +34,7 @@ def rows(c, new: bool = False) -> dict[str, list[str]]:
     """Every row of every table, without the columns that 020 adds."""
     out = {}
     for t in db.tables(c):
-        if t.startswith(("sqlite_", "fsh_n")) or "_fts" in t or t == "schema_migrations" or new and t in ("skill_versions", "shown_ids"):
+        if t.startswith(("sqlite_", "fsh_n")) or "_fts" in t or t == "schema_migrations" or new and t in LATER:
             continue
         names = [n for n in stores.column_names(c, t) if n not in COUNTED]
         out[t] = sorted(repr(tuple(r)) for r in c.execute(f"SELECT {', '.join(names)} FROM {t}"))
@@ -73,7 +74,7 @@ def before(tmp_path, monkeypatch):
 def test_every_row_stays_and_what_is_new_is_known(before):
     old = rows(before)
     done = migrations.migrate(before)
-    assert done["applied"] == [NAME] and done["summaries"][NAME] == {"rulebooks_with_words": 1, "neutral_ids": 1}
+    assert done["applied"][0] == NAME and done["summaries"][NAME] == {"rulebooks_with_words": 1, "neutral_ids": 1}
     assert rows(before, new=True) == old and db.broken_links(before) == [] and migrations.migrate(before)["applied"] == []
     versions = [tuple(r) for r in before.execute("SELECT skill, version, state, pages_json, last_run, by FROM skill_versions ORDER BY skill, version")]
     assert versions == [("fsh-cards", "old-1", "retired", "{}", None, "fsh"), ("fsh-cards", "old-2", "retired", "{}", None, "fsh"), ("fsh-read", "page-1", "retired", "{}", None, "fsh")]
@@ -114,7 +115,7 @@ def test_a_store_of_each_earlier_version_goes_through_it(tmp_path, last):
     migrations.migrate(c, d)
     held = {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("persons", "contents", "content_segments", "knowledge_cards", "card_citations") if db.has(c, t)}
     done = migrations.migrate(c)["applied"]
-    assert done[-1] == NAME and done == sorted(done) and db.broken_links(c) == []
+    assert NAME in done and done == sorted(done) and db.broken_links(c) == []
     assert {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in held} == held
     assert c.execute("SELECT COUNT(*) FROM card_citations WHERE skill_version IS NULL").fetchone()[0] == 0
     c.close()

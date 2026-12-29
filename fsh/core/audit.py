@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from math import comb
-from typing import Any, Iterable
+from typing import Any, Iterable, NamedTuple
 
 from fsh.core import cards, contradictions, persons
 from fsh.core.db import Connection, Row
@@ -45,16 +45,31 @@ def read(right: Iterable[bool]) -> dict[str, Any]:
     return {"judged": len(order), "wrong": order.count(False), "shows_more_than_95_percent": at is not None and shows(at, order[:at].count(False)), "read_at": at}
 
 
-def answers_of_agents(conn: Connection) -> dict[str, dict[str, Any]]:
-    """For each model: how often the owner agreed. A case is a question that the owner has answered in `fsh persons review`, where the answer of the agent is hidden
-    (`seconds` is set). The agent's last answer before the first of the owner is compared with the last one of the owner; who was merged since is one person."""
+class Compared(NamedTuple):
+    """An answer of an agent beside that of the owner, who did not see it. `what` and `said` are words of `persons.ANSWERS`."""
+
+    review: int
+    kind: str  # what the question is about: mention, appearance or link
+    first: int  # the first answer of the owner
+    model: str
+    what: str
+    ground: str
+    said: str
+    person: str | None  # whom the owner means, or does not
+    at: str
+    right: bool
+
+
+def compared(conn: Connection) -> list[Compared]:
+    """A case is a question that the owner has answered in `fsh persons review`, where the answer of the agent is hidden (`seconds` is set). The agent's last answer
+    before the first of the owner is compared with the last one of the owner; who was merged since is one person."""
     if not persons.has_proposals(conn):
-        return {}
+        return []
     rows: dict[int, list[Row]] = defaultdict(list)
-    for d in conn.execute("SELECT d.*, a.model FROM person_decisions d LEFT JOIN agent_runs a ON a.id = d.run_id "
+    for d in conn.execute("SELECT d.*, a.model, r.kind FROM person_decisions d JOIN person_reviews r ON r.id = d.review_id LEFT JOIN agent_runs a ON a.id = d.run_id "
                           "WHERE d.review_id IN (SELECT review_id FROM person_decisions WHERE seconds IS NOT NULL AND by = 'owner' AND answer <> 'owner') ORDER BY d.id"):
         rows[d["review_id"]].append(d)
-    cases = []
+    out = []
     for answers in rows.values():
         first = next(d for d in answers if d["by"] == "owner" and d["seconds"] is not None and d["answer"] != "owner")
         last = [d for d in answers if d["by"] == "owner" and d["answer"] != "owner"][-1]
@@ -62,13 +77,19 @@ def answers_of_agents(conn: Connection) -> dict[str, dict[str, Any]]:
         if said and said[-1]["ground"]:  # else the agent has left it to the owner, or it is an answer from before migration 017
             agent, what = said[-1], said[-1]["proposed"] or said[-1]["answer"]
             who = [persons.resolve_id(conn, d["person_id"]) if d["person_id"] else None for d in (agent, last)]
-            cases.append((first["id"], (agent["model"] or "").strip() or "not stated", what.replace("_", "-"), agent["ground"], what == last["answer"] and (what not in ("same", "not_same") or who[0] == who[1])))
+            out.append(Compared(first["review_id"], first["kind"], first["id"], (agent["model"] or "").strip() or "not stated", what.replace("_", "-"), agent["ground"], last["answer"].replace("_", "-"), who[1],
+                                last["created_at"], what == last["answer"] and (what not in ("same", "not_same") or who[0] == who[1])))
+    return sorted(out, key=lambda c: c.first)
+
+
+def answers_of_agents(conn: Connection) -> dict[str, dict[str, Any]]:
+    """For each model: how often the owner agreed (`compared`)."""
     out: dict[str, dict[str, Any]] = {}
-    for _, model, what, ground, right in sorted(cases):
-        entry = out.setdefault(model, {}).setdefault(what, {"right": [], "by_ground": {}})
-        entry["right"].append(right)
-        of = entry["by_ground"].setdefault(ground, {"judged": 0, "wrong": 0})
-        of["judged"], of["wrong"] = of["judged"] + 1, of["wrong"] + (not right)
+    for c in compared(conn):
+        entry = out.setdefault(c.model, {}).setdefault(c.what, {"right": [], "by_ground": {}})
+        entry["right"].append(c.right)
+        of = entry["by_ground"].setdefault(c.ground, {"judged": 0, "wrong": 0})
+        of["judged"], of["wrong"] = of["judged"] + 1, of["wrong"] + (not c.right)
     return {model: {what: {**read(e["right"]), "by_ground": e["by_ground"]} for what, e in kinds.items()} for model, kinds in out.items()}
 
 

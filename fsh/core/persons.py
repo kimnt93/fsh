@@ -1511,6 +1511,12 @@ def _for_owner(conn: Connection, r: Row) -> dict[str, Any]:
     return {**kept, "candidates": [{k: v for k, v in c.items() if k != "points"} for c in q["candidates"] if _speaks(c)]}
 
 
+def asked_as(conn: Connection, review_id: int) -> dict[str, Any] | None:
+    """A question without any answer, whatever has become of it since: how a session is asked it once more (`fsh/core/mistakes.py`). None: nothing asks it any more."""
+    r = conn.execute("SELECT r.* FROM person_reviews r WHERE r.id = ?", (review_id,)).fetchone()
+    return _for_owner(conn, r) if r and (r["kind"] == "mention" or _row_of(conn, r)) else None
+
+
 def question(conn: Connection, review_id: int) -> dict[str, Any] | None:
     """An open question for a session that answers it: what the user would see, so no agent reads what another one has claimed. None: it is not open any more."""
     r = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.id = ? AND r.status = 'open' AND NOT {GONE}", (review_id,)).fetchone()
@@ -2168,7 +2174,7 @@ def quotable(question: dict[str, Any]) -> list[str]:
     """What a quote may come from: all that the question shows, but for what somebody has claimed and for earlier answers. One piece for each candidate and each
     text, so that a quote does not run from one into the next."""
     row = next((question[k] for k in ("appearance", "link") if question.get(k)), {})
-    claimed = [c for c in question["candidates"] if row and c["speaks_for"] == [row["evidence"]]]
+    claimed = [c for c in question["candidates"] if row and "evidence" in row and c.get("speaks_for") == [row["evidence"]]]
     parts = [question["mention"], *({k: v for k, v in c.items() if k in ("who", "speaks_for", "speaks_against", "known") and not (c in claimed and k == "speaks_for")} for c in question["candidates"]),
              {k: v for k, v in row.items() if k != "evidence"}, question.get("text"), *question.get("examples", [])]
     return [" ".join(_texts(p)) for p in parts if p]

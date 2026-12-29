@@ -73,6 +73,7 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "lessons": {"free": "observation evidence proposal ref", "fixed": "skill kind status created_at updated_at"},
     "mention_keys": {"kept": "key"},
     "mentions": {"kept": "content_id subject said_json person_id", "free": "proof", "fixed": "role status created_at"},
+    "mistakes": {"row": "given_json key_json", "fixed": "skill version old_version cause token program model added_at"},
     "name_words": {"row": "word name", "kept": "person_id"},
     "page_accounts": {"kept": "key content_id"},
     "person_aliases": {"kept": "alias_key alias person_id", "fixed": "platform"},
