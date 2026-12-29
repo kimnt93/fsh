@@ -45,7 +45,7 @@ def no_password(text: str) -> str:
     for rest in (r"[^:@]*):.*@", r"[^\s:/]*):(?!\d+/)\S*@"):
         text = re.sub(r"(postgres(?:ql)?(?:\+[^\s:/@]*)?://" + rest, r"\1:***@", text, flags=re.I)
     text = re.sub(r"(\w://[^\s:/@]*):[^\s@]*@", r"\1:***@", text)
-    return re.sub(r"(\w*(?:password|passwd)\w*\s*=\s*)('(?:[^'\\]|\\.)*'|[^\s&]+)", r"\1***", text, flags=re.I)
+    return re.sub(r"((?:password|passwd)\w*\s*=\s*)('(?:[^'\\]|\\.)*'|[^\s&]+)", r"\1***", text, flags=re.I)
 
 
 def _wrong(message: str) -> Exception:
