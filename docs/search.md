@@ -10,9 +10,9 @@ Three ways to look things up, from precise to broad.
 
 ## How matching works
 
-Two indexes in the same SQLite file:
+Two indexes in the same database:
 
-- **Keywords:** SQLite FTS5 (BM25) over the canonical text of cards (subject, claim, conditions, terms, aliases, entities, quotes), segments, persons and rulebooks. Cards are written in a controlled vocabulary, so `10 EMA`, `ema_10` and `ten-day average` land on the same term.
+- **Keywords:** SQLite FTS5 (BM25; the same words and formula on a [server](configuration.md#postgresql)) over the canonical text of cards (subject, claim, conditions, terms, aliases, entities, quotes), segments, persons and rulebooks. Cards are written in a controlled vocabulary, so `10 EMA`, `ema_10` and `ten-day average` land on the same term.
 - **Meaning:** every card, person, rulebook section and English segment has an embedding (float32 BLOB in `embeddings`). A query is embedded the same way and compared by cosine similarity. This finds paraphrases that share no words ("how many shares so one bad trade cannot hurt" → *risk at most 1.25% of equity*).
 
 Results of both are fused with Reciprocal Rank Fusion (the vector ranking counts double). With no embeddings, search is exactly the keyword search; it never fails for lack of them.

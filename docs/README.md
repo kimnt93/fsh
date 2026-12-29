@@ -1,6 +1,6 @@
 # fsh documentation
 
-fsh is an agent-operated knowledge network: scripts fetch, store, validate, search and score; **your AI harness is the only model** and does all reading, judging, translating and writing. Everything lives in one SQLite file.
+fsh is an agent-operated knowledge network: scripts fetch, store, validate, search and score; **your AI harness is the only model** and does all reading, judging, translating and writing. Everything lives in one SQLite file, or on a PostgreSQL server of yours.
 
 | Read this | When you want to |
 |---|---|
@@ -26,5 +26,5 @@ Design and decisions (the *why*, normative detail, acceptance tests): [`specs/`]
 ## Three rules to remember
 
 1. **Scripts never call an LLM and never decide.** They fetch, store, validate, search, score. The agent reads and judges (ADR-002). Language detection and translation are the agent's job too ([`translator`](../skills/translator/SKILL.md)).
-2. **One SQLite file.** Relational tables, FTS5 for keywords, a vectors table for meaning ([ADR-001, ADR-009](../specs/README.md)). Back it up with `fsh kb backup`.
+2. **One store.** Relational tables, a word index for keywords, a vectors table for meaning ([ADR-001, ADR-009, ADR-017](../specs/README.md)): one SQLite file, which `fsh kb backup` copies, or a [PostgreSQL server](configuration.md#postgresql).
 3. **Nothing is ignored and nothing is deleted.** Everything fetched is stored; duplicates are linked, merged with history, never erased. Only you can [forget](forget.md) a text or a person.

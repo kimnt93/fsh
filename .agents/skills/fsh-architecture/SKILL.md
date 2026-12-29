@@ -33,7 +33,7 @@ The spec is the source of truth: [`specs/README.md`](../../../specs/README.md) a
 | `.agents/skills/` | the skills for **developing** fsh, such as this page | [`AGENTS.md`](../../../AGENTS.md) |
 | `config/` | settings: `sources.yaml` alone says what fsh may read and how fast; `skills.lock.json` names the skills of others | [`docs/configuration.md`](../../../docs/configuration.md) |
 | `.env` | settings of one computer, see `.env.example`; no credentials | [`docs/configuration.md`](../../../docs/configuration.md) |
-| `migrations/` | the schema of the one SQLite file, numbered | [`specs/01-database.md`](../../../specs/01-database.md) |
+| `migrations/` | the schema, numbered; `migrations/postgres/` has it for a server | [`specs/01-database.md`](../../../specs/01-database.md) |
 | `web/` | the page of `fsh dashboard`; its built form `web/dist` is committed | [`web/README.md`](../../../web/README.md), ADR-016 |
 | `logic.json`, `logic/` | the rules of the risky logic with their proofs and planted faults | [`fsh-testing`](../fsh-testing/SKILL.md) |
 | `tests/`, `evals/`, `bench/` | the tests, the golden sets of what an agent writes, the speed | [`fsh-testing`](../fsh-testing/SKILL.md) |
@@ -44,7 +44,7 @@ Two places are kept apart (`fsh/core/config.py`, the only module that decides wh
 ## What decides the shape of a change
 
 - **Scripts fetch, store, validate, search and score. The agent reads, judges and writes.** So a script never calls a model (ADR-002), detects a language or translates.
-- **One SQLite file** (ADR-001, ADR-009): no second store, no vector database, no torch.
+- **One store** (ADR-001, ADR-009, ADR-017): a SQLite file, or a schema of a PostgreSQL server. No second store beside it, no vector database, no torch. `fsh/core/db.py` is the one interface; only `lite.py` and `pg.py` (with `wording.py` and `words.py`) know which of the two answers.
 - **One concept, one module.** Code for the database, the envelope, ids or the browser is not written a second time inside a skill script. Scripts import `fsh.core`, never each other.
 - **A new capability for users is a command and a skill:** the code in `fsh/`, a thin script or `fsh …`, a folder in `skills/` with a SKILL.md after the template in [`specs/00-conventions.md`](../../../specs/00-conventions.md) §9, and its group in `SKILL_GROUP` of `fsh/core/taxonomy.py`. A platform skill follows the contract in [`specs/05-platform-skills.md`](../../../specs/05-platform-skills.md).
 - **No folder per person** in `skills/` or here: rulebooks live in the table `person_skills` (P7).

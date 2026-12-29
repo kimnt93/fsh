@@ -4,6 +4,14 @@
 #   docker compose exec worker uv run fsh kb stats
 #   docker compose exec worker uv run skills/podcast-explorer/scripts/podcast.py list "<feed address>"
 #
+# The database is data/knowledge.db. With a PostgreSQL server instead (docs/configuration.md): set DATABASE_BACKEND=postgres and POSTGRES_PASSWORD
+# in your shell or in .env, which is git-ignored. The server below is off until you ask for it, and only the containers here reach it:
+#
+#   docker compose --profile postgres up -d --build
+#   docker compose exec worker uv run fsh kb init
+#
+# At its start the worker does the same `fsh kb init`: it makes the schema `fsh` and the login `fsh_reader_<database>` for the questions of an agent.
+#
 # data/ is a bind mount, never part of the image (and is git-ignored).
 x-fsh: &fsh
   build:
@@ -17,6 +25,14 @@ x-fsh: &fsh
     FSH_HOME: /app/data # the mounted folder: database, models, pictures, backups
     FINSOCNET_HOME: /app # the code, for the slash commands
     FSH_EMBED_PROVIDER: ${FSH_EMBED_PROVIDER:-${FINSOCNET_EMBED_PROVIDER:-fastembed}}
+    DATABASE_BACKEND: ${DATABASE_BACKEND:-sqlite}
+    DATABASE_DSN: ${DATABASE_DSN:-}
+    POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+    POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+    POSTGRES_USER: ${POSTGRES_USER:-lazyquant}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    POSTGRES_DB: ${POSTGRES_DB:-lazyquant}
+    POSTGRES_SSLMODE: ${POSTGRES_SSLMODE:-}
   volumes:
     - ./data:/app/data
   restart: unless-stopped
@@ -32,3 +48,23 @@ services:
       timeout: 30s
       retries: 3
       start_period: 30s
+
+  # A server for whoever wants one: `--profile postgres`. No port of this computer is opened.
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lazyquant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-} # without one the server does not start
+      POSTGRES_DB: ${POSTGRES_DB:-lazyquant}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  postgres:

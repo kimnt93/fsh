@@ -1,12 +1,21 @@
-# 01 — Database (`data/knowledge.db`)
+# 01 — Database
 
-SQLite only (ADR-001). This document is the normative schema. Migration `003_v2_schema` creates it from the current v1 database.
+One database holds everything: a SQLite file, or the schema `fsh` of a PostgreSQL server ([ADR-017](README.md#adr-017--one-interface-two-databases-owner-issue-46)). Which one, and where: `docs/configuration.md`. This document is the normative schema; it is written in the words of SQLite. Migration `003_v2_schema` creates it from the v1 database.
 
 ---
 
-## 1. Connection Rules
+## 1. Two databases, one interface
 
-`fsh.core.db.connect()` must, on every connection:
+| Module | Knows |
+|---|---|
+| `fsh/core/config.py`, `server.py` | the settings that dth, hph and fsh share (DB-1 to DB-4), and how a text loses its password (DB-7). Nothing is opened there |
+| `fsh/core/db.py` | the one interface. Every other module asks here, and does not know which database answers. One function, `_of`, holds the choice |
+| `fsh/core/lite.py` | only SQLite: the file and its mode, the pragmas, FTS5, copies |
+| `fsh/core/pg.py`, `wording.py`, `words.py` | only PostgreSQL: the connection (SQLAlchemy 2 with psycopg 3), the words of a statement, the words of a text |
+
+**A statement is written once**, in the words of SQLite, and goes to `conn.execute`. On a server `wording.py` changes its words when it is run, and what PostgreSQL lacks (`json_each`, `instr`, `strftime`, `group_concat`, `GLOB`, …) is a function of the schema. No rule of fsh stands twice; only the word index, the vectors' store, the pragmas, copies and the lock are written for each. The connection of `pg.py` speaks as a `sqlite3.Connection` in autocommit mode: rows by number and name, `lastrowid`, `rowcount`, the same classes of errors.
+
+**On SQLite** every connection sets:
 
 ```sql
 PRAGMA journal_mode = WAL;
@@ -15,10 +24,50 @@ PRAGMA busy_timeout = 10000;
 PRAGMA synchronous = NORMAL;
 ```
 
-- `row_factory = sqlite3.Row`.
-- `transaction(conn)` context manager uses `BEGIN IMMEDIATE` so concurrent writers wait instead of failing mid-transaction.
-- JSON columns are TEXT holding valid JSON (`json_valid()` CHECK constraints below). Read with `json.loads`, write with `json.dumps(ensure_ascii=False, separators=(",", ":"))`.
-- SQLite ≥ 3.38 is required (JSON functions built in, FTS5 enabled). `kb doctor` checks this.
+SQLite ≥ 3.38 is required (JSON functions built in, FTS5 enabled). A file with the tables of another tool is refused before anything is written, a pragma too (DB-5). No command on SQLite loads SQLAlchemy or psycopg.
+
+**On a server**: PostgreSQL ≥ 16, encoding UTF8, no extension. Every text column is `COLLATE "C"`, so the order does not depend on how the server was set up. All of fsh is in the schema `fsh`, and it touches no other.
+
+**Writing.** `transaction(conn)` is `BEGIN IMMEDIATE`: one writer at a time, and what it reads before it writes stays true. On a server it takes one advisory lock for the whole schema first, and so does a single writing statement. Another writer waits 10 seconds, then `database is locked`. Readers wait for nobody. A connection that was opened to read writes nothing, whatever begins. Where an error of a rule is caught and the work goes on, it is inside `savepoint(conn, name)`: on a server an error would end the whole transaction.
+
+JSON columns are TEXT holding valid JSON (`json_valid()` CHECK constraints below). Read with `json.loads`, write with `json.dumps(ensure_ascii=False, separators=(",", ":"))`.
+
+### 1.1 The word index and the vectors on a server
+
+FTS5 is a part of SQLite. On a server the tables with the same names hold for each row the list of its words, split in Python as FTS5 does (`words.py`: `unicode61`, without marks, `porter`), and `bm25` is the same formula. The words of a text are made at the end of the transaction that writes it, so nobody finds a text halfway. A question in the language of FTS5 is read by FTS5 itself. Vectors are the same bytes in both, and Python reads all of them: no extension.
+
+### 1.2 What a server is told beside the tables
+
+- **Names.** An agent may see a name only when `outside.why_not` allows it, and that is Python. The answer is stored with each name (`fsh_names`), together with a number that stands for the rules which gave it. A name without an answer, or with one of other rules, is withheld: also one that another program has written, and one from before the login was made.
+- **The login for a question of an agent** (`AGT-R3`, `FPG-R3`), `fsh_reader_<database>`. After every `init` and `migrate`, `settle` makes the views `fsh.fsh_ask_<table>` anew: one for each table of `outside.COLUMNS` and `outside.ASKED` and for each view that reads one. They belong to the user of the database, are `security_barrier`, and leave out the words from outside. The login may `SELECT` these views and the tables without such words, and has no right to anything else: not to the tables themselves, the word indexes, the common words or their statistics; it cannot create a table, a temporary object or a role, and inherits nothing. A question names `contents` and means `fsh.fsh_ask_contents`. A migration may change every table, because the views go with it and come back with `settle`; views of another version are not used until then.
+- **Its password** is calculated (HMAC-SHA-256 of the user's own password with the name of the database) and goes to the server only in its SCRAM form. A login of that name which fsh did not make, or which can do more, is left alone and the question refused. `docs/configuration.md` says when none is made and how to remove it.
+- **Statistics.** PostgreSQL keeps samples of columns in `pg_stats`. No column with free text has one (`STATISTICS 0`); only a column whose CHECK is a list of allowed words keeps them.
+
+### 1.3 Where the two differ
+
+`tests/unit/test_same_answers.py`, `tests/integration/test_two_databases.py` and the recorded answers hold everything else equal: rows, their order, links and codes of errors.
+
+| What | SQLite | A server |
+|---|---|---|
+| a text with a zero byte (`\0`) | stored | `VALIDATION_ERROR`: PostgreSQL stores none. Written as `\u0000` inside JSON it is stored, and read as `\ufffd` by a statement |
+| the score of a word search | | may differ behind the ninth digit, so two equal ones may change places. A query with a `NOT` inside an `OR`, or with several words behind the `NOT`, finds the same rows and may order them differently; fsh writes no `NOT` itself |
+| `INSERT OR IGNORE` with a value that a CHECK or NOT NULL refuses | ignored without a word | an error. No statement of fsh relies on it |
+| the hour `24:00`, the year `0000`, a number alone (the Julian day) as a time | read | no time, `NULL`. fsh looks at the form of a day before it reads one |
+| `fsh query`: a number, true or false out of JSON | a number | a text, unless `CAST` makes a number of it |
+| `fsh query`: a text compared with a number, a text as a truth | works | refused |
+| `fsh query`: names | `main.` and `temp.` before a table, `sqlite_master`, `[name]` | `fsh.` before a table, `pg_tables`, `"name"` |
+| `fsh query`: functions | all of SQLite | those of PostgreSQL, and `json_extract`, `json_each`, `json_array_length`, `json_set`, `json_remove`, `instr`, `substr`, `iif`, `ifnull`, `group_concat`, `strftime`, `date`, `datetime`, `julianday`, `unixepoch`, `hex`, `round`, `max` and `min` of two values |
+| the tables of a word index | with those of FTS5 | with `words` and `size`; there are none beside them |
+| `kb migrate`, `kb backup`, `kb doctor`, `kb init`, `forget`, `home move` | | `docs/operations.md`, "A store on a server" |
+| a key of more than 2,700 bytes | | the index holds its beginning and its SHA-256; the answer is the same |
+
+### 1.4 How the next migration is added
+
+1. Take the next free number. Both folders have the same numbers from `019` on, and a test fails when one lacks a number.
+2. `migrations/NNN_name.sql` (or `.py` with `def up(conn)`) for SQLite, as always; section 5.1 says how it is run.
+3. `migrations/postgres/NNN_name.sql` (or `.py`) in the words of PostgreSQL. A server begins with `019_start.sql`, which holds the whole schema of that day; never edit it after release. In a new table: `text COLLATE "C"`, `bigint`, `double precision`, `bytea`; keys, CHECKs and defaults as on SQLite; `ALTER COLUMN … SET STATISTICS 0` for a column with free text; a `COMMENT ON COLUMN` with the type that SQLite calls it, because `kb schema` shows that; a number that fsh does not give itself comes from the trigger `fsh_number`.
+4. A column with words from outside goes into `outside.COLUMNS` and `forget.COLUMNS` as before. The views of the login follow by themselves.
+5. `tests/unit/test_same_answers.py` compares tables, columns, keys, links, allowed values and first rows of both. All steps of one number are one transaction on both; on SQLite a copy is made before, on a server none is, and `kb migrate` says so.
 
 ---
 

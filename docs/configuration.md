@@ -6,9 +6,13 @@ No credentials anywhere: you log in yourself, in a [browser window](sessions.md)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FSH_HOME` | see [Home folder](#home-folder) | the folder of the database and everything else fsh writes |
-| `FSH_DB` | `<home>/knowledge.db` | the one database; a relative path counts from the checkout |
-| `KNOWLEDGE_DB_PATH`, `FINSOCNET_ROOT` | — | old settings, still read: the database, and the folder that holds `data/` |
+| `DATABASE_BACKEND` | `sqlite` | `sqlite` or `postgres` (also `postgresql`, `pg`): [where the knowledge is kept](#the-database) |
+| `DATABASE_DIR` | `~/.lazyquant/db` | SQLite: the folder of the database file `fsh.db` |
+| `DATABASE_DSN` | — | the address of the database: `postgresql://user:password@host:5432/lazyquant`, or `sqlite:////full/path.db` |
+| `POSTGRES_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_DB`, `_SSLMODE` | `localhost`, `5432`, `lazyquant`, —, `lazyquant`, — | the server in single values, when `DATABASE_DSN` names none |
+| `FSH_HOME` | see [Home folder](#home-folder) | the folder of everything else fsh writes; when it is set, also of the database |
+| `FSH_DB` | — | the database file alone; a relative path counts from the checkout |
+| `KNOWLEDGE_DB_PATH`, `FINSOCNET_ROOT` | — | old settings, still read: the database file, and the folder that holds `data/` |
 | `FSH_RUN_ID` | — | run id used by write commands when `--run` is absent |
 | `FSH_LOG_LEVEL` | `INFO` | stderr log level |
 | `FSH_UI` | — | `1` = terminal view instead of JSON for every command |
@@ -20,18 +24,64 @@ fsh sends no key, token or mail address to any source. A `STACKEXCHANGE_KEY`, `G
 
 The other old names `FINSOCNET_…` of the `FSH_…` settings are still read; the new name wins, and an empty value counts as not set. `FINSOCNET_HOME`, which the slash commands use, names the checkout, never the data.
 
+## The database
+
+Everything that fsh knows is in one database: a SQLite file, which is there without any setting, or a PostgreSQL server of yours. The commands and their answers are the same. `fsh home` says which one is used and why; `fsh kb doctor` also says when another one is there, too.
+
+`dth`, `hph` and `fsh` read the same variables, and each has a file or a schema of its own. None touches what belongs to another: fsh refuses a file that holds the tables of another tool, before it writes anything.
+
+### SQLite
+
+The file is the first of these. fsh looks, and makes, moves or copies nothing by that:
+
+1. `--db <file>` of a command, whatever the settings say
+2. `DATABASE_DSN` with `sqlite:///relative.db` or `sqlite:////full/path.db`
+3. `FSH_DB`, then `KNOWLEDGE_DB_PATH`
+4. `knowledge.db` in the home folder that `FSH_HOME` or `FINSOCNET_ROOT` names
+5. `fsh.db` in `DATABASE_DIR`
+6. `~/.lazyquant/db/fsh.db`, when it is there
+7. `knowledge.db` in the older home folder (`data/` of the checkout, `~/.local/share/fsh`), when it is there
+8. a new `~/.lazyquant/db/fsh.db`
+
+So a database that you have had for longer stays in use where it is, and you need no setting. When there is one at 6 and one at 7, the one at 6 is used and `fsh kb doctor` names both. A new folder is open to you alone (0700), a new file too (0600), with its `-wal` and `-shm` and its backups. What exists keeps its mode.
+
+### PostgreSQL
+
+```bash
+export DATABASE_BACKEND=postgres
+export DATABASE_DSN='postgresql://lazyquant:<password>@localhost:5432/lazyquant'
+fsh kb init
+```
+
+| | |
+|---|---|
+| **The server** | PostgreSQL 16 or newer, a database with the encoding UTF8. No extension is needed. The order of the server's language does not matter |
+| **What fsh makes** | the schema `fsh` with its tables, and one more login (below). It touches no other schema |
+| **The first time** | `fsh kb init`. Every other command says that no store is there; nothing is made because fsh has looked |
+| **An existing SQLite store** | is not copied to the server. It stays where it is and is used again without `DATABASE_BACKEND` |
+| **The password** | write `#`, `/`, `?`, `@` and `%` in an address as `%23`, `%2F`, `%3F`, `%40`, `%25`. `~/.pgpass` works, too. fsh shows it in no answer, error or log. `--db` takes no address, because every program of the computer could read it there |
+| **An address for the other database** | is not used: `DATABASE_BACKEND` alone decides, and `fsh kb doctor` says so |
+| **Backups** | are yours to make: `pg_dump --schema=fsh --format=custom --file=<file>`. `fsh kb backup` answers `UNSUPPORTED`, and `fsh kb migrate` makes no copy there and says so ([Operations](operations.md#a-store-on-a-server)) |
+| **Speed** | a command needs about a second more to start, and the [helper process](cli.md#the-helper-process) saves it for reading ones. With SQLite nothing of this is loaded |
+
+**The login for the questions of an agent.** `fsh query` takes SQL. On a server the only sure way to keep [locked texts](sessions.md#an-agent-reads-for-you) out of the answer to an agent is a login that cannot read them. So `fsh kb init` and `fsh kb migrate` make `fsh_reader_<database>`; they say so before they do it and again in the answer. It may read the views `fsh.fsh_ask_…` and the tables without such texts, it writes nothing, makes nothing and inherits nothing. Its password comes from yours by calculation and is stored nowhere.
+
+- It needs a user that may make logins (`CREATEROLE`) and a password in the settings. With `~/.pgpass`, `trust`, `peer` or a certificate fsh makes no login. Then an agent's `fsh query` is refused with the reason, and everything else works.
+- After you have changed your password, an agent's `fsh query` is refused until you give `fsh kb migrate` again.
+- To remove it, connected to that database as the user of the settings: `GRANT "fsh_reader_lazyquant" TO CURRENT_USER WITH INHERIT TRUE; DROP OWNED BY "fsh_reader_lazyquant"; DROP ROLE "fsh_reader_lazyquant";`. The next `fsh kb migrate` makes it again when it can.
+
 ## Home folder
 
-`fsh home` prints the folder and the database in use, and why. The home folder is the first of:
+`fsh home` prints the folder in use, and why: the place of the models, pictures, backups and files of agents. It is the first of:
 
 1. `FSH_HOME`
 2. `data/` under the old `FINSOCNET_ROOT`
 3. `data/` of the checkout that the code runs from, when it holds a `knowledge.db`
 4. `~/.local/share/fsh`
 
-The database is the first of `--db`, `FSH_DB`, `KNOWLEDGE_DB_PATH` and `<home>/knowledge.db`. The current folder never matters. `data/…` in a setting, a path or a stored row stands for the home folder, wherever it is. Files that fsh wrote beside a database elsewhere (`KNOWLEDGE_DB_PATH`) are looked for in the home folder: when they are in the checkout's `data/`, which holds no `knowledge.db`, set `FSH_HOME` to it.
+The current folder never matters. `data/…` in a setting, a path or a stored row stands for the home folder, wherever it is. Files that fsh wrote beside a database elsewhere (`KNOWLEDGE_DB_PATH`) are looked for in the home folder: when they are in the checkout's `data/`, which holds no `knowledge.db`, set `FSH_HOME` to it.
 
-`fsh home move --to <folder> [--from <folder>]` copies the data: a backup first, then every file; the row counts of all tables are compared, and the database appears at the new place last. The old files stay as they are, and nothing at the new place is overwritten. `browser-profile/` and `sessions/` are left behind, because they may hold a login. Stop everything that writes to the database first; afterwards set `FSH_HOME` as the answer says.
+`fsh home move --to <folder> [--from <folder>]` copies the data: a backup first, then every file; the row counts of all tables are compared, and the database appears at the new place last, as `knowledge.db`, also when it was `~/.lazyquant/db/fsh.db`. The answer names both files and says which one is used from now on. A database on a server stays there, and only the files are copied. The old files stay as they are, and nothing at the new place is overwritten. `browser-profile/` and `sessions/` are left behind, because they may hold a login. Stop everything that writes to the database first; afterwards set `FSH_HOME` as the answer says.
 
 ## `config/`
 
@@ -54,4 +104,4 @@ No backup and no `fsh home move` copies them.
 
 ## Data layout (the home folder)
 
-`knowledge.db` (+ WAL) · `backups/` · `raw/` (original responses, so content can be re-parsed) · `records/` (ContentRecords) · `media/` (`persons/`, `sources/` pictures) · `models/` (embedding model, fetched once from huggingface.co) · `work/<run>/` (agent scratch files) · `sessions/`, `browser-profile/` (of an earlier version, not used any more) · `skill-staging/`, `skill-backups/` · `inbox/documents/`.
+`knowledge.db` (+ WAL), when the database is here · `backups/` (those of a database elsewhere lie beside it) · `raw/` (original responses, so content can be re-parsed) · `records/` (ContentRecords) · `media/` (`persons/`, `sources/` pictures) · `models/` (embedding model, fetched once from huggingface.co) · `work/<run>/` (agent scratch files) · `sessions/`, `browser-profile/` (of an earlier version, not used any more) · `skill-staging/`, `skill-backups/` · `inbox/documents/`.

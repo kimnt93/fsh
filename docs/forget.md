@@ -18,7 +18,7 @@ It first shows what goes, what stays and which backups hold a copy. Then it asks
 | **A card without a quote then** | is suspended: it is in no search and no answer. Its claim, written by an agent in its own words, goes too, and so do its history and its decisions |
 | **Words** | a word that was in the text and is in no other text, person or source is replaced by `…` wherever an agent has written it: notes, runs, lessons, questions, vocabulary, other cards. In a small database that can be an ordinary word |
 
-After that fsh writes the database file anew and searches its bytes for the ids, the names and the longest of those words. It says "forgotten" only when none is left. This needs free space of twice the database and some minutes on a large one, and other writing commands wait.
+After that fsh writes the database file anew and searches its bytes for the ids, the names and the longest of those words. On a [server](configuration.md#postgresql) it writes the tables anew (`VACUUM FULL`) and searches every row, the word index and the statistics that the server keeps. It says "forgotten" only when none is left. This needs free space of twice the database and some minutes on a large one, and other writing commands wait.
 
 **It stops in the middle** (a full disk, a crash, another process that reads the database): either nothing has changed, or the text is out of every table and the same command finishes the rest. Until then the answer says that it is not finished.
 
@@ -31,6 +31,7 @@ The mark is a number calculated from the id, address, account or name with a slo
 ## What it cannot reach
 
 - **Backups.** The answer lists those in `backups/` and beside the database that still hold it. Delete them yourself, or keep them and know it. Do not restore one without giving the command again.
+- **On a server** everything outside of the database itself: its write-ahead log and an archive of it, a replica that is behind, a `pg_dump` or another backup, and its log when it writes statements into it (`log_statement`, or the statement of an error, `log_min_error_statement`). There the words stand until the server or you delete that. fsh cannot look there and says nothing about it. `CHECKPOINT`, and the next writing, let the server use its own log anew; archives and backups you delete yourself.
 - **Copies elsewhere:** an old home folder, another computer, what you sent to somebody.
 - **Files that agents and readers wrote** in the home folder (`work`, `raw`, `records`, …): listed, not changed.
 - **What others have written**, also when it names the person or repeats the words. The answer lists the texts that name them; `fsh forget content:<id>` takes one away.

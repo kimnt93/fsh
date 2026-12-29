@@ -4,7 +4,7 @@
 
 # fsh
 
-**An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file**; and answers by keyword *and* meaning.
+**An agent-operated knowledge network.** Your AI harness explores people, communities, channels and threads on any topic, in any language; turns what it reads into cited **Knowledge Cards**; keeps everything in **one SQLite file** (or on your own [PostgreSQL server](docs/configuration.md#postgresql)); and answers by keyword *and* meaning.
 
 [Docs](docs/README.md) · [Getting started](docs/getting-started.md) · [CLI](docs/cli.md) · [Search](docs/search.md) · [Exploring](docs/exploring.md) · [Dashboard](docs/dashboard.md) · [Specs](specs/README.md)
 
@@ -24,7 +24,7 @@ Knowledge about markets (and anything else) is scattered across videos, podcasts
 |---|---|
 | **Knowledge Cards** | one atomic statement (`rule`, `setup`, `observation`, `mechanism`, `definition`, `metric`, `practice`) in a fixed grammar such as `IF breakout position AND 3-5 days since entry THEN EXIT_PARTIAL 1/4-1/3 of position`, controlled vocabulary, citations with exact quote, segment and speaker |
 | **Agent-judged deduplication** | `same / refines / related / contradicts / new`, logged with a rationale, atomic, undoable |
-| **Search by keyword and meaning** | BM25 plus local embeddings (default model chosen from the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard)) fused in the same SQLite file; one query across cards, content text, people and rulebooks with filters and ranking → [Search](docs/search.md) |
+| **Search by keyword and meaning** | BM25 plus local embeddings (default model chosen from the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard)) fused in the same database; one query across cards, content text, people and rulebooks with filters and ranking → [Search](docs/search.md) |
 | **Everything in English for search** | the agent detects languages and translates; questions are translated into a Query Card before embedding → [Search → Languages](docs/search.md#languages) (skill `translator`) |
 | **Explore any topic** | no topic limit in any explorer; knowledge gaps drive exploration; a discovery recipe per platform; **visited-item tracking** so nothing is looked at twice → [Exploring](docs/exploring.md) |
 | **Open sources first** | podcasts, RSS and newsletters with a feed, forums, Stack Exchange, Hacker News, Bluesky, GitHub, papers, web pages and documents. Sites that warn against automated reading are closed: their skills say so, and what is stored of them stays readable → [Skills](docs/skills.md) |
@@ -55,8 +55,8 @@ Read [Concepts](docs/concepts.md) for the model, [`specs/`](specs/README.md) for
 ## Quick start
 
 ```bash
-git clone https://github.com/kimnt93/fsh && cd fsh && ./install.sh          # or: uv sync
-uv run fsh kb init                                                       # creates the database in the home folder (fsh home shows it)
+git clone https://github.com/lazyquant-org/fsh && cd fsh && ./install.sh          # or: uv sync
+uv run fsh kb init                                                       # creates the database (fsh home shows where)
 uv run fsh kb doctor                                                     # "ok": true
 uv run fsh install all                                                   # slash commands + skill links for your harnesses
 
@@ -68,7 +68,7 @@ uv run fsh search "how to size a position after a losing streak" --ui    # termi
 uv run fsh dashboard                                                     # the same in your browser, on this computer alone
 ```
 
-Without a checkout: `uv tool install "fsh @ git+https://github.com/kimnt93/fsh"`, then `fsh kb init`. Install, upgrade and remove step by step, with a text to give to your agent: [INSTALL.md](INSTALL.md). The old command `finsocnet` starts the same program until 2027-06-30.
+Without a checkout: `uv tool install "fsh @ git+https://github.com/lazyquant-org/fsh"`, then `fsh kb init`. Install, upgrade and remove step by step, with a text to give to your agent: [INSTALL.md](INSTALL.md). The old command `finsocnet` starts the same program until 2027-06-30.
 
 Needs `uv`, Python ≥ 3.12, SQLite ≥ 3.38 (about 0.1 GB for the embedding model). Speech to text and scanned pages are extras (`uv sync --extra audio`, `--extra ocr`). Logging in to a site, and the agent that reads it for you: [Sessions](docs/sessions.md). Everything else: [Getting started](docs/getting-started.md).
 
