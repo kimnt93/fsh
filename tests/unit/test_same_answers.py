@@ -7,6 +7,7 @@ import json
 import math
 import re
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -103,7 +104,7 @@ def test_fpg_r1_a_new_store_holds_the_same_rows(both):
     for conn in both:
         salt = conn.execute("SELECT * FROM forget_salt").fetchall()
         assert len(salt) == 1 and any(isinstance(v, bytes) and len(v) >= 16 for v in tuple(salt[0]))
-        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == max(int(p.name[:3]) for p in (ROOT / "migrations").glob("[0-9]*.sql"))
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == max(int(p.name[:3]) for p in (Path(__file__).resolve().parents[2] / "migrations").glob("[0-9]*.sql"))
     assert len({bytes(v) for conn in both for v in tuple(conn.execute("SELECT * FROM forget_salt").fetchone()) if isinstance(v, bytes)}) == 2, "each store has a salt of its own"
 
 

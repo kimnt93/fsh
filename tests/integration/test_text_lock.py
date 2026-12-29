@@ -38,7 +38,7 @@ WORDS = {spot: ((f"plant{n:02d}q " * 20)[:120] + "x") for n, spot in enumerate(S
 AS = {  # a column with JSON gets the text inside a value of the form that it has
     "links_json": '[{{"url": "{}", "label": "{}"}}]', "mentions_json": '[{{"kind": "ticker", "value": "{}"}}]', "media_json": '[{{"kind": "image", "url": "{}"}}]',
     "metrics_json": '{{"{}": 1, "likes": 7}}', "extra_json": '{{"note": "{}"}}', "locator_json": '{{"url": "{}"}}', "answer_json": '{{"note": "{}"}}', "snapshot_json": '{{"card": {{"claim": "{}"}}}}', "external_ids": '{{"orcid": "{}"}}',
-    "said_json": '{{"name": "{}"}}', "candidates_json": '[{{"who": "ana-example", "known": {{"name": "{}"}}, "points": 1, "speaks_for": [], "speaks_against": []}}]', "rules_json": '[{{"rule": "{}"}}]'}
+    "said_json": '{{"name": "{}"}}', "candidates_json": '[{{"who": "ana-example", "known": {{"name": "{}"}}, "points": 1, "speaks_for": [], "speaks_against": []}}]', "rules_json": '[{{"rule": "{}"}}]', "given_json": '{{"question": "{}"}}', "key_json": '{{"with": ["{}"]}}'}
 # The one row of each table that gets the words. Beside it stands another one with words that every caller may read.
 ROW = {
     "contents": f"id = '{READ}'", "content_segments": f"content_id = '{READ}'", "segment_translations": f"content_id = '{READ}'", "card_citations": f"content_id = '{READ}'", "dedup_decisions": f"fingerprint = '{READ}'",
@@ -122,6 +122,7 @@ def _beside(db: sqlite3.Connection, rid: int) -> None:
     two("card_history", "id card_id snapshot_json reason run_id at", (1, 1, "{}", "x", rid, at), (2, 2, "{}", "x", rid, at))
     two("contradictions", "id card_a card_b", (1, 1, 2))
     two("contradiction_moves", "id contradiction_id state by reason run_id at", (1, 1, "open", "agent", "x", rid, at), (2, 1, "explained", "agent", "x", rid, at))
+    two("mistakes", "id skill number version old_version cause token given_json key_json program model run_id added_at", *((n, "fsh-cards", n, "new", "old", "a cause", f"token-{n}", "{}", "{}", "invented", "m", rid, at) for n in (1, 2)))
     two("agent_sessions", "id run_id kind program program_version model prompt_version started_at", (1, rid, "cards", "invented", "1", "m", "v", at), (2, rid, "read", "invented", "1", "m", "v", at))
     two("leases", "kind ref number hand_outs run_id ends_at", ("content", OPEN, 1, 1, rid, at), ("content", READ, 1, 1, rid, at))
     two("feedback", "id target_type target_id rating comment", (1, "card", "1", 1, "x"), (2, "card", "2", 1, "x"))

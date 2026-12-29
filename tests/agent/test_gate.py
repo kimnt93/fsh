@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from fsh.agent import launch, loop
-from fsh.core import db, gate, mistakes, runs, versions
+from fsh.core import db, forget, gate, mistakes, runs, versions
 from fsh.core.output import CliError
 from tests import stores
 from tests.agent import invented_gate as inv
@@ -155,6 +155,22 @@ def test_gat_r8_a_mistake_forgotten_by_the_owner_stays_counted(people, repo, pla
     people.execute("DELETE FROM mistakes")
     with pytest.raises(CliError, match="3 mistakes were named"):
         passes(PEOPLE, number)
+
+
+@pytest.mark.parametrize("what", ["content:podcast:mistakeaab:1", "person:right-mistakeaab"])
+def test_forgetting_the_text_or_the_person_takes_the_row_along_and_not_the_count(people, repo, user_home, play, what):
+    number, other = corrected(people, 1), corrected(people, 2)
+    change(repo, PEOPLE)
+    for n in (number, other):
+        play(Player(mistake=(3, 9)))
+        passes(PEOPLE, n)
+    named = uses(user_home)["mistakes"]
+    rows = "SELECT number, given_json FROM mistakes ORDER BY number"
+    assert [r["number"] for r in people.execute(rows)] == [number, other] and word(1, "Mistake") in people.execute(rows).fetchone()["given_json"]
+    forget.forget(people, forget.item(what))
+    left = people.execute(rows).fetchall()
+    assert [r["number"] for r in left] == [other] and word(2, "Mistake") in left[0]["given_json"]
+    assert uses(user_home)["mistakes"] == named, "the name counts for the changed version as long as the file is there"
 
 
 def test_gat_r6_and_r7_uses_are_added_up_and_none_slides(people, repo, user_home, play):
