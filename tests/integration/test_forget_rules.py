@@ -357,6 +357,7 @@ def test_fgt_r1_who_reads_or_writes_at_the_same_time_stops_it_and_it_says_so(hom
         forget.forget(conn, ITEMS["content"])
     assert e.value.code == "CONFLICT" and forget.begun(conn, ITEMS["content"]) is False, "FGT-R1: it never says `forgotten` while bytes are left"
     other.close()
+    stores.patient(conn)
     assert forget.forget(conn, ITEMS["content"])["forgotten"] == f"content:{TEXT}"
     conn.close()
     assert times("opening gaps", home / "knowledge.db") == 0
