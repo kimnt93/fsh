@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Mapping, NamedTuple
+from typing import TYPE_CHECKING, Mapping, NamedTuple
+
+if TYPE_CHECKING:
+    from fsh.core.server import Server
 
 
 def _checkout() -> Path | None:
@@ -33,6 +36,50 @@ def setting(name: str, default: str | None = None) -> str | None:
     return os.getenv(f"FSH_{name}") or os.getenv(f"FINSOCNET_{name}") or default
 
 
+# --- which database -------------------------------------------------------------------------------------
+# DB-1 to DB-4 of the contract that dth, hph and fsh share (docs/configuration.md). They read the same variables.
+
+SQLITE, POSTGRES = "sqlite", "postgres"
+BACKENDS = {"": SQLITE, "sqlite": SQLITE, "postgres": POSTGRES, "postgresql": POSTGRES, "pg": POSTGRES}
+SHARED_DB, OWN_DB = "fsh.db", "knowledge.db"  # its name in the folder of the three tools, and in a home folder of fsh
+SERVER = "postgresql://"
+
+
+def _wrong(message: str, hint: str | None = None) -> Exception:
+    from fsh.core.output import CliError
+    return CliError("USAGE", message, hint)
+
+
+def backend(env: Mapping[str, str]) -> str:
+    """DB-1: `sqlite` or `postgres`; anything else is an error of one line."""
+    given = (env.get("DATABASE_BACKEND") or "").strip()
+    if given.lower() not in BACKENDS:
+        raise _wrong(f"DATABASE_BACKEND is {given!r}, and fsh knows only sqlite and postgres")
+    return BACKENDS[given.lower()]
+
+
+def _dsn(env: Mapping[str, str]) -> tuple[str, str]:
+    """`DATABASE_DSN` and the backend that it is for. An address of another kind is never repeated: it may hold a password."""
+    dsn = (env.get("DATABASE_DSN") or "").strip()
+    kind = {"": "", "sqlite": SQLITE, "postgresql": POSTGRES, "postgres": POSTGRES}.get(dsn.partition(":")[0].lower())
+    if kind is None:
+        raise _wrong("DATABASE_DSN has to begin with sqlite:/// or postgresql://")
+    return dsn, kind
+
+
+def _from_here(value: str, user_home: Path) -> Path:
+    """The path in a setting that the three tools share: `~` is the user's home, a relative one counts from the current folder, as in the others."""
+    return Path(os.path.abspath(user_home / value[2:] if value.startswith("~/") else user_home if value == "~" else value))
+
+
+def _file_of(dsn: str, user_home: Path) -> Path:
+    from urllib.parse import unquote
+    name = unquote(dsn[len("sqlite:///"):])
+    if not dsn.lower().startswith("sqlite:///") or "?" in dsn or name in ("", ":memory:") or "\0" in name:
+        raise _wrong("DATABASE_DSN has to name a file: sqlite:///relative.db or sqlite:////full/path.db")
+    return _from_here(name, user_home)
+
+
 # --- home folder and database ---------------------------------------------------------------------------
 
 class Choice(NamedTuple):
@@ -41,26 +88,63 @@ class Choice(NamedTuple):
 
 
 def find_home(env: Mapping[str, str], checkout: Path | None, user_home: Path) -> Choice:
-    """The folder of the database, models, pictures and backups: the first of four places. `FINSOCNET_HOME` is none of them."""
+    """The folder of models, pictures and backups, and of a database from before the shared folder: the first of four places. `FINSOCNET_HOME` is none of them."""
     if env.get("FSH_HOME"):
         p = Path(env["FSH_HOME"]).expanduser()
         return Choice(p if p.is_absolute() else (checkout or user_home) / p, "FSH_HOME is set")
     if env.get("FINSOCNET_ROOT"):
         return Choice(Path(env["FINSOCNET_ROOT"]).resolve() / "data", "data/ under FINSOCNET_ROOT, the old setting")
-    if checkout and (checkout / "data" / "knowledge.db").is_file():
+    if checkout and (checkout / "data" / OWN_DB).is_file():
         return Choice(checkout / "data", "data/ of the checkout holds a knowledge.db")
     return Choice(user_home / ".local" / "share" / "fsh", "the default")
 
 
 def find_db(flag: str | None, env: Mapping[str, str], checkout: Path | None, user_home: Path) -> Choice:
-    """The database file. A relative path counts from the checkout (or `FINSOCNET_ROOT`), without one from the home folder."""
+    """DB-4, the database file of SQLite: the first of these. It only looks; nothing is made, moved or copied.
+
+    `--db`; a `sqlite:///` address; an older setting of fsh, by itself or through the home folder that it names; `DATABASE_DIR`; the file in the folder
+    that dth, hph and fsh share, when it is there; the one in the older home folder, when it is there; a new one in the shared folder."""
     home = find_home(env, checkout, user_home).path
-    for value, why in ((flag, "--db"), (env.get("FSH_DB"), "FSH_DB is set"), (env.get("KNOWLEDGE_DB_PATH"), "KNOWLEDGE_DB_PATH is set")):
-        if value:
-            root = Path(env["FINSOCNET_ROOT"]).resolve() if env.get("FINSOCNET_ROOT") else checkout
-            p = Path(value).expanduser()
-            return Choice(p if p.is_absolute() else root / p if root else _in_home(p, home), why)
-    return Choice(home / "knowledge.db", "knowledge.db in the home folder")
+
+    def named(value: str) -> Path:
+        """A relative path counts from the checkout (or `FINSOCNET_ROOT`), without one from the home folder."""
+        root = Path(env["FINSOCNET_ROOT"]).resolve() if env.get("FINSOCNET_ROOT") else checkout
+        p = Path(value).expanduser()
+        return p if p.is_absolute() else root / p if root else _in_home(p, home)
+    if flag:
+        if "://" in flag:
+            raise _wrong("--db names a file; for PostgreSQL set DATABASE_BACKEND=postgres and DATABASE_DSN", "an address on the command line would show its password to every program of this computer")
+        return Choice(named(flag), "--db")
+    dsn, kind = _dsn(env)
+    if kind == SQLITE:
+        return Choice(_file_of(dsn, user_home), "DATABASE_DSN names it")
+    for name in ("FSH_DB", "KNOWLEDGE_DB_PATH"):
+        if env.get(name):
+            return Choice(named(env[name]), f"{name} is set")
+    if env.get("FSH_HOME") or env.get("FINSOCNET_ROOT"):
+        return Choice(home / OWN_DB, "knowledge.db in the home folder")
+    if (folder := (env.get("DATABASE_DIR") or "").strip()):
+        return Choice(_from_here(folder, user_home) / SHARED_DB, "DATABASE_DIR is set")
+    shared = user_home / ".lazyquant" / "db" / SHARED_DB
+    if not shared.is_file() and (home / OWN_DB).is_file():
+        return Choice(home / OWN_DB, "knowledge.db in the home folder")
+    return Choice(shared, "fsh.db in the folder that dth, hph and fsh share")
+
+
+def other_dbs(used: Path, env: Mapping[str, str], checkout: Path | None, user_home: Path) -> list[Path]:
+    """The databases at the other places of DB-4 that are there, too, and are not used."""
+    places = [user_home / ".lazyquant" / "db" / SHARED_DB, find_home(env, checkout, user_home).path / OWN_DB, find_home({}, checkout, user_home).path / OWN_DB,
+              user_home / ".local" / "share" / "fsh" / OWN_DB]
+    if (folder := (env.get("DATABASE_DIR") or "").strip()):
+        places.insert(0, _from_here(folder, user_home) / SHARED_DB)
+    return [p for p in dict.fromkeys(places) if p.is_file() and not (p == used or used.exists() and p.samefile(used))]
+
+
+def left_aside(env: Mapping[str, str]) -> str | None:
+    """`DATABASE_BACKEND` decides; an address for the other backend is not used, and `doctor` says so."""
+    _, kind = _dsn(env)
+    used = backend(env)
+    return f"DATABASE_DSN names a {'SQLite file' if kind == SQLITE else 'PostgreSQL server'} and is not used: DATABASE_BACKEND is {used}" if kind and kind != used else None
 
 
 def _in_home(p: Path, home: Path) -> Path:
@@ -72,8 +156,22 @@ def data_dir() -> Path:
     return find_home(os.environ, CHECKOUT, Path.home()).path
 
 
-def db_path(flag: str | None = None) -> Path:
+def db_path(flag: str | None = None) -> Path | Server:
+    """Where the database is: a file, or a server (`fsh/core/server.py`). `--db` always names a file."""
+    if not flag and backend(os.environ) == POSTGRES:
+        from fsh.core import server
+        return server.settings(os.environ)
     return find_db(flag, os.environ, CHECKOUT, Path.home()).path
+
+
+def db_at(name: str) -> Path | Server:
+    """Back from the text of `db_path`, as `Ctx` carries it. The text of a server holds no password; this process has to have the settings for the same one."""
+    if not name.startswith(SERVER):
+        return Path(name)
+    from fsh.core import server
+    if str(here := server.settings(os.environ)) != name:
+        raise _wrong(f"the settings of this process name another server than {name}")
+    return here
 
 
 # --- other paths ----------------------------------------------------------------------------------------

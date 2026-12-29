@@ -1,7 +1,7 @@
 """The helper process of `fsh/daemon.py`, and `fsh daemon status` and `fsh daemon stop`.
 
 One thread holds the socket: it reads the requests, answers `status` and `stop`, and notices who has gone away. Four others run the
-commands, each with a read-only connection that lives as long as the request. One more keeps the vectors of `<home>/knowledge.db` up to
+commands, each with a read-only connection that lives as long as the request. One more keeps the vectors of the database of the home folder up to
 date, and one loads the model. The daemon never creates or migrates a database, and it opens no connection to anywhere: what needs the
 network, or a model that is not in memory, the caller does itself (`{"busy":"loading"}`)."""
 
@@ -274,9 +274,9 @@ class Asking:
 
 
 class Server:
-    def __init__(self, home: str, db: str, provider: str, model: str, code: str, idle_sec: float = IDLE_SEC) -> None:
+    def __init__(self, home: str, db: str, provider: str, model: str, code: str, idle_sec: float = IDLE_SEC, own_db: str = "") -> None:
         self.home, self.code, self.idle_sec = home, code, idle_sec
-        self.own_db = os.path.join(home, "knowledge.db")
+        self.own_db = own_db or os.path.join(home, "knowledge.db")
         self.place = Place(home)
         self.started = self.last = time.monotonic()
         self.answered = self.sent_back = self.refused = self.embedded = 0
@@ -565,7 +565,7 @@ class Server:
             time.sleep(0.05)
 
     def _keep(self) -> None:
-        """Embeds new and changed cards of `<home>/knowledge.db`, and counts the common words again when that is due."""
+        """Embeds new and changed cards of the database that belongs to the home folder, and counts the common words again when that is due."""
         done = seen = None
         rest = 1.0
         while not self.ending:
@@ -640,7 +640,7 @@ def serve() -> None:
     os.umask(0o077)
     try:
         if home and code and client.code_id() == code:
-            Server(home, db, provider, model, code, idle_sec).run()
+            Server(home, db, provider, model, code, idle_sec, env.get("FSH_DAEMON_DB", "")).run()
     finally:
         os._exit(0)  # a thread may still embed or load
 

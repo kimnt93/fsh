@@ -120,11 +120,11 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     empty.mkdir()
     code, out = run([str(installed / "fsh"), "kb", "init"], empty)
     r = json.loads(out)
-    home = empty / ".local/share/fsh"
-    assert code == 0 and r["data"]["db"] == str(home / "knowledge.db") and (home / "knowledge.db").is_file()
+    home, db = empty / ".local/share/fsh", empty / ".lazyquant/db/fsh.db"
+    assert code == 0 and r["data"]["db"] == str(db) and db.is_file()
     versions = {int(p.name[:3]) for p in (ROOT / "migrations").iterdir() if p.name[:3].isdigit()}
     assert {int(a[:3]) for a in r["data"]["applied"]} == versions and r["data"]["vocabulary_seeded"] > 100
-    assert {p.name for p in empty.iterdir()} == {".local"}  # nothing is written into the folder it was started in
+    assert {p.name for p in empty.iterdir()} == {".lazyquant"}  # nothing is written into the folder it was started in
 
     code, out = run([str(installed / "finsocnet"), "home"], empty)
     said = json.loads(out)["data"]

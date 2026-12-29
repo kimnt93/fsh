@@ -322,6 +322,7 @@ KNOWN = {
     ("commands/_help.py", "getenv"): "COLUMNS: the client sends the width", ("core/output.py", "getenv"): "colours: `for_stdout`, only the client",
     ("core/output.py", "setting"): "the same", ("core/embed.py", "setting"): "provider and model: the daemon passes `Vectors`", ("core/embed.py", "environ"): "it switches telemetry off",
     ("core/budgets.py", "home"): "`queue next`, a write", ("core/ids.py", "now"): "`utc_now` for writes; `parse_since`: see `alone`", ("core/db.py", "now"): "the name of a backup",
+    ("commands/db.py", "environ"): "`doctor`, which the daemon never answers", ("commands/db.py", "home"): "the same",
     ("commands/db.py", "gmtime"): "`prune`, a write", ("core/ui.py", "getenv"): "`console`, which nothing calls", ("core/ui.py", "setting"): "the same",
 }
 

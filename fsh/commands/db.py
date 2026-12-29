@@ -81,9 +81,19 @@ def repair_fts(conn: sqlite3.Connection) -> list[str]:
     return rebuilt
 
 
+def _which(call: Call) -> list[str]:
+    """Which database is used, when another one is there, too, or a setting is left aside (DB-4)."""
+    if call.args.db:  # named by the user, before every setting
+        return []
+    import os
+    others = config.other_dbs(Path(str(call.db)), os.environ, config.CHECKOUT, Path.home())
+    aside = config.left_aside(os.environ)
+    return [f"{p} is there, too, and is not used: this is about {call.db}" for p in others] + ([aside] if aside else [])
+
+
 def _doctor(call: Call) -> Result:
     conn = call.conn(require_v2=False)
-    warnings: list[str] = []
+    warnings = _which(call)
     if call.args.repair_fts:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'agent_runs'").fetchone():
             raise CliError("CONFLICT", "database is not on the v2 schema", "Run `fsh kb migrate` first.")

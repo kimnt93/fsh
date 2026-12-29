@@ -824,15 +824,17 @@ def forget(conn: sqlite3.Connection, it: Item, at: Callable[[str], None] = lambd
 
 
 def backups(conn: sqlite3.Connection) -> list[Path]:
-    """Copies of the database that fsh has made, and other databases beside it. A copy elsewhere is not found."""
-    home = db_file(conn).parent
-    folders = {home / "backups", config.data_dir() / "backups"}
-    return sorted({p for f in folders if f.is_dir() for p in f.rglob("*") if p.is_file()} | set(home.glob("*.db*")))
+    """Copies of the database that fsh has made, and other databases beside it. A copy elsewhere is not found. In the folder that dth, hph and fsh share only those
+    of fsh: nobody looks into the files of the others."""
+    db, home = db_file(conn), config.data_dir()
+    mine = "fsh[.-]*" if db.name == config.SHARED_DB else "*"
+    found = {p for p in (db.parent / "backups").rglob(mine) if p.is_file()} | set(db.parent.glob("fsh.db*" if mine != "*" else "*.db*"))
+    return sorted(found | {p for p in (home / "backups").rglob("*") if p.is_file()} | set(home.glob("*.db*")))
 
 
-def notes(home: Path) -> list[Path]:
-    """What readers and agents have written beside the database. Pictures, sound and models hold no words that can be searched."""
-    found = [p for d in ("raw", "records", "transcripts", "papers", "inbox", "work", "evals") if (home / d).is_dir() for p in (home / d).rglob("*") if p.is_file()]
+def notes(beside: Path) -> list[Path]:
+    """What readers and agents have written, in the home folder or beside the database. Pictures, sound and models hold no words that can be searched."""
+    found = [p for home in {beside, config.data_dir()} for d in ("raw", "records", "transcripts", "papers", "inbox", "work", "evals") if (home / d).is_dir() for p in (home / d).rglob("*") if p.is_file()]
     return sorted(p for p in found if p.suffix not in (".png", ".jpg", ".webp", ".gif", ".mp3", ".m4a", ".wav"))
 
 

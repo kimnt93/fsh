@@ -85,8 +85,12 @@ def kb(argv: list[str]) -> None:
     from fsh.core import config, output
     from fsh.run import reads, run
     ui = "--ui" in argv or output.ui_enabled()  # global: any command can print for humans instead of JSON
-    argv = _with_full_db([a for a in argv if a != "--ui"])
-    ctx = caller(argv, ui)
+    try:
+        argv = _with_full_db([a for a in argv if a != "--ui"])
+        ctx = caller(argv, ui)
+    except output.CliError as e:  # a setting that names no database
+        output.fail("kb", e.code, e.message, e.hint)
+        return
     reads_only = reads(argv)
     if not reads_only:
         output.setup_logging(config.log_level())  # migrations and downloads say what they do
@@ -164,6 +168,16 @@ def print_strategy(name: str) -> int:
 
 
 def main() -> None:
+    try:
+        _main()
+    except Exception as e:
+        from fsh.core import output
+        if not isinstance(e, output.CliError):
+            raise
+        output.fail("fsh", e.code, e.message, e.hint)
+
+
+def _main() -> None:
     words = [a for a in sys.argv[1:] if a != "--ui"]
     if _is_kb(words):
         return kb(sys.argv[1:])

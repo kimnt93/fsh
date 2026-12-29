@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Collection, Iterator, Mapping, NamedTuple
 from urllib.parse import quote
 
+from fsh.core import lite
 from fsh.core.output import CliError
 
 # --- AGT-R6: a text that an agent with a shell may read ---------------------------------------------------
@@ -217,7 +218,8 @@ def opened(path: str | Path, caller: str) -> sqlite3.Connection:
     from fsh.core.db import connect
     if sees(caller):
         return connect(path)
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    lite.check_owner(path)
+    lite.make_file(Path(path))
     conn = _agents(path, "rwc")
     for rule in ("journal_mode = WAL", "foreign_keys = ON", "busy_timeout = 10000", "synchronous = NORMAL"):
         conn.execute(f"PRAGMA {rule}")
@@ -227,6 +229,7 @@ def opened(path: str | Path, caller: str) -> sqlite3.Connection:
 
 def opened_to_read(path: str | Path, caller: str, mode: str = "rw") -> sqlite3.Connection:
     """SQLite itself refuses a write on this connection."""
+    lite.check_owner(path)
     if sees(caller):
         conn = sqlite3.connect(_uri(path, mode), uri=True, timeout=10.0, isolation_level=None)
         conn.row_factory = sqlite3.Row

@@ -522,7 +522,8 @@ def test_agt_r3_the_helper_process_never_gives_one_the_answer_of_the_other():
 
 # Who opens the database without `outside.opened` or `outside.opened_to_read`, and why no word of a page comes out there.
 WITHOUT = {
-    "fsh/core/db.py:connect": "this is the opening itself", "fsh/core/db.py:backup": "it writes a copy of the file and prints its path",
+    "fsh/core/db.py:connect": "this is the opening itself", "fsh/core/lite.py:copy": "it writes a copy of the file, and whoever asked prints its path",
+    "fsh/core/lite.py:_tables": "it reads the names of the tables, to see whose file it is",
     "fsh/core/outside.py:opened": "for a person and a session", "fsh/core/outside.py:opened_to_read": "for a person and a session", "fsh/core/outside.py:_agents": "the connection that gets the lock",
     "fsh/commands/_call.py:_open": "WHOLE_FILE: init, migrate, backup, doctor and prune print names and numbers",
     "fsh/commands/agent.py:_conn": "it starts the locked sessions, and answers with numbers and codes; the test of its answers is tests/agent/test_loop.py",
