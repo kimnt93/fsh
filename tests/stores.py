@@ -44,6 +44,7 @@ _FILE = "it is about the file itself: its bytes, its copies or its place"
 _COPY = "fsh makes no copy of a database on a server, and says so (`test_a_server_has_no_copies`)"
 ONLY_SQLITE = {
     "tests/integration/test_migration_003.py": _OLD, "tests/integration/test_migration_008.py": _OLD, "tests/integration/test_migration_016.py": _OLD, "tests/integration/test_migration_017.py": _OLD, "tests/integration/test_migration_019.py": _OLD,
+    "tests/integration/test_migration_020.py::test_a_store_of_each_earlier_version_goes_through_it": _OLD,
     "tests/integration/test_support_rules.py::test_migration_013_keeps_every_row_and_knows_the_days": _OLD, "tests/integration/test_support_rules.py::test_migration_013_on_an_empty_database_is_the_same_as_after_the_others": _OLD,
     "tests/integration/test_support_rules.py::test_a_database_without_migration_013_says_what_to_run": _OLD, "tests/integration/test_lease_rules.py::test_migration_010_adds_one_table_and_changes_no_row": _OLD,
     "tests/integration/test_lease_rules.py::test_a_database_without_migration_010_hands_out_nothing_and_does_the_rest": _OLD,

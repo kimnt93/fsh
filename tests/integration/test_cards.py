@@ -100,7 +100,7 @@ def test_new_creates_card_citation_decision_and_appearance(seeded, run_id):
     res = commit(seeded, run_id, make_decision())
     assert res[0]["status"] == "committed" and res[0]["result_card"] == 1
     card = cards.get_card(seeded, 1, citations=True)
-    assert card["produced_by"] == "manual/test-model" and card["transformer_version"] == "kt-1.0"
+    assert card["produced_by"] == "manual/test-model" and card["transformer_version"] == "by-hand"
     cit = card["citations"][0]
     assert cit["person_id"] == "example-swing-trader" and cit["locator"] == {"start_sec": 0, "end_sec": 20} and cit["quote_verified"] == 1
     assert seeded.execute("SELECT COUNT(*) FROM dedup_decisions").fetchone()[0] == 1

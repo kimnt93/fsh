@@ -15,7 +15,7 @@ from typing import Iterator
 
 import pytest
 
-from tests import stores
+from tests import as_person, stores
 from tests.conftest import clean_env, old_database
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,7 +68,7 @@ def test_both_names_answer_as_the_old_code_did_on_its_database(tmp_path):
         for name in ("fsh", "finsocnet"):
             cwd = tmp_path / f"{RECORDED.index(case)}-{name}"
             old_database(cwd / "home/knowledge.db")
-            code, out = run([str(BIN / name), *(case["argv"] if case["argv"] != ["stats"] else [])], cwd, FSH_HOME=str(cwd / "home"))
+            code, out = run([sys.executable, "-c", as_person.AS, str(BIN / name), *(case["argv"] if case["argv"] != ["stats"] else [])], cwd, FSH_HOME=str(cwd / "home"))
             answers.append((code, plain(out, cwd / "home")))
         return case, answers
 
@@ -140,8 +140,9 @@ def test_installed_wheel_starts_in_an_empty_folder(installed, tmp_path):
     code, out = of_the_wheel([str(installed / "finsocnet"), "home"], empty)
     said = json.loads(out)["data"]
     assert said["home"] == str(home) and said["db_exists"] and Path(said["package"]).is_relative_to(installed.parent)
-    code, out = of_the_wheel([str(installed / "fsh"), "skills"], empty)
-    assert code == 0 and "knowledge-db" in out
+    code, out = of_the_wheel([str(installed / "fsh"), "skill", "list"], empty)
+    said = json.loads(out)["data"]["skills"]
+    assert code == 0 and {s["name"] for s in said} == SIX and len([s for s in said if s.get("active")]) == 3
     code, out = of_the_wheel([str(installed / "fsh"), "kb", "doctor"], empty)
     assert code == 0 and json.loads(out)["data"]["integrity"] == "ok"
 
@@ -197,29 +198,24 @@ def test_installed_wheel_opens_no_site_and_no_address_of_this_computer(installed
 def test_installed_wheel_registers_commands_that_need_no_checkout(installed, tmp_path):
     code, _ = of_the_wheel([str(installed / "fsh"), "install", "claude"], tmp_path)
     text = "".join(p.read_text() for p in (tmp_path / ".claude/commands").rglob("*.md"))
-    assert code == 0 and "`fsh kb stats`" in text and "uv run --project" not in text and "$FINSOCNET_HOME" not in text
-    script = re.search(r"`(\S+python\S*) (\S+skill_installer\.py) list`", text)
-    assert script and Path(script[2]).is_file()
-    code, out = run([script[1], script[2], "--help"], tmp_path)
-    assert code == 0 and "skill_installer.py" in out
+    assert code == 0 and "`fsh stats`" in text and "uv run --project" not in text and "$FINSOCNET_HOME" not in text
+    pages = re.findall(r"`(/\S+/SKILL\.md)`", text)
+    assert len(pages) >= 8 and [p for p in pages if not Path(p).is_file()] == []
 
 
-LINKED = {"claude": ".claude/skills", "hermes": ".hermes/skills/research", "codex": ".codex/skills", "openclaw": ".openclaw/skills", "shared": ".agents/skills"}
+PLACES = {"claude": ".claude/skills", "hermes": ".hermes/skills/research", "codex": ".codex/skills", "openclaw": ".openclaw/skills", "shared": ".agents/skills"}
+SIX = {"fsh", "fsh-read", "fsh-cards", "fsh-people", "fsh-answer", "fsh-improve"}
 
 
-def every_skill_is_found_and_starts(installed: Path, home: Path) -> None:
-    """Behind each link stands the skill of this package, and each script answers `--help` through it."""
-    names = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
-    bundle = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle")).resolve()
-    for folder in LINKED.values():
-        links = {p.name: p for p in (home / folder).iterdir() if p.is_symlink()}
-        assert set(links) == names and {p.resolve() for p in links.values()} == {bundle / "skills" / n for n in names}, folder
-        assert [n for n, p in links.items() if (p / "SKILL.md").read_bytes() != (ROOT / "skills" / n / "SKILL.md").read_bytes()] == []
-    scripts = sorted((home / ".claude/skills").glob("*/scripts/*.py"))
-    assert len(scripts) == len(list((ROOT / "skills").glob("*/scripts/*.py"))) > 10
-    with ThreadPoolExecutor(4) as pool:
-        for script, (code, out) in zip(scripts, pool.map(lambda s: of_the_wheel([str(installed / "python"), str(s), "--help"], home), scripts)):
-            assert code == 0 and out.startswith("usage: "), script
+def the_six_stand(home: Path, but: str = "") -> None:
+    """In the folder of each agent program a copy of each skill of this package, word for word, and nothing that leads into the package."""
+    for folder in PLACES.values():
+        assert {p.name for p in (home / folder).iterdir()} >= SIX, folder
+        for name in SIX:
+            there = {p.relative_to(home / folder / name).as_posix(): p.read_bytes() for p in (home / folder / name).rglob("*") if p.is_file() and p.name != ".fsh.json"}
+            came = {p.relative_to(ROOT / "skills" / name).as_posix(): p.read_bytes() for p in (ROOT / "skills" / name).rglob("*") if p.is_file()}
+            assert there.keys() == came.keys() and {f for f in came if there[f] != came[f]} == ({"SKILL.md"} if f"{folder}/{name}" == but else set()), f"{folder}/{name}"
+    assert [p for folder in PLACES.values() for p in (home / folder).rglob("*") if p.is_symlink()] == []
 
 
 def what_stands(home: Path) -> dict[str, tuple]:
@@ -227,26 +223,30 @@ def what_stands(home: Path) -> dict[str, tuple]:
 
 
 @one_worker
-def test_skl_5_installed_into_an_empty_home_every_skill_is_found_and_its_scripts_start(installed, tmp_path):
+def test_skl_5_installed_into_an_empty_home_the_six_skills_stand_there(installed, tmp_path):
     code, _ = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
     assert code == 0
-    every_skill_is_found_and_starts(installed, tmp_path)
+    the_six_stand(tmp_path)
     before = what_stands(tmp_path)
     assert of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)[0] == 0 and what_stands(tmp_path) == before
     assert of_the_wheel([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0 and set(what_stands(tmp_path)) == {".config/finsocnet/installed.json"}
 
 
+OF_BEFORE = ("finsocnet", "knowledge-db", "translator", "youtube-extractor")  # four of the fifty
+
+
 @one_worker
 @pytest.mark.parametrize("old_place", ["the same package", "a checkout that is gone"])
-def test_skl_7_installed_over_an_older_fsh_every_skill_is_found_again_and_the_user_loses_nothing(installed, tmp_path, old_place):
-    """The older one had linked to `.agents/skills`, and a new package leaves nothing there."""
+@pytest.mark.parametrize("folder_of_before", [".agents/skills", "skills"])
+def test_skl_7_installed_over_an_older_fsh_the_six_stand_there_and_the_user_loses_nothing(installed, tmp_path, old_place, folder_of_before):
+    """The older one had made a link to each of fifty skills. What it leaves of the user: their own skills, and a copy that they have changed."""
     root = next((installed.parent / "lib").glob("python*/site-packages/fsh/_bundle")).resolve() if old_place == "the same package" else tmp_path / "gone/fsh"
     made = {}
-    for harness, folder in LINKED.items():
+    for harness, folder in PLACES.items():
         (tmp_path / folder).mkdir(parents=True)
         made[harness] = {"files": [], "repo": str(root)}
-        for name in [*sorted(p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")), "retired"]:
-            (tmp_path / folder / name).symlink_to(root / ".agents/skills" / name)
+        for name in OF_BEFORE:
+            (tmp_path / folder / name).symlink_to(root / folder_of_before / name)
             made[harness]["files"].append(str(tmp_path / folder / name))
     (tmp_path / ".config/finsocnet").mkdir(parents=True)
     (tmp_path / ".config/finsocnet/installed.json").write_text(json.dumps(made))
@@ -255,12 +255,21 @@ def test_skl_7_installed_over_an_older_fsh_every_skill_is_found_again_and_the_us
     (tmp_path / ".codex/skills/notes").mkdir()
     (tmp_path / ".codex/skills/notes/SKILL.md").write_text("mine")
     code, out = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
-    assert code == 0 and out.count("fsh has no skill of this name any more") == len(LINKED)
+    assert code == 0 and out.count("4 link(s) of an older fsh are removed") == len(PLACES)
     assert (tmp_path / ".claude/skills/mine").readlink() == tmp_path / "dotfiles/mine" and (tmp_path / ".codex/skills/notes/SKILL.md").read_text() == "mine"
+    assert [n for folder in PLACES.values() for n in OF_BEFORE if (tmp_path / folder / n).is_symlink()] == []
     (tmp_path / ".claude/skills/mine").unlink()
-    every_skill_is_found_and_starts(installed, tmp_path)
+    the_six_stand(tmp_path)
+    changed = tmp_path / ".openclaw/skills/fsh-read/SKILL.md"
+    changed.write_text("mine")
+    code, out = of_the_wheel([str(installed / "fsh"), "install", "all"], tmp_path)
+    assert code == 0 and changed.read_text() == "mine" and "`fsh install openclaw --replace fsh-read`" in out
+    the_six_stand(tmp_path, but=".openclaw/skills/fsh-read")
+    assert of_the_wheel([str(installed / "fsh"), "install", "openclaw", "--replace", "fsh-read"], tmp_path)[0] == 0
+    the_six_stand(tmp_path)
+    assert [p.read_text() for p in (tmp_path / ".config/finsocnet/replaced").rglob("SKILL.md")] == ["mine"]
     assert of_the_wheel([str(installed / "fsh"), "install", "all", "--uninstall"], tmp_path)[0] == 0
-    assert set(what_stands(tmp_path)) == {".config/finsocnet/installed.json", ".codex/skills/notes/SKILL.md"}
+    assert {p for p in what_stands(tmp_path) if "/replaced/" not in p} == {".config/finsocnet/installed.json", ".codex/skills/notes/SKILL.md"}
 
 
 @one_worker

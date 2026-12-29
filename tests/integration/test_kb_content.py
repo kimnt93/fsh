@@ -176,6 +176,7 @@ def test_cli_init_doctor_and_run_required(repo, capsys, tmp_path):
     assert code == 0 and env["data"]["tables"]["agent_runs"] == 2  # migration run + this one
 
 
+@pytest.mark.usefixtures("person")
 def test_cli_content_flow(repo, capsys, tmp_path, reddit):
     db = str(tmp_path / "k.db")
     kb(capsys, "init", "--db", db)

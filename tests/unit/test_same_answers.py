@@ -103,7 +103,7 @@ def test_fpg_r1_a_new_store_holds_the_same_rows(both):
     for conn in both:
         salt = conn.execute("SELECT * FROM forget_salt").fetchall()
         assert len(salt) == 1 and any(isinstance(v, bytes) and len(v) >= 16 for v in tuple(salt[0]))
-        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 19
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 20
     assert len({bytes(v) for conn in both for v in tuple(conn.execute("SELECT * FROM forget_salt").fetchone()) if isinstance(v, bytes)}) == 2, "each store has a salt of its own"
 
 

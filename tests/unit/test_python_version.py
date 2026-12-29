@@ -18,7 +18,7 @@ def named(path: str) -> list[str]:
     return [next(v for v in found if v) for found in SAYS.findall((ROOT / path).read_text(encoding="utf-8"))]
 
 
-@pytest.mark.parametrize("path", ["README.md", "INSTALL.md", "docs/getting-started.md", "install.sh", "skills/knowledge-db/SKILL.md", "specs/00-conventions.md"])
+@pytest.mark.parametrize("path", ["README.md", "INSTALL.md", "docs/getting-started.md", "install.sh", "specs/00-conventions.md"])
 def test_each_text_names_the_lowest_version(path):
     assert named(path) and set(named(path)) == {LOWEST}
 

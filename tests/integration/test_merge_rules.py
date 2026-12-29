@@ -295,7 +295,7 @@ def test_mrg_r2_a_merge_from_before_the_migration_cannot_be_undone_and_the_same_
     from pathlib import Path
     conn = connect(old_database(tmp_path / "knowledge.db"))
     folder = tmp_path / "migrations"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "__pycache__"))
+    shutil.copytree(Path(__file__).resolve().parents[2] / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "020*", "__pycache__"))
     migrations.migrate(conn, folder)
     conn.execute("INSERT INTO persons (id, canonical_name, status, merged_into) VALUES ('old-dup', 'Old', 'merged', 'example-swing-trader')")
     e = tried(person_merge.merge, conn, "old-dup", "example-swing-trader", None, "owner")

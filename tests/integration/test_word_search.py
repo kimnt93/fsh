@@ -26,6 +26,8 @@ if os.environ.get("DATABASE_BACKEND"):  # a server: every statement that names a
     from fsh.core import pg
     raw = pg.Connection.raw
     pg.Connection.raw = lambda self, text, *a, **k: (read.append("vector") if "embeddings" in text else None, raw(self, text, *a, **k))[1]
+from fsh.core import caller
+caller.judge = lambda *_: ("person", "")  # an agent gets no text
 from fsh.cli import main
 sys.argv = ["fsh", *sys.argv[1:]]
 try:

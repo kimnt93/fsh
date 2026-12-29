@@ -78,7 +78,7 @@ def ran(monkeypatch) -> list[list[str]]:
     seen: list[list[str]] = []
     monkeypatch.setattr("fsh.run.run", lambda argv, c, _run=run: seen.append(argv) or _run(argv, c))
     monkeypatch.setattr(daemon, "ask", lambda argv, c, gone=None: seen.append(argv))
-    monkeypatch.setattr(dashboard, "OWN", {k: (c, lambda k=k, f=f: seen.append([k]) or f()) for k, (c, f) in dashboard.OWN.items()})
+    monkeypatch.setattr(dashboard, "OWN", {k: (c, lambda who, k=k, f=f: seen.append([k]) or f(who)) for k, (c, f) in dashboard.OWN.items()})
     return seen
 
 
@@ -291,7 +291,8 @@ def test_dsh_r7_every_question_shows_what_its_owner_may_see(home, tmp_path):
             for name, questions in ASKED.items():
                 for values in questions:
                     said = s.ask(name, **values)
-                    assert said.status == 200 and said.headers["x-fsh-asks-as"] == caller, (name, values)
+                    closed = caller == "agent" and (name == "questions" or values.get("types") == "contents")  # the words of a text and whom they mean
+                    assert said.status == (400 if closed else 200) and (b"TEXT_LOCKED" in said.body) == closed and said.headers["x-fsh-asks-as"] == caller, (name, values)
                     body = said.body.replace(b"plant00q", b"") if values.get("q") == "plant00q" else said.body  # a search repeats what was typed
                     found = [w for w in PLANTED if w in body]
                     hidden[caller] += len(found)
@@ -349,7 +350,7 @@ def test_dsh_r11_no_question_of_the_page_tells_what_was_proposed(tmp_path, monke
             said.append({(name, urlencode(v)): (a.status, without_proposals(a.body)) for name, qs in questions.items() for v in qs for a in [s.ask(name, **v)]})
     assert said[0] == said[1]
     waits = said[0]["questions", "status=owner&blind=yes&limit=200"]
-    assert waits[0] == 200 and len(waits[1]["data"]["reviews"]) == 7
+    assert waits[1]["error"]["code"] == "TEXT_LOCKED" if caller == "agent" else waits[0] == 200 and len(waits[1]["data"]["reviews"]) == 7
 
 
 @pytest.mark.parametrize("helper", [False, True])

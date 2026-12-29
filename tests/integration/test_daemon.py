@@ -121,8 +121,9 @@ def both(with_it, without_it, key=lambda answer: answer):
     return a, b
 
 
+@pytest.mark.parametrize("who", ["person", "agent"])
 @pytest.mark.parametrize("name", list(kb.SCENARIOS))
-def test_dmn_r3_every_recorded_command_answers_the_same(name, monkeypatch):
+def test_dmn_r3_every_recorded_command_answers_the_same(name, who, monkeypatch):
     monkeypatch.delenv("FINSOCNET_ROOT")
     home = Home(name, current=False)
     try:
@@ -135,7 +136,7 @@ def test_dmn_r3_every_recorded_command_answers_the_same(name, monkeypatch):
             argv, env = [a.replace("{dir}", str(home.folder)) for a in case.argv], dict(case.env)
 
             def ask(alone: bool):
-                p = home.fsh(*argv, alone=alone, stdin=case.stdin, **env)
+                p = home.fsh(*argv, alone=alone, stdin=case.stdin, person=who == "person" or not reads(argv), **env)
                 return p.returncode, kb.plain(p.stdout, home.folder, since), kb.errors(kb.plain(p.stderr, home.folder, since))
 
             if not reads(argv):

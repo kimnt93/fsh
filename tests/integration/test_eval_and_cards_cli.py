@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture
 def evals(repo):
     shutil.copytree(ROOT / "evals", repo / "evals")
-    shutil.copytree(ROOT / "skills" / "knowledge-transformer", repo / "skills" / "knowledge-transformer")
+    shutil.copytree(ROOT / "skills" / "fsh-cards", repo / "skills" / "fsh-cards", dirs_exist_ok=True)
     return repo / "evals"
 
 
@@ -56,9 +56,10 @@ def test_prepare_writes_inputs_without_answers(evals, tmp_path):
     assert "expected_decision" not in data and data["candidates"]
 
 
+@pytest.mark.usefixtures("person")
 def test_vocab_and_card_cli_flow(repo, capsys, tmp_path):
     db = str(tmp_path / "k.db")
-    shutil.copytree(ROOT / "skills" / "knowledge-transformer", repo / "skills" / "knowledge-transformer")
+    shutil.copytree(ROOT / "skills" / "fsh-cards", repo / "skills" / "fsh-cards", dirs_exist_ok=True)
     kb(capsys, "init", "--db", db)
     _, env = kb(capsys, "run", "start", "--db", db, "--skill", "test", "--harness", "manual", "--model", "m")
     run = str(env["data"]["run_id"])

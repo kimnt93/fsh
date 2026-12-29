@@ -423,10 +423,10 @@ def test_src_r5_a_listed_host_is_never_a_page(net):
     assert http.get(None, "https://arxiv.org/abs/1").text == "a page" and _used("arxiv") == 2  # it counts for arXiv
 
 
-def test_src_r5_pictures_audio_and_skills(net, tmp_path, monkeypatch):
-    from fsh.core import media, skill_install, transcribe
+def test_src_r5_pictures_and_audio(net, tmp_path, monkeypatch):
+    from fsh.core import media, transcribe
     monkeypatch.setenv("FSH_HOME", str(tmp_path / "home"))
-    for ask in (lambda u: media.download_image(u, "sources"), transcribe.download_audio, lambda u: skill_install.fetch(f"{u}#.zip" if "?" in u else f"{u}/SKILL.md")):
+    for ask in (lambda u: media.download_image(u, "sources"), transcribe.download_audio):
         for url in ("https://pbs.twimg.com/a.png", "https://www.youtube.com/watch?v=1", "http://10.0.0.5/a", "http://127.0.0.1:9878/a"):
             with pytest.raises(CliError) as e:
                 ask(url)
@@ -553,15 +553,13 @@ def test_a_request_carries_the_name_of_fsh_and_nothing_of_the_user(clock, user_h
 
 def test_the_keys_of_earlier_versions_are_ignored_by_every_reader(net, repo, monkeypatch):
     from fsh.adapters import github, research, stackexchange
-    from fsh.core import skill_install
     for n in ("GITHUB_TOKEN", "STACKEXCHANGE_KEY", "OPENALEX_MAILTO"):
         monkeypatch.setenv(n, "planted-key")
     net.answer(lambda r: httpx.Response(200, json={"items": [], "results": []}))
     github.GitHub().search("x")
     stackexchange.StackExchange().search("x")
     research.Research().search("x")
-    skill_install.gh_get("/repos/o/r")
-    assert len(net.pages) == 4 and all("planted" not in f"{r.url} {dict(r.headers)} {r.content!r}" for r in net.asked)
+    assert len(net.pages) == 3 and all("planted" not in f"{r.url} {dict(r.headers)} {r.content!r}" for r in net.asked)
     net.answer(lambda r: httpx.Response(200, json={"items": [], "quota_remaining": 1}))
     e = pytest.raises(CliError, stackexchange.StackExchange().search, "x").value
     assert "KEY" not in f"{e.message}{e.hint}"

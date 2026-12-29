@@ -46,7 +46,7 @@ def test_a_paper_is_read_from_its_page(answers):
     assert (x["version"], x["category"], x["pdf_url"], len(x["authors"])) == ("v7", "cs.CL", "https://arxiv.org/pdf/1706.03762", 8)
     assert x["authors"][0] == "Ashish Vaswani" and x["authors"][5] == "Aidan N. Gomez" and x["people"][0] == {"role": "author", "name": "Ashish Vaswani"}
     assert rec["segments"][0]["text"].startswith("The dominant sequence") and rec["links"] == ["https://github.com/tensorflow/tensor2tensor"]
-    assert x["pdf_download_hint"].endswith("document.py fetch https://arxiv.org/pdf/1706.03762 --source-id arxiv:1706.03762")
+    assert x["pdf_download_hint"].endswith("fsh read document fetch https://arxiv.org/pdf/1706.03762 --source-id arxiv:1706.03762")
     assert net.pages == [ABS + "1706.03762", "https://huggingface.co/api/papers/1706.03762"], "nobody asks export.arxiv.org"
 
 
@@ -167,7 +167,7 @@ def test_what_else_crossref_says_of_a_book(answers):
     answers({"https://api.crossref.org/works/10.1234%2Fone": {"message": {**work, "type": "journal-article"}}})
     with pytest.raises(CliError, match="is no book at Crossref") as e:
         books.Books().fetch("10.1234/ONE")
-    assert "research.py fetch doi:10.1234/one" in e.value.hint
+    assert "fsh read openalex fetch doi:10.1234/one" in e.value.hint
 
 
 def test_a_book_by_its_title_is_searched_at_crossref_alone(answers):

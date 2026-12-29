@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from fsh.core import cards, embed, migrations, search
+from fsh.core import cards, embed, migrations, search, versions
 from fsh.core.db import connect, reader, transaction
 from fsh.core.output import CliError
 from fsh.core.runs import start_run
@@ -66,7 +66,7 @@ def two(db):
 
 
 def new_card(c: sqlite3.Connection, subject: str) -> int:
-    return cards._insert_card(c, make_card(subject=subject, conditions=[], aliases=[], terms=["gap"]), 1)
+    return cards._insert_card(c, make_card(subject=subject, conditions=[], aliases=[], terms=["gap"]), 1, versions.BY_HAND)
 
 
 def exact(c: sqlite3.Connection, v: embed.Vectors, text: str, model: str = MODEL) -> dict[str, float]:
@@ -257,7 +257,7 @@ def test_another_process_writes_a_card(repo, conn, run_id):
     first = new_card(conn, "margin yield")
     v.sync(conn, ["card"])
     assert [h["ref"] for h in v.search(conn, "gap breakout", ("card",), 5)] == [str(first)]
-    code = "import json, sys\nfrom fsh.core import cards, embed\nfrom fsh.core.db import connect\nc = connect()\ncards._insert_card(c, json.loads(sys.argv[1]), 1)\nembed.sync(c)"
+    code = "import json, sys\nfrom fsh.core import cards, embed\nfrom fsh.core.db import connect\nc = connect()\ncards._insert_card(c, json.loads(sys.argv[1]), 1, 'by-hand')\nembed.sync(c)"
     card = json.dumps(make_card(subject="gap breakout", terms=["gap"]))
     subprocess.run([sys.executable, "-c", code, card], cwd=ROOT, check=True, env=clean_env(FSH_DB=str(repo / "data" / "knowledge.db")), timeout=60)
     assert [h["ref"] for h in v.search(conn, "gap breakout", ("card",), 5)] == [str(first + 1), str(first)]
@@ -420,7 +420,7 @@ def test_vectors_of_an_old_model_stay_and_search_says_what_to_do(two):
 
 def test_a_database_that_is_not_migrated_yet_works_as_before(tmp_path):
     seven = tmp_path / "migrations"
-    shutil.copytree(ROOT / "migrations", seven, ignore=shutil.ignore_patterns("008*", "__pycache__"))
+    shutil.copytree(ROOT / "migrations", seven, ignore=shutil.ignore_patterns("008*", "020*", "__pycache__"))
     c = connect(tmp_path / "seven.db")
     migrations.migrate(c, seven)
     start_run(c, "test", "pytest", "manual", "none")

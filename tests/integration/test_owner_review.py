@@ -22,7 +22,7 @@ ASK, KEEP = "Your answer: ", "Enter keeps your answer: "
 
 def world(conn: sqlite3.Connection, model: str | None = "model-one") -> int:
     """Two people of one name, six texts, and the run of an agent."""
-    run = runs.start_run(conn, "person-matcher", "review", "claude-code", model or "x")
+    run = runs.start_run(conn, "fsh-people", "review", "claude-code", model or "x")
     if model is None:
         conn.execute("UPDATE agent_runs SET model = NULL WHERE id = ?", (run,))
     conn.execute("INSERT INTO sources (id, platform, kind, title) VALUES ('podcast:show:one', 'podcast', 'show', 'One')")

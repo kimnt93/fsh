@@ -18,7 +18,7 @@ from fsh import daemon as client
 from fsh.commands import daemon as server
 from fsh.core import db, migrations
 from fsh.run import Ctx
-from tests import stores
+from tests import as_person, stores
 from tests.integration import kb_cases as kb
 
 FSH = str(Path(sys.executable).parent / "fsh")
@@ -48,9 +48,9 @@ class Home:
     def env(self, **more: str) -> dict[str, str]:
         return kb.environment(self.folder, {"FSH_NO_DAEMON": "", **more})
 
-    def fsh(self, *argv: str, alone: bool = False, stdin: str | None = None, timeout: float = 60, **env: str) -> subprocess.CompletedProcess[str]:
+    def fsh(self, *argv: str, alone: bool = False, stdin: str | None = None, timeout: float = 60, person: bool = False, **env: str) -> subprocess.CompletedProcess[str]:
         given: dict[str, Any] = {"stdin": subprocess.DEVNULL} if stdin is None else {"input": stdin}
-        return subprocess.run([FSH, *argv], capture_output=True, text=True, cwd=self.folder, env=self.env(**({"FSH_NO_DAEMON": "1"} if alone else {}), **env), timeout=timeout, **given)
+        return subprocess.run([*([sys.executable, "-c", as_person.MAIN] if person else [FSH]), *argv], capture_output=True, text=True, cwd=self.folder, env=self.env(**({"FSH_NO_DAEMON": "1"} if alone else {}), **env), timeout=timeout, **given)
 
     def ctx(self, **over: Any) -> Ctx:
         return Ctx(self.name, self.home, str(self.folder), "hashing", "", None, False, 0, NOW, None)._replace(**over)

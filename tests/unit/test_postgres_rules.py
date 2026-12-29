@@ -34,10 +34,11 @@ ROOT = Path(__file__).resolve().parents[2]
 FSH = str(Path(sys.executable).parent / "fsh")
 WORD = "zyxquil"
 PLANTED = f"The {WORD} sentence that only a browser has read https://pages.example/{WORD}"  # with an address: a title like this stands no check
+FEED = f"Open gaps close, says the {WORD} feed that anybody may read."
 
 
 def plant(conn: Any) -> None:
-    """A page that a session has read, one that anybody may read, and a card that quotes both."""
+    """A page that a session has read, one that anybody may read, and a person."""
     with db.transaction(conn):
         for n, (cid, text) in enumerate((("web:locked", PLANTED), ("web:open", "Open gaps close.")), 1):
             conn.execute("INSERT INTO contents (id, platform, content_type, title, description, url) VALUES (?, 'web', 'article', ?, ?, ?)", (cid, text, text, f"https://pages.example/{n}"))
@@ -58,8 +59,11 @@ def store():
 
 @pytest.fixture
 def asked(store):
-    """The same with the login for the questions of an agent."""
+    """The same with the login for the questions of an agent, and the planted word in the open page, too. Its title stands the check."""
     where, conn = store
+    with db.transaction(conn):
+        conn.execute("UPDATE contents SET description = ? WHERE id = 'web:open'", (FEED,))
+        conn.execute("UPDATE content_segments SET text = ? WHERE content_id = 'web:open'", (FEED,))
     pg.settle(conn)
     return where, conn
 
@@ -127,7 +131,7 @@ def test_fpg_r3_the_eight_questions(sql, want, asked):
     for said in (by_an_agent(where, sql), as_the_login(where, sql)):
         assert WORD not in said and "session_authorization" not in said, f"FPG-R3: {sql}: {said}"
         assert (want == "refused") == ("TEXT_LOCKED" in said or "DatabaseError" in said or "InsufficientPrivilege" in said or "InvalidParameterValue" in said), f"FPG-R3: {sql} has to be {want}: {said}"
-    assert "Open gaps close." in by_an_agent(where, "SELECT text FROM content_segments")
+    assert by_an_agent(where, "SELECT id, text FROM content_segments ORDER BY id") == "[(1, ''), (2, '')]" and by_an_agent(where, "SELECT title FROM contents WHERE id = 'web:open'") == "[('Open gaps close.',)]"
 
 
 @pytest.mark.parametrize("sql,want", MORE)
@@ -165,7 +169,7 @@ def test_fpg_r3_the_login_can_do_nothing_else(asked):
     # What may be read is known name by name: the views, and the tables that hold no word from outside.
     may = {r[0] for r in conn.raw("SELECT c.relname::text FROM pg_class c WHERE c.relnamespace = 'fsh'::regnamespace AND c.relkind IN ('r', 'v') AND has_table_privilege(%s, c.oid, 'SELECT')", (name,))}
     closed = {*outside.COLUMNS, *outside.ASKED}
-    assert not may & closed and {f"fsh_ask_{t}" for t in closed} <= may and {"persons", "agent_runs"} & may and not {t for t in may if t.endswith("_fts") or t in ("fsh_names", "fsh_numbers", "common_words")}
+    assert not may & closed and {f"fsh_ask_{t}" for t in closed - set(outside.LISTS)} <= may and not {f"fsh_ask_{t}" for t in outside.LISTS} & may and "agent_runs" in may and not {t for t in may if t.endswith("_fts") or t in ("fsh_names", "fsh_numbers", "common_words")}
 
 
 def test_fpg_r3_without_a_password_no_login_is_made(store, monkeypatch):
@@ -525,7 +529,7 @@ def test_fpg_r4_first_starts_at_once_make_one_store(on, tmp_path):
         applied = [json.loads(next(line for line in o.splitlines() if line.startswith("{")))["data"]["applied"] for _, o in done]
         whole = sorted(a for list_ in applied for a in list_)
         assert len(whole) == len(set(whole)) == conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0], f"FPG-R4: a migration has run twice: {applied}"
-        assert conn.execute("SELECT COUNT(*) FROM vocabulary").fetchone()[0] == len(json.loads((ROOT / "skills/knowledge-transformer/references/vocabulary_seed.json").read_text(encoding="utf-8")))
+        assert conn.execute("SELECT COUNT(*) FROM vocabulary").fetchone()[0] == len(json.loads((ROOT / "skills/fsh-cards/references/vocabulary_seed.json").read_text(encoding="utf-8")))
     finally:
         conn.close()
 

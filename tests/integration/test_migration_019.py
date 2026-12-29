@@ -1,4 +1,4 @@
-"""Migration 019: the table of the locked sessions, on a new database and on one that has 017 with or without 016. 018 belongs to other work: nothing depends on their order."""
+"""Migration 019: the table of the locked sessions, on a new database and on one that has 017 with or without 016. 018 belongs to other work: nothing depends on their order, but 020 on all of them."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def everything(c: sqlite3.Connection) -> dict[str, list[str]]:
     return {t: sorted(map(repr, map(tuple, c.execute(f"SELECT * FROM {t}")))) for t in tables}
 
 
-@pytest.mark.parametrize("without", [("019",), ("016", "019")])
+@pytest.mark.parametrize("without", [("019", "020"), ("016", "019", "020")])
 def test_it_comes_once_and_no_row_changes(tmp_path, without):
     d = folder(tmp_path, *without)
     c = connect(tmp_path / "home" / "knowledge.db")

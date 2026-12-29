@@ -80,12 +80,12 @@ def test_fgt_r1_the_helper_process_knows_nothing_of_it_any_more():
         h.up()
         before = h.pid()
         ask = ("search", WORD, "--types", "contents", "--mode", "hybrid")
-        assert before and TEXT in h.fsh(*ask).stdout
+        assert before and TEXT in h.fsh(*ask, person=True).stdout
         got = terminal.fsh(Path(h.home), "forget", f"content:{TEXT}", types=f"content:{TEXT}\n", code=stores.FORGETS, **{k: v for k, v in h.env().items() if k.startswith(("FSH_", "XDG_", "EMBED")) and k != "FSH_HOME"})
         assert got["ok"], got
         assert h.pid() != before, "FGT-R1: the helper process ends first"
         h.up()
-        answers = [h.fsh(*ask).stdout, h.fsh(*ask, alone=True).stdout]
+        answers = [h.fsh(*ask, person=True).stdout, h.fsh(*ask, person=True, alone=True).stdout]
         assert all(json.loads(a)["ok"] and TEXT not in a and "jumps over" not in a for a in answers), f"FGT-R1: {answers}"
     finally:
         h.close()
@@ -145,7 +145,7 @@ NEW = {"person_merges", "person_merge_rows", "forgotten", "forget_salt", "forget
 def test_migration_012_adds_its_tables_and_changes_nothing_else(tmp_path):
     conn = connect(old_database(tmp_path / "knowledge.db"))
     folder = tmp_path / "migrations"
-    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "__pycache__"))
+    shutil.copytree(terminal.ROOT / "migrations", folder, ignore=shutil.ignore_patterns("012*", "013*", "020*", "__pycache__"))
     migrations.migrate(conn, folder)
     run = runs.start_run(conn, "test", "g", "manual", "none")
     persons.upsert(conn, {"id": "ada-example", "canonical_name": "Ada Example"}, run)

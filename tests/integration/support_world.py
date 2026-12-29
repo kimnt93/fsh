@@ -14,7 +14,7 @@ from fsh.core.db import connect
 from tests import stores
 from tests.conftest import make_card
 
-SEED = Path(__file__).resolve().parents[2] / "skills/knowledge-transformer/references/vocabulary_seed.json"
+SEED = Path(__file__).resolve().parents[2] / "skills/fsh-cards/references/vocabulary_seed.json"
 PEOPLE = ("ada", "ben", "cleo", "dora", "ed", "flo", "gus")
 SAID = "Gaps close fast in calm markets"
 

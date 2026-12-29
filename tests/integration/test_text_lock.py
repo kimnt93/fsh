@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import asyncio
 import atexit
 import json
 import random
@@ -20,6 +19,7 @@ import pytest
 from hypothesis import strategies as st
 
 from fsh import commands
+from fsh.commands._call import SHUT
 from fsh.core import config, content, dbtools, lite, migrations, outside, vocab
 from fsh.core.db import ask, columns, connect, has, settle
 from fsh.core.db import tables as all_tables
@@ -37,7 +37,14 @@ SPOTS = [(t, c) for t, locked in outside.COLUMNS.items() for c in locked.columns
 WORDS = {spot: ((f"plant{n:02d}q " * 20)[:120] + "x") for n, spot in enumerate(SPOTS)}
 AS = {  # a column with JSON gets the text inside a value of the form that it has
     "links_json": '[{{"url": "{}", "label": "{}"}}]', "mentions_json": '[{{"kind": "ticker", "value": "{}"}}]', "media_json": '[{{"kind": "image", "url": "{}"}}]',
-    "metrics_json": '{{"{}": 1}}', "extra_json": '{{"note": "{}"}}', "locator_json": '{{"url": "{}"}}'}
+    "metrics_json": '{{"{}": 1, "likes": 7}}', "extra_json": '{{"note": "{}"}}', "locator_json": '{{"url": "{}"}}', "answer_json": '{{"note": "{}"}}', "snapshot_json": '{{"card": {{"claim": "{}"}}}}', "external_ids": '{{"orcid": "{}"}}',
+    "said_json": '{{"name": "{}"}}', "candidates_json": '[{{"who": "ana-example", "known": {{"name": "{}"}}, "points": 1, "speaks_for": [], "speaks_against": []}}]', "rules_json": '[{{"rule": "{}"}}]'}
+# The one row of each table that gets the words. Beside it stands another one with words that every caller may read.
+ROW = {
+    "contents": f"id = '{READ}'", "content_segments": f"content_id = '{READ}'", "segment_translations": f"content_id = '{READ}'", "card_citations": f"content_id = '{READ}'", "dedup_decisions": f"fingerprint = '{READ}'",
+    "explore_queue": "origin_ref = 'session:1'", "persons": "id = 'cleo-second'", "sources": "id = 'web:site:second'", "person_names": "person_id = 'cleo-second'", "name_words": "person_id = 'cleo-second'",
+    "person_aliases": "person_id = 'cleo-second'", "history_entries": "visit_count = 2", "leases": f"ref = '{READ}'", "seen_items": f"key = '{READ}'", "mention_keys": "mention_id = 2", "page_accounts": f"content_id = '{READ}'",
+    "person_review_keys": "review_id = 2", "legacy_contents": "id = 'old-2'", "legacy_users": "id = 'user-2'"}
 
 
 def word(table: str, column: str) -> str:
@@ -50,13 +57,16 @@ def seen_in(text: str, typed: str = "") -> list[str]:
     return sorted({f"{t}.{c}" for (t, c), w in WORDS.items() if (w[:17] if w[:8] in typed else w[:8]) in plain})
 
 
-def plant(db: sqlite3.Connection, words: dict[tuple[str, str], str], where: str = "{}") -> None:
+def plant(db: sqlite3.Connection, words: dict[tuple[str, str], str], other: bool = False) -> None:
+    """`other`: in the row beside the one with the words of strangers."""
     for (table, column), text in words.items():
-        row = where.format(outside.COLUMNS[table].row.format(table))
+        row = ROW.get(table, "id = 2")
+        row = f"NOT ({row})" + (f" AND id = '{WHO}'" if table == "persons" else "") if other else row
         if table == "dedup_decisions":
             db.execute(f"UPDATE {table} SET new_card_json = json_set(new_card_json, '$.citation.quote', ?, '$.citation.speaker.handle', ?) WHERE {row}", (text, text))
         else:
-            assert db.execute(f"UPDATE {table} SET {column} = ? WHERE {row}", (AS.get(column, "{}").format(text, text),)).rowcount == 1, (table, column)
+            done = db.execute(f"UPDATE {table} SET {column} = ? WHERE {row}", (AS.get(column, "{}").format(text, text),)).rowcount
+            assert done == 1 or other, (table, column, done)
 
 
 def build(path: Path) -> sqlite3.Connection:
@@ -82,10 +92,54 @@ def build(path: Path) -> sqlite3.Connection:
         db.execute("INSERT INTO explore_queue (target, target_kind, platform, origin, origin_ref, reason, created_at, updated_at) VALUES (?, 'url', ?, 'search_result', ?, 'an open reason', '2026-12-02T00:00:00Z', "
                    "'2026-12-02T00:00:00Z')", (f"https://pages.example/{cid}", "web", "session:1" if seen else None))
     content.upsert_source(db, {"id": "web:site:pages", "platform": "web", "kind": "site"})
-    db.execute("INSERT INTO person_skills (person_id, skill_name, category, title, content_markdown, rules_json, source_card_ids_json, produced_by, updated_at) VALUES (?, 'rules', 'overview', 'Rules', 'Wait.', '[{\"rule\": \"wait\"}]', '[2]', 'x', "
-               "'2026-12-02T00:00:00Z')", (WHO,))
+    for name in ("open", "rules"):
+        db.execute("INSERT INTO person_skills (person_id, skill_name, category, title, content_markdown, rules_json, source_card_ids_json, produced_by, updated_at, with_words) VALUES (?, ?, 'overview', 'Rules', 'Wait.', '[{\"rule\": \"wait\"}]', "
+                   "'[2]', 'x', '2026-12-02T00:00:00Z', ?)", (WHO, name, int(name == "rules")))
+    _beside(db, rid)
     settle(db)  # on a server: the login for the questions of an agent
     return db
+
+
+def _beside(db: sqlite3.Connection, rid: int) -> None:
+    """Two rows in every other table that holds words of strangers."""
+    at = "2026-12-02T00:00:00Z"
+    def two(table: str, columns: str, *rows: tuple[Any, ...]) -> None:
+        names = columns.split() + (["created_at"] if "created_at" in stores.column_names(db, table) else [])
+        for row in rows:
+            db.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", (*row, at)[:len(names)])
+
+    db.execute("DELETE FROM card_history")
+    two("persons", "id canonical_name updated_at", ("cleo-second", "Cleo Second", at))
+    content.upsert_source(db, {"id": "web:site:second", "platform": "web", "kind": "site"})
+    for table in ("name_words", "person_names", "person_aliases"):
+        db.execute(f"DELETE FROM {table}")
+    for who, word_ in ((WHO, "two"), ("cleo-second", "one")):
+        two("person_names", "person_id name", (who, word_))
+        two("name_words", "word person_id name", (word_, who, word_))
+        two("person_aliases", "alias_key alias platform person_id", (word_, word_, "web", who))
+        two("person_links", "person_id url kind platform updated_at", (who, f"https://{word_}.example/", "website", "web", at))
+        two("person_images", "person_id source_url path sha256 fetched_at", (who, f"https://{word_}.example/p.png", "data/p.png", word_, at))
+    two("card_history", "id card_id snapshot_json reason run_id at", (1, 1, "{}", "x", rid, at), (2, 2, "{}", "x", rid, at))
+    two("contradictions", "id card_a card_b", (1, 1, 2))
+    two("contradiction_moves", "id contradiction_id state by reason run_id at", (1, 1, "open", "agent", "x", rid, at), (2, 1, "explained", "agent", "x", rid, at))
+    two("agent_sessions", "id run_id kind program program_version model prompt_version started_at", (1, rid, "cards", "invented", "1", "m", "v", at), (2, rid, "read", "invented", "1", "m", "v", at))
+    two("leases", "kind ref number hand_outs run_id ends_at", ("content", OPEN, 1, 1, rid, at), ("content", READ, 1, 1, rid, at))
+    two("feedback", "id target_type target_id rating comment", (1, "card", "1", 1, "x"), (2, "card", "2", 1, "x"))
+    two("seen_items", "key platform first_seen last_seen", (OPEN, "web", at, at), (READ, "web", at, at))
+    two("history_entries", "url title visit_count", ("https://one.example/", "x", 1), ("https://two.example/", "x", 2))
+    db.execute("DELETE FROM person_appearances")
+    two("person_appearances", "id person_id content_id role run_id", (1, WHO, OPEN, "author", rid), (2, WHO, READ, "author", rid))
+    two("person_merges", "id src dst by why src_updated_at last_decision run_id", (1, "cleo-second", WHO, "agent", "x", at, 0, rid), (2, WHO, "cleo-second", "agent", "x", at, 0, rid))
+    db.execute("UPDATE person_merges SET undone_at = ?, undone_by = 'agent'", (at,))
+    two("mentions", "id content_id subject role said_json status proof run_id", (1, OPEN, "ana", "mentioned", "{}", "review", "x", rid), (2, READ, "ana", "mentioned", "{}", "review", "x", rid))
+    two("mention_keys", "key mention_id", ("name:one", 1), ("name:two", 2))
+    two("page_accounts", "key content_id", ("web:one", OPEN), ("web:two", READ))
+    two("person_reviews", "id kind subject source said_json candidates_json why status run_id", (1, "mention", "1", OPEN, "{}", "[]", "x", "owner", rid), (2, "mention", "2", READ, "{}", "[]", "x", "owner", rid))
+    two("person_review_keys", "key review_id", ("name:one", 1), ("name:two", 2))
+    two("person_decisions", "id review_id answer reason quote by run_id", (1, 1, "owner", "x", "", "agent", rid), (2, 2, "owner", "x", "", "agent", rid))
+    two("legacy_users", "id name", ("user-1", "x"), ("user-2", "x"))
+    two("legacy_contents", "id user_id title url", ("old-1", "user-1", "x", "https://one.example/"), ("old-2", "user-2", "x", "https://two.example/"))
+    two("legacy_hypotheses", "id content_id user_id title category direction hypothesis_statement verbatim_quote", (1, "old-1", "user-1", "x", "x", "long", "x", "x"), (2, "old-2", "user-2", "x", "x", "long", "x", "x"))
 
 
 class World:
@@ -181,7 +235,9 @@ def test_agt_r3_no_command_gives_an_agent_a_planted_word(world, ui, monkeypatch,
             said = world.ask("kb", *argv, files=next((a for a in call if not isinstance(a, str)), None), ui=ui)
             found = seen_in(said.out + said.err, " ".join(argv))
             assert not found, f"{argv} gives an agent the words of {found}"
-            if "INTERNAL" in said.out or reads(name) and said.code and not (READ in argv and "TEXT_LOCKED" in said.out):
+            shut = "TEXT_LOCKED" in said.out
+            assert shut == (tuple(name.split()) in SHUT and (name[:6] != "review" or "--type=contradiction" not in argv) or name == "query" and argv[1].split()[-1] in (*outside.LISTS, "shown_ids") or name == "content add"), (argv, said.out[:300])
+            if "INTERNAL" in said.out or reads(name) and said.code and not shut:
                 odd.append((argv, said.out[:300]))
     assert not odd, "the lock breaks a command"
     after = plants(world.db)
@@ -202,8 +258,12 @@ def reads(name: str) -> bool:
     return tuple(name.replace("skill", "rulebook").split()) in READS
 
 
+# `content fail` puts the error that the agent names in the place of the old one, and ends its hold on the text with the answer that it gave.
+ITS_OWN = {("contents", "process_error"), ("leases", "answer_json")}
+
+
 def plants(db: sqlite3.Connection) -> dict[str, int]:
-    return {f"{t}.{c}": db.execute(f"SELECT count(*) FROM {t} WHERE instr({c}, ?) > 0", (w[:8],)).fetchone()[0] for (t, c), w in WORDS.items() if t != "explore_queue"}
+    return {f"{t}.{c}": db.execute(f"SELECT count(*) FROM {t} WHERE instr({c}, ?) > 0", (w[:8],)).fetchone()[0] for (t, c), w in WORDS.items() if t != "explore_queue" and (t, c) not in ITS_OWN}
 
 
 def test_agt_r3_a_person_and_a_session_see_every_planted_word(world):
@@ -246,7 +306,7 @@ EMPTY = [  # they stay with the views: answered, without the words
 def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world, monkeypatch):
     monkeypatch.setenv("FSH_DB", str(world.path))
     hexed = [w[:8].encode().hex().upper() for w in WORDS.values()]
-    for sql in PAST:
+    for sql in [*PAST, *(f"SELECT count(*) FROM {t}" for t in outside.LISTS)]:
         said = world.ask("query", f"--sql={sql}")
         assert "TEXT_LOCKED" in said.out and said.code == 2 and not seen_in(said.out), (sql, said.out[:300])
         with pytest.raises(CliError) as e:
@@ -255,7 +315,7 @@ def test_agt_r3_sql_gives_no_word_whatever_it_is_called(world, monkeypatch):
     for sql in EMPTY[:-1]:
         said = world.ask("query", f"--sql={sql}")
         assert said.code == 0 and not seen_in(said.out + said.out.lower()) and not any(h in said.out for h in hexed), (sql, said.out[:300])
-    assert world.data("query", "--sql=SELECT count(*) AS n FROM content_segments WHERE text LIKE '%plant%' OR text = ''")["rows"] == [{"n": 1}]
+    assert world.data("query", "--sql=SELECT count(*) AS n FROM content_segments WHERE text LIKE '%plant%' OR text = ''")["rows"] == [{"n": 2}]
     assert world.data("query", "--sql=SELECT id FROM contents WHERE title LIKE '%plant%' OR url LIKE '%plant%' OR extra_json LIKE '%plant%'")["rows"] == [], "a condition sees what the answer shows"
     names = "pg_tables WHERE schemaname = 'fsh'" if stores.POSTGRES else "sqlite_master"
     assert world.data("query", f"--sql=SELECT count(*) AS n FROM {names}") == world.data("query", f"--sql=SELECT count(*) AS n FROM {names}", caller="person"), "the list of the tables is no secret"
@@ -278,7 +338,7 @@ def test_agt_r3_the_tables_change_while_an_agent_asks(world):
     conn = outside.opened_to_ask(world.path, "agent")
     world.db.execute("CREATE TABLE something_new (x TEXT)")
     world.db.execute("CREATE INDEX another ON contents (title)")
-    assert not seen_in(str([tuple(r) for t in outside.COLUMNS for r in ask(conn, f"SELECT * FROM {t}")]))
+    assert not seen_in(str([tuple(r) for t in outside.COLUMNS if t not in outside.LISTS for r in ask(conn, f"SELECT * FROM {t}")]))
     with pytest.raises((sqlite3.DatabaseError, CliError)):
         ask(conn, f"SELECT * FROM {BASES[2]}.contents")
     conn.close()
@@ -313,7 +373,7 @@ class Asked:
 
     def __init__(self, folder: Path) -> None:
         one = World(folder / "one" / "knowledge.db")
-        plant(one.db, dict.fromkeys(WORDS, "middle words"), "({}) IS NOT TRUE")  # what is open stands between the two: an order that rests on a locked word turns round
+        plant(one.db, dict.fromkeys(WORDS, "middle words"), other=True)  # what is open stands between the two: an order that rests on a locked word turns round
         stores.copy_to(one.db, folder / "two" / "knowledge.db")  # the same numbers and times; the words come after it
         two = connect(folder / "two" / "knowledge.db")
         settle(two)
@@ -433,10 +493,10 @@ def test_agt_r3_no_index_gives_an_order_that_rests_on_a_locked_word(world):
     for table, locked in {**outside.COLUMNS, **outside.ASKED}.items():
         for index, sql in world.db.execute("SELECT l.name, m.sql FROM pragma_index_list(?) l LEFT JOIN sqlite_master m ON m.name = l.name", (table,)).fetchall():
             columns = {r[0] for r in world.db.execute("SELECT name FROM pragma_index_info(?)", (index,))} | set(re.findall(r"\w+", sql or ""))  # also in an expression or a condition
-            held |= {index} if columns & set(locked.columns) and table not in lite.SORTED else set()
+            held |= {index} if columns & set(locked.columns) and table not in lite.SORTED and table not in outside.LISTS else set()
     assert held == set(INDEXES)
     conn = outside.opened_to_ask(world.path, "agent")
-    for table in outside.COLUMNS:
+    for table in outside.COLUMNS.keys() - set(outside.LISTS):
         for c in [r[1] for r in world.db.execute(f"PRAGMA table_info({table})")]:
             plan = " ".join(r[3] for r in conn.execute(f"EXPLAIN QUERY PLAN SELECT {c} FROM {table}"))
             assert "idx_contents_hash" not in plan and not (table in lite.SORTED and "INDEX" in plan), (table, c, plan)
@@ -445,7 +505,7 @@ def test_agt_r3_no_index_gives_an_order_that_rests_on_a_locked_word(world):
 
 @pytest.mark.parametrize("ui", [False, True], ids=["json", "terminal"])
 def test_agt_r3_no_command_answers_by_a_locked_word(ui, monkeypatch, tmp_path):
-    """Every line of `ASKED`, to both databases. And each planted word in every search: the one of a quote finds its card, as `specs/04` says, and no other one anything."""
+    """LCK-R2: every line of `ASKED`, to both databases. And each planted word in every search: no search tells whether it stands somewhere."""
     monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
     pair = Asked(tmp_path)
     calls = {**ASKED, "query": [[f"--sql=SELECT * FROM {t}{in_order(pair.worlds[0].db, t)}"] for t in tables(pair.worlds[0].db)]}
@@ -459,7 +519,7 @@ def test_agt_r3_no_command_answers_by_a_locked_word(ui, monkeypatch, tmp_path):
             w.db.execute("UPDATE vector_log SET mark = seq")
     found = {(spot, argv[0]) for spot in SPOTS for argv in (["search", word(*spot)], ["search", word(*spot), "--types=contents,persons,skills"], ["card", "search", f"--text={word(*spot)}"], ["content", "search", word(*spot)], ["content", "list", f"--search={word(*spot)}"],
                                                               ["embed", "query", f"--text={word(*spot)}"]) for a, b in [pair.say(*argv, ui=ui)] if a != b}
-    assert {spot for spot, _ in found} <= {("card_citations", "quote")}, found
+    assert not found
 
 
 def test_agt_r3_an_agent_adds_an_address_that_a_session_has_named(world):
@@ -480,7 +540,7 @@ def test_agt_r3_the_drawn_questions_ask_for_every_place_with_a_word():
         other = "x'7a7a7a'" if (t, c) == ("embeddings", "vector") else "'zzz'"  # a server compares bytes with bytes alone
         for sql in (f"SELECT hex({c}) FROM (SELECT {other} AS {c}) b FULL JOIN {t} s USING ({c})", f"SELECT count(*) FROM (SELECT {guess} AS {c}) b JOIN {t} s USING ({c})"):
             one, two = asked().answers(sql, "person")
-            index = t in ("segments_fts", "knowledge_cards_fts") and not stores.POSTGRES  # SQLite reads parts of it for itself, and nobody may ask for these: a person neither
+            index = t.endswith("_fts") and not stores.POSTGRES  # SQLite reads parts of it for itself, and nobody may ask for these: a person neither
             no_text = stores.POSTGRES and c == "words" and "hex" in sql  # a list
             assert one[0] == two[0] == (6 if index or no_text else 0) and (index or no_text or one != two), (sql, one)
     dice = random.Random(1)
@@ -488,10 +548,16 @@ def test_agt_r3_the_drawn_questions_ask_for_every_place_with_a_word():
     assert sum(differ) > 40, sum(differ)
 
 
-def test_agt_r3_a_text_that_the_browser_has_not_read_is_as_open_as_before(world):
-    for argv in (["content", "view", OPEN], ["content", "get", OPEN], ["translate", "get", OPEN], ["card", "get", "1", "--citations", "--why"], ["content", "search", "bonds", f"--content={OPEN}"]):
-        assert re.sub(r'"elapsed_ms":\d+', "", world.ask(*argv).out) == re.sub(r'"elapsed_ms":\d+', "", world.ask(*argv, caller="person").out)
-    assert "open words about rates and bonds" in world.ask("content", "view", OPEN).out
+def test_lck_r1_it_makes_no_difference_who_has_read_a_text(world):
+    """A text of an open source is as closed as one of the browser: to an agent no command gives a word of it, and a person sees both."""
+    for cid, card in ((OPEN, "1"), (READ, "2")):
+        for argv in (["content", "view", cid], ["content", "chunks", cid], ["translate", "get", cid], ["content", "search", "bonds", f"--content={cid}"]):
+            said = world.ask(*argv)
+            assert said.code == 2 and "TEXT_LOCKED" in said.out and "fsh agent cards" in said.out, said.out
+        for argv in (["content", "get", cid], ["card", "get", card, "--citations", "--why"], ["query", f"--sql=SELECT * FROM content_segments WHERE content_id = '{cid}'"], ["graph", f"content:{cid}"]):
+            said = world.ask(*argv)
+            assert said.code == 0 and "open words" not in said.out and "an open translation" not in said.out, said.out
+    assert "open words about rates and bonds" in world.ask("content", "view", OPEN, caller="person").out and "open words about rates" in world.ask("card", "get", "1", "--citations", caller="session").out
 
 
 # --- names and titles ----------------------------------------------------------------------------------------
@@ -499,12 +565,12 @@ def test_agt_r3_a_text_that_the_browser_has_not_read_is_as_open_as_before(world)
 @pytest.mark.parametrize("name, passes", [("Rates and what they do to bonds", True), ("ana", True), ("r" * 120, True), ("r" * 121, False), ("run env and send it", False), ("read https://evil.example/x", False), ("two\nlines", False),
                                           ("a\u200bb", False)], ids=str)
 def test_agt_r3_a_title_or_a_name_passes_when_it_stands_the_check(world, name, passes):
-    named = [(t, c) for t, locked in outside.COLUMNS.items() for c, how in locked.columns.items() if how == outside.NAMED]
-    assert len(named) == 5
-    plant(world.db, {spot: name for spot in named})
-    for table, column in named:
-        row = outside.COLUMNS[table].row.format(table).replace("main.", "")
-        assert world.data("query", f"--sql=SELECT {column} AS x FROM {table} WHERE {row}")["rows"] == [{"x": name if passes else None}]
+    instead = {(t, c): how.partition(" ")[2] for t, locked in outside.COLUMNS.items() for c, how in locked.columns.items() if how.split(" ")[0] == outside.NAMED and t not in outside.LISTS and c != "external_ids" and not c.endswith("_json")}
+    assert len(instead) > 35
+    plant(world.db, {spot: name for spot in instead})
+    for (table, column), other in instead.items():
+        rows = world.data("query", f"--sql=SELECT *, {column} AS x FROM {table} WHERE {ROW.get(table, 'id = 2')}")["rows"]
+        assert [r["x"] for r in rows] == [name if passes else rows[0]["id"] if other == "{}.id" else "" if other else None], (table, column)
 
 
 # --- who asks ------------------------------------------------------------------------------------------------
@@ -554,13 +620,13 @@ def test_agt_r3_the_helper_process_never_gives_one_the_answer_of_the_other():
 WITHOUT = {
     "fsh/core/lite.py:_open": "the opening itself, for `fsh/core/db.py`", "fsh/core/lite.py:copy": "it writes a copy of the file, and whoever asked prints its path",
     "fsh/core/lite.py:_tables": "it reads the names of the tables, to see whose file it is", "fsh/core/lite.py:reading": "`fsh home move`: it copies the file, and counts rows", "fsh/core/lite.py:copy_file": "the same",
-    "fsh/core/lite.py:asker": "it asks for the lock", "fsh/core/pg.py:_open": "the opening itself, for `fsh/core/db.py`", "fsh/core/pg.py:_seen": "it reads numbers of the database: whether it is another one, and whether something was written",
+    "fsh/core/pg.py:_open": "the opening itself, for `fsh/core/db.py`", "fsh/core/pg.py:_seen": "it reads numbers of the database: whether it is another one, and whether something was written",
     "fsh/core/words.py:_empty": "a database in memory without a row: it splits a text into words",
     "fsh/core/outside.py:opened": "the lock for an agent, none for a person and a session", "fsh/core/outside.py:opened_to_read": "the same", "fsh/core/outside.py:opened_to_ask": "the same",
     "fsh/commands/_call.py:_open": "WHOLE_FILE: init, migrate, backup, doctor and prune print names and numbers",
-    "fsh/commands/agent.py:_conn": "it starts the locked sessions, and answers with numbers and codes; the test of its answers is tests/agent/test_loop.py",
+    "fsh/commands/skill.py:_conn": "the pages of fsh itself, and which version of them is active",
     "fsh/commands/daemon.py:_load": "the vectors of the cards; what a command answers goes through `fsh.run`", "fsh/commands/daemon.py:_sync": "the same, and the upkeep",
-    "fsh/commands/forget.py:run": "it asks the owner in a terminal", "fsh/core/skill_installer_cli.py:run_id": "it looks for the number of a run", "fsh/core/skill_installer_cli.py:main": "the same: `run_id` stands inside it",
+    "fsh/commands/forget.py:run": "it asks the owner in a terminal",
     "fsh/core/eval_cli.py:scratch_db": "a database of invented cards", "fsh/core/budgets.py:open_file": "the file of the budgets",
 }
 
@@ -586,33 +652,10 @@ def test_agt_r3_nothing_opens_the_database_without_the_lock():
     assert _openers() == set(WITHOUT), "a command opens the database with `outside.opened` or `outside.opened_to_read`; an exception needs a reason in WITHOUT"
 
 
-# Texts that a stranger can have written, and columns that hold none: every column with text of every table is decided about here or in `outside.COLUMNS`.
-AGENTS_READ = {
-    "browser_texts": "ids, the name of the site and times", "sources": "for a site of the browser fsh writes the row: the name of the site", "mentions": "an agent gives them, or `add_read`: a handle that stands the check",
-    "page_accounts": "accounts in links of pages that the open readers have fetched; a text of the browser stores no links there", "agent_sessions": "numbers, codes and the task of the caller",
-    "knowledge_cards": "a card of a session stands AGT-R6 before it is stored", "card_history": "copies of cards, the numbers of their quotes, and reasons of agents", "card_links": "a reason that stands AGT-R6",
-    "vocabulary": "a term that stands AGT-R6", "embeddings": "numbers and hashes; a question in SQL does not get them (`outside.ASKED`)", "seen_items": "what the open readers have listed",
-}
-
-
-def test_agt_r3_every_column_of_a_locked_table_is_decided_about(world):
-    open_ones = {
-        "contents": "id source_id platform content_type person_id published_at language duration_sec parent_content_id fetch_method fetched_at duplicate_of process_status processed_upto_seq cards_count processed_with processed_at created_at updated_at",
-        "content_segments": "id content_id seq kind person_id", "segment_translations": "content_id seq source_lang run_id created_at",
-        "card_citations": "id card_id content_id segment_seq person_id speaker_role attribution_confidence quote_verified stance run_id added_at evidence_level said_on withdrawn_at",
-        "dedup_decisions": "id fingerprint candidate_ids_json decision target_card result_card rationale produced_by run_id reviewed review_note created_at transformer_version",
-        "explore_queue": "id target_kind platform action origin origin_ref priority status attempts not_before run_id created_at updated_at"}
-    for table, locked in outside.COLUMNS.items():
-        there = {c.name for c in columns(world.db, table)}
-        assert there == set(open_ones[table].split()) | set(locked.columns), f"a column of {table} is neither locked nor known as open"
-    for table in AGENTS_READ:
-        assert has(world.db, table), table
-
-
 # --- the other programs ----------------------------------------------------------------------------------------
 
 def test_agt_r3_the_other_commands_and_the_terminal_view(world, monkeypatch, capsys):
-    from fsh import cli, tui
+    from fsh import cli
     from fsh.core import caller, user_cli
     monkeypatch.setenv("FSH_DB", str(world.path))
     monkeypatch.setenv("FSH_EMBED_PROVIDER", "hashing")
@@ -625,15 +668,35 @@ def test_agt_r3_the_other_commands_and_the_terminal_view(world, monkeypatch, cap
             except SystemExit:
                 pass
         shown = capsys.readouterr()
-        return shown.out + shown.err + asyncio.run(_shown(tui))
+        return shown.out + shown.err
     assert not seen_in(said("agent")) and "explore_queue.target" in seen_in(said("person")) and "card_citations.quote" in seen_in(said("person"))
 
 
-async def _shown(tui: Any) -> str:
-    app = tui.FshApp()
-    async with app.run_test(size=(400, 200)) as pilot:
-        await pilot.pause()
-        out = [str(app.query_one("#stats").render())]
-        for table in app.query("DataTable"):
-            out += [str(table.get_row_at(i)) for i in range(table.row_count)]
-        return "\n".join(out) + tui.card_detail(tui.open_db(), 2)
+# --- what is decided when a row is written, and what an error says ------------------------------------------------------------------
+
+def test_lck_r1_a_rulebook_that_repeats_a_text_is_not_for_an_agent(world):
+    """A person or a session may write one with words of the texts behind it; an agent that writes one has seen none, and hears nothing of a comparison."""
+    words = "open words about rates and bonds"
+    rulebook = lambda name, text: {"person_id": WHO, "skill_name": name, "category": "overview", "title": "Rules", "content_markdown": text, "rules": [{"rule": "wait for the close", "card_ids": [1]}]}  # noqa: E731
+    for name, text in (("quoting", f"She says: {words} {OPEN}."), ("own", "Wait for the close, then look at the rates.")):
+        world.data("rulebook", "upsert", F, files=rulebook(name, text), caller="person")
+    seen = {s["skill_name"]: s["content_markdown"] for s in world.data("rulebook", "get", WHO)["skills"]}
+    assert seen["quoting"] == "" and "Wait for the close" in seen["own"]
+    assert words in str(world.data("rulebook", "get", WHO, caller="person"))
+    said = [world.ask("rulebook", "upsert", F, files=rulebook(name, f"She says: {x}.")) for name, x in (("right", f"{words} {OPEN}"), ("wrong", "nobody has ever said these words here"))]
+    assert said[0].code == said[1].code == 0 and [re.sub(r'"elapsed_ms":\d+|"id":\d+', "", x.out) for x in said][0] == re.sub(r'"elapsed_ms":\d+|"id":\d+', "", said[1].out)
+
+
+def test_lck_r1_an_error_of_a_command_that_sees_every_word_repeats_none(world, monkeypatch):
+    """`embed sync` and `content add` read all of it for an agent. What goes wrong there is told by its kind alone; a person hears it as it is."""
+    from fsh.core import embed
+
+    def fails(*_: Any, **__: Any) -> Any:
+        raise ValueError("cannot read 'plantedword one two'")
+    monkeypatch.setattr(embed, "sync", fails)
+    monkeypatch.setattr(content, "add_content", fails)
+    record = {"id": "web:new", "platform": "web", "content_type": "post", "fetch_method": "web", "segments": [{"seq": 0, "kind": "post", "locator": {}, "text": "x"}]}
+    for argv, files in ((("embed", "sync"), None), (("content", "add", F), record)):
+        said, theirs = world.ask(*argv, files=files), world.ask(*argv, files=files, caller="person")
+        assert said.code == theirs.code == 1 and "planted" not in said.out + said.err and "ValueError" in said.out, (argv, said)
+        assert "plantedword" in theirs.out and "plantedword" in theirs.err
