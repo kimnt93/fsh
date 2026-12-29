@@ -382,21 +382,55 @@ def test_brw_r7_a_planted_request_that_never_comes_says_that_the_computer_was_to
     assert net_site.hits == []
 
 
+def slow_close(monkeypatch, after: int) -> None:
+    """The planted request comes when the time is up and the page is being closed."""
+    monkeypatch.setattr(guard, "START", guard.START + FETCH % (LATER % after))
+    monkeypatch.setattr(guard, "PROOF", 0.5)
+    real = Page.close
+
+    def slowly(self, **how):
+        self.wait_for_timeout(3000)
+        real(self, **how)
+    monkeypatch.setattr(Page, "close", slowly)
+
+
 @pytest.mark.parametrize("after", [0, 1500])
 def test_brw_r7_a_planted_request_that_goes_out_unasked_is_named_so(home, net_site, monkeypatch, after):
     """Also one that leaves only after the time is up, while the page is being closed: then it was not the computer that was too slow."""
     monkeypatch.setitem(firefox.SETTINGS, "dom.serviceWorkers.enabled", False)
     if after:
-        monkeypatch.setattr(guard, "START", guard.START + FETCH % (LATER % after))
-        monkeypatch.setattr(guard, "PROOF", 0.5)
-        real = Page.close
-
-        def slowly(self, **how):
-            self.wait_for_timeout(3000)
-            real(self, **how)
-        monkeypatch.setattr(Page, "close", slowly)
+        slow_close(monkeypatch, after)
     e = refusal(home)
     assert e.code == "GUARD_OFF" and "without asking" in e.message and net_site.hits == []
+
+
+def test_brw_r7_a_planted_request_that_firefox_asks_about_during_the_close_is_too_slow(home, net_site, monkeypatch):
+    """It asked, and nothing left. That fsh stops the request, and that it then counts as failed, says nothing against this browser."""
+    slow_close(monkeypatch, 1500)
+    asked = []
+    real = guard.Guard._asked
+    monkeypatch.setattr(guard.Guard, "_asked", lambda self, route: (asked.append(route.request.url), real(self, route))[1])
+    e = refusal(home)
+    assert len(asked) == 1 and asked[0].endswith("/planted"), "the case has to be the one that is meant"
+    assert e.code == "BROWSER_UNAVAILABLE" and "too slow" in e.message and net_site.hits == []
+
+
+def test_brw_r7_nothing_of_the_proof_stays_behind(home, monkeypatch):
+    """What fsh listened to for the proof it does not hear for the rest of the session."""
+    before, after = [], []
+    real = guard.Guard.prove
+    heard = lambda self: len(self._context._impl_obj.listeners("requestfailed"))  # noqa: E731
+
+    def prove(self):
+        before.append(heard(self))
+        real(self)
+        after.append(heard(self))
+    monkeypatch.setattr(guard.Guard, "prove", prove)
+    b = start(home)
+    try:
+        assert before == after and b.guard._planted == {}
+    finally:
+        b.close()
 
 
 def test_brw_r7_a_firefox_that_asks_at_once_is_not_kept_waiting(home, net_site, monkeypatch):
