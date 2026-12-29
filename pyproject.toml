@@ -30,6 +30,8 @@ dependencies = [
     "prompt-toolkit>=3.0.53",
     "fastembed>=0.9.1",
     "pillow>=13.0.0",
+    "sqlalchemy>=2.0.36,<3",
+    "psycopg[binary]>=3.2.3,<4",
 ]
 
 [project.scripts]
@@ -48,6 +50,7 @@ ocr = [
 dev = [
     "hypothesis>=6.100.0",
     "pytest>=8.0.0",
+    "pixeltable-pgserver==0.7.2",
     "pytest-xdist>=3.6.0",
     "respx>=0.21.0",
 ]
