@@ -23,7 +23,7 @@ The only model fsh scripts run (ADR-002 exception: speech-to-text, not reasoning
 
 ## Before you start
 
-- Speech to text is an extra. Without it `transcribe` answers `UNSUPPORTED` with the command that installs it, before it loads anything: in a checkout `uv sync --extra audio`; for the command alone `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/kimnt93/fsh"`. Installing is the user's choice: show the command. What it brings: `docs/getting-started.md`.
+- Speech to text is an extra. Without it `transcribe` answers `UNSUPPORTED` with the command that installs it, before it loads anything: in a checkout `uv sync --extra audio`; for the command alone `uv tool install --reinstall-package fsh "fsh[audio] @ git+https://github.com/lazyquant-org/fsh"`. Installing is the user's choice: show the command. What it brings: `docs/getting-started.md`.
 - The Whisper model downloads on first use (~1.6 GB).
 
 ## Commands

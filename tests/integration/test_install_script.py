@@ -11,7 +11,7 @@ import pytest
 from tests.conftest import clean_env, old_database
 
 ROOT = Path(__file__).resolve().parents[2]
-GITHUB = "https://github.com/kimnt93/fsh"
+GITHUB = "https://github.com/lazyquant-org/fsh"
 OLD_WRAPPER = '#!/usr/bin/env bash\nexec uv run --project "{0}" finsocnet "$@"\n'
 UV = """#!/usr/bin/env bash
 echo "$*" >> "$HOME/uv.log"

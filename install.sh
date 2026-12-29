@@ -31,7 +31,7 @@ stop() { echo -e "${RED}$1${NC}" >&2; exit 1; }
 
 # Where the code comes from: this checkout, the clone that an earlier installer made, or GitHub.
 # Code is never put into the data folder (`fsh home` shows it).
-REPO="https://github.com/kimnt93/fsh"
+REPO="https://github.com/lazyquant-org/fsh"
 DATA_DIR="${FSH_HOME:-$HOME/.local/share/fsh}"
 NAMED_DIR="${FSH_DIR:-${FINSOCNET_DIR:-}}"
 CLONE_DIR="${NAMED_DIR:-$HOME/.local/share/finsocnet}"
@@ -102,7 +102,7 @@ echo -e "${BLUE}[4/4]${NC} Verifying installation..."
 
 echo -e "\n${CYAN}${BOLD}Installation Complete!${NC}\n"
 echo -e "You can now run:"
-echo -e "  ${BOLD}fsh kb init${NC}                      # Create the database in the home folder (v2 schema, vocabulary seed)"
+echo -e "  ${BOLD}fsh kb init${NC}                      # Create the database, or keep the one that is there (fsh home shows it)"
 echo -e "  ${BOLD}fsh${NC}                              # Knowledge base summary"
 echo -e "  ${BOLD}fsh tui${NC}                          # Terminal UI: cards, persons, gaps, sessions"
 echo -e "  ${BOLD}fsh strategy minervini${NC}           # A person's rulebook"
