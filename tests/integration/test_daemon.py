@@ -27,7 +27,7 @@ from fsh.commands import daemon as server
 from fsh.core.db import connect
 from fsh.core.embed import Vectors
 from fsh.run import reads, run
-from logic.every import every
+from logic.every import CASES, every
 from tests import stores
 from tests.conftest import daemons_of
 from tests.integration import kb_cases as kb
@@ -204,7 +204,7 @@ def test_dmn_r3_any_reading_command_answers_the_same(asking):
 
         with stores.meant(home.db):
             check()
-        assert home.status()["answered"] >= seen["answers"] > 500
+        assert home.status()["answered"] >= seen["answers"] > CASES / 2
     finally:
         home.close()
 
