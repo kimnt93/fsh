@@ -43,7 +43,7 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "browser_sessions": {"fixed": "domain platform earliest_expiry bundle_id imported_at verified_at login_state"},
     "browser_texts": {"kept": "content_id", "fixed": "site read_at"},
     "budget_usage": {"fixed": "platform window_kind window_start"},
-    "card_citations": {"kept": "content_id locator_json person_id author_handle quote", "fixed": "speaker_role stance added_at evidence_level said_on withdrawn_at"},
+    "card_citations": {"kept": "content_id locator_json person_id author_handle quote", "fixed": "speaker_role stance added_at evidence_level said_on withdrawn_at skill_version"},
     "card_history": {"free": "snapshot_json reason", "fixed": "at"},
     "card_links": {"free": "rationale", "fixed": "relation created_at"},
     "card_suspensions": {"free": "why", "fixed": "suspended_at ended_at"},
@@ -78,7 +78,7 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "person_aliases": {"kept": "alias_key alias person_id", "fixed": "platform"},
     "person_appearances": {"kept": "person_id content_id source_id", "free": "evidence", "fixed": "role match_status created_at"},
     "person_calls": {"kept": "person_id", "fixed": "call"},
-    "person_decisions": {"kept": "person_id", "free": "reason quote *", "fixed": "answer by created_at removed_at"},  # *: and every column that a later migration adds
+    "person_decisions": {"kept": "person_id", "free": "reason quote *", "fixed": "answer by created_at removed_at skill_version"},  # *: and every column that a later migration adds
     "person_images": {"kept": "person_id source_url path", "fixed": "kind platform sha256 mime fetched_at"},
     "person_links": {"kept": "person_id url handle source_id", "free": "label evidence", "fixed": "kind platform match_status created_at updated_at"},
     "person_merge_rows": {"row": "key", "fixed": "tab"},
@@ -93,6 +93,8 @@ COLUMNS: dict[str, dict[str, str]] = {t: {c: how for how, cs in given.items() fo
     "schema_migrations": {"fixed": "name applied_at"},
     "seen_items": {"row": "key url", "free": "title source_id note", "fixed": "platform kind status first_seen last_seen"},
     "segment_translations": {"kept": "content_id text_en", "fixed": "source_lang created_at"},
+    "shown_ids": {"row": "id", "fixed": "shown"},
+    "skill_versions": {"fixed": "skill version state pages_json since why by"},
     "sources": {"kept": "id url title person_id avatar_url avatar_path", "clear": "crawl_cursor", "free": "notes", "fixed": "platform kind last_crawled_at status created_at avatar_sha256"},
     "vector_log": {"fixed": "kind ref model"},
     "vocabulary": {"term": "term broader merged_into", "free": "label aliases_json definition", "fixed": "facet status created_at"},

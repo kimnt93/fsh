@@ -14,7 +14,7 @@ from fsh.core import config, db, migrations
 from fsh.core.db import Connection, DatabaseError, IntegrityError, backup_new, default_backup_path, has, transaction
 from fsh.core.output import CliError, Result
 
-SEED_PATH = "skills/knowledge-transformer/references/vocabulary_seed.json"
+SEED_PATH = "skills/fsh-cards/references/vocabulary_seed.json"
 
 
 def load_seed(conn: Connection) -> int:

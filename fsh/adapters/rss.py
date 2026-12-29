@@ -1,4 +1,4 @@
-"""Any RSS/Atom feed (specs/05 §3.7). Items use `web:<sha1(canonical_url)[:16]>` ids, the same as web-reader. What a feed says is data: no address or path
+"""Any RSS/Atom feed (specs/05 §3.7). Items use `web:<sha1(canonical_url)[:16]>` ids, the same as a page. What a feed says is data: no address or path
 in it is opened here."""
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def parse(r: httpx.Response) -> Any:
     address (it asks for that itself, past the client)."""
     f = feedparser.parse(io.BytesIO(r.content), response_headers={"content-type": f"application/xml; charset={r.charset_encoding}" if r.charset_encoding else "application/xml"})
     if not f.get("version") and not f.entries:
-        raise CliError("UNSUPPORTED", f"{r.request.url} is no feed", "give the address of the feed; `discover` of web-reader lists the feeds that a page names")
+        raise CliError("UNSUPPORTED", f"{r.request.url} is no feed", "give the address of the feed; `fsh read page discover <address>` lists the feeds that a page names")
     return f
 
 
@@ -185,7 +185,7 @@ class RSS(PlatformAdapter):
                     if len(re.sub(r"<[^>]+>", "", entry_html(it["entry"]))) > 400 or not web_link(it["entry"]):
                         return entry_record(it["entry"], feed, src, raw_path=save_raw("rss", it["ref"]["id"], r.text, "xml"))
                     break
-        raise CliError("UNSUPPORTED", "this entry has only a summary in the feed", "use web-reader fetch on the link")
+        raise CliError("UNSUPPORTED", "this entry has only a summary in the feed", "`fsh read page fetch <link>` reads the page itself")
 
     def discover(self, url: str) -> dict[str, Any]:
         html = http.get_text(None, url, accept=ACCEPT)
@@ -200,3 +200,5 @@ class RSS(PlatformAdapter):
                 if "<rss" in txt[:2000] or "<feed" in txt[:2000]:
                     found.append({"href": u, "title": "", "type": "guess"})
         return {"url": url, "feeds": found}
+
+    verbs = {"discover": ([(("url",), {})], lambda self, args, conn: self.discover(args.url))}

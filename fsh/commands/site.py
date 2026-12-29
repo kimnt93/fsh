@@ -104,10 +104,10 @@ def learn(name: str, run: int | None) -> Result:
     conn = sessions._conn()
 
     def work(rid: int) -> dict[str, Any]:
-        prompt, version = loop._prompt("learn", site=name)
+        prompt, follows = loop._prompt(conn, "learn", site=name)
         tools, ended, stopped, row = Learner(site, rid), None, "INTERRUPTED", None
         try:
-            row = loop._Row(conn, rid, "read", agent, version, site=name, task="learn the marks of its posts; nothing is stored")
+            row = loop._Row(conn, rid, "learn", agent, follows, site=name, task="learn the marks of its posts; nothing is stored")
             try:
                 with tools._browser.within(SECONDS + 1):
                     ended = loop._start(agent, tools, prompt, SECONDS)
@@ -122,7 +122,7 @@ def learn(name: str, run: int | None) -> Result:
                 **({"marks": {k.name: k.marks() for k in now.kinds}} if caller() == "person" else {})}
     try:
         agent = loop.chosen()
-        done = sessions._with_run(conn, f"learn the marks of {name}", agent.program, agent.model, run, work)
+        done = sessions._with_run(conn, f"learn the marks of {name}", agent.program, agent.model, run, work, ("fsh-read",))
     finally:
         conn.close()
     if done.data["outcome"] == "not enough":

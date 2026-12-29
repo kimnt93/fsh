@@ -25,7 +25,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 from fsh.core import config, outside, wording, words
-from fsh.core.lite import CLOSED, Column, _aimed, _instead
+from fsh.core.lite import CLOSED, Column, _aimed
 from fsh.core.output import CliError
 from fsh.core.server import SCHEMA, Server
 
@@ -179,6 +179,7 @@ class Connection:
         self.server, self._wait, self.total_changes = server, wait, 0
         self.locked = False  # an agent's: the names of the tables with words from outside mean views (`fsh/core/outside.py`)
         self.in_transaction = self._wrote = self._complete = False
+        self._unjudged = False  # an agent has written in this transaction, and has not read since
         self._saved: list[str] = []  # the open savepoints
         self._own = False  # the first of them has begun the transaction, which ends with it
         self._numbers: dict[str, str] = {}
@@ -207,8 +208,8 @@ class Connection:
             return Cursor([], None)
         if _WRITES.match(sql):
             return self._write(_aimed(sql) if self.locked else sql, [args])
-        if self._wrote and " MATCH " in sql.upper():
-            self._finish()  # what this transaction has written is found, too
+        if self._wrote and (self._unjudged or " MATCH " in sql.upper()):
+            self._finish()  # what this transaction has written is found, too, and an agent sees the names in it
         return self._one(sql, args)
 
     def executemany(self, sql: str, rows: Iterable[wording.Args]) -> Cursor:
@@ -217,7 +218,7 @@ class Connection:
     def _write(self, sql: str, rows: list[wording.Args], many: bool = False) -> Cursor:
         if self.in_transaction:
             done = self._many(sql, rows) if many else self._numbered(sql, rows[0])
-            self._wrote = True
+            self._wrote, self._unjudged = True, self.locked
         else:
             self._begin()
             try:
@@ -365,8 +366,9 @@ class Connection:
     # --- what Python knows and the server does not: the words of a text, and which names an agent may see
 
     def _finish(self) -> None:
-        """Before a transaction ends: splits its texts into words (`fsh/core/words.py`) and gives each new name its answer (`outside.why_not`). Until then nobody
-        finds such a text, and no agent sees such a name."""
+        """Before a transaction ends: splits its texts into words (`fsh/core/words.py`) and gives each new name its answer (`outside.passes`). Until then nobody
+        finds such a text, and no agent sees such a name: so whoever reads what the same transaction has written gets it done before."""
+        self._unjudged = False
         self._complete = self._complete or self.raw("SELECT to_regclass('fsh.fsh_names') IS NOT NULL").fetchone()[0] == 1
         if not self._complete:
             return
@@ -383,7 +385,7 @@ class Connection:
 
     def _judge(self, rules: str) -> None:
         while rows := self.raw(f"SELECT name FROM {SCHEMA}.fsh_names WHERE rules <> %s LIMIT 500", (rules,)).fetchall():
-            self.raw(f"UPDATE {SCHEMA}.fsh_names SET rules = %s, ok = %s::bigint = 1 WHERE name = %s", [(rules, outside.why_not(n, outside.NAME) is None, n) for (n,) in rows])
+            self.raw(f"UPDATE {SCHEMA}.fsh_names SET rules = %s, ok = %s::bigint = 1 WHERE name = %s", [(rules, outside.passes(n), n) for (n,) in rows])
 
     def _ask(self, table: str, node: words.Node) -> list[int]:
         """Which rows hold what only FTS5 can say: it looks at those that have one of the words."""
@@ -412,8 +414,8 @@ class Connection:
 
 @lru_cache(maxsize=1)
 def _rules() -> str:
-    """Another one whenever `outside.why_not` can answer differently: then every name is asked about again."""
-    return hashlib.sha256(repr((outside.VERDICTS, outside.NAME, outside.ADDRESS, outside.CODE, outside.VARIABLE, outside.MACHINE, outside.OTHER)).encode()).hexdigest()[:16]
+    """Another one whenever `outside.passes` can answer differently: then every name is asked about again."""
+    return hashlib.sha256(repr((outside.VERDICTS, outside.NAME, outside.PLACE, outside.LONGEST, outside.PLAIN, outside.ADDRESS, outside.CODE, outside.VARIABLE, outside.MACHINE, outside.OTHER)).encode()).hexdigest()[:16]
 
 
 def _texts(table: str) -> str:
@@ -478,21 +480,45 @@ def helper(where: Any, wait: float, reads_only: bool) -> Connection:
 
 # --- the lock on texts (`fsh/core/outside.py`) ----------------------------------------------------------------------------------
 
-def _shown(conn: Connection, locked: Mapping[str, outside.Locked], sort: bool = False) -> dict[str, str]:
+def _passes(value: str) -> str:
+    return f"EXISTS (SELECT 1 FROM main.fsh_names n WHERE n.name = {value} AND n.ok AND n.rules = '{_rules()}')"
+
+
+def _numbers(column: str) -> str:
+    """`outside.numbers` in the words of the server. A name with `_` is asked about as words."""
+    return f"""CASE WHEN {column} IS JSON OBJECT THEN (SELECT '{{' || COALESCE(string_agg('"' || e.k || '":' || e.v::text, ',' ORDER BY e.i), '') || '}}' FROM json_each({column}::json) WITH ORDINALITY e(k, v, i)
+        WHERE json_typeof(e.v) = 'number' AND e.k ~ '^{outside.WORD}$' AND {_passes("replace(e.k, '_', ' ')").replace("main.", f"{SCHEMA}.")}) ELSE '{{}}' END"""
+
+
+def _shown(conn: Connection, locked: Mapping[str, outside.Locked], sort: bool = False, others: Sequence[tuple[str, str]] = ()) -> dict[str, str]:
     """For each table with words from outside the question that leaves these words out, in PostgreSQL's words. `sort`: by the key, as it is shown. The server gives rows
-    in the order of an index or of the room that it found for them, and in both the hidden words have a part."""
-    out = {}
+    in the order of an index or of the room that it found for them, and in both the hidden words have a part. `others`: ids that are shown in another form."""
+    out, every = {}, _columns(conn, locked)
     for table, (row, hidden) in locked.items():
-        read, shown, there = row.replace("{}", "t"), [], columns(conn, table)
+        there = every.get(table, [])
+        read = row.replace("{}", "t") if set(re.findall(r"{}\.(\w+)", row)) <= {c.name for c in there} else "1 = 1"
+        shown = []
         for c in there:
-            how = hidden.get(c.name)
-            instead = f"CASE WHEN EXISTS (SELECT 1 FROM main.fsh_names n WHERE n.name = t.{c.name} AND n.ok AND n.rules = '{_rules()}') THEN t.{c.name} END" if how == outside.NAMED else _instead(c.name, how) if how else ""
-            shown.append(f"CASE WHEN {read} THEN {instead} ELSE t.{c.name} END AS {c.name}" if how else f"t.{c.name}")
+            new = outside.instead(c.name, hidden[c.name], _passes, lambda value: f"'@{value}@'") if c.name in hidden else ""
+            shown.append((new if read == "1 = 1" else f"CASE WHEN {read} THEN {new} ELSE t.{c.name} END") + f" AS {c.name}" if new else f"t.{c.name}")
+        for one, other in others:  # rare: an id from before that says something to a machine
+            for n, c in enumerate(there):
+                if c.type.upper() == "TEXT":
+                    shown[n] = f"replace({shown[n].removesuffix(f' AS {c.name}')}, {_literal(one)}, {_literal(other)}) AS {c.name}"
         if shown:
-            out[table] = wording.say(f"SELECT {', '.join(shown)} FROM main.{table} t", (), conn._ask)[0].replace("%%", "%")
+            out[table] = re.sub(r"'@(t\.\w+)@'", lambda m: _numbers(m[1]), wording.say(f"SELECT {', '.join(shown)} FROM main.{table} t", (), conn._ask)[0].replace("%%", "%"))
             if sort:
                 out[table] += " ORDER BY " + ", ".join(str(n) for n, c in enumerate(there, 1) if c.pk)
     return out
+
+
+def _literal(text: str) -> str:
+    return "'" + text.replace("'", "''").replace("%", "%%") + "'"
+
+
+def _other_ids(conn: Connection) -> list[tuple[str, str]]:
+    """The longest first: one id can begin with another."""
+    return sorted(((r[0], r[1]) for r in conn.raw(f"SELECT id, shown FROM {SCHEMA}.shown_ids")), key=lambda x: (-len(x[0]), x)) if has(conn, "shown_ids") else []
 
 
 def _views(conn: Connection) -> list[tuple[str, str]]:
@@ -504,9 +530,9 @@ def _views(conn: Connection) -> list[tuple[str, str]]:
 def _lock(conn: Connection) -> None:
     """From now on this connection reads no word from outside: a bare name means a view of its own, as on SQLite, and what it may not write the triggers of
     the schema refuse (`fsh_shut`)."""
-    if not has(conn, "browser_texts"):
+    if not has(conn, "contents"):  # a schema without a table yet
         return
-    segments = f"SELECT f.rowid, f.words, f.size FROM {SCHEMA}.segments_fts f WHERE NOT EXISTS (SELECT 1 FROM {SCHEMA}.content_segments s JOIN {SCHEMA}.browser_texts b ON b.content_id = s.content_id WHERE s.id = f.rowid)"
+    segments = f"SELECT f.rowid, f.words, f.size FROM {SCHEMA}.segments_fts f WHERE false"  # which text has a word is a word of it
     made = [*_shown(conn, outside.COLUMNS).items(), *_views(conn), ("segments_fts", segments)]
     conn.raw("SET client_min_messages = warning; SET fsh.locked = 'on'; " + "; ".join(f"CREATE TEMP VIEW {name} AS {sql}" for name, sql in made))
     conn.locked = True
@@ -534,12 +560,12 @@ def _login(conn: Connection) -> tuple[str, str | None]:
 
 
 def _closed_tables() -> set[str]:
-    return {*outside.COLUMNS, *outside.ASKED, *words.INDEXES, "common_words"}
+    return {*outside.COLUMNS, *outside.ASKED, *words.INDEXES, *outside.LISTS, "common_words", "shown_ids"}
 
 
-def _digest() -> str:
+def _digest(conn: Connection) -> str:
     """Another one when the views would be made in another way."""
-    return hashlib.sha256(repr((2, outside.COLUMNS, outside.ASKED, sorted(_closed_tables()), _rules())).encode()).hexdigest()[:16]
+    return hashlib.sha256(repr((3, _other_ids(conn), outside.COLUMNS, outside.ASKED, sorted(_closed_tables()), _rules())).encode()).hexdigest()[:16]
 
 
 def _role(conn: Connection, name: str) -> tuple[bool, bool]:
@@ -566,7 +592,7 @@ def why_no_login(conn: Connection) -> tuple[str, str] | None:
     """Why an agent cannot ask in SQL, and what helps."""
     if why := _why_never(conn):
         return why, "docs/configuration.md says what the server needs; every other command works without it"
-    if not _role(conn, _login(conn)[0])[0] or not conn.raw(f"SELECT obj_description(to_regclass('{SCHEMA}.{ASK}contents'), 'pg_class') = %s", (_digest(),)).fetchone()[0]:
+    if not _role(conn, _login(conn)[0])[0] or not conn.raw(f"SELECT obj_description(to_regclass('{SCHEMA}.{ASK}contents'), 'pg_class') = %s", (_digest(conn),)).fetchone()[0]:
         return "the login for it is not made yet, or not for this version of fsh", TRIES
     return None
 
@@ -579,19 +605,26 @@ def will_make(conn: Connection) -> list[str]:
     return [f"fsh sets the login {name} on this server {'anew' if _role(conn, name)[0] else 'up'}: with it `fsh kb query` of an agent reads the views {SCHEMA}.{ASK}… and nothing else; docs/configuration.md says how to remove it"]
 
 
+def _asked(conn: Connection) -> dict[str, str]:
+    """The table or view that a question names, and the view that answers it."""
+    more = [t for t in tables(conn) if t not in _closed_tables() and not t.startswith("fsh_")] if _other_ids(conn) else []
+    return {t: f"{SCHEMA}.{ASK}{t}" for t in [*outside.COLUMNS, *outside.ASKED, *more, *(v for v, _ in _views(conn))] if t not in outside.LISTS}
+
+
 def settle(conn: Connection) -> tuple[list[str], list[str]]:
     """After the migrations: the views for the questions of an agent, and the login that may read them. What was made, and what was not."""
     never = _why_never(conn)
     name, password = _login(conn)
     conn.execute("BEGIN IMMEDIATE")
     try:
-        views = {t: f"{SCHEMA}.{ASK}{t}" for t in [*outside.COLUMNS, *outside.ASKED, *(v for v, _ in _views(conn))]}
-        made = [*_shown(conn, {**outside.COLUMNS, **outside.ASKED}, sort=True).items(), *((v, wording.pointed(sql, views)) for v, sql in _views(conn))]
+        views = _asked(conn)
+        locked = {t: outside.COLUMNS.get(t) or outside.ASKED.get(t) or outside.Locked("1 = 1", {}) for t in views.keys() - {v for v, _ in _views(conn)}}
+        made = [*_shown(conn, locked, True, _other_ids(conn)).items(), *((v, wording.pointed(sql, views)) for v, sql in _views(conn))]
         for (old,) in conn.raw(f"SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '{SCHEMA}' AND c.relkind = 'v' AND c.relname LIKE 'fsh\\_ask\\_%'").fetchall():
             conn.raw(f'DROP VIEW IF EXISTS {SCHEMA}."{old}" CASCADE')
         for table, sql in made:
             conn.raw(f"CREATE VIEW {views[table]} WITH (security_barrier = true) AS {sql}")
-        conn.raw(f"COMMENT ON VIEW {views['contents']} IS '{_digest()}'")
+        conn.raw(f"COMMENT ON VIEW {views['contents']} IS '{_digest(conn)}'")
         if not never:
             quoted, there = f'"{name.replace(chr(34), chr(34) * 2)}"', _role(conn, name)[0]
             hidden = conn._driver.pgconn.encrypt_password(str(password).encode(), name.encode(), b"scram-sha-256").decode()
@@ -599,7 +632,7 @@ def settle(conn: Connection) -> tuple[list[str], list[str]]:
             said = (MADE + conn._driver.info.dbname).replace("'", "''")
             conn.raw(f"COMMENT ON ROLE {quoted} IS '{said}'")
             conn.raw(f"REVOKE ALL ON ALL TABLES IN SCHEMA {SCHEMA} FROM {quoted}; GRANT USAGE ON SCHEMA {SCHEMA} TO {quoted}")
-            conn.raw(f"GRANT SELECT ON {', '.join([*views.values(), *(f'{SCHEMA}.{t}' for t in tables(conn) if t not in _closed_tables())])} TO {quoted}")
+            conn.raw(f"GRANT SELECT ON {', '.join([*views.values(), *(f'{SCHEMA}.{t}' for t in tables(conn) if t not in _closed_tables() and t not in views)])} TO {quoted}")
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
@@ -621,7 +654,7 @@ def asker(where: Any) -> Connection:
         if why := why_no_login(first):
             raise _no_question(*why)
         name, password = _login(first)
-        views = {t: f"{SCHEMA}.{ASK}{t}" for t in [*outside.COLUMNS, *outside.ASKED, *(v for v, _ in _views(first))]}
+        views = _asked(first)
     finally:
         first.close()
     own = Server(server.label, {**{k: v for k, v in given.items() if k not in ("passfile", "service")}, "user": name, "password": str(password)}, (*server.secrets, str(password)))
@@ -675,12 +708,17 @@ _SAID = re.compile(r"(.*?)(!?)(?: (\d+))?")
 
 def columns(conn: Connection, table: str) -> list[Column]:
     """As they are on SQLite; a comment beside each column says it (`migrations/postgres/`)."""
-    out = []
-    for name, said in conn.raw("SELECT a.attname::text, COALESCE(col_description(a.attrelid, a.attnum), '') FROM pg_catalog.pg_attribute a WHERE a.attrelid = to_regclass(%s) AND a.attnum > 0 AND NOT a.attisdropped "
-                               "ORDER BY a.attnum", (f'{SCHEMA}."{table}"',)):
+    return _columns(conn, [table]).get(table, [])
+
+
+def _columns(conn: Connection, tables_: Iterable[str]) -> dict[str, list[Column]]:
+    """Those of several tables, asked at once."""
+    out: dict[str, list[Column]] = {}
+    for table, name, said in conn.raw("SELECT t.name, a.attname::text, COALESCE(col_description(a.attrelid, a.attnum), '') FROM unnest(%s::text[]) t(name) JOIN pg_catalog.pg_attribute a ON a.attrelid = to_regclass(%s || quote_ident(t.name)) "
+                                      "AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1, a.attnum", (list(tables_), f"{SCHEMA}.")):
         if name != "rowid" or table.endswith("_fts"):
             kind, full, key = _SAID.fullmatch(said).groups()  # type: ignore[union-attr]
-            out.append(Column(name, kind, bool(full), int(key or 0)))
+            out.setdefault(table, []).append(Column(name, kind, bool(full), int(key or 0)))
     return out
 
 
@@ -840,8 +878,8 @@ def write_anew(conn: Connection) -> None:
 
     `VACUUM FULL` keeps a deleted row as long as anybody might still see it: with any transaction that writes on this server, also one of dth or hph, or in another
     database, and with an older one that reads in this database. So the server is asked how many it has kept, and those tables are written again."""
-    conn.execute("DELETE FROM fsh_names WHERE NOT EXISTS (SELECT 1 FROM contents WHERE title = fsh_names.name OR author_handle = fsh_names.name) "
-                 "AND NOT EXISTS (SELECT 1 FROM content_segments WHERE author_handle = fsh_names.name OR speaker_hint = fsh_names.name) AND NOT EXISTS (SELECT 1 FROM card_citations WHERE author_handle = fsh_names.name)")
+    known = " UNION ALL ".join([f"SELECT {c} FROM {SCHEMA}.{t}" for t in outside.COLUMNS if has(conn, t) for c in outside.judged(t)] + [f"SELECT replace(k, '_', ' ') FROM {SCHEMA}.contents c, json_object_keys(CASE WHEN c.metrics_json IS JSON OBJECT THEN c.metrics_json::json ELSE '{{}}' END) k"])
+    conn.raw(f"DELETE FROM {SCHEMA}.fsh_names WHERE name NOT IN (SELECT n FROM ({known}) x(n) WHERE n IS NOT NULL)")
     todo = [r[0] for r in conn.raw(f"SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = '{SCHEMA}' AND c.relkind = 'r' ORDER BY 1").fetchall()]
     conn.raw(f"SET lock_timeout = '{conn._wait}'")
     until = time.monotonic() + conn.raw("SELECT EXTRACT(epoch FROM current_setting('lock_timeout')::interval)::float8").fetchone()[0]

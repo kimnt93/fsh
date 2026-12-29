@@ -9,7 +9,7 @@ from hashlib import sha256
 from itertools import chain, count
 from typing import Any, Collection, Iterable, Iterator, Mapping, NamedTuple
 
-from fsh.core import evidence, forget, fts, runs, support
+from fsh.core import evidence, forget, fts, runs, shown, support, versions
 from fsh.core.db import Connection, Row, columns, dumps, has, loads, savepoint, transaction
 from fsh.core.ids import slugify, utc_now, web_content_id
 from fsh.core.normalize import alias_key, quote_in
@@ -201,7 +201,7 @@ def _free_id(conn: Connection, wanted: str) -> str:
 
 def _create(known: _Known, person: dict[str, Any], run_id: int | None) -> dict[str, Any]:
     conn = known.conn
-    pid, vals = _free_id(conn, person["id"]), {**dict.fromkeys(COLUMNS), **_columns(person)}
+    pid, vals = _free_id(conn, shown.of_a_person(person["id"])), {**dict.fromkeys(COLUMNS), **_columns(person)}
     vals |= {c: vals[c] or v for c, v in DEFAULTS.items()}
     conn.execute(f"INSERT INTO persons (id, {', '.join(vals)}) VALUES (?, {', '.join('?' * len(vals))})", [pid, *vals.values()])
     added = [add_alias(conn, pid, a["alias"], a.get("platform") or "", quiet=True) for a in person.get("aliases", [])]
@@ -586,7 +586,7 @@ def coverage(conn: Connection, person_id: str) -> dict[str, Any]:
     if cards == 0:
         gaps.append("no active card")
     if cards >= 5 and rulebook == 0:
-        gaps.append("no rulebook (person-skill-synthesizer)")
+        gaps.append("no rulebook (skill fsh-answer)")
     return {"person_id": pid, "name": p["canonical_name"], "class": p["profession"] or "other", "profile": fields, "links_confirmed": links, "links_needs_review": review,
             "content_by_type": by_type, "content_by_platform": by_platform, "sources": sources, "cards": cards, "rulebooks": rulebook, "gaps": gaps,
             "complete": not gaps}
@@ -790,6 +790,11 @@ def has_merges(conn: Connection) -> bool:
 def has_proposals(conn: Connection) -> bool:
     """False before migration 017."""
     return any(c.name == "proposed" for c in columns(conn, "person_decisions"))
+
+
+def has_versions(conn: Connection) -> bool:
+    """False before migration 020."""
+    return has(conn, "skill_versions")
 
 
 def _must_have_proposals(conn: Connection) -> None:
@@ -1199,6 +1204,8 @@ def _match_one(known: _Known, mention_id: int, run_id: int, ask: bool, make: boo
     r = conn.execute("SELECT * FROM mentions WHERE id = ?", (mention_id,)).fetchone()
     s = _Subject(loads(r["said_json"], {}), _place(conn, r["content_id"]), r["content_id"])
     out: dict[str, Any] = {"mention_id": mention_id, "content_id": r["content_id"], "mention": s.said}
+    if not s.said:  # its words are not for whoever asks (LCK-R1): `fsh agent cards` matches the people of a text before it reads
+        return {**out, "status": "left_out"}
     beside, topics = _around(conn, r["content_id"], s.said)
     v = known.judge(s, beside, topics)
     if r["person_id"]:  # linked before: it stays, unless something speaks against it now
@@ -1492,6 +1499,12 @@ def _for_owner(conn: Connection, r: Row) -> dict[str, Any]:
     return {**kept, "candidates": [{k: v for k, v in c.items() if k != "points"} for c in q["candidates"] if _speaks(c)]}
 
 
+def question(conn: Connection, review_id: int) -> dict[str, Any] | None:
+    """An open question for a session that answers it: what the user would see, so no agent reads what another one has claimed. None: it is not open any more."""
+    r = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.id = ? AND r.status = 'open' AND NOT {GONE}", (review_id,)).fetchone()
+    return _for_owner(conn, r) if r else None
+
+
 def proposal(conn: Connection, review_id: int) -> dict[str, Any] | None:
     """What an agent has answered to a question that waits for the owner. Only for after the owner's answer."""
     d = conn.execute("SELECT * FROM person_decisions WHERE review_id = ? AND proposed IS NOT NULL AND removed_at IS NULL ORDER BY id DESC", (review_id,)).fetchone()
@@ -1564,17 +1577,21 @@ def _row_of(conn: Connection, r: Row | Mapping[str, Any]) -> dict[str, Any] | No
 # --- decisions
 
 def decide(conn: Connection, review_id: int, answer: str, reason: str, quote: str = "", *, person: str | None = None, record: dict[str, Any] | None = None, within: str | None = None,
-           ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, shown: dict[str, Any] | None = None) -> dict[str, Any]:
+           ground: str | None = None, by: str = "agent", run_id: int | None = None, seconds: int | None = None, shown: dict[str, Any] | None = None,
+           made_by: versions.Follows | None = None) -> dict[str, Any]:
     """Answer one question. An agent's answer is a proposal, but for what `evidence.ALONE` names (PPL-R4 to PPL-R6). The same answer again gives the same reply;
     another one is a `CONFLICT`, unless the owner types it (PPL-R2). `seconds`: how long the question stood before the owner; `shown`: what they saw of it, which
-    must be as it is now."""
+    must be as it is now. `made_by`: the instructions of the session that answers; they are asked in the same step whether they still may (SKL-R9)."""
     _must_have_reviews(conn)
     with transaction(conn):
+        version, last = versions.may_store(conn, made_by, run_id or 0), conn.execute("SELECT COALESCE(MAX(id), 0) FROM person_decisions").fetchone()[0]
         if shown is not None:
             r = conn.execute(f"SELECT r.* FROM person_reviews r WHERE r.id = ? AND r.status = 'owner' AND NOT {GONE}", (review_id,)).fetchone()
             if r is None or _for_owner(conn, r) != shown:
                 raise CliError("CONFLICT", f"review {review_id} has changed since it was shown", "look at it again")
         out = _decide(conn, review_id, answer, reason, quote, person=person, record=record, within=within, ground=ground, by=by, run_id=run_id, seconds=seconds)
+        if has_versions(conn):
+            conn.execute("UPDATE person_decisions SET skill_version = ? WHERE id > ? AND review_id = ?", (version, last, review_id))
         if run_id is not None:
             runs.renew(conn, run_id)
     return out
@@ -1668,7 +1685,7 @@ def _decide(conn: Connection, review_id: int, answer: str, reason: str, quote: s
         raise CliError("VALIDATION_ERROR", "a decision needs a reason and a quote", details=[{"path": "/reason" if not reason.strip() else "/quote", "problem": "missing"}])
     if ground is None and by != "owner" and answer in evidence.GROUNDS or ground is not None and ground not in evidence.GROUNDS.get(answer, ()):
         allowed = ", ".join(evidence.GROUNDS.get(answer, ())) or "nothing: leave it out"
-        raise CliError("VALIDATION_ERROR", f"`{answer}` needs a ground: {allowed}", "`skills/person-matcher/references/review.md` says what each one means", details=[{"path": "/ground", "problem": f"must be {allowed}"}])
+        raise CliError("VALIDATION_ERROR", f"`{answer}` needs a ground: {allowed}", "`skills/fsh-people/session/review.md` says what each one means", details=[{"path": "/ground", "problem": f"must be {allowed}"}])
     if (answer in ("same", "not-same")) != bool(person):
         raise CliError("USAGE", "`same` and `not-same` name a person, the other answers do not")
     if answer == "reopen" and by != "owner":

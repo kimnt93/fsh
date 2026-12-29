@@ -196,7 +196,7 @@ def merge(conn: Connection, src: str, dst: str, run_id: int | None, by: str = "a
             runs.renew(conn, run_id)
     return {"merge_id": mid, "merged": src, "into": dst, "status": "merged", "by": by, "why": why, "moved": moved,
             **({"kept": kept, "kept_note": f"{dst} has the same already: these rows stay with {src} and count for {dst}"} if kept else {}),
-            "note": f"rebuild the rulebook of the target person (`person-skill-synthesizer`); `fsh person merge --undo {mid}` takes the merge back"}
+            "note": f"rebuild the rulebook of the target person (skill `fsh-answer`); `fsh person merge --undo {mid}` takes the merge back"}
 
 
 def _allowed(conn: Connection, src: str, dst: str, by: str) -> str:
@@ -255,7 +255,7 @@ def undo(conn: Connection, merge_id: int, run_id: int | None, by: str = "agent")
         if run_id is not None:
             runs.renew(conn, run_id)
     return {"merge_id": merge_id, "merged": src, "into": dst, "status": "undone", "by": by, "moved_back": back, **({"stays": stays} if stays else {}), **({"asked_again": asked} if asked else {}),
-            "note": f"what came to {lead} after the merge stays there; rebuild both rulebooks (`person-skill-synthesizer`)"}
+            "note": f"what came to {lead} after the merge stays there; rebuild both rulebooks (skill `fsh-answer`)"}
 
 
 def _who_it_was(conn: Connection, m: Row, quotes: list[int]) -> None:

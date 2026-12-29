@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from jsonschema import Draft202012Validator
     from referencing import Registry
 
-SCHEMA_NAMES = ["content_record", "card", "query_card", "decision", "person", "person_skill", "eval_case", "skill_review"]
+SCHEMA_NAMES = ["content_record", "card", "query_card", "decision", "person", "person_skill", "eval_case"]
 
 
 @lru_cache(maxsize=None)

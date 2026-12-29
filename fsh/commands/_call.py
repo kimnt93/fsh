@@ -24,8 +24,24 @@ _late.install()  # every group imports this file first, so also a caller that im
 WHOLE_FILE = {("init",), ("migrate",), ("backup",), ("doctor",), ("prune",)}
 
 
-# They answer with nothing but the words of one text, so for a text that the caller does not see they say so instead of answering with empty lines.
-WORDS_OF = {("content", "view"), ("content", "chunks"), ("translate", "get")}
+# What these answer or store is the words of a text, or tells whether a guess at them is right (LCK-R1, LCK-R2). An agent outside a session hears so, before
+# anything is opened, loaded or compared, and which command starts the session that does it.
+TEXT, PEOPLE = "a locked session reads a text for you: `fsh agent cards {}`", "a locked session answers these questions: `fsh agent people`"
+SHUT: dict[tuple[str, ...], str] = {
+    ("content", "view"): TEXT, ("content", "chunks"): TEXT, ("content", "search"): "`fsh search` finds cards; a locked session makes them of a text: `fsh agent cards <content id>`",
+    ("translate", "get"): TEXT, ("translate", "pending"): TEXT, ("translate", "detect-pending"): TEXT, ("translate", "put"): TEXT, ("translate", "set-language"): TEXT,
+    ("card", "validate"): TEXT, ("card", "candidates"): TEXT, ("card", "commit"): TEXT, ("review", "list"): PEOPLE, ("review", "decide"): PEOPLE,
+}
+# They read every word, and answer with nothing but numbers.
+IN_NUMBERS = {("embed", "sync"), ("embed", "status")}
+
+
+def _refuse_an_agent(args: argparse.Namespace) -> None:
+    from fsh.core import outside
+    if (how := SHUT.get(args.words)) is None or args.words[0] == "review" and args.type != "person":
+        return
+    one = getattr(args, "id", None) if args.words[0] == "content" else getattr(args, "content", None)
+    raise outside.error(help_=how.format(one if isinstance(one, str) else "<content id>"))
 
 
 class HelpAsked(Exception):
@@ -54,6 +70,8 @@ class Call:
         self.vectors = vectors  # those of the helper process; None: the ones of this process, loaded when they are needed
         self._reads = reads
         self._conn: Connection | None = None
+        self._shown: dict[str, str] | None = None
+        self.sees_all = False  # does its connection see every word, whoever asks?
 
     @property
     def db(self) -> Path | Server:
@@ -76,18 +94,42 @@ class Call:
         return self._conn
 
     def _open(self) -> Connection:
-        """For whoever asks (`ctx.caller`): an agent gets no word that the browser has read (AGT-R3)."""
+        """For whoever asks (`ctx.caller`): an agent gets no word of a stored text (LCK-R1)."""
         from fsh.core import outside
+        words = getattr(self.args, "words", ())
+        caller = "session" if words in IN_NUMBERS else self.ctx.caller
+        self.sees_all = outside.sees(caller)
         if self._reads:
-            return outside.opened_to_read(self.db, self.ctx.caller)
-        if getattr(self.args, "words", ()) in WHOLE_FILE:
+            return outside.opened_to_read(self.db, caller)
+        if words in WHOLE_FILE:
             from fsh.core.db import connect
+            self.sees_all = True
             return connect(self.db)
-        return outside.opened(self.db, self.ctx.caller)
+        return outside.opened(self.db, caller)
 
-    def withheld(self, content_id: str) -> bool:
+    def conn_to_store(self) -> Connection:
+        """For a whole text that comes in: whether it is there, and what belongs to it, only a connection that sees everything knows. What the command answers
+        with is made of ids and numbers alone."""
+        self.conn()
+        if self.is_agent:
+            from fsh.core import outside
+            self.close()
+            self._conn, self.sees_all = outside.opened(self.db, "session"), True
+        return self._conn  # type: ignore[return-value]
+
+    @property
+    def is_agent(self) -> bool:
         from fsh.core import outside
-        return not outside.sees(self.ctx.caller) and outside.withheld(self.conn(), content_id)
+        return not outside.sees(self.ctx.caller)
+
+    def shown(self) -> dict[str, str]:
+        """The ids that an agent sees in another form (`fsh/core/shown.py`): mostly none."""
+        if self._shown is None:
+            if not self.is_agent or not self.db.exists():
+                return {}
+            from fsh.core import shown
+            self._shown = shown.ids(self._conn or self.conn(require_v2=False))
+        return self._shown
 
     def run_id(self) -> int:
         from fsh.core import runs
@@ -109,11 +151,18 @@ class Call:
                 text = (self.ctx.stdin or "").encode("utf-8", "surrogateescape").decode("utf-8")
             else:
                 text = Path(self.ctx.cwd, path).read_text(encoding="utf-8")
-            return json.loads(text)
+            return self._real(json.loads(text))
         except FileNotFoundError:
             raise CliError("NOT_FOUND", f"file {path} not found")
         except ValueError as e:
             raise CliError("VALIDATION_ERROR", f"{path} is not valid JSON: {e}")
+
+    def _real(self, value: Any) -> Any:
+        names = self.shown()
+        if not names:
+            return value
+        from fsh.core.shown import turned
+        return turned(value, {v: k for k, v in names.items()})
 
     def json_items(self, path: str | None) -> tuple[list[Any], bool]:
         """The items of a file that holds one or a list, and whether it was a list."""
@@ -133,17 +182,43 @@ class Call:
 def answered(args: argparse.Namespace, call: Call) -> Any:
     """What the command answers. When a table or a column is missing because the database is older than this version, it says what to run."""
     try:
-        if args.words in WORDS_OF and call._reads and call.withheld(getattr(args, "id", None) or args.content):
-            from fsh.core import outside
-            raise outside.error()
-        return args.answer(call)
-    except OperationalError as e:
+        if not call.is_agent:
+            return args.answer(call)
+        _refuse_an_agent(args)
+        if args.words in WHOLE_FILE or args.words[0] == "query" or not call.shown():  # what a question in SQL gets says the other ids by itself
+            return args.answer(call)
+        return _with_other_ids(args, call)
+    except CliError:
+        raise
+    except Exception as e:
+        _say_what_is_missing(e, call)
+        if call.is_agent and call.sees_all:  # what a database says of a row that it refuses holds the words of that row
+            raise CliError("INTERNAL", f"{type(e).__name__} in fsh", "a person who gives the same command sees the whole error") from None
+        raise
+
+
+def _say_what_is_missing(e: Exception, call: Call) -> None:
+    if isinstance(e, OperationalError):
         if not str(e).startswith(("no such table", "no such column")) or call._conn is None:
-            raise
+            return
         from fsh.core import migrations
         if not (missing := migrations.pending(call._conn)):
-            raise
+            return
         raise CliError("CONFLICT", f"the database is older than this version of fsh: {len(missing)} migration(s) are missing", "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).") from None
+
+
+def _with_other_ids(args: argparse.Namespace, call: Call) -> Any:
+    from fsh.core.shown import turned
+    for name, value in vars(args).items():
+        if name not in ("answer", "words", "db", "sql"):
+            setattr(args, name, call._real(value))
+    try:
+        res = args.answer(call)
+    except CliError as e:
+        raise CliError(e.code, turned(e.message, call.shown()), turned(e.hint, call.shown()), e.retry_after_sec, turned(e.details, call.shown())) from None
+    if not isinstance(res, Result):
+        return turned(res, call.shown())
+    return Result(turned(res.data, call.shown()), turned(res.warnings, call.shown()), res.meta)
 
 
 Handler = Callable[[Call], "Result | Any"]

@@ -278,7 +278,7 @@ def _around(store: Store, people: set[str]) -> _Around:
     owns = [(store.lead.get(owner, owner), source, n, day) for source, owner, n, day in store.rows(  # an owner of whom it is not settled is none, as with a speaker
         "SELECT s.id, s.person_id, COUNT(c.id), MIN(substr(c.published_at, 1, 10)) FROM sources s LEFT JOIN contents c ON c.source_id = s.id "
         f"AND ('{first}' = '' AND '{last}' = '9999' OR substr(c.published_at, 1, 10) BETWEEN '{first}' AND '{last}') WHERE s.person_id {AMONG} AND "
-        "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id AND a.match_status = 'confirmed') GROUP BY s.id", everyone)
+        "EXISTS (SELECT 1 FROM person_appearances a WHERE a.person_id = s.person_id AND a.content_id IS NULL AND a.source_id = s.id AND a.match_status = 'confirmed') GROUP BY s.id, s.person_id", everyone)
         if n or store.when.open]
     said = _backers(quote for quote in of_theirs if quote[0] in cards)
     pairs = store.contradictions(said)

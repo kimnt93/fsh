@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, NamedTuple, Sequence
 from urllib.parse import quote
 
-from fsh.core.outside import ASKED, COLUMNS, NAME, NAMED, PAST, READ, TOLD, WRITES, Locked, error, found, why_not
+from fsh.core.outside import ASKED, COLUMNS, KEEPS, LISTS, PAST, TOLD, WRITES, Locked, error, found, instead, judged, numbers, passes
 from fsh.core.output import CliError
 
 OLDEST = (3, 38, 0)
@@ -502,55 +502,59 @@ class Connection(sqlite3.Connection):
             raise
 
 
-def _views(conn: sqlite3.Connection, locked: Mapping[str, Locked], base: str = "main") -> Iterator[str]:
-    """For each table with words from outside a view that has its name: SQLite takes a bare name from TEMP first. `base` is the name of the file."""
+def _views(conn: sqlite3.Connection, locked: Mapping[str, Locked], base: str = "main", others: bool = False) -> Iterator[str]:
+    """For each table with words from outside a view that has its name: SQLite takes a bare name from TEMP first. `base` is the name of the file. `others`: some
+    ids are shown in another form."""
     for table, (row, columns) in locked.items():
         there = [r[1] for r in conn.execute(f"PRAGMA {base}.table_info({table})")]
         if not there:
             continue
-        read = row.replace("{}", "t").replace("main.", f"{base}.")
-        shown = [f"CASE WHEN {read} THEN {_instead(c, how)} ELSE t.{c} END AS {c}" if (how := columns.get(c)) else f"t.{c}" for c in there]
+        read = row.replace("{}", "t") if set(re.findall(r"{}\.(\w+)", row)) <= set(there) else "1 = 1"  # an older store has not decided about its rows yet
+        shown = [(new if read == "1 = 1" else f"CASE WHEN {read} THEN {new} ELSE t.{c} END") + f" AS {c}" if (how := columns.get(c)) and (new := _instead(c, how)) else f"t.{c}" for c in there]
+        if others:
+            shown = [f"fsh_shown({x.removesuffix(f' AS {c}')}) AS {c}" for x, c in zip(shown, there)]
         way = " NOT INDEXED" if table in SORTED and base != "main" else ""
         yield f"CREATE TEMP VIEW {table} AS SELECT {', '.join(shown)} FROM {base}.{table} t{way}"
     for (sql,) in conn.execute(f"SELECT sql FROM {base}.sqlite_master WHERE type = 'view'").fetchall():  # the same questions, asked of the views above
         yield re.sub(r"CREATE\s+VIEW", "CREATE TEMP VIEW", sql, count=1)
 
 
-SEGMENTS = "CREATE TEMP VIEW segments_fts AS SELECT f.rowid AS rowid, f.text AS text, f.segments_fts AS segments_fts, f.rank AS rank FROM main.segments_fts f " \
-           "WHERE NOT EXISTS (SELECT 1 FROM main.content_segments s JOIN main.browser_texts b ON b.content_id = s.content_id WHERE s.id = f.rowid)"
+SEGMENTS = "CREATE TEMP VIEW segments_fts AS SELECT f.rowid AS rowid, f.text AS text, f.segments_fts AS segments_fts, f.rank AS rank FROM main.segments_fts f WHERE 0"  # which text has a word is a word of it
 
 
 def _instead(column: str, how: str) -> str:
-    return f"CASE WHEN fsh_name(t.{column}) THEN t.{column} END" if how == NAMED else how.replace("{}.", "t.")
+    return instead(column, how, lambda value: f"fsh_name({value})", lambda value: f"fsh_numbers({value})")
 
 
-def _triggers() -> Iterator[str]:
+def _triggers(conn: sqlite3.Connection) -> Iterator[str]:
+    there = {t: {r[1] for r in conn.execute(f"PRAGMA main.table_info({t})")} for t in (*WRITES, *KEEPS, "embeddings")}
+    stop = f"BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
     for table, when in WRITES.items():
-        row = COLUMNS[table].row
-        yield f"CREATE TEMP TRIGGER fsh_{table}_u BEFORE {when} ON main.{table} WHEN {row.format('OLD')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
-        yield f"CREATE TEMP TRIGGER fsh_{table}_d BEFORE DELETE ON main.{table} WHEN {row.format('OLD')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
-        if table != "contents":
-            yield f"CREATE TEMP TRIGGER fsh_{table}_i BEFORE INSERT ON main.{table} WHEN {row.format('NEW')} BEGIN SELECT RAISE(ABORT, '{TOLD}'); END"
-    for what, row in (("INSERT", "NEW"), ("UPDATE OF vector, text_hash", "OLD"), ("DELETE", "OLD")):  # what a sync makes of the empty text; the vectors of the user stay
-        yield f"CREATE TEMP TRIGGER fsh_embeddings_{what[0]} BEFORE {what} ON main.embeddings WHEN {row}.kind = 'segment' AND substr({row}.ref, 1, instr({row}.ref, '#') - 1) IN ({READ}) BEGIN SELECT RAISE(IGNORE); END"
+        named = [c for c in re.split(r"[\s,]+", when.removeprefix("UPDATE OF ")) if c in there[table]]
+        if there[table]:
+            yield f"CREATE TEMP TRIGGER fsh_{table}_u BEFORE {f'UPDATE OF {', '.join(named)}' if ' OF ' in when else when} ON main.{table} {stop}"
+            yield f"CREATE TEMP TRIGGER fsh_{table}_d BEFORE DELETE ON main.{table} {stop}"
+            if table in ("segment_translations", "card_citations"):  # a text that is new it may bring in, whole
+                yield f"CREATE TEMP TRIGGER fsh_{table}_i BEFORE INSERT ON main.{table} {stop}"
+    for table in KEEPS:
+        for c in [c for c in judged(table) if c in there[table]]:
+            yield f"CREATE TEMP TRIGGER fsh_{table}_{c} BEFORE UPDATE OF {c} ON main.{table} WHEN COALESCE(OLD.{c}, '') NOT IN ('', '{{}}') AND NOT fsh_name(OLD.{c}) {stop}"
+    for what, row in (("INSERT", "NEW"), ("UPDATE OF vector, text_hash", "OLD"), ("DELETE", "OLD")) if there["embeddings"] else ():  # what a sync makes of the empty text; the vectors of the user stay
+        yield f"CREATE TEMP TRIGGER fsh_embeddings_{what[0]} BEFORE {what} ON main.embeddings WHEN {row}.kind <> 'card' BEGIN SELECT RAISE(IGNORE); END"
 
 
 def lock(conn: Connection, writes: bool = True) -> None:
-    """From now on this connection reads no word from outside. A database from before migration 016 has none."""
-    if not _has_words(conn):
-        return
+    """From now on this connection reads no word from outside."""
     _names(conn)
-    for sql in [*_views(conn, COLUMNS), SEGMENTS, *(_triggers() if writes else ())]:
+    there = {r[0] for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type = 'table'")}
+    for sql in [*_views(conn, COLUMNS), *([SEGMENTS] if "segments_fts" in there else ()), *(_triggers(conn) if writes else ())]:
         conn.execute(sql)
     conn.locked = True
 
 
-def _has_words(conn: sqlite3.Connection) -> bool:
-    return conn.execute("SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = 'browser_texts'").fetchone() is not None
-
-
 def _names(conn: sqlite3.Connection) -> None:
-    conn.create_function("fsh_name", 1, lambda text: isinstance(text, str) and why_not(text, NAME) is None, deterministic=True)
+    conn.create_function("fsh_name", 1, passes, deterministic=True)
+    conn.create_function("fsh_numbers", 1, numbers, deterministic=True)
 
 
 # --- a question that somebody writes in SQL ---------------------------------------------------------------
@@ -559,19 +563,16 @@ def _names(conn: sqlite3.Connection) -> None:
 # without the words, or for an index, which is made of words, a view of a table that is not there. What SQLite brings along itself cannot be covered by
 # a view; such a name is found in the question, where every name stands in one piece, however it is quoted.
 
-CLOSED = r"\w+_fts(?:_\w+)?|common_words", re.I  # an index and its parts, and what counts words
+CLOSED = r"\w+_fts(?:_\w+)?|common_words|shown_ids|" + "|".join(LISTS), re.I  # an index and its parts, what counts words, and the lists of names
 NOWHERE = "main.closed"
-SORTED = ("explore_queue",)  # its index is sorted by the hidden address, and a question that needs nothing but the number is answered from it: whoever adds items of their own could compare
+SORTED = ("explore_queue", "seen_items", "history_entries", "person_aliases", "person_links", "person_skills", "mentions", "person_reviews")  # an index of these is sorted by hidden words, and a question that needs nothing but the number is answered from it: whoever adds rows of their own could compare
 OWN = r"sqlite_(?!(?:master|schema|sequence|version|source_id)(?![\w$]))|dbstat|bytecode|tables_used", re.I  # sizes, samples and pages of the file, statements, TEMP
 TEMPS = r"temp.*sqlite_(?:master|schema)|sqlite_(?:master|schema).*temp", re.I | re.S  # how the views are made
 
 
 def asker(path: str | Path) -> Connection:
     """The connection for a question that an agent has written in SQL."""
-    with_words = reader_locked(path, "ro")
-    if not with_words.locked:
-        return with_words
-    with_words.close()
+    check_owner(path)
     return _apart(path)
 
 
@@ -580,9 +581,16 @@ def _apart(path: str | Path) -> Connection:
     conn.execute(f"ATTACH ? AS {base}", (_uri(path, "ro"),))
     conn.execute("BEGIN")  # one state of the file: were its tables changed now, SQLite would make the views anew
     _names(conn)
-    for sql in _views(conn, {**COLUMNS, **ASKED}, base):
+    tables_ = [r[0] for r in conn.execute(f"SELECT name FROM {base}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite^_%' ESCAPE '^'")]
+    asked = {t: locked for t, locked in {**COLUMNS, **ASKED}.items() if t not in LISTS}
+    others = _other_ids(conn, base) if "shown_ids" in tables_ else {}
+    if others:  # rare: an id from before that says something to a machine. In every text of every table the other one stands there
+        from fsh.core.shown import turned
+        conn.create_function("fsh_shown", 1, lambda value: turned(value, others), deterministic=True)
+        asked |= {t: Locked("1 = 1", {}) for t in tables_ if t not in asked and not found(*CLOSED).fullmatch(t)}
+    for sql in _views(conn, asked, base, bool(others)):
         conn.execute(sql)
-    for (name,) in conn.execute(f"SELECT name FROM {base}.sqlite_master WHERE type = 'table'").fetchall():
+    for name in tables_:
         if found(*CLOSED).fullmatch(name):
             conn.execute(f'CREATE TEMP VIEW "{name}" AS SELECT * FROM {NOWHERE}')
     conn.execute("PRAGMA writable_schema = ON")  # the list of the tables is no secret: only the list, `main` has none of them
@@ -591,6 +599,10 @@ def _apart(path: str | Path) -> Connection:
     conn.execute("PRAGMA query_only = ON")
     conn.locked = True
     return conn
+
+
+def _other_ids(conn: sqlite3.Connection, base: str) -> dict[str, str]:
+    return dict(conn.execute(f"SELECT id, shown FROM {base}.shown_ids").fetchall())
 
 
 READS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}

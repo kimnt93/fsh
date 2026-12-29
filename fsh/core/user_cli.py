@@ -32,7 +32,7 @@ def explore_main(argv: list[str] | None = None) -> None:
     a.add_argument("--priority", type=float, default=0.95)
     a.add_argument("--platform")
     a.add_argument("--reason")
-    a.add_argument("--person", action="store_true", help="the target is a person's profile: the agent explores the whole person (skill person-explorer)")
+    a.add_argument("--person", action="store_true", help="the target is a person's profile: the agent explores the whole person (skill fsh-people)")
     a.add_argument("--format", choices=["json", "text"], default="json")
     sub.add_parser("show").add_argument("--limit", type=int, default=20)
 
@@ -40,7 +40,8 @@ def explore_main(argv: list[str] | None = None) -> None:
         conn = _conn()
         try:
             if args.cmd == "show":
-                return Result({"items": queue.list_items(conn, "pending", args.limit)})
+                from fsh.core import shown
+                return Result({"items": shown.turned(queue.list_items(conn, "pending", args.limit), shown.hidden(conn))})
             known = {r[0] for r in conn.execute("SELECT id FROM persons")}
             c = dispatch.classify(args.target, known)
             rid = _user_run(conn, "finsocnet-cli", f"explore add {args.target[:80]}")

@@ -95,23 +95,23 @@ QUESTIONS: dict[str, Question] = {
 }
 
 
-def _helper() -> Result:
+def _helper(_: str) -> Result:
     from fsh.commands import daemon as command
     return command.status()
 
 
-def _sites() -> Result:
+def _sites(_: str) -> Result:
     from fsh.commands import site
     return site.show_list()
 
 
-def _sessions() -> Result:
+def _sessions(who: str) -> Result:
     from fsh.commands import agent
-    return agent.sessions(argparse.Namespace(limit=20))
+    return agent.sessions(argparse.Namespace(limit=20), who)
 
 
 # These have a parser of their own and never go to the helper process, so the function behind the command answers.
-OWN: dict[str, tuple[str, Callable[[], Result]]] = {"helper": ("daemon.status", _helper), "sites": ("site.list", _sites), "sessions": ("agent.sessions", _sessions)}
+OWN: dict[str, tuple[str, Callable[[str], Result]]] = {"helper": ("daemon.status", _helper), "sites": ("site.list", _sites), "sessions": ("agent.sessions", _sessions)}
 
 
 def _text(raw: str) -> str:
@@ -346,7 +346,7 @@ class Dashboard(socketserver.ThreadingTCPServer):
             if query:
                 raise CliError("USAGE", f"`{name}` takes no value")
             command, answer = OWN[name]
-            return Reply(*output.answer(command, answer, Look(), time.monotonic()))
+            return Reply(*output.answer(command, lambda: answer(self.ctx.caller), Look(), time.monotonic()))
         argv = command_of(name, query)
         ctx = self.ctx._replace(now=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
         if name != "search":

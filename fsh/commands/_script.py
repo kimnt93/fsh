@@ -6,6 +6,7 @@ import argparse
 from typing import Any, Callable
 
 from fsh.core import config, output
+from fsh.core.caller import caller
 from fsh.core.output import CliError, Result
 
 
@@ -16,7 +17,7 @@ class _Parser(argparse.ArgumentParser):
 
 def _run(command: str, parser: argparse.ArgumentParser, argv: list[str], handler: Callable[[argparse.Namespace], Result | Any]) -> None:
     output.begin()
-    output.setup_logging(config.log_level())
+    output.setup_logging(config.log_level() if caller() != "agent" else "ERROR")  # a log line may hold an address that a page has named
     try:
         args = parser.parse_args(argv)
     except CliError as e:

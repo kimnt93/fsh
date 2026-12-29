@@ -72,21 +72,8 @@ VOCAB_FACET = [_e("indicator", group="Technical"), _e("pattern", group="Technica
                _e("instrument", group="Markets"), _e("asset_class", "Asset class", "Markets"), _e("tool", group="Tools")]
 
 # ---- skills: every folder under skills/ belongs to exactly one group (a test enforces it) ----
-SKILL_GROUP_ORDER = ["Knowledge core", "People", "Access", "Loop", "Video & audio", "Social", "Writing", "Web", "Research & code", "Unreadable data", "Other"]
-SKILL_GROUP = {
-    **{s: "Knowledge core" for s in ("knowledge-db", "knowledge-transformer", "knowledge-dedup", "knowledge-search", "market-idea-miner", "translator")},
-    **{s: "People" for s in ("people-discoverer", "person-explorer", "person-profiler", "person-matcher", "person-skill-synthesizer", "person-skills-explorer")},
-    **{s: "Access" for s in ("session-bridge", "agent-browser", "fsh-read")},
-    **{s: "Loop" for s in ("source-explorer", "self-improver", "skill-installer", "platform-skill-builder", "finsocnet")},
-    **{s: "Video & audio" for s in ("youtube-extractor", "audio-transcriber", "podcast-explorer", "tiktok-explorer")},
-    **{s: "Social" for s in ("x-explorer", "reddit-explorer", "bluesky-explorer", "threads-explorer", "instagram-explorer", "facebook-explorer", "linkedin-explorer",
-                            "stocktwits-explorer", "discord-explorer", "telegram-explorer")},
-    **{s: "Writing" for s in ("medium-explorer", "substack-explorer", "rss-explorer", "seekingalpha-explorer", "forum-explorer", "stackexchange-explorer",
-                             "hackernews-explorer", "tradingview-explorer")},
-    **{s: "Web" for s in ("web-searcher", "google-searcher", "web-reader", "document-reader")},
-    **{s: "Research & code" for s in ("paper-code-explorer", "research-explorer", "annas-archive-explorer", "sec-edgar-explorer", "github-explorer")},
-    **{s: "Unreadable data" for s in ("reverse-anything",)},
-}
+SKILL_GROUP_ORDER = ["Ask", "Read", "Keep", "Other"]
+SKILL_GROUP = {"fsh": "Ask", "fsh-answer": "Ask", "fsh-read": "Read", "fsh-cards": "Keep", "fsh-people": "Keep", "fsh-improve": "Keep"}  # the six; `Other`: one of somebody else
 RULEBOOK_CATEGORY = CARD_CATEGORY + [_e("overview", group="Rulebook"), _e("checklists", group="Rulebook")]
 
 DIMENSIONS: dict[str, dict[str, Any]] = {

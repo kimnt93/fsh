@@ -11,6 +11,7 @@ from typing import Any, Iterable
 
 from fsh.core.db import Connection, OperationalError, transaction
 from fsh.core.output import CliError
+from fsh.core.shown import neutral
 
 STATUSES = ("seen", "queued", "fetched", "skipped", "failed")
 # A later `seen` must not downgrade a decision that was already made.
@@ -19,12 +20,13 @@ VISITED = ("fetched", "skipped")  # statuses that make an item `known` (do not f
 
 
 def lookup(conn: Connection, keys: Iterable[str]) -> dict[str, dict[str, Any]]:
-    keys = list(dict.fromkeys(keys))
+    asked = {neutral(k): k for k in keys}
+    keys = list(asked)
     out: dict[str, dict[str, Any]] = {}
     for i in range(0, len(keys), 500):
         chunk = keys[i:i + 500]
         for r in conn.execute(f"SELECT key, status, times_seen, first_seen, last_seen, note FROM seen_items WHERE key IN ({','.join('?' * len(chunk))})", chunk):
-            out[r["key"]] = dict(r)
+            out[asked[r["key"]]] = {**dict(r), "key": asked[r["key"]]}
     return out
 
 
@@ -41,7 +43,7 @@ def mark_seen(conn: Connection, platform: str, items: list[dict[str, Any]], run_
                    ON CONFLICT(key) DO UPDATE SET times_seen = seen_items.times_seen + 1, last_seen = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
                        title = COALESCE(seen_items.title, excluded.title), url = COALESCE(seen_items.url, excluded.url),
                        source_id = COALESCE(seen_items.source_id, excluded.source_id)""",
-                (it["id"], platform, it.get("kind"), it.get("ref"), (it.get("title") or "")[:300] or None, source_id, run_id))
+                (neutral(it["id"]), platform, it.get("kind"), it.get("ref"), (it.get("title") or "")[:300] or None, source_id, run_id))
     return len(items)
 
 
@@ -52,6 +54,7 @@ def set_status(conn: Connection, key: str, status: str, run_id: int | None, *, p
         raise CliError("USAGE", f"unknown status {status!r}", f"one of {', '.join(STATUSES)}")
     from fsh.core import forget
     forget.refuse(conn, [*forget.item_keys(key), *forget.item_keys(url or "")])
+    key = neutral(key)
     with transaction(conn):
         cur = conn.execute("SELECT status FROM seen_items WHERE key = ?", (key,)).fetchone()
         if cur is None:

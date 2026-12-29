@@ -9,18 +9,19 @@ import sys
 from typing import Any, Callable
 
 from fsh.commands._script import _Parser, _run
-from fsh.core import config, runs
+from fsh.core import config, runs, versions
 from fsh.core.db import Connection, has
 from fsh.core.output import CliError, Result
 
 SPAN = re.compile(r"(\d{1,4})(s|m|h)")
 
 
-def _conn() -> Connection:
-    from fsh.core.db import connect
+def _conn(who: str = "session") -> Connection:
+    """`who`: for whom the rows are. What starts a session sees everything, and answers with numbers and codes."""
+    from fsh.core import outside
     if not config.db_path().exists():
         raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
-    conn = connect()
+    conn = outside.opened(config.db_path(), who)
     if not has(conn, "agent_sessions"):
         conn.close()
         raise CliError("CONFLICT", "this database is older than the locked sessions", "`fsh kb migrate` brings it up to date; it makes a backup first")
@@ -34,8 +35,8 @@ def seconds(text: str) -> int:
     return n
 
 
-def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | None, work: Callable[[int], dict[str, Any]]) -> Result:
-    """`work` in a run of its own, or in the one that the caller names."""
+def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | None, work: Callable[[int], dict[str, Any]], skills: tuple[str, ...]) -> Result:
+    """`work` in a run of its own, or in the one that the caller names. A warning says when other pages of its `skills` wait for the user."""
     rid = runs.resolve_run(conn, run) if run is not None else runs.start_run(conn, "fsh-agent", goal, program, model or "default")
     outcome, stats = "failed", None
     try:
@@ -43,7 +44,7 @@ def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | 
         done = answer.get("sessions", [answer])
         outcome = "success" if all(a["stopped"] is None for a in done) else "partial"
         stats = {"sessions": len(done), "items": sum(a["items"] for a in done)}
-        return Result(answer)
+        return Result(answer, [w for s in skills if s not in answer.get("left_out", ()) for w in versions.follow(conn, s).warnings])
     finally:
         if run is None:
             runs.end_run(conn, rid, outcome, stats)
@@ -58,10 +59,10 @@ def read(args: Any) -> Result:
     try:
         if args.item is not None:
             agent = loop.chosen()
-            return _with_run(conn, f"read queue item {args.item}", agent.program, agent.model, args.run, lambda run: loop.read_item(conn, loop.take(conn, args.item, run), agent, run)[0])
+            return _with_run(conn, f"read queue item {args.item}", agent.program, agent.model, args.run, lambda run: loop.read_item(conn, loop.take(conn, args.item, run), agent, run)[0], ("fsh-read",))
         site, task = sites.find(args.site, sites.added_hosts()), loop.task_of(args.task)
         agent = loop.chosen()
-        return _with_run(conn, f"read {site.name}: {task}", agent.program, agent.model, args.run, lambda run: loop.read(conn, site, task, agent, run)[0])
+        return _with_run(conn, f"read {site.name}: {task}", agent.program, agent.model, args.run, lambda run: loop.read(conn, site, task, agent, run)[0], ("fsh-read",))
     finally:
         conn.close()
 
@@ -71,7 +72,17 @@ def cards(args: Any) -> Result:
     conn = _conn()
     try:
         agent = loop.chosen()
-        return _with_run(conn, f"cards of {args.content}", agent.program, agent.model, args.run, lambda run: loop.cards(conn, args.content, agent, run))
+        return _with_run(conn, f"cards of {args.content}", agent.program, agent.model, args.run, lambda run: loop.cards(conn, args.content, agent, run), ("fsh-cards",))
+    finally:
+        conn.close()
+
+
+def people(args: Any) -> Result:
+    from fsh.agent import loop
+    conn = _conn()
+    try:
+        agent = loop.chosen()
+        return _with_run(conn, "answer questions about people", agent.program, agent.model, args.run, lambda run: loop.people(conn, agent, run), ("fsh-people",))
     finally:
         conn.close()
 
@@ -81,7 +92,7 @@ def run(args: Any) -> Result:
     span, conn = seconds(args.span), _conn()
     try:
         agent = loop.chosen()
-        return _with_run(conn, f"read and make cards for {args.span}", agent.program, agent.model, None, lambda run: loop.go(conn, span, loop.chosen, run))
+        return _with_run(conn, f"read and make cards for {args.span}", agent.program, agent.model, None, lambda run: loop.go(conn, span, loop.chosen, run), tuple(versions.PAGES))
     finally:
         conn.close()
 
@@ -113,8 +124,9 @@ def use(args: Any) -> Result:
     return Result({"program": c.program, "version": c.version, "model": c.model or "default", "key_from": args.key_from or None, "passed": c.passed})
 
 
-def sessions(args: Any) -> Result:
-    conn = _conn()
+def sessions(args: Any, who: str = "") -> Result:
+    from fsh.core.caller import caller
+    conn = _conn(who or caller())
     try:
         rows = conn.execute("SELECT * FROM agent_sessions ORDER BY id DESC LIMIT ?", (max(1, args.limit),)).fetchall()
         return Result({"sessions": [dict(r) for r in rows]})
@@ -131,9 +143,10 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--item", type=int, help="an item of the queue instead")
     c = sub.add_parser("cards", help="turn one stored text into cards")
     c.add_argument("content", help="the id of the text")
-    for q in (r, c):
+    e = sub.add_parser("people", help="answer up to 15 open questions of the review list: whom does a text mean? What it says waits for the user, but for somebody new to whom nobody is tied")
+    for q in (r, c, e):
         q.add_argument("--run", type=int, help="work under this run; without it the session gets one of its own")
-    w = sub.add_parser("run", help="one session after the other, while nobody watches: the next item whose site is on, then cards for each new text")
+    w = sub.add_parser("run", help="one after the other, while nobody watches, in turn: a text without cards, an item of the queue, questions about people")
     w.add_argument("--for", dest="span", required=True, metavar="30m", help="how long, 1m to 24h")
     k = sub.add_parser("check", help="try whether a program can be locked, against a stand-in on this computer; no text and no key goes to a provider")
     k.add_argument("program", nargs="?")
@@ -144,9 +157,9 @@ def main(argv: list[str] | None = None) -> None:
     u.add_argument("--key-from", default="", metavar="VARIABLE", help="the name of the variable that holds its key, when it does not use a login of its own")
     s = sub.add_parser("sessions", help="the last sessions: who read what, and how it ended")
     s.add_argument("--limit", type=int, default=20)
-    for q in (r, c, w, k, u, s):
+    for q in (r, c, e, w, k, u, s):
         q.add_argument("--format", choices=["json", "text"], default="json")
     try:
-        _run("agent", p, list(sys.argv[1:] if argv is None else argv), lambda args: {"read": read, "cards": cards, "run": run, "check": check, "use": use, "sessions": sessions}[args.cmd](args))
+        _run("agent", p, list(sys.argv[1:] if argv is None else argv), lambda args: {"read": read, "cards": cards, "people": people, "run": run, "check": check, "use": use, "sessions": sessions}[args.cmd](args))
     except KeyboardInterrupt:  # the session has ended in good order
         sys.exit(130)

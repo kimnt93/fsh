@@ -8,7 +8,7 @@ from urllib.parse import urljoin, urlsplit
 
 from lxml import html as lhtml
 
-from fsh.core import evidence, http, ids
+from fsh.core import evidence, http, ids, outside
 from fsh.core.output import CliError
 from fsh.core.platform import PlatformAdapter, content_record, item_ref, save_raw
 from fsh.core.segments import paragraph_segments, refs
@@ -22,7 +22,7 @@ def load_html(url: str) -> tuple[str, str]:
     r = http.get(None, url, accept="text/html, application/xhtml+xml;q=0.9")
     kind = r.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
     if kind not in ("text/html", "application/xhtml+xml"):
-        raise CliError("UNSUPPORTED", f"{url} is {kind}, not a web page")
+        raise CliError("UNSUPPORTED", f"{url} is {kind if kind.split('/')[0] in ('image', 'audio', 'video', 'application', 'text') and outside.passes(kind) else 'something else'}, not a web page")
     if r.charset_encoding is None and (named := re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", r.content[:4096], re.I)):
         try:
             return str(r.url), r.content.decode(named[1].decode(), errors="replace")
@@ -109,7 +109,7 @@ class Web(PlatformAdapter):
         if not item.startswith("http"):
             raise CliError("USAGE", "give an http(s) URL")
         if item.lower().split("?")[0].endswith(".pdf"):
-            raise CliError("UNSUPPORTED", "PDFs are read by document-reader", f"uv run skills/document-reader/scripts/document.py fetch {item}")
+            raise CliError("UNSUPPORTED", "PDFs have a reader of their own", f"fsh read document fetch {item}")
         if m := re.match(r"https?://(?:www\.|m\.)?wikidata\.org/(?:wiki|entity)/(Q\d+)", item, re.I):
             # Anybody can add an account to such a page, and the links of a stored page tie accounts to its owner (PPL-R1).
             raise CliError("UNSUPPORTED", "a record of Wikidata has a reader of its own", f"fsh read wikidata fetch {m[1]}")
@@ -122,3 +122,5 @@ class Web(PlatformAdapter):
     def discover(self, url: str) -> list[dict[str, Any]]:
         final, html = load_html(url)
         return discover_page(html, final)
+
+    verbs = {"discover": ([(("url",), {})], lambda self, args, conn: {"items": self.discover(args.url)})}

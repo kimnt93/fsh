@@ -193,7 +193,7 @@ def add(g: Leaves) -> None:
     p.add_argument("--platform", help="the alias is an account: without proof it waits in the review list, and the user decides")
     p.add_argument("--reason", help="why it is theirs")
     p.add_argument("--quote", help="the words that say so, from the question or from the text that --in names; with a reason and a ground this is your proposal to the user")
-    p.add_argument("--ground", choices=evidence.GROUNDS["same"], help="what settles it: a word of `references/review.md` of the skill person-matcher")
+    p.add_argument("--ground", choices=evidence.GROUNDS["same"], help="what settles it: a word of `session/review.md` of the skill fsh-people")
     p.add_argument("--in", dest="within", help="the content id of that text")
     p = alias.leaf("remove", alias_remove, "take a name away; an account (--platform) only the user removes, in a terminal")
     p.add_argument("--person", required=True)

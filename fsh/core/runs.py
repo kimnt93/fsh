@@ -141,7 +141,7 @@ def lease_of(conn: Connection, kind: str, ref: int | str, working: bool) -> Leas
     """`working`: the item is `in_progress` or `processing`. In any other state nobody holds it."""
     if not has_leases(conn):
         raise CliError("CONFLICT", "this database cannot say yet who works on what", "Run `fsh kb migrate` (a backup is taken first; confirm with the user for the real database).")
-    r = conn.execute("SELECT * FROM leases WHERE kind = ? AND ref = ?", (kind, str(ref))).fetchone()
+    r = conn.execute("SELECT * FROM main.leases WHERE kind = ? AND ref = ?", (kind, str(ref))).fetchone()
     if r is None:
         return Lease()
     return Lease(r["number"], r["hand_outs"], r["run_id"], r["ends_at"] if working and r["result"] is None else None, r["result"], loads(r["answer_json"]))
