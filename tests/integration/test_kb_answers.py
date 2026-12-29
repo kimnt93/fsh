@@ -150,7 +150,7 @@ def expected(name: str, old_parser: argparse.ArgumentParser) -> list[dict[str, A
 
 # With a server these answers name other things, and only here: all the rest of each answer is the recorded one. A server has the tables of today from its first
 # migration on (019), no copies that fsh makes, a login for the questions of agents, and an address where SQLite has a file.
-_SAYS_WHERE, _THE_SERVER = {"data.db", "data.made", "data.applied", "data.pending", "data.backups", "data.summaries.003_v2_schema", "warnings"}, {"data.migrations", "data.sqlite_version", "data.postgres_version", "data.server", "warnings"}
+_SAYS_WHERE, _THE_SERVER = {"data.db", "data.made", "data.applied", "data.pending", "data.backups", "data.summaries.003_v2_schema", "data.summaries.020_six_skills", "warnings"}, {"data.migrations", "data.sqlite_version", "data.postgres_version", "data.server", "warnings"}
 _NO_COPY = {"ok", "data", "error"}
 SERVER_SAYS = {("init",): _SAYS_WHERE, ("init", "--db", "{dir}/new/k.db"): _SAYS_WHERE, ("migrate", "--dry-run"): _SAYS_WHERE, ("migrate",): _SAYS_WHERE, ("doctor",): _THE_SERVER, ("doctor", "--repair-fts"): _THE_SERVER, ("backup",): _NO_COPY, ("backup", "--to", "data/backups/one.db"): _NO_COPY,
                ("person", "list"): {"error.message"}, ("schema",): {"data.tables"}, ("schema", "--table", "nosuch"): {"error.hint"},
