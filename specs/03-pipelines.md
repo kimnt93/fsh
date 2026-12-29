@@ -128,6 +128,7 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 5. When unsure between `same` and `related` → choose `related`. A missed merge is cheap (the re-dedup sweep can merge later); a wrong merge loses information.
 6. If there are no candidates: decision `new`, `candidate_ids: []`, rationale `"no candidates"`.
 7. "X does not work" without a rule of one's own → `disputes`: the quote goes to the card as one against it, and no card is made. With a rule of one's own ("do Y instead") → `contradicts`: an own card, and an open contradiction between the two (§3.6). The evidence level of `new_card` is that of the quote.
+8. A paraphrase with stronger evidence is `same`: the quote brings its own evidence, and fsh raises the card (`CNF-R7`, §3.6). It is `refines` only when the source also adds a condition, a number, a variant or an exception to the rule itself.
 
 ### 3.3 Decision JSON (`decision.schema.json`)
 
@@ -161,14 +162,14 @@ The algorithm must be stable: same DB + same input → same output order (ties b
 | `numbers_set` | set keys in `numbers_json` | must not overwrite an existing key with a different value; conflicting numbers → put in `notes_append` instead |
 | `aliases_add`, `terms_add`, `entities_add` | union | terms must exist in vocabulary |
 | `notes_append` | append to `notes` with a newline | ≤ 500 chars total |
-| `evidence_level_upgrade` | raise `evidence_level` | only upward |
+| `evidence_level_upgrade` | raise `evidence_level` | only upward; the level that the card has already is no error and changes nothing. The evidence of the new quote raises the card without it (`CNF-R7`) |
 | `invalidation_set` | set when currently null | |
 
 `claim`, `subject`, `kind`, `action` are never changed by `refines`. If they need to change, the self-improver uses `kb card update` with a reason.
 
 ### 3.5 Few-shot decisions (`knowledge-dedup/references/decision_examples.md`, ≥ 10)
 
-Required cases: same claim from two people (→ same); same rule with an added variant (→ refines); same setup, different exit (→ related); same conditions, opposite action (→ contradicts); general vs special case (→ related, `example_of`); same subject, different timeframe (→ related); paraphrase with different numbers (→ refines with `notes_append`, not `numbers_set`); no candidates (→ new); a candidate that is `merged` (→ CONFLICT handling); topic-only overlap (→ new); somebody rejects a claim and offers none (→ disputes).
+Required cases: same claim from two people (→ same); same rule with an added variant (→ refines); same setup, different exit (→ related); same conditions, opposite action (→ contradicts); general vs special case (→ related, `example_of`); same subject, different timeframe (→ related); paraphrase with different numbers (→ refines with `notes_append`, not `numbers_set`); no candidates (→ new); a candidate that is `merged` (→ CONFLICT handling); topic-only overlap (→ new); paraphrase with stronger evidence (→ same); somebody rejects a claim and offers none (→ disputes).
 
 ### 3.6 Support and contradictions
 
@@ -182,6 +183,7 @@ Required cases: same claim from two people (→ same); same rule with an added v
 | `CNF-R4` | A card without a live quote has no value and is suspended | last quote withdrawn: none | 50 |
 | `CNF-R5` | Later quotes or verdicts do not change the value of a past day; merges and `forget` may | 1 March 66, today 75, 1 March again 66 | 1 March 75 |
 | `CNF-R6` | Contradictions move only open to explained, open to withdrawn, and back to open | explained to open | explained to withdrawn |
+| `CNF-R7` | After a decision, a merge or a correction of a quote, a card shows at least the evidence of its strongest live quote for it, and of a card merged into it | `claimed`, then `backtested` as `same`: the card is `backtested` | it stays `claimed` |
 
 The formula, the choices and their reasons: ADR-013; the tables: 01 §3.7; for people: `docs/support.md`. Every number shown comes from `support()` in `fsh/core/support.py`. `card_stats` counts quotes, people and sources and says nothing about how much they weigh.
 

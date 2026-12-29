@@ -74,13 +74,13 @@ Candidates 400 (`FOMC day TENDS TO ... WHEN ...`), 401 (`IF cpi above estimate T
 ## D10 — Candidate merged meanwhile → CONFLICT handling
 `kb card commit` returns `CONFLICT` for target 41 (now `merged_into` 58). Rerun `kb card candidates --file chunk.cards.json --index 3`, read card 58, decide again (usually `same` with target 58).
 
-## D11 — Paraphrase with stronger evidence → `refines` (evidence upgrade)
-New: same claim as 77, but quote cites a 10-year backtest with method.
+## D11 — Paraphrase with stronger evidence → `same`
+New: same claim as 77 in other words, `evidence_level` `backtested`, because its quote cites a 10-year backtest with method. Card 77 is `claimed`.
 ```json
-{"decision": "refines", "target_card_id": 77, "candidate_ids": [77],
- "updates": {"evidence_level_upgrade": "backtested", "notes_append": "Backtested 2010-2020 in a later source."},
- "rationale": "Same claim; new source adds backtest evidence."}
+{"decision": "same", "target_card_id": 77, "candidate_ids": [77],
+ "rationale": "Same claim in other words; the quote brings its own evidence, and fsh raises the card to backtested."}
 ```
+It is `refines` only when the source also adds a condition or a number to the rule itself.
 
 ## D12 — Two candidates, one same and one contradicting → `same` + link
 New: `IF 3 consecutive losing days THEN SIZE down to 50% ...`

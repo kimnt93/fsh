@@ -11,7 +11,8 @@ its answers were read one by one when they were recorded. So were those of the c
 when an agent's answer became a proposal (FSH-23), when an agent could remove no tie any more (FSH-25), and the help since an agent makes no
 second record for somebody known (FSH-26). The dashboard (FSH-17, FSH-18) added fields to `card get`, `person get`, `person list`,
 `review list --type contradiction` and the hits of `search`, the flags at the end of `support` and `review`, and `--blind` and `--by owner`: without these fields each old
-answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else."""
+answer is still the same. Migrations 016 (FSH-19) and 019 (FSH-27) added their names to the lists of migrations, and nothing else.
+A quote corrected to `backtested` raises its card in four answers of `support`, and `audit` counts the cards that stand too low (FSH-37)."""
 
 from __future__ import annotations
 

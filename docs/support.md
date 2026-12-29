@@ -54,6 +54,14 @@ The number of the quote is the `citation_id` in `card get --why`. A card whose l
 
 Quotes that were stored before this existed (migration `013`) weigh at most as "claimed", because nobody had judged the quote itself, only the card.
 
+## The evidence that a card shows
+
+`evidence_level` of a card is the strongest evidence that a quote for it has brought, whichever text was read first. A quote stored as `same` or `refines`, a merge and a corrected quote raise it; `fsh search --evidence-min backtested` then finds the card. A quote *against* the claim does not raise it, nor one that is taken back, nor the same place of a text said again. Nothing lowers it by itself: when the strong quote is taken back later, the level stays.
+
+`fsh card undo --history-id <n> --run R` gives the level back that the card had before, with whatever else the same step changed: other words for it, conditions, numbers, notes. It does **not** remove the quote, and the support stays as it is. While the strong quote stands, the next quote for this card raises it again; `fsh card quote <citation> --withdraw` takes the quote itself back.
+
+Older versions of fsh raised a card only when the agent asked for it. `fsh audit` counts the cards that still show too little (`evidence_too_low`) and changes none. For each: read the quote, then `fsh card update <id> --file patch.json --reason "…" --run R` with `{"evidence_level_upgrade": "backtested"}` in the file.
+
 ## Contradictions
 
 Two cards that say the opposite have a contradiction with a number and a state:
@@ -78,7 +86,7 @@ Cards with a contradiction that stands cannot be merged. When one of the two is 
 ## What it does not do
 
 - It is worked out whenever somebody reads it and stored nowhere, so it cannot be out of date.
-- `evidence_level` of a card and `attribution_confidence` of a quote (how sure it is who speaks) are other things, and stay as they were.
+- `evidence_level` of a card is another thing (above): the support uses the evidence of each quote. So is `attribution_confidence` of a quote, how sure it is who speaks.
 - `kb decision review --verdict overturned` marks a decision as wrong. It changes no quote: withdraw the quote, or undo the merge.
 
-Rules `CNF-R1` to `CNF-R6` in `logic.json`; the reasons in [ADR-013](../specs/README.md#adr-013--support-is-worked-out-when-it-is-read-and-is-no-measure-of-truth-accepted-plan-v2-issue-1).
+Rules `CNF-R1` to `CNF-R7` in `logic.json`; the reasons in [ADR-013](../specs/README.md#adr-013--support-is-worked-out-when-it-is-read-and-is-no-measure-of-truth-accepted-plan-v2-issue-1).
