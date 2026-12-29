@@ -27,6 +27,8 @@ STAGING = ".move-"  # + the process id; inside the target, so that publishing a 
 
 
 def status(flag: str | None = None) -> dict[str, Any]:
+    if flag:
+        config.db_path(flag)  # first of all: an address in a setting is no error then
     home = config.find_home(os.environ, config.CHECKOUT, Path.home())
     out = {"home": str(home.path), "why": home.why, "exists": home.path.is_dir()}
     if not flag and config.backend(os.environ) == config.POSTGRES:
@@ -164,6 +166,7 @@ def _is_there(e: Entry, source: Path, target: Path) -> bool:
 
 def _places(source: str | None, target: str | None) -> tuple[Path, Path, dict[str, str]]:
     """From where to where, and the settings with which the old folder was used. Without --to: into the folder that FSH_HOME names, else the default one."""
+    config.refuse_address(os.environ, *config.PATHS)
     env, user = dict(os.environ), Path.home()
     if target is None and env.get("FSH_HOME"):
         to = config.find_home(env, config.CHECKOUT, user).path

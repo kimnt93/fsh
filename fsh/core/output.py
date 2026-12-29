@@ -107,6 +107,9 @@ def success(command: str, res: Result, look: Look, elapsed: int) -> str:
 
 
 def failure(command: str, e: CliError, look: Look, elapsed: int) -> str:
+    if e.code == "USAGE":  # it repeats what was typed, and that can be an address with its password (DB-7)
+        from fsh.core.server import no_password
+        e = CliError(e.code, no_password(e.message), e.hint and no_password(e.hint), e.retry_after_sec, e.details)
     if look.ui:
         return _draw(_failure_parts(command, e), look.width)
     error: dict[str, Any] = {"code": e.code, "message": e.message, "hint": e.hint, "retry_after_sec": e.retry_after_sec}
