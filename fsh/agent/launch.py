@@ -22,6 +22,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Callable, Iterator, Mapping, NamedTuple, Protocol, Sequence
 
 if TYPE_CHECKING:
@@ -367,6 +368,18 @@ def _hears_children() -> bool:
     return True
 
 
+@contextmanager
+def _outlives() -> Iterator[None]:
+    """`fsh.cli` leaves SIGPIPE to the system: a word to a keeper or a relay that is gone would then end fsh, without an answer."""
+    import threading
+    pipe = signal.signal(signal.SIGPIPE, signal.SIG_IGN) if threading.current_thread() is threading.main_thread() else None
+    try:
+        yield
+    finally:
+        if pipe is not None:
+            signal.signal(signal.SIGPIPE, pipe)
+
+
 class Kept:
     """The program and its keeper, seen from fsh."""
 
@@ -377,8 +390,9 @@ class Kept:
         assert self._p.stdin and self._p.stdout
         self._tmp = env.get("TMPDIR", "")
         try:
-            self._p.stdin.write(json.dumps({"argv": list(argv), "env": dict(env), "cwd": str(cwd), "seconds": seconds, "out": str(out) if out else ""}).encode() + b"\n")
-            self._p.stdin.flush()
+            with _outlives():
+                self._p.stdin.write(json.dumps({"argv": list(argv), "env": dict(env), "cwd": str(cwd), "seconds": seconds, "out": str(out) if out else ""}).encode() + b"\n")
+                self._p.stdin.flush()
         except BrokenPipeError:
             pass
         self.word = self._p.stdout.fileno()  # can be read as soon as the program has ended
@@ -392,8 +406,9 @@ class Kept:
         stopped it, and nobody knows for certain what it has let go: what can be found is ended here."""
         assert self._p.stdin and self._p.stdout
         try:
-            self._p.stdin.write(b"e")
-            self._p.stdin.close()
+            with _outlives():
+                self._p.stdin.write(b"e")
+                self._p.stdin.close()
         except OSError:
             pass
         try:
@@ -421,26 +436,20 @@ def run(tools: Tools, argv: Callable[[str], Sequence[str]], env: Callable[[str],
     """Starts the program and answers it until the session is over. `argv` and `env` get the address of the socket and the folder for passing files. The tools
     are called in this thread; whoever serves a browser ends a page that hangs by itself."""
     import socket
-    import threading
 
     from fsh.core.caller import locked_session
     session = session or Session(tools, calls, seconds, clock)
-    pipe = signal.signal(signal.SIGPIPE, signal.SIG_IGN) if threading.current_thread() is threading.main_thread() else None  # a relay that dies must not end fsh
-    try:
-        with Room() as room, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as door:
-            _bind(door, room.socket)
-            door.listen(4)
-            kept = Kept(argv(str(room.socket)), env(str(room.tmp)), room.work, max(0.0, session.until - session.clock()), out)
-            why = "program"
-            try:
-                with locked_session():
-                    why = _serve(session, door, kept)
-            finally:
-                door.close()
-                clean = kept.end()
-    finally:
-        if pipe is not None:
-            signal.signal(signal.SIGPIPE, pipe)
+    with _outlives(), Room() as room, socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as door:
+        _bind(door, room.socket)
+        door.listen(4)
+        kept = Kept(argv(str(room.socket)), env(str(room.tmp)), room.work, max(0.0, session.until - session.clock()), out)
+        why = "program"
+        try:
+            with locked_session():
+                why = _serve(session, door, kept)
+        finally:
+            door.close()
+            clean = kept.end()
     return Ended(why, session.calls, session.refused, clean)
 
 

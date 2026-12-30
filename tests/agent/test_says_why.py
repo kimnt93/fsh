@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -38,6 +39,26 @@ def say(capfd, main, *argv: str) -> tuple[int, dict]:
 # --- fsh agent check ----------------------------------------------------------------------------------------
 
 BREAKS = {"no version": f"#!/bin/sh\necho '{SAID}'\n", "crashes": f"#!/bin/sh\necho '{SAID}' >&2\nkill -SEGV $$\n", "cannot be started": "#!/nowhere/PLANTED\n", "hangs": f"#!/bin/sh\necho '{SAID}'\nsleep 600\n"}
+
+
+GONE = """import sys, pathlib
+import fsh.cli  # as in every command: it leaves SIGPIPE to the system
+from fsh.agent import launch
+at = pathlib.Path(sys.argv[1])
+kept = launch.Kept([str(at / "claude"), "--version"], {"TMPDIR": str(at)}, at, 60)
+kept._p.kill() if sys.argv[2] == "ended" else None
+kept._p.wait()  # nobody reads what fsh says to it any more
+kept.end()
+print("goes on")
+"""
+
+
+@pytest.mark.parametrize("how", ["cannot be started", "ended"])
+def test_agt_r1_fsh_outlives_a_program_that_is_gone_before_it_is_ended(tmp_path, how):
+    """The last word to its keeper then went into a closed pipe, and the system ended `fsh agent check` without an answer."""
+    put(tmp_path, "claude", BREAKS["cannot be started"])
+    done = subprocess.run([sys.executable, "-c", GONE, str(tmp_path), how], capture_output=True, text=True, timeout=60)
+    assert (done.returncode, done.stdout) == (0, "goes on\n"), done.stderr
 
 
 def put(folder, name: str, text: str) -> None:
