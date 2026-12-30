@@ -111,6 +111,7 @@ The skill must be safe to run repeatedly and concurrently (`queue next` and `con
 | user feedback | `kb feedback list --status open` |
 | weak/no-answer gaps | `kb gap list --status open` |
 | contradictions nobody decided | `fsh review list --type contradiction` |
+| wrong cards of the last sample, broken steps, paused sources, stopped versions | `fsh improve status`, `fsh improve next` (§2.5) |
 | dedup disagreements | re-dedup sweep (§2.3) → `kb decision list --reviewed overturned` |
 | validation error patterns | runs' `errors_json` grouped by code |
 | vocabulary health | near-duplicate terms (same label after normalization; alias owned by two terms), unused terms (> 90 days, 0 cards), heavily used aliases missing from vocabulary (alias strings frequent in cards' `aliases_json` but absent from `vocabulary.aliases_json`) |
@@ -173,7 +174,27 @@ Never edit eval golden cases in the same branch as the instructions they test.
 - **A result of the open cases** that is kept (`open.json`, in the folder of the sessions, numbers only) counts only for the same pages, program, model and set, and when it is undamaged. Else the cases are run again.
 - **The record** (`evals/gates/`, [form](../evals/gates/README.md)) lets a draft become active, and nothing else: see 04 §9.1.
 
-### 2.5 Run cadence
+### 2.5 Samples, stop, take-back, pauses (`fsh/core/drift.py`, `fsh/commands/improve.py`, sessions from `fsh/agent/judge.py`)
+
+| ID | Rule | Allowed | Refused |
+|---|---|---|---|
+| `SMP-R1` | A sample is drawn by fsh, each new card of the version with the same chance, and stored before anybody sees a card of it; no call of an agent changes it | asked twice: the same 20 | a second draw after a look; a card left out by a call |
+| `SMP-R2` | Whoever judges a card sees neither who or what made it nor the answer of the other judge before their own | two cards that differ only in version, model and run: the same words | the version, or the agent's answer, in the owner's list |
+| `SMP-R3` | An agent's answer counts only while agent and owner agree on at least 90 % of the last 50 cards that both have judged (10 at least); the owner's always counts | 45 of 50 | 44 of 50; 9 cards judged by both |
+| `DRF-R1` | A version is frozen when, over its last 100 judged cards (20 at least), the upper end of the 95 % Wilson interval is below 0.90 | 16 of 20 right (0.919): goes on | 15 of 20 (0.888) stores a card |
+| `DRF-R2` | Take-back suspends exactly the cards without a quote from another version; undo restores them | 20 suspended, 5 with a second source stay | one of the 5 suspended |
+| `DRF-R3` | A source is paused after 20 contents in a row without a new card | content 20 pauses it | content 21 is read by itself |
+
+- **The draw** is stored in the transaction that makes it, with the 20 cards and which of them the owner gets. It is due with 100 new cards since the last sample of the version, or when 7 days are over since the later of the last sample and the day the version came into use, and at least one card is there. It takes from every new card since, also a merged, retired or suspended one, or all when there are fewer than 20. `fsh agent run`, `fsh improve judge` and the end of a card session draw; a reading command never does. The numbers of the cards are drawn, too, so they say nothing of age or sample. A week begins on Monday at 0:00 UTC; the owner gets at most 10 cards in one, and 5 people whom agents have settled alone as new before it (`sample_questions`).
+- **Blind.** `drift.shown` is what the owner gets: the card as it was made, its quote, the speaker, the text, the day it was said, and the mark (C19). `drift.passage` is what a session gets (C20): no number of a card in the store either. Neither holds the version, the model, the run, the day of the draw or an answer. Numbers that are for reading leave out what a session has said of a card as long as the owner has yet to judge it.
+- **The answers** are rows of `sample_answers`, and none is ever changed. Of each judge the last one about a card counts, and it counts at its own place in the order. `unclear` counts as not right. Where both have judged, the owner's counts.
+- **The look** at the version comes after each answer, in its transaction, whoever gives it: at the version that made the card and at the active one, because an answer of the owner can let the answers of agents begin or cease to count. A stop makes the version `frozen` (04 §9.1). When the owner activates it again, `judged_from` keeps the number of the last answer until then, and only later ones count. `fsh-people` is watched by the answers of the owner to what an agent has settled as new; when it is frozen, its sessions go on, and all that they say is a proposal.
+- **The take-back** is one transaction: the live quotes of the version are withdrawn, the cards that have no other live quote are suspended by the same function as for every withdrawn quote (`CNF-R4`), and the version is frozen. `take_backs` and `take_back_rows` hold what was changed; the undo brings back these rows and no other, and only where nobody has decided since. The numbers that the owner reads before they type the name are compared again inside the transaction. For the steps of a site (`fsh-read/<site>:<version>`) nothing is frozen: when they are in use they count as broken.
+- **The log of the texts** (`worked_texts`) is written when a card session has ended a text. A copy and a failure write none; a text that is read once more writes one only when it has brought a new card. A source, or on a site its author, is paused with the 20th text in a row without one. What works by itself passes a paused source over; a text that somebody asks for by its address is read, and the source stays paused. `fsh improve resume` (the owner, or an agent outside a session) ends it, and the row says who.
+- **Learning again** (LAY-R2) is tried by the loop at most once in 24 hours for each site; `learn_tries` is written before the session begins.
+- **`forget`** takes the row of the card in its sample away, with the answers. No version is looked at for that.
+
+### 2.6 Run cadence
 
 - After every 20 mining runs or daily, whichever comes first (scheduled like the explorer).
 - On demand: `/finsocnet:improve`.

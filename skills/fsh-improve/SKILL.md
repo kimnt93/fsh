@@ -12,10 +12,11 @@ You put data right with commands that can be taken back, and you write down ever
 
 ## What is due
 
-Look at these, and do the first one that has something. Tell the user what waits for them.
+`fsh improve next` names the first step that you can do now, and what waits for the user: do the one, tell them the other. Then look at these, and do the first one that has something.
 
 | Look at | Something there? |
 |---|---|
+| `fsh improve status` | a version that was stopped (`frozen`): only the user activates one. A paused source: `fsh improve resume <source> --run R` when it should be read all the same. Many wrong cards of one cause: a lesson for `fsh-cards` |
 | `fsh doctor` | an index that is not `ok`: `fsh doctor --repair-fts`, then look again |
 | `fsh skill list` | a newer version of a skill waits (`waits`): the user activates it. For `fsh-cards` and `fsh-people` a gate is due first when the user has changed the pages: show them `fsh skill gate <skill>`, for a terminal of their own |
 | `fsh site list` | a site that is stopped, or whose posts are not found any more (`layout`): the user, or `fsh site learn <site>` |
@@ -37,11 +38,11 @@ Whether two cards are one claim was decided once, often by another model. Judge 
 4. Another answer: weigh both reasons. Yours is better: `fsh decision review <id> --verdict overturned --note "<why>" --run R`, put the cards right (`fsh-cards`: merge, link, retire), and write a lesson. The verdict alone changes no card.
 5. Say how often you agreed. Below 85 of 100 is a lesson for `fsh-cards`.
 
-Whether a quote says what its card says, only a person can judge: you do not see the quote.
+Whether a quote says what its card says, you cannot judge: you do not see the quote. fsh draws cards for that by itself. `fsh improve judge --run R` lets a locked session judge them, and the user judges up to 10 in a week on the page Review of `fsh dashboard`.
 
 ## Take something back
 
-`fsh card get <id> --history` and `fsh card undo --history-id <number> --run R` for a card, `fsh person merges` and `fsh person merge --undo <number> --run R` for people, `fsh review decide <id> --type contradiction --as open` for a contradiction, `fsh card quote <citation id> --restore` for a quote. What the user has decided, only the user takes back.
+`fsh card get <id> --history` and `fsh card undo --history-id <number> --run R` for a card, `fsh person merges` and `fsh person merge --undo <number> --run R` for people, `fsh review decide <id> --type contradiction --as open` for a contradiction, `fsh card quote <citation id> --restore` for a quote. What the user has decided, only the user takes back. All that one version of the instructions has made, or that was read by one version of the marks of a site: `fsh improve take-back <what>`, which only the user types; show it to them with the numbers of `fsh improve status`.
 
 ## The vocabulary
 

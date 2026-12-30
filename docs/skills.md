@@ -15,7 +15,7 @@ A skill is a page that tells an agent how to do one kind of work with fsh. There
 
 ## Versions: what a session follows
 
-Three of the skills have a folder `session/`. Its pages are all that a [locked session](sessions.md#an-agent-reads-for-you) is told: `cards.md`, `read.md` and `learn.md`, `people.md` and `review.md`. They decide what gets into your store, so fsh keeps them in the database, with a version: the first 12 characters of a SHA-256 over the pages.
+Four of the skills have a folder `session/`. Its pages are all that a [locked session](sessions.md#an-agent-reads-for-you) is told: `cards.md`, `read.md` and `learn.md`, `people.md` and `review.md`, and `judge.md`. They decide what gets into your store, so fsh keeps them in the database, with a version: the first 12 characters of a SHA-256 over the pages.
 
 ```bash
 fsh skill list                       # the skills, the version their sessions follow, and whether another one waits
@@ -27,6 +27,7 @@ fsh skill gate fsh-cards             # you alone, in a terminal: which mistakes 
 - **A changed page changes nothing by itself.** The first version ever seen becomes active. Every later one waits as a draft, whoever changed the page: an update of fsh, you, or an agent that has written into the folder. The commands that start a session say so.
 - **Two things make a draft active:** you, with `fsh skill activate`, or the record of a [passed gate](#the-gate-when-a-changed-version-counts) that came with the pages (`fsh-cards` and `fsh-people`). A version that was in use before never comes back by its record, only by you.
 - **Every new card names its version.** `fsh card get <id> --why` shows it for each quote. What a person writes by hand in a terminal says `by-hand`.
+- **A version can stop.** When too many of its checked cards were wrong, or when you take back what it has made, it is `frozen`: it stores nothing more, also in a session that is under way, until you activate it again ([Are the cards right?](improving.md)).
 - **A session that has begun may finish.** When you activate another version meanwhile, its cards are stored with the version that it began with. Every session that starts later follows the new one, and the old one stores nothing in a new run (`CONFLICT`).
 
 ## The gate: when a changed version counts
@@ -48,7 +49,7 @@ It does three things, one after the other, and stops at the first that fails:
 | **The open cases** of `evals/` | it falls by at most 2.0 points. After a larger fall both versions do them twice more, and the mean of the three counts | one session for each case (`fsh-cards`) or for 15 questions (`fsh-people`); results of a version are kept and used again |
 | **The hidden cases,** at least 60 | of 100 cases it loses at most one more than it wins, no card of it is invalid, and it is not more than 2 in 100 below the first version that was measured on them | one use of at most 10 for a set |
 
-**Where mistakes come from.** For `fsh-people`: an answer of an agent that you corrected in `fsh persons review`. For `fsh-cards`: a card that you marked wrong in a sample. For a card the gate asks you once what would have been right, and refuses an answer that the wrong card meets as well.
+**Where mistakes come from.** For `fsh-people`: an answer of an agent that you corrected in `fsh persons review`. For `fsh-cards`: a card that you marked wrong in a [sample](improving.md). For a card the gate asks you once what would have been right, and refuses an answer that the wrong card meets as well.
 
 **What it sends.** The text or the question with the mistake, the open cases and the hidden ones go to the provider of the program that you have chosen. The gate names it, and the number of sessions, before the first one.
 

@@ -55,7 +55,7 @@ fsh read hackernews search "pairs trading" --limit 5 --ui
 | `card` | `validate`, `candidates`, `commit`, `search [--mode]`, `get [--as-of D] [--why]`, `list`, `update`, `quote`, `merge`, `link`, `unlink`, `retire`, `undo`; every card comes with its [support](support.md) |
 | `citation`, `decision` | `citation attribute`; `decision list`, `decision review` |
 | `person` | `candidates`, `match`, `upsert [--update]`, `alias add`, `link add`, `appearance add`, `get`, `list`, `cards`, `merge [--undo]`, `merges`, `avatar add|fetch|list`; `link remove`, `appearance remove`, `alias remove --platform` and `remove` of a person with a tie are [for you alone](persons.md#taking-an-account-a-link-or-a-person-away) |
-| `review` | `list --type person`, `decide`: [whom a text means](persons.md#the-review-list); `--status owner --blind` as you see the questions before you answer, `--status settled --by owner` what you have answered; `--type contradiction`: [two cards that say the opposite](support.md#contradictions) |
+| `review` | `list --type person`, `decide`: [whom a text means](persons.md#the-review-list); `--status owner --blind` as you see the questions before you answer, `--status settled --by owner` what you have answered; `--type contradiction`: [two cards that say the opposite](support.md#contradictions); `--type sample`: [cards to check](improving.md#your-answer), whose answers only you store |
 | `rulebook` (`kb skill`) | `upsert`, `get [--render markdown]`, `list` (person rulebooks) |
 | `queue`, `gap`, `history` | the exploration loop: `queue add|next|update|list|remove` ([who works on what](exploring.md#who-works-on-what)), `gap add|list|update` |
 | `seen` | `check`, `mark`, `list`, `stats` — visited items ([Exploring](exploring.md)) |
@@ -63,6 +63,7 @@ fsh read hackernews search "pairs trading" --limit 5 --ui
 | `search` | unified search over cards, content, persons, rulebooks |
 | `graph`, `timeline` | `graph <node> [--depth 1\|2] [--limit N] [--from D] [--to D]`, `timeline <node>`: [who says what, and how it changed](graph.md) |
 | `lesson`, `feedback` | the improvement loop ([Operations](operations.md)) |
+| `improve` (not below `kb`) | `status`, `next`, `judge`, `resume <source>`, and for you alone `take-back <what> [--undo]`: [are the cards right?](improving.md) |
 
 Use `fsh <group> --help` for flags. Files passed with `--file` may be `-` for stdin; nothing else reads stdin. `--db <file>` names another database than the one `fsh home` shows.
 
