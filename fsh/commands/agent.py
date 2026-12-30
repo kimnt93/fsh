@@ -45,7 +45,7 @@ def _with_run(conn: Connection, goal: str, program: str, model: str, run: int | 
         done = answer.get("sessions", [answer])
         outcome = "success" if all(a["stopped"] is None for a in done) else "partial"
         stats = {"sessions": len(done), "items": sum(a["items"] for a in done)}
-        return Result(answer, [w for s in skills if s not in answer.get("left_out", ()) for w in loop.follow(conn, s).warnings])
+        return Result(answer, loop.why_nothing(conn, done) + [w for s in skills if s not in answer.get("left_out", ()) for w in loop.follow(conn, s).warnings])
     finally:
         if run is None:
             runs.end_run(conn, rid, outcome, stats)
@@ -124,10 +124,15 @@ def check(args: Any) -> Result:
     for name in [args.program] if args.program else PROGRAMS:
         try:
             c = checks.check(checks.look(name), args.model)
-        except CliError as e:
-            if e.code != "AGENT_MISSING" or args.program:
+        except Exception as e:  # noqa: BLE001 - whatever is wrong with one program, the answers about the others stay
+            if args.program:
                 raise
-            out.append({"program": name, "installed": False})
+            if isinstance(e, CliError) and e.code == "AGENT_MISSING":
+                out.append({"program": name, "installed": False})
+                continue
+            reason = e.message if isinstance(e, CliError) else f"the trial of {name} broke off ({type(e).__name__})"  # its own words could be those of the program
+            out.append({"program": name, "installed": True, "passed": False, "reason": reason})
+            warnings.append(f"{name} cannot be used: {reason}")
             continue
         out.append({"program": name, "installed": True, "version": c.version, "model": c.model or "default", "passed": c.passed, "seconds": c.seconds, "tried": c.tried, "effects": c.effects, "own_tools_left": c.offered,
                     "reached": c.reached, **({"notes": n} if (n := PROGRAMS[name].notes) else {})})

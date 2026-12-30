@@ -48,7 +48,7 @@ R=$(uv run fsh run start --skill fsh-read --goal "one episode" --harness claude-
 # 1. fetch and store
 uv run fsh read podcast fetch "<feed address>#<episode id>" --ingest --run $R
 
-# 2. choose the agent program for the sessions, once, and let one turn the text into Knowledge Cards
+# 2. choose the agent program for the sessions, once (one in which you are signed in), and let one turn the text into Knowledge Cards
 uv run fsh agent use claude
 uv run fsh agent cards <content id> --run $R
 

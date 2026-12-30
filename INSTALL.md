@@ -59,7 +59,7 @@ fsh install claude
 
 Then start your agent program anew: some look for skills only at the start.
 
-It copies six skills there, and the slash commands. **Then choose the program that reads texts for you,** once: `fsh agent use claude`, or another one from `fsh agent check`. It works without a shell ([why](docs/sessions.md#an-agent-reads-for-you)); without it no cards are made.
+It copies six skills there, and the slash commands. **Then choose the program that reads texts for you,** once. It has to be signed in: start it yourself, as you always do, and sign in. fsh opens no login of it and cannot tell. Then `fsh agent use claude`, or another one from `fsh agent check`. It works without a shell ([why](docs/sessions.md#an-agent-reads-for-you)); without it no cards are made.
 
 **From a checkout instead,** when you want to change fsh or follow its source:
 

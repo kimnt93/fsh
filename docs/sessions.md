@@ -188,10 +188,12 @@ An answer looks like this, whoever asks:
 
 `next` are numbers of the queue, `stopped` is the code of what ended the session early, `blocked` counts requests of the page that were stopped.
 
+**You sign in to the program yourself,** by starting it as you always do. `fsh agent check` cannot tell whether you have, because it uses an invented key. A program that ends before its first call gives `"stopped": "AGENT_ENDED"`, `"calls": 0` and one warning, which names it: most often nobody is signed in there. One that ends later gives the same code without that warning ([what to do](troubleshooting.md)).
+
 **How a session is locked.**
 
 - fsh starts the program in an empty folder, with the switches that take its own tools away and with these variables only: `PATH`, `HOME`, `USER`, `LANG`, `TMPDIR`, and the one that names the program's own folder. Your keys are not among them. If the program needs one, name its variable: `fsh agent use codex --key-from OPENAI_API_KEY`. fsh keeps the name, never the value.
-- A switch that a version does not know would be passed over without a word. So fsh **tries every version** before it starts a session with it: a stand-in for the model on 127.0.0.1 asks for a shell, files, web addresses, sub-agents and whatever else the program still offers, and fsh looks from outside whether anything happened. If it did, the program starts no session (`AGENT_REFUSED`). An update of the program is checked again by itself, and every check counts for seven days.
+- A switch that a version does not know would be passed over without a word. So fsh **tries every version** before it starts a session with it: a stand-in for the model on 127.0.0.1 asks for a shell, files, web addresses, sub-agents and whatever else the program still offers, and fsh looks from outside whether anything happened. If it did, the program starts no session (`AGENT_REFUSED`). One that could not be tried at all, such as one that does not say its version, starts none either: `fsh agent check` shows it with `"passed": false` and its `reason`, and goes on with the next one. An update of the program is checked again by itself, and every check counts for seven days.
 - A session ends when the program says so, after 40 calls, or after 15 minutes. Then fsh ends every process that the program has started. A program that hinders this, for example by ending the part of fsh that watches over it, fails the check and starts no session.
 - What the program prints is thrown away.
 - It follows the active [version of its instructions](skills.md#versions-what-a-session-follows), from the store and not from the disk.
