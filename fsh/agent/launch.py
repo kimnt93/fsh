@@ -483,7 +483,7 @@ def _serve(session: Session, door: Any, kept: Kept) -> str:
                     client.close()
                     client = None
             elif kept.word in ready:  # only when nothing is left to answer
-                return "program"
+                return session.over or "program"  # the keeper ends the program when the time is up, and fsh may wake later
         return why
     finally:
         if client:

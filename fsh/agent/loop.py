@@ -119,6 +119,16 @@ def _stopped(report: Mapping[str, Any], ended: Ended) -> str | None:
     return report["stopped"] or {"done": None, "calls": "CALLS_USED", "time": "TIME_USED"}.get(ended.why, "AGENT_ENDED")
 
 
+def why_nothing(conn: Connection, sessions: Sequence[Mapping[str, Any]]) -> list[str]:
+    """One warning when a program ended by itself before its first call, however many sessions went that way. What it printed is thrown away, so fsh knows
+    only the likely reason."""
+    mute = next((s["session"] for s in sessions if s["stopped"] == "AGENT_ENDED" and not s["calls"]), None)
+    if mute is None:
+        return []
+    name = conn.execute("SELECT program FROM agent_sessions WHERE id = ?", (mute,)).fetchone()[0]
+    return [f"`{name}` ended before its first call, most often because nobody is signed in there: start `{name}` once yourself and sign in, then run the same command again"]
+
+
 def _start(agent: Agent, tools: launch.Tools, prompt: str, seconds: float) -> Ended:
     session = launch.Session(tools, CALLS, seconds)
     return launch.run(tools, lambda socket: agent.argv(Start(socket, Path(socket).with_name("work"), prompt, agent.model)), agent.env, session=session)
