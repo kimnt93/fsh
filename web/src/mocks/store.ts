@@ -640,7 +640,7 @@ export function createStore(world: World): Store {
   /** As on the real page an answer waits on the list; here no terminal ever stores it. */
   function decide(decision: Decision): { id: number } {
     const { type, id } = decision;
-    if (type !== "sample" && reviews.held[type === "person" ? "persons" : "contradictions"].some((one) => one.decision.id === id)) {
+    if (reviews.held[type === "person" ? "persons" : type === "sample" ? "samples" : "contradictions"].some((one) => one.decision.id === id)) {
       throw new CommandError("CONFLICT", "another window has put an answer to this question on the list", "take that one back first");
     }
     const next = hold(reviews, decision);

@@ -16,6 +16,7 @@ const SKILLS: Record<string, string> = {
   "fsh-people": "Finding out who somebody is",
   "fsh-answer": "Answering questions",
   "fsh-read": "Reading sites",
+  "fsh-improve": "Checking cards",
 };
 const skillName = (skill: string) => SKILLS[skill] ?? skill;
 
@@ -23,9 +24,19 @@ export function ImprovementView({ load, onRetry }: ImprovementProps) {
   return (
     <Screen title="Improvement" lead="Do the agents still do good work, and what does it cost you?">
       <Loaded what="The numbers" load={load} onRetry={onRetry}>
-        {(status) => (status.versions.length === 0 ? <Nothing line={status.line} /> : <Full status={status} />)}
+        {(status) => (status.periods.length === 0 ? <Unmeasured status={status} /> : <Full status={status} />)}
       </Loaded>
     </Screen>
+  );
+}
+
+/** Nothing is judged yet. What needs a repair is told all the same. */
+function Unmeasured({ status }: { status: ImproveStatus }) {
+  return (
+    <>
+      <Nothing line={status.line} />
+      {status.broken.length + status.paused_sources.length > 0 ? <Broken status={status} /> : null}
+    </>
   );
 }
 
@@ -65,16 +76,22 @@ function Full({ status }: { status: ImproveStatus }) {
   );
 }
 
+/** The answers of a session count only while it agrees with the owner; then the page says whose they are. */
+const whoChecked = (periods: PrecisionPeriod[]) => (periods.every((period) => period.by_you === period.judged) ? "you" : "you and an agent");
+
 /** One sentence that answers the screen's question before any chart. */
 function Verdict({ status }: { status: ImproveStatus }) {
   const cards = status.periods.filter((period) => period.skill === "fsh-cards").slice(-5);
+  if (cards.length === 0) {
+    return <Nothing line={status.line} />;
+  }
   const judged = cards.reduce((sum, period) => sum + period.judged, 0);
   const right = cards.reduce((sum, period) => sum + period.right, 0);
   const inTime = status.minutes_per_100_cards <= status.minutes_limit;
   return (
     <Stack gap={1}>
       <Text variant="lead">
-        {`${count(right)} of the last ${count(judged)} cards that you checked were right. You spent ${status.minutes_per_100_cards} minutes on 100 new cards; ${inTime ? "the limit is" : "that is over the limit of"} ${status.minutes_limit}.`}
+        {`${count(right)} of the last ${count(judged)} cards that ${whoChecked(cards)} checked were right. You spent ${status.minutes_per_100_cards} minutes on 100 new cards; ${inTime ? "the limit is" : "that is over the limit of"} ${status.minutes_limit}.`}
       </Text>
       <TextLink to={paths.review("samples")} label="Check more cards" />
     </Stack>
@@ -89,7 +106,7 @@ function Precision({ skill, periods, line, explain }: { explain: boolean; skill:
       <Intervals
         label={`${skillName(skill)}: the share that was right, by month`}
         line={line}
-        from={40}
+        from={shown.some((period) => period.low < 40) ? 0 : 40}
         points={shown.map((period) => ({
           key: `${period.version} ${period.from}`,
           label: `${monthName(period.from.slice(0, 7))}${versions.length > 1 ? `, version ${versions.indexOf(period.version) + 1}` : ""}`,
@@ -101,7 +118,7 @@ function Precision({ skill, periods, line, explain }: { explain: boolean; skill:
       />
       {explain ? (
         <Text variant="small" tone="muted">
-          The dot is what you found; the bar is where the true share lies with 95 % certainty. A version is stopped only when even the best end of the bar over its last 100 checks is below the line.
+          {`The dot is what ${whoChecked(periods)} found; the bar is where the true share lies with 95 % certainty. A version is stopped only when even the best end of the bar over its last 100 checks is below the line.`}
         </Text>
       ) : null}
       <Disclosure label="The same as a table">
@@ -172,7 +189,7 @@ function Broken({ status }: { status: ImproveStatus }) {
         <Disclosure label={`Paused because nothing came of them (${paused.length})`} open={paused.length < 4}>
           <List label="Paused sources">
             {paused.map((source) => (
-              <ListRow key={source.title} title={source.title}>
+              <ListRow key={`${source.platform} ${source.title} ${source.since}`} title={source.title}>
                 <Text variant="small" tone="muted">{`${source.platform} · ${some(source.contents, "text")} without a card · since ${day(source.since)}`}</Text>
               </ListRow>
             ))}
@@ -185,11 +202,12 @@ function Broken({ status }: { status: ImproveStatus }) {
 
 function Gates({ status }: { status: ImproveStatus }) {
   return (
-    <Section title="Tests of new versions" note="a new one must win clearly against the old one">
+    <Section title="Tests of new versions" note="a new one must repair a mistake and be no worse elsewhere">
+      {status.gates.length === 0 ? <Text tone="muted">No changed version was tested yet.</Text> : null}
       <List label="Tests of new versions">
         {status.gates.map((gate) => (
           <ListRow key={`${gate.skill} ${gate.version}`} title={skillName(gate.skill)} trailing={<Badge label={gate.passed ? "Passed" : "Not passed"} tone="outline" />}>
-            <Text variant="small">{`Better in ${gate.wins}, worse in ${gate.losses} of ${gate.cases} cases (p = ${gate.p}, at most 0.05)`}</Text>
+            <Text variant="small">{`Worse in ${gate.losses}, better in ${gate.wins} of ${gate.cases} cases; the mistake solved ${gate.mistake.old} of ${gate.mistake.runs} times before, ${gate.mistake.new} of ${gate.mistake.runs} now`}</Text>
             <Text variant="small" tone="muted">{`${day(gate.at)} · version ${gate.version.slice(0, 7)}`}</Text>
           </ListRow>
         ))}

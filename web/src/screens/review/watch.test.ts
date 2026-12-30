@@ -78,4 +78,14 @@ describe("the seconds of an answer", () => {
       expect(new Watch(() => storage, time.of).seconds(one)).toBe(0);
     }
   });
+  it("of a card is another one than of a question with the same number", () => {
+    const [time, storage] = [clocks(), stored()];
+    const [people, cards] = [new Watch(() => storage, time.of), new Watch(() => storage, time.of, "sample")];
+    people.see(one);
+    time.pass(5);
+    cards.look(one);
+    time.pass(7);
+    expect([cards.saw(one), cards.seconds(one), people.seconds(one)]).toEqual([false, 7, null]);
+    expect(new Watch(() => storage, time.of, "sample").seconds(one)).toBe(7);
+  });
 });

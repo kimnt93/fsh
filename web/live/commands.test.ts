@@ -2,9 +2,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { PersonDecision } from "../src/contract/fsh";
+import type { PersonDecision, SampleDecision } from "../src/contract/fsh";
 import { flat, shellWord, word } from "../src/screens/format";
-import { answersCommand, answerWord, contradictionCommand, reopenCommand } from "../src/screens/review/commands";
+import { answersCommand, answerWord, cardsCommand, cardWord, contradictionCommand, reopenCommand } from "../src/screens/review/commands";
 
 // What the page shows for a terminal, read by real shells, and in the form that the command takes. The same
 // file of examples is read by tests/dashboard/test_page.py, which gives each one to the command itself.
@@ -60,8 +60,10 @@ describe("a text in a command", () => {
 interface Examples {
   lists: { answers: PersonDecision[]; text: string }[];
   refused: PersonDecision[];
+  cards: { answers: SampleDecision[]; text: string }[];
+  refused_cards: SampleDecision[];
 }
-const { lists, refused } = JSON.parse(readFileSync(new URL("./answers.examples.json", import.meta.url), "utf8")) as Examples;
+const { lists, refused, cards, refused_cards: refusedCards } = JSON.parse(readFileSync(new URL("./answers.examples.json", import.meta.url), "utf8")) as Examples;
 
 describe("the list of answers in one command", () => {
   it("is what the examples say", () => {
@@ -79,6 +81,22 @@ describe("the list of answers in one command", () => {
   it.each(SHELLS)("%s hands it over in one piece", (shell) => {
     for (const { answers, text } of lists) {
       expect(typed(shell, answersCommand(answers))).toEqual(["fsh", "persons", "review", "--answers", text]);
+    }
+  });
+});
+
+describe("the list of judged cards in one command", () => {
+  it("is what the examples say, and has no word for an answer that the command does not take", () => {
+    expect(cards.length).toBeGreaterThan(3);
+    for (const { answers, text } of cards) {
+      expect(cardsCommand(answers)).toBe(`fsh review decide --type sample --answers '${text}'`);
+    }
+    expect(refusedCards.length).toBeGreaterThan(5);
+    expect(refusedCards.map(cardWord)).toEqual(refusedCards.map(() => null));
+  });
+  it.each(SHELLS)("%s hands it over in one piece", (shell) => {
+    for (const { answers, text } of cards) {
+      expect(typed(shell, cardsCommand(answers))).toEqual(["fsh", "review", "decide", "--type", "sample", "--answers", text]);
     }
   });
 });

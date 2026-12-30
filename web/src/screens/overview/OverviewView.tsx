@@ -168,7 +168,7 @@ function Precision({ improve }: { improve: ImproveStatus }) {
   return (
     <Section title="Cards that are right">
       <Stack gap={1}>
-        <Text variant="lead">{`${last.right} of ${last.judged} that you checked since ${day(last.from)}`}</Text>
+        <Text variant="lead">{`${last.right} of ${last.judged} that ${last.by_you === last.judged ? "you" : "you and an agent"} checked since ${day(last.from)}`}</Text>
         <Text variant="small" tone="muted">
           {holds ? `The true share lies between ${last.low} and ${last.high} %; the line is ${improve.line} %.` : `Below the line of ${improve.line} %.`}
         </Text>

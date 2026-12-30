@@ -1,4 +1,4 @@
-import type { Candidate, ContradictionDecision, Dropped, PersonAnswer, PersonDecision, Proposal, Sample } from "../../contract/fsh";
+import type { Candidate, ContradictionDecision, Dropped, NextSample, PersonAnswer, PersonDecision, Proposal, ReviewType, Sample, SampleCause, SampleDecision } from "../../contract/fsh";
 import {
   Badge,
   Balance,
@@ -24,17 +24,17 @@ import { capital, claimLines, count, day, some } from "../format";
 import type { Load } from "../load";
 import { paths } from "../paths";
 import { Loaded } from "../shared";
-import { answersCommand, contradictionCommand, MOST_ANSWERS, reopenCommand } from "./commands";
+import { answersCommand, cardsCommand, contradictionCommand, MOST_ANSWERS, reopenCommand } from "./commands";
 import {
   asked,
   explained,
   isFull,
   missing,
   openContradictions,
-  openSamples,
   ownAnswer,
   sawProposal,
   settledPersons,
+  shownSample,
   tabCount,
   type PersonQuestion,
   type ReviewEvent,
@@ -90,7 +90,7 @@ function Body({ state, dispatch }: Part) {
   if (isFull(state.queue, state.tab)) {
     return (
       <Notice title="Store these first">
-        <Text>{`The list holds ${MOST_ANSWERS} answers, and ${state.tab === "people" ? "one command takes no more" : "that is enough for one time in the terminal"}. The next question is here when they are stored.`}</Text>
+        <Text>{`The list holds ${MOST_ANSWERS} answers, and ${state.tab === "contradictions" ? "that is enough for one time in the terminal" : "one command takes no more"}. The next ${state.tab === "samples" ? "card" : "question"} is here when they are stored.`}</Text>
       </Notice>
     );
   }
@@ -102,22 +102,37 @@ function Body({ state, dispatch }: Part) {
   if (state.tab === "contradictions") {
     return openContradictions(state).length > 0 ? <ContradictionPart state={state} dispatch={dispatch} total={total} /> : <Done state={state} />;
   }
-  const sample = openSamples(state)[0];
+  const sample = shownSample(state);
   return sample ? <SamplePart state={state} dispatch={dispatch} sample={sample} total={total} /> : <Done state={state} />;
 }
 
 function Done({ state }: { state: ReviewState }) {
-  const { for_an_agent: agents, waiting, held } = state.queue;
+  const { for_an_agent: agents, waiting, held, next_sample: next } = state.queue;
   const rest = waiting.person + waiting.contradiction + waiting.sample;
-  const more = held.persons.length + held.contradictions.length > 0;
+  const more = held.persons.length + held.contradictions.length + held.samples.length > 0;
   return (
     <Notice title={rest === 0 ? `Nothing ${more ? "else " : ""}waits for you` : "Nothing is left on this list"}>
-      <Text>{rest === 0 ? "A question comes here when an agent has a proposal that only you can settle." : `On the other lists: ${some(rest, "question")}.`}</Text>
+      {state.tab === "samples" ? <Text>{nextText(next)}</Text> : null}
+      {state.tab === "samples" && rest === 0 ? null : (
+        <Text>{rest === 0 ? "A question comes here when an agent has a proposal that only you can settle." : `On the other lists: ${some(rest, "question")}.`}</Text>
+      )}
       {agents > 0 ? (
         <Text variant="small">{`${some(agents, "question")} about people ${agents === 1 ? "waits" : "wait"} for an agent to look at first.`}</Text>
       ) : null}
     </Notice>
   );
+}
+
+/** When there is something to check again. */
+function nextText(next: NextSample | null): string {
+  if (next === null) {
+    return "No cards are drawn while no version of the instructions for cards is in use.";
+  }
+  const { cards_missing: missing, day: until } = next;
+  if (missing === 0) {
+    return "The next cards are drawn at random when an agent works next.";
+  }
+  return `The next cards are drawn at random after ${some(missing, "more new card")}${until === null ? "" : `, or on ${day(until)}`}.`;
 }
 
 const nameOf = (question: PersonQuestion) => question.mention.name ?? question.mention.handle ?? question.page ?? "this voice";
@@ -150,6 +165,19 @@ function heldText(question: PersonQuestion, { as, person }: PersonDecision): str
 }
 const heldCards = ({ as }: ContradictionDecision) => (as === "explained" ? "both cards are right, each in its own case" : "the two cards do not contradict each other");
 
+const CAUSES: readonly { value: SampleCause; label: string }[] = [
+  { value: "quote", label: "The quote does not say it" },
+  { value: "condition", label: "A condition is missing" },
+  { value: "person", label: "It is another person" },
+  { value: "worthless", label: "It says nothing of use" },
+];
+
+/** “Sell a third on day three”: wrong, a condition is missing */
+function heldCard(sample: Sample, { as, cause }: SampleDecision): string {
+  const why = CAUSES.find(({ value }) => value === cause)?.label ?? "";
+  return `“${sample.card.subject}”: ${as === "right" ? "right" : as === "unclear" ? "cannot be told" : `wrong, ${why.charAt(0).toLowerCase()}${why.slice(1)}`}`;
+}
+
 /** The answers that the owner has given here and not yet confirmed. The page cannot store them: a terminal can. */
 function Waits({ state, dispatch }: Part) {
   const { held, can_answer: ours } = state.queue;
@@ -160,26 +188,26 @@ function Waits({ state, dispatch }: Part) {
       </Notice>
     );
   }
-  const back = (type: "person" | "contradiction", id: number) => () => dispatch({ type: "took_back", about: { type, id } });
-  const [first, ...more] = held.persons;
-  const cards = state.tab === "contradictions";
+  const back = (type: ReviewType, id: number) => () => dispatch({ type: "took_back", about: { type, id } });
+  const [cards, samples] = [state.tab === "contradictions", state.tab === "samples"];
+  const people = !cards && !samples;
+  const elsewhere = (answers: number, about: string, list: string) =>
+    answers > 0 ? <Text variant="small">{`${some(answers, "answer")} about ${about} ${answers === 1 ? "waits" : "wait"} for your terminal, too: see ${list}.`}</Text> : null;
   return (
     <>
-      {first && !cards ? (
-        <Notice
-          title={more.length === 0 ? `Waits for your terminal: ${heldText(first.question, first.decision)}` : `Waits for your terminal: ${some(held.persons.length, "answer")}`}
-          action={more.length === 0 ? { label: "Take it back", onPress: back("person", first.decision.id) } : undefined}
-        >
-          {more.length > 0 ? (
-            <List label="Answers for your terminal">
-              {held.persons.map(({ decision, question }) => (
-                <ListRow key={decision.id} title={heldText(question, decision)} trailing={<Button label="Take it back" about={heldText(question, decision)} variant="secondary" onPress={back("person", decision.id)} />} />
-              ))}
-            </List>
-          ) : null}
-          <Command>{answersCommand(held.persons.map(({ decision }) => decision))}</Command>
-          <Text variant="small">Paste it in a terminal of your own, read the list and type people.</Text>
-        </Notice>
+      {people ? (
+        <OneCommand
+          rows={held.persons.map(({ decision, question }) => ({ id: decision.id, text: heldText(question, decision), back: back("person", decision.id) }))}
+          command={answersCommand(held.persons.map(({ decision }) => decision))}
+          word="people"
+        />
+      ) : null}
+      {samples ? (
+        <OneCommand
+          rows={held.samples.map(({ decision, question }) => ({ id: decision.id, text: heldCard(question, decision), back: back("sample", decision.id) }))}
+          command={cardsCommand(held.samples.map(({ decision }) => decision))}
+          word="cards"
+        />
       ) : null}
       {cards
         ? held.contradictions.map(({ decision, question }) => (
@@ -190,24 +218,55 @@ function Waits({ state, dispatch }: Part) {
             </Notice>
           ))
         : null}
-      {!cards && held.contradictions.length > 0 ? <Text variant="small">{`${some(held.contradictions.length, "answer")} about two cards ${held.contradictions.length === 1 ? "waits" : "wait"} for your terminal, too: see Contradictions.`}</Text> : null}
-      {cards && first ? <Text variant="small">{`${some(held.persons.length, "answer")} about people ${more.length === 0 ? "waits" : "wait"} for your terminal, too: see People.`}</Text> : null}
+      {cards ? null : elsewhere(held.contradictions.length, "two cards", "Contradictions")}
+      {people ? null : elsewhere(held.persons.length, "people", "People")}
+      {samples ? null : elsewhere(held.samples.length, "one card each", "Cards to check")}
     </>
   );
 }
 
+/** Answers that one command stores together, after the word that it asks for. */
+function OneCommand({ rows, command, word }: { rows: { id: number; text: string; back: () => void }[]; command: string; word: string }) {
+  const [first, ...more] = rows;
+  return first ? (
+    <Notice
+      title={more.length === 0 ? `Waits for your terminal: ${first.text}` : `Waits for your terminal: ${some(rows.length, "answer")}`}
+      action={more.length === 0 ? { label: "Take it back", onPress: first.back } : undefined}
+    >
+      {more.length > 0 ? (
+        <List label="Answers for your terminal">
+          {rows.map((row) => (
+            <ListRow key={row.id} title={row.text} trailing={<Button label="Take it back" about={row.text} variant="secondary" onPress={row.back} />} />
+          ))}
+        </List>
+      ) : null}
+      <Command>{command}</Command>
+      <Text variant="small">{`Paste it in a terminal of your own, read the list and type ${word}.`}</Text>
+    </Notice>
+  ) : null;
+}
+
 /** No answer leaves the list without a line that says why. */
 function DroppedLines({ state, dispatch }: Part) {
-  const { dropped, persons, contradictions, can_answer: ours } = state.queue;
+  const { dropped, persons, contradictions, samples, can_answer: ours } = state.queue;
   return ours ? (
     <>
       {dropped.map(({ about, why }) => {
         const person = about?.type === "person" ? persons.find((row) => row.id === about.id) : undefined;
-        const what = person ? `“${nameOf(person)}”` : about?.type === "person" ? `question ${about.id}` : `contradiction ${about?.id ?? ""}`;
-        const again = about?.type === "person" ? person?.status === "owner" : contradictions.some((row) => row.id === about?.id);
+        const card = about?.type === "sample" ? samples.find((row) => row.id === about.id) : undefined;
+        const what = person
+          ? `“${nameOf(person)}”`
+          : card
+            ? `“${card.card.subject}”`
+            : about?.type === "person"
+              ? `question ${about.id}`
+              : about?.type === "sample"
+                ? `the card to check with number ${about.id}`
+                : `contradiction ${about?.id ?? ""}`;
+        const again = about?.type === "person" ? person?.status === "owner" : about?.type === "sample" ? card !== undefined : contradictions.some((row) => row.id === about?.id);
         return (
           <Notice key={about ? `${about.type}:${about.id}` : "all"} title={droppedTitle(why, what)} action={{ label: "All right", onPress: () => dispatch({ type: "took_back", about }) }}>
-            <Text>{why === "unreadable" ? "Please answer again: what was on it is not stored." : again ? "Your answer was taken off the list, and the question is here again." : "Your answer was taken off the list."}</Text>
+            <Text>{why === "unreadable" ? "Please answer again: what was on it is not stored." : again ? `Your answer was taken off the list, and the ${card ? "card" : "question"} is here again.` : "Your answer was taken off the list."}</Text>
           </Notice>
         );
       })}
@@ -517,18 +576,14 @@ function ContradictionPart({ state, dispatch, total }: Part & { total: number })
 
 // --- a card drawn at random -----------------------------------------------------------------------------------
 
-const CAUSES = [
-  { value: "quote", label: "The quote does not say it" },
-  { value: "condition", label: "A condition is missing" },
-  { value: "person", label: "It is another person" },
-  { value: "worthless", label: "It says nothing of use" },
-] as const;
-
 function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample; total: number }) {
   const busy = state.step.name === "saving";
-  const send = (as: "right" | "wrong" | "unclear", cause: string | null = null) => dispatch({ type: "sent", decision: { type: "sample", id: sample.id, as, cause } });
+  // How long it took, the page adds.
+  const send = (as: SampleDecision["as"], cause: SampleCause | null = null) => dispatch({ type: "sent", decision: { type: "sample", id: sample.id, mark: sample.mark, as, cause, seconds: null } });
+  const { conditions = [], numbers = {}, invalidation } = sample.card;
+  const listed = Object.entries(numbers).map(([name, value]) => `${name} ${value}`);
   return (
-    <Section title="Does the card say what the quote says?" note={`${place(total)}, drawn at random on ${day(sample.drawn_at)}`} focusOn={sample.id}>
+    <Section title="Does the card say what the quote says?" note={`${place(total)}, drawn at random`} focusOn={sample.id}>
       <Columns
         share="even"
         main={
@@ -539,7 +594,7 @@ function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample;
             <Quote>{sample.quote}</Quote>
             <Stack direction="row" gap={2} align="baseline" wrap>
               <Text weight="bold">{sample.person ?? "Unknown voice"}</Text>
-              <TextLink source={sample.link} label={sample.title} />
+              <TextLink source={sample.link} label={sample.title ?? "A text without a title"} />
               <Text variant="small">{day(sample.day_said)}</Text>
             </Stack>
           </Tint>
@@ -551,10 +606,13 @@ function SamplePart({ state, dispatch, sample, total }: Part & { sample: Sample;
             </Text>
             <TextLink to={paths.card(sample.card.id)} label={sample.card.subject} weight="bold" />
             <Claim lines={claimLines(sample.card.claim)} />
+            {conditions.length > 0 ? <Text variant="small" tone="muted">{`Holds when: ${conditions.join("; ")}`}</Text> : null}
+            {listed.length > 0 ? <Text variant="small" tone="muted">{`Its numbers: ${listed.join("; ")}`}</Text> : null}
+            {invalidation ? <Text variant="small" tone="muted">{`No longer holds when: ${invalidation}`}</Text> : null}
           </Tint>
         }
       />
-      {state.draft.cause === "asked" ? (
+      {!state.queue.can_answer ? null : state.draft.cause === "asked" ? (
         <Stack gap={3}>
           <Text weight="bold">What is wrong with it?</Text>
           <Stack direction="row" gap={3} wrap>

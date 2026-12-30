@@ -2,7 +2,7 @@
 // live/client.ts asks `fsh dashboard`, which runs a fixed list of reading commands; src/mocks answers
 // the same calls from invented data. `make live` walks over these types and compares each field with
 // the real answers, so a field stands here only when a command gives it, and may be null only when a
-// row can lack it. Three things have no command yet: the samples of the review, `improve` and `decide`.
+// row can lack it. `decide` has no command here: an answer waits in the browser until a terminal has it.
 
 // --- the envelope ------------------------------------------------------------------------------------------
 
@@ -532,17 +532,23 @@ export interface Contradiction {
   mark: string;
 }
 
-/** One card drawn to be judged (planned: `fsh review list --type sample`). */
+/** One card drawn to be judged, as it was made. Neither who or what has made it stands here nor what a judge has said: both would lead the answer. */
 export interface Sample {
   id: number;
-  version: string;
-  drawn_at: string;
-  card: { id: number; subject: string; claim: string };
+  card: { id: number; subject: string; claim: string; conditions?: string[]; numbers?: Record<string, number | string>; invalidation?: string };
   quote: string;
   person: string | null;
-  title: string;
-  link: string;
+  title: string | null;
+  link: string | null;
   day_said: string;
+  /** What tells this card from the same one after a change; an answer carries it. */
+  mark: string;
+}
+
+/** When cards are drawn again: with so many more new ones, or on that day. Without a day one is enough; with 0 it happens when an agent works next. */
+export interface NextSample {
+  cards_missing: number;
+  day: string | null;
 }
 
 /** An answer that waits in this browser until the owner has typed its command, with the question as it is now. */
@@ -554,7 +560,7 @@ export interface Held<Given, Question> {
 /** An answer that has left the list although this page did not see it stored. */
 export interface Dropped {
   /** Null: the list itself could not be read. */
-  about: { type: "person" | "contradiction"; id: number } | null;
+  about: { type: ReviewType; id: number } | null;
   why: "changed" | "settled" | "unreadable";
 }
 
@@ -567,7 +573,9 @@ export interface ReviewQueue {
   persons: PersonReview[];
   contradictions: Contradiction[];
   samples: Sample[];
-  held: { persons: Held<PersonDecision, PersonReview>[]; contradictions: Held<ContradictionDecision, Contradiction>[] };
+  /** Null: no version of the instructions for cards is in use. */
+  next_sample: NextSample | null;
+  held: { persons: Held<PersonDecision, PersonReview>[]; contradictions: Held<ContradictionDecision, Contradiction>[]; samples: Held<SampleDecision, Sample>[] };
   dropped: Dropped[];
   /** False when a program has started the dashboard: only the owner answers. */
   can_answer: boolean;
@@ -595,9 +603,23 @@ export interface ContradictionDecision {
   when_b?: string;
 }
 
-export type Decision = PersonDecision | ContradictionDecision | { type: "sample"; id: number; as: "right" | "wrong" | "unclear"; cause: string | null };
+export type SampleCause = "quote" | "condition" | "person" | "worthless";
 
-// --- fsh improve status (planned) -------------------------------------------------------------------------
+export interface SampleDecision {
+  type: "sample";
+  id: number;
+  /** Of the card as it stood on the screen. */
+  mark: string;
+  as: "right" | "wrong" | "unclear";
+  /** Why it is wrong; null for every other answer. */
+  cause: SampleCause | null;
+  /** From the first look at the card to the answer, at most 300. */
+  seconds: number | null;
+}
+
+export type Decision = PersonDecision | ContradictionDecision | SampleDecision;
+
+// --- fsh improve status -----------------------------------------------------------------------------------
 
 /** Judged cards of one period of one version, with its 95 % Wilson interval, all in percent. */
 export interface PrecisionPeriod {
@@ -606,6 +628,8 @@ export interface PrecisionPeriod {
   from: string;
   to: string;
   judged: number;
+  /** Those of them that the owner has judged; the others are the answers of a session. */
+  by_you: number;
   right: number;
   low: number;
   high: number;
@@ -627,7 +651,8 @@ export interface GateResult {
   wins: number;
   losses: number;
   cases: number;
-  p: number;
+  /** Of so many runs each: how often the old and the new version did the named mistake right. */
+  mistake: { runs: number; old: number; new: number };
   passed: boolean;
 }
 

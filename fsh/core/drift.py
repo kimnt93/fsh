@@ -120,14 +120,15 @@ def _active(conn: Connection, skill: str) -> Row | None:
 
 
 def next_sample(conn: Connection, now: str | None = None) -> dict[str, Any] | None:
-    """When the next sample is due: with how many more cards, or on which day. `why` says that it is due now. None: no version is active."""
+    """When the next sample is due: with how many more cards, or on which day if at least one is there by then. `why` says that it is due now, and without a `day` that
+    day is over: then one card is enough. None: no version is active."""
     if (v := _active(conn, "fsh-cards")) is None:
         return None
     fresh = conn.execute(f"SELECT COUNT(*) {_FRESH}", (v["version"],)).fetchone()[0]
     last = conn.execute("SELECT MAX(drawn_at) FROM samples WHERE skill = 'fsh-cards'").fetchone()[0]
-    day = _later(max(last or "", v["since"]), DAYS)
-    why = "cards" if fresh >= NEW_CARDS else "days" if fresh and (now or utc_now()) >= day else None
-    return {"version": v["version"], "new_cards": fresh, "cards_missing": max(0, NEW_CARDS - fresh), "day": day, "why": why}
+    over = (now or utc_now()) >= (day := _later(max(last or "", v["since"]), DAYS))
+    why = "cards" if fresh >= NEW_CARDS else "days" if fresh and over else None
+    return {"version": v["version"], "new_cards": fresh, "cards_missing": 0 if why else 1 if over else NEW_CARDS - fresh, "day": None if over else day[:10], "why": why}
 
 
 def draw(conn: Connection, run_id: int | None) -> dict[str, Any] | None:
@@ -426,7 +427,7 @@ def periods(conn: Connection) -> list[dict[str, Any]]:
             for of in months.values():
                 low, high = interval(right := sum(a.right for a in of), len(of))
                 days = sorted(a.day[:10] for a in of)
-                out.append({"skill": skill, "version": version, "from": days[0], "to": days[-1], "judged": len(of), "right": right, "low": round(100 * low, 1), "high": round(100 * high, 1)})
+                out.append({"skill": skill, "version": version, "from": days[0], "to": days[-1], "judged": len(of), "by_you": sum(a.by == "owner" for a in of), "right": right, "low": round(100 * low, 1), "high": round(100 * high, 1)})
     return sorted(out, key=lambda p: (p["skill"], p["from"], p["to"], p["version"]))
 
 
