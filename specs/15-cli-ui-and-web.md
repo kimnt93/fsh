@@ -28,7 +28,7 @@ The CLI is the interface: JSON by default, a human view with `--ui`. `fsh dashbo
 | 421 `URL_REFUSED` | another name than `127.0.0.1:<port>` |
 | 409 `CONFLICT` | the code of fsh has changed since the start |
 
-**Rules** `DSH-R1` to `DSH-R11`, in `logic.json` word for word, each with a planted fault that its check notices.
+**Rules** `DSH-R1` to `DSH-R12`, in `logic.json` word for word, each with a planted fault that its check notices.
 
 **The page** asks the helper process through the server; a search that nobody waits for any more is ended. It draws every text as text, takes invisible and turning characters out in one place for all answers, and opens only `http` and `https` addresses. Its policy allows scripts, styles, fonts and questions from its own address and nothing else.
 
@@ -44,6 +44,14 @@ The page shows, the terminal decides. `fsh persons review --answers '<list>'` ta
 - **The list of the page** is kept in the storage of the browser, one for each home folder. The page finds out by reading, on each focus, what is stored and what has changed; it believes no button.
 - **A contradiction** and "Take it back" are commands of their own. The owner's words are quoted so that bash, dash and fish read the same (`shellWord`), and an option stands before `=`.
 - **No words of a stranger** stand in a command that the page shows: only numbers, marks, ids, fixed words and what the owner typed.
+
+### 2.2 Answers about cards (C19)
+
+`fsh review decide --type sample --answers '<list>'` takes 1 to 20 answers, `<number>.<mark>=<answer>[/<seconds>]`, where `<number>` is that of the card in its sample and `<answer>` is `right`, `unclear`, `wrong:quote`, `wrong:condition`, `wrong:person` or `wrong:worthless`. The order of the steps is that of C15, and the word is `cards` (`DSH-R12`).
+
+- **The mark** is the first 12 hex digits of SHA-256 over the card as `review list --type sample` shows it and as it reads in the store now, so an answer about a card that was changed, merged or suspended since is not stored.
+- **An answer about a card that was not drawn for the owner** is refused in the words of one that is not there. A second answer about the same card is a new row and counts from then on.
+- **The page** asks `samples` (the cards, and when the next are drawn) and `improvement` (`fsh improve status`). It shows no version, no day of the draw, and not that a session has judged the card. Its seconds are kept apart from those of the questions about people.
 
 ## 3. Acceptance
 

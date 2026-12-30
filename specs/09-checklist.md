@@ -233,7 +233,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] FSH-23 (issue 20) repairs the review: an agent settles only `new`, everything else is a proposal for the owner (03 §5.2, ADR-014; `PPL-R4` to `PPL-R9`).
 - [x] The three sets reviewed again on 2026-12-27 (`evals/README.md`): 171 `new` take effect, 0 wrong; 0 links by agents.
 - [ ] Two numbers miss their target: links by themselves on set B (0 of 0), and true persons found on set A (67 of 110), because the page leaves a guess to the owner.
-- [ ] `fsh review --type sample`: a later package.
+- [x] `fsh review --type sample`: with the samples of issue 51 (2.9n).
 
 ### 2.9g Merge, undo, forget (issue 22)
 
@@ -259,7 +259,7 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `DSH-R1` to `DSH-R7` in `logic.json`, each with its check on the real code and a planted fault.
 - [x] Graph, Sources and Review on the real store; the owner confirms the answers of the page with `fsh persons review --answers` (issue 43, C15 in 15 §2.1).
 - [x] `DSH-R8` to `DSH-R11` in `logic.json`, each with its check on the real code and a planted fault.
-- [ ] Improvement, "Cards to check" and the line about right cards on the Overview show their empty state until a command gives their numbers (`FSH-16`).
+- [x] Improvement, "Cards to check" and the line about right cards on the Overview show the numbers of `fsh improve status` and the cards of a sample (issue 51).
 
 ### 2.9l Skills for using and for developing (issue 47)
 
@@ -278,8 +278,14 @@ Notes: `session_bridge.py keygen` was run once while testing and created `~/.con
 - [x] `fsh agent people`: a locked session proposes an answer to the questions about people.
 - [x] `fsh skill gate`: a changed version of `fsh-cards` or `fsh-people` counts only when it repairs a marked mistake and is not worse on the open and the hidden cases (`GAT-R2` to `GAT-R4`, `GAT-R6` to `GAT-R10`, `CAS-R1`, `CAS-R2`; migration `021`; issue 50, 06 §2.4). `GAT-R1` is not built.
 - [ ] The gate has not run with a real model or real hidden cases: its tests use invented ones.
-- [ ] The kind `judge` of a session is there and unused.
 - [ ] No session with a real model has followed the six skills.
+
+### 2.9n Samples, stop, take-back, pauses (issue 51)
+
+- [x] Migration `022`; `fsh improve status|next|judge|resume|take-back`, `fsh review decide --type sample --answers` (06 §2.5, 15 §2.2).
+- [x] `DRF-R1` to `DRF-R3`, `SMP-R1` to `SMP-R3` and `DSH-R12` in `logic.json`, each with its check on the real code and a planted fault.
+- [x] `fsh agent run` judges, writes cards, learns a site again and reads, and settles people, in turn; it passes over what is paused.
+- [ ] No session with a real model has judged a card: the tests use invented programs.
 
 ### 2.9c People first (specs/16)
 

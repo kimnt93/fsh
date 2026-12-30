@@ -242,6 +242,7 @@ These decisions are final for v2. Implementing agents must not reverse them. Eac
 - Write to `knowledge.db` with raw SQL from a skill script. All writes go through `fsh.core` functions or the `kb` CLI.
 - Commit a change that comes from a lesson to `main`.
 - Activate a version of a skill for the owner, or let a file on the disk change a session (ADR-018).
+- Take back what a version has made, or say as the owner whether a card is right (06 §2.5).
 - Install, update or remove a skill of somebody else, or edit one in place.
 
 ### Always do
@@ -266,7 +267,7 @@ The skills with which an agent uses fsh live in `skills/<name>/`; the four for d
 | `fsh-cards` | sessions that make cards, judging and correcting cards, the vocabulary | 02, 03 §1–3 |
 | `fsh-people` | finding and completing people, whom a text means | 03 §5, 16 |
 | `fsh-answer` | rulebooks, comparisons, disputes | 03 §7 |
-| `fsh-improve` | audits, gaps, lessons, taking back | 06 §2 |
+| `fsh-improve` | audits, samples, gaps, lessons, taking back; the page for sessions that judge | 06 §2 |
 
 ### 5.2 Sources (`fsh read <source>`)
 

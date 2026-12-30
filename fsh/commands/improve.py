@@ -144,7 +144,7 @@ def _take_back(args: Any) -> Result:
             runs.end_run(conn, rid, "failed")
             raise
         runs.end_run(conn, rid, "success", {"quotes": out["quotes"]})
-        return Result(out, ["`fsh embed` makes the vectors of the cards that are back"] if args.undo and out["active_again"] else [])
+        return Result(out, ["`fsh embed sync` makes the vectors of the cards that are back"] if args.undo and out["active_again"] else [])
     finally:
         conn.close()
 

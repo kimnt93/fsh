@@ -30,8 +30,8 @@ The page is part of fsh: no Node, no package and no other server. It loads nothi
 | **People** | everybody in the store; for one person their cards, rulebooks, links, questions, and whom they agree or disagree with |
 | **Graph** | who says what, and who agrees or disagrees, one or two steps around a card, a person, a term or a text; the same as a list for the keyboard |
 | **Sources** | each site with a warning: on or off, its login and when that ends, its steps; what an agent has read there; what waits to be explored |
-| **Review** | the questions that wait for you: whom a text means, and two cards that say the opposite; what you have settled |
-| **Improvement** | an empty state: no command gives its numbers yet, and none gives the cards to check in Review |
+| **Review** | the questions that wait for you: whom a text means, two cards that say the opposite, and cards of a [sample](improving.md#the-sample) to check; what you have settled |
+| **Improvement** | how many of the checked cards were right, by month and [version](skills.md#versions-what-a-session-follows); your minutes; sites that must be learned again and paused sources; the tests of changed versions. Before the first card is checked it says that there is nothing to measure yet ([Are the cards right?](improving.md)) |
 
 <img src="assets/dashboard-card.png" alt="A card of the invented store: the claim, three quotes, and the support of 66 with everybody who counts for or against it" width="80%" />
 
@@ -57,7 +57,8 @@ The page asks as [`fsh persons review`](persons.md#the-review-list) does. It say
 An answer counts only for the question as you saw it. `31af580e307d` is the mark of that question. When a text or a candidate has come since then, the terminal stores nothing for it, and the page asks again and says why. The number behind `/` is the seconds that you took, at most 300; it is left out after "Show it now".
 
 - **Two cards that say the opposite:** each answer has a command of its own, `fsh review decide … --type contradiction`, with your reason in it.
-- **Taking back what is stored** is a command, too: `fsh review decide 12 --as reopen --reason='…'`. The question then waits for an agent first.
+- **Cards to check:** press "Right", "Cannot be told", or "Wrong" and one of four reasons. They have a list and a command of their own, `fsh review decide --type sample --answers '…'`, also up to 20, and the word is `cards`. When none waits, the page says when the next ones are drawn. It never says what has made a card, nor what an agent has said of it ([why](improving.md#the-sample)).
+- **Taking back what is stored** is a command, too: `fsh review decide 12 --as reopen --reason='…'`. The question then waits for an agent first. An answer about a card is not taken back; another one takes its place: `fsh review list --type sample --status settled` shows your answers with their marks.
 - **The list belongs to this browser and this home folder.** It stays when the page or the server is closed. Another browser does not know it.
 - **Started by an agent program, Review has no buttons.** Without the hidden words nobody can judge.
 

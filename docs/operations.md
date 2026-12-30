@@ -53,7 +53,7 @@ Targets: transform validity 100 %, recall ≥ 0.80, precision ≥ 0.75; dedup ac
 
 ## Looking after the store
 
-Skill [`fsh-improve`](../skills/fsh-improve/SKILL.md) (`/finsocnet:improve`): says what is due next, looks at failed runs, lessons, feedback, gaps and the vocabulary, judges a sample of dedup decisions again, and applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`; `kb card quote`, undone by the opposite call) What should be otherwise in a skill or a script it writes down as a **lesson** (`fsh lesson list`). It changes no skill: that is work on fsh itself, on a branch of the repository ([how](../.agents/skills/fsh-contributing/changing-a-skill.md)). Which [version of its instructions](skills.md#versions-what-a-session-follows) a session follows, only you decide.
+Skill [`fsh-improve`](../skills/fsh-improve/SKILL.md) (`/finsocnet:improve`): says what is due next (`fsh improve next`), looks at failed runs, lessons, feedback, gaps and the vocabulary, judges a sample of dedup decisions again, and applies **reversible data fixes** (`kb card merge|retire|update|link|unlink` — each snapshots to `card_history`, undo with `kb card undo`; `kb card quote`, undone by the opposite call) What should be otherwise in a skill or a script it writes down as a **lesson** (`fsh lesson list`). It changes no skill: that is work on fsh itself, on a branch of the repository ([how](../.agents/skills/fsh-contributing/changing-a-skill.md)). Which [version of its instructions](skills.md#versions-what-a-session-follows) a session follows, only you decide.
 
 ## Harnesses
 

@@ -134,7 +134,7 @@ What is special about each:
 
 ## When a site looks different
 
-A site changes its pages without a word. fsh notices it by counting: `read` stores posts only when the page shows at least the usual number of them, and at least 80 % have a text, an author, a time and a link. A post that lacks one of these is never stored. When a page fails, nothing of it is stored. When two different pages fail one after the other, the marks are `broken`: no session begins on that site, its items wait in the queue, and the other sites go on.
+A site changes its pages without a word. fsh notices it by counting: `read` stores posts only when the page shows at least the usual number of them, and at least 80 % have a text, an author, a time and a link. A post that lacks one of these is never stored. When a page fails, nothing of it is stored. When two different pages fail one after the other, the marks are `broken`: no session reads that site, its items wait in the queue, and the other sites go on. `fsh agent run` learns the site again by itself, at most once a day ([Are the cards right?](improving.md#a-site-that-looks-different)); you or your agent can do it at once:
 
 ```bash
 fsh site learn x      # {"outcome": "learned", "posts": 15, "right": 15, "pages": 3, "layout": {"state": "draft", …}}
@@ -144,7 +144,7 @@ This starts one locked session, as `fsh agent read` does, on a site that is on. 
 
 A page can mislead the program. Then the marks are wrong, `read` finds too few complete posts, and they break again. Marks say where to look, never what may be opened, loaded or pressed.
 
-**Every 30 days** somebody should look again, because a page can also change so that wrong things look complete. `fsh site list` shows the day (`check_on`) and says when it has come (`check_due`). **Nothing does it by itself:** type `fsh site learn <site>`. On a site that is `tested` the program points at five posts. When fsh reads all five the same, the next 30 days begin; one wrong post breaks the marks, and the session goes on to find new ones.
+**Every 30 days** somebody should look again, because a page can also change so that wrong things look complete. `fsh site list` shows the day (`check_on`) and says when it has come (`check_due`). `fsh agent run` does it by itself before it takes the next item of that site, at most once a day; or type `fsh site learn <site>`. On a site that is `tested` the program points at five posts. When fsh reads all five the same, the next 30 days begin; one wrong post breaks the marks, and the session goes on to find new ones.
 
 A time is stored as the page says it. A day only when the page names one with its year; "3 days ago" is kept as these words, without a day.
 
@@ -175,7 +175,8 @@ fsh agent read x "new posts about rates" # one session on a site that is on: it 
 fsh agent read --item 812                # the same for an item of the queue
 fsh agent cards web:0123456789abcdef     # one session that turns a stored text into cards
 fsh agent people                         # one session that answers up to 15 open questions about people
-fsh agent run --for 30m                  # one after the other, in turn: a text without cards, an item of the queue, questions about people
+fsh improve judge                        # one session that judges up to 20 cards of a sample
+fsh agent run --for 30m                  # one after the other, in turn: cards to judge, a text without cards, an item of the queue, questions about people
 fsh agent sessions                       # who read what, with which program, and how it ended
 ```
 
@@ -218,7 +219,7 @@ PATH=/usr/local/bin:/usr/bin:/bin:/path/to/your/programs
 15 * * * * fsh agent run --for 30m >> /path/to/agent-run.log 2>&1
 ```
 
-An item that was begun and not finished goes back to the queue. A site that has stopped is left out, and the others go on.
+An item that was begun and not finished goes back to the queue. A site that has stopped is left out, and the others go on. So is a source or an author who is [paused](improving.md#a-source-that-brings-nothing), and a kind of session whose version is stopped.
 
 ## Where the login is
 
