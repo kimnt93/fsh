@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shlex
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,6 +57,19 @@ def save_raw(platform: str, native_id: str, data: Any, ext: str = "json") -> str
     p = d / f"{safe}.{ext}"
     p.write_text(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return config.stored_path(p)
+
+
+def whole_text_hint(url: str, id: str) -> str:
+    """The command that reads the whole paper `id` from its file, as a reader of a register names it in `extra.pdf_download_hint`. Address and id come from strangers."""
+    return f"fsh read document fetch {shlex.quote(url)} --source-id {shlex.quote(id)}"
+
+
+def whole_text_command(hint: str, id: str, run: int | None, who: str) -> str | None:
+    """This command, complete, for whoever copies it into a shell (PAP-R3). `id`: as the store has it. None for an agent when the address does not stand its check (LCK-R1)."""
+    url, sees = shlex.split(hint)[4], outside.sees(who)
+    if not sees and not outside.address(url):
+        return None
+    return f"{whole_text_hint(url, id if sees else shown.neutral(id))} --ingest" + (f" --run {run}" if run is not None else "")
 
 
 def since_ok(published_at: str | None, since: str | None) -> bool:
@@ -277,18 +291,26 @@ def act(adapter: PlatformAdapter, args: argparse.Namespace, conn: Any, who: str)
     rec = adapter.fetch(args.item, **_opts(args, skip))
     forget.refuse_record(conn, rec)
     rec["id"] = shown.stored(conn, rec["id"]) if conn is not None else shown.neutral(rec["id"])
+    hint, more, warnings = rec["extra"].pop("pdf_download_hint", None), {}, []
+    if hint and (command := whole_text_command(hint, rec["id"], args.run, who)):
+        more["read_whole_text"] = command
+    elif hint:
+        warnings = ["the address of the whole paper does not stand the check of fsh, so it is not shown: the user sees the command when they give this one themselves"]
     path = write_record(rec)
     _visit(conn, args, rec["id"], "fetched" if args.ingest else "seen", platform=adapter.platform, url=rec.get("url"), title=rec.get("title"))
     out = rec if args.full else summarize(rec, path)
-    data = {"content": out}
+    data = {"content": out, **more}
     if args.ingest:
         if conn is None:
             raise CliError("NOT_FOUND", "database does not exist", "run `fsh kb init`")
         run_id = runs.resolve_run(conn, args.run)
         ing = content.add_content(conn, rec, run_id)
         data["ingest"] = ing
-        return Result(data, ing.pop("warnings", []))
-    return Result(data)
+        if ing["status"] == "updated" and not args.full:  # as the store has it now: a better title may have been there
+            now = conn.execute("SELECT title, url, published_at, content_type, author_handle FROM contents WHERE id = ?", (ing["id"],)).fetchone()
+            out |= {k: now[k] for k in ("title", "url", "published_at", "content_type")} | {"author": {**(rec.get("author") or {}), "handle": now["author_handle"]}}
+        return Result(data, warnings + ing.pop("warnings", []))
+    return Result(data, warnings)
 
 
 def _with_ids(conn: Any, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -338,7 +360,7 @@ def run_platform_cli(adapter: PlatformAdapter, argv: list[str] | None = None, ca
 def for_an_agent(run: Callable[[], Result], said: str) -> Result:
     """What an agent outside a session hears of it. `said`: its own call."""
     res = told.plainly(run, said)
-    data = told.told(res.data) | ({"person_candidates": res.data["person_candidates"]} if "person_candidates" in res.data else {})
+    data = told.told(res.data) | {k: res.data[k] for k in ("person_candidates", "read_whole_text") if k in res.data}
     return Result(data, [told.known(w, "") for w in res.warnings], res.meta)
 
 

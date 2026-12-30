@@ -595,7 +595,8 @@ FROM persons p WHERE p.status = 'active';
    - Else `process_status = 'new'` (or `'metadata_only'` when there are zero segments). Return `status: "created"`.
 3. If it exists (re-fetch):
    - Update metadata columns and `metrics_json`, `fetched_at`.
-   - Segments are **append-only**. Match incoming segments to stored ones by `locator_json` identity key (`comment_id`, `message_id`, `start_sec`, `page`, `para`). Matched: if text differs and no citation references that `seq`, update text; if cited, keep stored text and add warning. Unmatched: append with next `seq`.
+   - A text that a source has named and the file that holds it whole (`fetch_method` `document:…`) are one row, in whatever order they come (`PAP-R1`). For each column the better word stays: what the source says, then what the caller of `fsh read document` says, then what the file says of itself, then the last part of its address; of two that are worth the same the newer one. `extra.said_by` names the columns that no source has given. Platform, type, source, address, `raw_path` and `fetch_method` are those of the source; what is known of the file, with its own address, stands under `extra.whole_text`; the links of both stay.
+   - Segments are **append-only**. Match incoming segments to stored ones by `locator_json` identity key (`comment_id`, `message_id`, `start_sec`, `page`, `para`; a `para` within its `chapter`, and with `"of": "whole text"` apart from the abstract, `PAP-R4`). Matched: if text differs and no citation references that `seq`, update text; if cited, keep stored text and add warning. Unmatched: append with next `seq`.
    - If segments were appended and status was `processed`, set status back to `new` (miner resumes from `processed_upto_seq + 1`). Return `status: "updated"`, `segments_added: N`.
 4. `metadata_only` contents (catalog entries without text) become `new` when a later fetch adds segments.
 

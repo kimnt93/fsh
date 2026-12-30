@@ -8,7 +8,7 @@ from typing import Any
 from fsh.adapters.papers import find_id
 from fsh.core import evidence, http
 from fsh.core.output import CliError
-from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw
+from fsh.core.platform import PlatformAdapter, content_record, item_ref, list_result, profile_record, save_raw, whole_text_hint
 from fsh.core.segments import refs
 
 OA = "https://api.openalex.org"
@@ -72,7 +72,7 @@ def build_record(w: dict[str, Any], raw_path: str | None) -> dict[str, Any]:
 class Research(PlatformAdapter):
     platform = "paper"
     capabilities = frozenset({"search", "profile", "fetch"})
-    opts = {"search": [(("--provider",), {"default": "openalex", "choices": ["openalex", "s2"]}), (("--filter",), {})], "fetch": [(("--pdf",), {"action": "store_true"})]}
+    opts = {"search": [(("--provider",), {"default": "openalex", "choices": ["openalex", "s2"]}), (("--filter",), {})], "fetch": [(("--pdf",), {"action": "store_true", "help": "name the command that reads the whole paper, when an open PDF is known"})]}
 
     def _oa(self, path: str, **params: Any) -> Any:
         return http.get_json("openalex", f"{OA}{path}", params=params or None)
@@ -121,7 +121,7 @@ class Research(PlatformAdapter):
         rec = build_record(w, raw)
         if pdf:
             url = rec["extra"].get("open_access_pdf")
-            if not url:
+            if not url or not re.match(r"https?://", url, re.I):
                 raise CliError("NOT_FOUND", "no open-access PDF known for this work", "metadata only: use fetch without --pdf")
-            rec["extra"]["pdf_download_hint"] = f"fsh read document fetch {url} --source-id {rec['id']}"
+            rec["extra"]["pdf_download_hint"] = whole_text_hint(url, rec["id"])
         return rec

@@ -10,7 +10,7 @@ from lxml import html as lhtml
 
 from fsh.core import evidence, http
 from fsh.core.output import CliError
-from fsh.core.platform import PlatformAdapter, content_record, item_ref, save_raw
+from fsh.core.platform import PlatformAdapter, content_record, item_ref, save_raw, whole_text_hint
 from fsh.core.segments import paragraph_segments, refs
 
 ARXIV = "https://arxiv.org"
@@ -81,7 +81,7 @@ def build_record(p: dict[str, Any], github: str | None, raw_path: str | None) ->
 class Papers(PlatformAdapter):
     platform = "arxiv"
     capabilities = frozenset({"search", "fetch", "trending"})
-    opts = {"search": [(("--has-code",), {"action": "store_true"})], "fetch": [(("--pdf",), {"action": "store_true"})]}
+    opts = {"search": [(("--has-code",), {"action": "store_true"})], "fetch": [(("--pdf",), {"action": "store_true", "help": "name the command that reads the whole paper"})]}
 
     def search(self, query, *, limit=20, since=None, has_code=False, **_):
         d = http.get_json("huggingface", f"{HF}/papers/search", params={"q": query, "limit": min(limit, 50)})
@@ -109,7 +109,7 @@ class Papers(PlatformAdapter):
         if unknown:
             rec["extra"]["github_repo_unknown"] = unknown
         if pdf:
-            rec["extra"]["pdf_download_hint"] = f"fsh read document fetch {paper['pdf']} --source-id arxiv:{aid}"
+            rec["extra"]["pdf_download_hint"] = whole_text_hint(paper["pdf"], f"arxiv:{aid}")
         return rec
 
     verbs = {"trending": ([(("--limit",), {"type": int, "default": 10}), (("--has-code",), {"action": "store_true"})], lambda self, args, conn: {"items": self.trending(limit=args.limit, has_code=args.has_code)})}

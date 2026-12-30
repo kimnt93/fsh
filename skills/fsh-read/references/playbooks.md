@@ -19,7 +19,7 @@ Skill `fsh-people`, one person after the other.
 
 ## Papers
 
-`fsh read arxiv search` or `fsh read openalex search` → choose by the abstract → read the **whole** text → cards. The authors get records when they belong here. A repository beside it: [github](github.md).
+`fsh read arxiv search` or `fsh read openalex search` → choose by the abstract → `fetch … --pdf --ingest` → run the command under `read_whole_text`, which reads the **whole** text into the same paper → cards. The authors get records when they belong here. A repository beside it: [github](github.md).
 
 ## Executives, central bankers, regulators
 
