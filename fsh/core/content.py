@@ -6,6 +6,7 @@ Write semantics follow specs/01-database.md §3.1. Contents, segments and citati
 from __future__ import annotations
 
 import json
+from collections import Counter
 from typing import Any, Callable
 
 from fsh.core import fts, outside, runs, shown
@@ -115,15 +116,71 @@ def set_source_cursor(conn: Connection, source_id: str, cursor: str | None) -> d
 # --- add_content ----------------------------------------------------------------------------------------
 
 def locator_key(kind: str, locator: dict[str, Any]) -> str:
-    """Identity key used to match re-fetched segments to stored ones."""
+    """Identity key used to match re-fetched segments to stored ones. A paragraph is counted in its chapter, and in the whole text apart from the abstract."""
     for k in IDENTITY_KEYS:
         if k in locator and locator[k] is not None:
-            return f"{k}={locator[k]}"
+            return "|".join(f"{w}={locator[w]}" for w in ("of", "chapter", k) if locator.get(w) is not None)
     return "loc=" + json.dumps(locator, sort_keys=True, separators=(",", ":"))
 
 
 def _content_hash(texts: list[str]) -> str | None:
     return hash_text("\n".join(texts)) if texts else None
+
+
+# --- one text of a register and of a file ---------------------------------------------------------------
+# A paper is read twice: its record with the abstract, and its whole text from a file, in any order and again. Both stand in one row, and the better word stays (PAP-R1):
+# what a register or another source says of the text, then what the caller of `fsh read document` says, then what the file says of itself, then the last part of its
+# address. Of two that are worth the same the newer one stays, so a correction by the register comes through. `extra.said_by` names the columns that no register has given;
+# what is known of the file stands under `extra.whole_text` as soon as the numbers of a register stand beside it.
+
+RANK = {"address": 1, "file": 2, "call": 3, "source": 4}
+WHOLE, OF_WHOLE = "whole_text", "whole text"
+SAID = ("title", "description", "author_handle", "author_platform_user_id", "published_at", "language", "duration_sec")
+FIXED = ("source_id", "platform", "content_type", "url", "raw_path")  # what the text is and where it stands: as the register has it
+
+
+def _from_file(method: str | None) -> bool:
+    return (method or "").startswith("document:")
+
+
+def _said_by(one: dict[str, Any]) -> dict[str, str]:
+    """Who has given each column of this row or record that is not empty."""
+    extra, alone = one["extra"], _only_file(one)
+    given = (extra if alone else extra.get(WHOLE) or {}).get("said_by") or {}
+    out = {c: given.get(c, "file" if alone else "source") for c in SAID if one[c] not in (None, "")}
+    if alone and not given and one["title"] == str(extra.get("file")).rpartition(".")[0]:
+        out["title"] = "address"  # until FSH-40 the name of the file on this computer took the place of a missing title
+    return out
+
+
+def _only_file(one: dict[str, Any]) -> bool:
+    """Has nobody but its file said something of this text?"""
+    return _from_file(one["fetch_method"]) and WHOLE not in one["extra"]
+
+
+def joined(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """What a stored text and a record of it make together, when one of the two is of a file (PAP-R1). Both hold SAID, FIXED, `fetch_method` and `extra`."""
+    was, now, out = _said_by(old), _said_by(new), {}
+    said = {}
+    for c in SAID:
+        first, second = (new, old) if RANK.get(now.get(c, ""), 0) >= RANK.get(was.get(c, ""), 0) else (old, new)
+        out[c] = first[c]
+        if who := (now if first is new else was).get(c):
+            said[c] = who
+    said = {c: who for c, who in said.items() if who != "source"}
+    first, second = (old, new) if _from_file(new["fetch_method"]) and not _only_file(old) else (new, old)
+    out |= {c: first[c] or second[c] for c in FIXED}
+    how, other = first["fetch_method"], second["fetch_method"]
+    out["fetch_method"] = other if how in (None, "list-catalog") or _from_file(how) and _from_file(other) and first is old else how
+    if _only_file(new) and _only_file(old):
+        return {**out, "extra": {**new["extra"], "said_by": said}}
+    file = {**new["extra"], "url": new["url"]} if _only_file(new) else old["extra"].get(WHOLE) or {**old["extra"], "url": old["url"]}
+    return {**out, "extra": {**{k: v for k, v in first["extra"].items() if k != WHOLE}, WHOLE: {**{k: v for k, v in file.items() if v is not None}, "said_by": said}}}
+
+
+def _counted_apart(segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The first paragraph of a file is another one than the first of the abstract, whichever was there before (PAP-R4)."""
+    return [{**s, "locator": {**s["locator"], "of": OF_WHOLE}} if "para" in s["locator"] else s for s in segments]
 
 
 def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: Callable[[str], object] | None = None, by_hand: bool = False) -> dict[str, Any]:
@@ -145,6 +202,8 @@ def add_content(conn: Connection, record: dict[str, Any], run_id: int, beside: C
         segments.append({**s, "text": text, "locator": s.get("locator") or {}})
 
     cid = record["id"]
+    if _from_file(record.get("fetch_method")) and not cid.startswith("file:"):
+        segments = _counted_apart(segments)
     warnings: list[str] = []
     author = record.get("author") or {}
     people = (record.get("extra") or {}).get("people")  # contract C5, what the source states as data: it has a table of its own
@@ -225,14 +284,34 @@ def _insert_segment(conn: Connection, cid: str, seq: int, s: dict[str, Any]) -> 
 
 def _update_content(conn, existing, record, segments, source_id, author, warnings) -> dict[str, Any]:
     cid = existing["id"]
+    row = {**{c: existing[c] for c in (*SAID, *FIXED, "fetch_method")}, "extra": loads(existing["extra_json"], {})}
+    given = {**{c: record.get(c) for c in (*SAID, *FIXED, "fetch_method")}, "source_id": source_id, "author_handle": author.get("handle"), "author_platform_user_id": author.get("platform_user_id"), "extra": record.get("extra") or {}}
+    of_file, links = _from_file(given["fetch_method"]), record.get("links") or loads(existing["links_json"], [])
+    if of_file or _from_file(row["fetch_method"]) or WHOLE in row["extra"]:
+        if _only_file(row) and not cid.startswith("file:") and row["extra"].get("kind") != "pdf":  # its paragraphs were not counted apart until FSH-40; those beside a PDF, which has pages, are the abstract
+            for r in conn.execute("SELECT seq, locator_json FROM content_segments WHERE content_id = ?", (cid,)).fetchall():
+                if "para" in (locator := loads(r["locator_json"], {})) and "of" not in locator:
+                    conn.execute("UPDATE content_segments SET locator_json = ? WHERE content_id = ? AND seq = ?", (dumps({**locator, "of": OF_WHOLE}), cid, r["seq"]))
+        given = joined(row, given)
+        links = list(dict.fromkeys([*loads(existing["links_json"], []), *links]))
+    else:
+        given |= {"platform": existing["platform"], "content_type": existing["content_type"]}
     stored = conn.execute("SELECT seq, kind, locator_json, text FROM content_segments WHERE content_id = ? ORDER BY seq", (cid,)).fetchall()
-    by_key = {locator_key(r["kind"], loads(r["locator_json"], {})): r for r in stored}
+    # Two chapters of a file can have one name: there the second paragraph with a key is the second one that is stored.
+    before: Counter[str] = Counter()
+    now: Counter[str] = Counter()
+
+    def place(s: Any, locator: dict[str, Any], seen: Counter[str]) -> tuple[str, int]:
+        key = locator_key(s["kind"], locator)
+        seen[key] += 1
+        return key, seen[key] if of_file else 0
+    by_key = {place(r, loads(r["locator_json"], {}), before): r for r in stored}
     next_seq = (stored[-1]["seq"] + 1) if stored else 0
     cited = {r[0] for r in conn.execute("SELECT segment_seq FROM card_citations WHERE content_id = ? AND segment_seq IS NOT NULL", (cid,))}
 
     added = 0
     for s in segments:
-        key = locator_key(s["kind"], s["locator"])
+        key = place(s, s["locator"], now)
         match = by_key.get(key)
         if match is None:
             _insert_segment(conn, cid, next_seq, s)
@@ -260,13 +339,12 @@ def _update_content(conn, existing, record, segments, source_id, author, warning
                language = COALESCE(?, language), duration_sec = COALESCE(?, duration_sec), metrics_json = ?,
                links_json = ?, mentions_json = ?, media_json = ?, extra_json = ?, raw_path = COALESCE(?, raw_path),
                fetch_method = COALESCE(?, fetch_method), fetched_at = ?, content_hash = ?, process_status = ?,
-               updated_at = ? WHERE id = ?""",
-        (source_id, record.get("url"), record.get("title"), record.get("description"), author.get("handle"),
-         author.get("platform_user_id"), record.get("published_at"), record.get("language"), record.get("duration_sec"),
-         dumps(record.get("metrics") or loads(existing["metrics_json"], {})), dumps(record.get("links") or loads(existing["links_json"], [])),
+               updated_at = ?, platform = ?, content_type = ? WHERE id = ?""",
+        (*(given[c] for c in ("source_id", "url", "title", "description", "author_handle", "author_platform_user_id", "published_at", "language", "duration_sec")),
+         dumps(record.get("metrics") or loads(existing["metrics_json"], {})), dumps(links),
          dumps(record.get("mentions") or loads(existing["mentions_json"], [])), dumps(record.get("media") or loads(existing["media_json"], [])),
-         dumps(record.get("extra") or {}), record.get("raw_path"), record.get("fetch_method"), record.get("fetched_at") or utc_now(),
-         _content_hash(texts), status, utc_now(), cid),
+         dumps(given["extra"]), given["raw_path"], given["fetch_method"], record.get("fetched_at") or utc_now(),
+         _content_hash(texts), status, utc_now(), given["platform"], given["content_type"], cid),
     )
     return {"id": cid, "status": "updated", "segments_added": added, "duplicate_of": existing["duplicate_of"],
             "process_status": status}

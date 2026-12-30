@@ -32,7 +32,7 @@ Run `uv run fsh kb audit --limit 30` before and after your task and include both
 
 **A book** is explored when a real edition, which the user gave you or its publisher offers for download, was read (`fsh read document fetch`), and `fsh agent cards` has gone through all of it (`stopped` is null). Metadata alone creates no card. A book you cannot get is reported, not worked around.
 
-**A paper** is explored when the full text (PDF/HTML) was fetched with `fsh read openalex fetch --pdf` or `fsh read document fetch`, not only the abstract.
+**A paper** is explored when the full text (PDF/HTML) was read into it with `fsh read document fetch "<address>" --source-id <its id>`, not only the abstract. `fsh read arxiv|openalex fetch … --pdf` gives this command, ready to run, under `read_whole_text`.
 
 **A video or podcast** is explored when a transcript exists (one that the feed offers, or `fsh read document fetch <recording>`). No transcript: leave it, record why, queue it.
 
