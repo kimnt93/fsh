@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
-import type { ImproveStatus, NextSample, ReviewQueue } from "../contract/fsh";
-import { emptyWorld, readyWorld } from "../mocks/sets";
-import { createStore } from "../mocks/store";
-import { ImprovementView } from "./improvement/ImprovementView";
-import { reviewReducer, startReview, type ReviewState } from "./review/state";
-import type { Load } from "./load";
-import { ReviewView } from "./review/ReviewView";
+import type { ImproveStatus, NextSample, ReviewQueue } from "../../contract/fsh";
+import { emptyWorld, readyWorld } from "../../mocks/sets";
+import { createStore } from "../../mocks/store";
+import { ImprovementView } from "../improvement/ImprovementView";
+import { reviewReducer, startReview, type ReviewState } from "./state";
+import type { Load } from "../load";
+import { ReviewView } from "./ReviewView";
 
 // What the two screens say of the cards that are judged, where no picture shows it.
 
