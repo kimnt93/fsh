@@ -55,6 +55,18 @@ def test_the_command_reads_each_list_as_the_page_writes_it_and_refuses_what_the_
         assert e.value.code == "VALIDATION_ERROR", said
 
 
+def test_the_command_reads_each_list_of_judged_cards_as_the_page_writes_it():
+    examples = json.loads((WEB / "live/answers.examples.json").read_text(encoding="utf-8"))
+    assert len(examples["cards"]) > 3 and len(examples["refused_cards"]) > 5
+    for one in examples["cards"]:
+        assert [a._asdict() for a in user_cli.cards_of(one["text"])] == [{"number": a["id"], "mark": a["mark"], "answer": a["as"], "cause": a["cause"], "seconds": a["seconds"]} for a in one["answers"]]
+    for a in examples["refused_cards"]:
+        said = f"{a['id']}.{a['mark']}={a['as']}" + (f":{a['cause'] or ''}" if a["as"] == "wrong" or a["cause"] else "") + ("" if a["seconds"] is None else f"/{a['seconds']}")
+        with pytest.raises(CliError) as e:
+            user_cli.cards_of(said)
+        assert e.value.code == "VALIDATION_ERROR", said
+
+
 def test_the_most_answers_and_seconds_are_the_same_on_both_sides():
     said = (WEB / "src/screens/review/commands.ts").read_text(encoding="utf-8")
     seconds = re.search(r"MOST_SECONDS = (\d+)", said)

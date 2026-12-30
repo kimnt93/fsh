@@ -25,13 +25,14 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from fsh.core.output import CliError
-from fsh.core.user_cli import answers_of
+from fsh.core.user_cli import answers_of, cards_of
 from tests.dashboard import store
 from tests.dashboard.serving import Client, free_port
 from tests.integration.terminal import ROOT, Terminal
 
 LINK = re.compile(r"http://127\.0\.0\.1:\d+/#code=[\w-]+")
 SITES = """
+from fsh.browser import steps
 from fsh.core import sites
 with sites.opened() as db:
     for name, until in (("reddit", 4e9), ("x", 4e9)):
@@ -45,6 +46,9 @@ with sites.opened() as db:
             sites.end_login(db, site)
         if host.startswith("stopped"):
             sites.stop(db, site, "it has shown a check")
+    sites.turn_on(db, sites.find("substack", {}))
+for page in "ab":
+    steps.failed(steps.of("substack"), page, "2 of 9 posts are complete")
 """
 # A shell reads the line as the owner has pasted it, and `fsh` in it is this checkout.
 SHELL = "import os, sys; os.execvp('bash', ['bash', '-c', sys.argv[1]])"
@@ -108,8 +112,10 @@ class Dashboards:
             code, text = t.end()
         return {"exit": code, "text": text}
 
-    def read_list(self, text: str) -> dict[str, Any]:
+    def read_list(self, text: str, about: str = "person") -> dict[str, Any]:
         try:
+            if about == "sample":
+                return {"answers": [{"type": "sample", "id": a.number, "mark": a.mark, "as": a.answer, "cause": a.cause, "seconds": a.seconds} for a in cards_of(text)]}
             return {"answers": [{"type": "person", "id": a.review_id, "mark": a.mark, "as": a.answer, "person": a.person, "seconds": a.seconds} for a in answers_of(text)]}
         except CliError as e:
             return {"code": e.code}

@@ -13,6 +13,7 @@ import {
   type HelperStatus,
   type HitType,
   type ImproveStatus,
+  type NextSample,
   type Person,
   type PersonAnswer,
   type PersonCard,
@@ -20,9 +21,11 @@ import {
   type PersonReview,
   type PersonRow,
   type ReviewQueue,
+  type ReviewType,
   type QueueItem,
   type Rulebook,
   type Run,
+  type Sample,
   type SearchQuery,
   type SearchResult,
   type Site,
@@ -32,7 +35,7 @@ import {
   type Waiting,
   type Why,
 } from "../src/contract/fsh";
-import { answerWord, MOST_ANSWERS } from "../src/screens/review/commands";
+import { answerWord, cardWord, MOST_ANSWERS } from "../src/screens/review/commands";
 import { Answers, markOf, type AnswerPlace, type Kept } from "./answers";
 import { clean, parse } from "./clean";
 import { QUIET, type Fetch } from "./door";
@@ -96,6 +99,12 @@ interface RawContradictions {
   counts: Record<ContradictionState, number>;
 }
 
+interface RawSamples {
+  waiting: number;
+  reviews: Sample[];
+  next: NextSample | null;
+}
+
 /** A quote that makes a claim more precise speaks for it. */
 const sideOf = (stance: Why["stance"] | "refines") => (stance === "refines" ? "supports" : stance);
 
@@ -150,9 +159,6 @@ function graphOf({ nodes, edges, total, ...rest }: RawGraph): Graph {
   return { ...rest, nodes: kept, edges: edges.filter((edge) => edge.kind !== "owns" && !gone.has(edge.a) && !gone.has(edge.b)), total: rest.more ? total : total - gone.size };
 }
 
-/** Nothing is measured yet, and nothing is asked. */
-const NOTHING_MEASURED: ImproveStatus = { line: 90, periods: [], versions: [], gates: [], owner_minutes: [], minutes_limit: 10, minutes_per_100_cards: 0, broken: [], paused_sources: [] };
-
 /** Where a command says that there is none, and that is a good answer. */
 const orNothing = <T>(answer: Promise<Answer<T>>, data: T): Promise<Answer<T>> =>
   answer.catch((error: unknown) => {
@@ -163,6 +169,9 @@ const orNothing = <T>(answer: Promise<Answer<T>>, data: T): Promise<Answer<T>> =
   });
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+
+/** Where an answer stands on the list. */
+const LISTS = { person: "persons", contradiction: "contradictions", sample: "samples" } as const;
 
 interface Marked {
   id: number;
@@ -249,6 +258,8 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
   const contradictions = (values: Values, signal?: AbortSignal) => ask<RawContradictions>("contradictions", values, signal);
   /** What waits for the owner, as `fsh persons review` asks it: without a word of an agent, whose proposal stands apart (DSH-R11). */
   const questions = (values: Values, signal?: AbortSignal) => ask<RawQuestions>("questions", { status: "owner", blind: "yes", ...values }, signal);
+  /** The cards that were drawn for the owner, without who or what has made one. */
+  const drawn = (values: Values, signal?: AbortSignal) => ask<RawSamples>("samples", values, signal);
   /** The last answer first. */
   const answered = (signal?: AbortSignal) => ask<RawQuestions>("questions", { status: "settled", by: "owner", limit: ROWS }, signal);
 
@@ -261,7 +272,7 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
     });
     return list;
   }
-  const NOTHING: Kept = { persons: [], contradictions: [], dropped: [] };
+  const NOTHING: Kept = { persons: [], contradictions: [], samples: [], dropped: [] };
   /** Below an agent program the list of the owner is neither shown nor touched. */
   const isOwner = () => caller === "person";
   async function kept(signal?: AbortSignal): Promise<Kept> {
@@ -273,7 +284,11 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
   async function waiting(signal?: AbortSignal): Promise<Answer<Waiting>> {
     const held = await kept(signal);
     const limit = (rows: unknown[]) => (rows.length > 0 ? ROWS : 1);
-    const [people, cards] = await Promise.all([questions({ limit: limit(held.persons) }, signal), contradictions({ limit: limit(held.contradictions) }, signal)]);
+    const [people, cards, samples] = await Promise.all([
+      questions({ limit: limit(held.persons) }, signal),
+      contradictions({ limit: limit(held.contradictions) }, signal),
+      drawn({ limit: limit(held.samples) }, signal),
+    ]);
     // Only what still waits is taken off: the rest is stored by now, and Review finds that out.
     const still = (rows: Marked[], given: Marked[]) => given.filter((one) => rows.some(same(one))).length;
     return {
@@ -282,7 +297,7 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
         for_the_owner: {
           person: people.data.waiting.owner - still(people.data.reviews.map(questionOf), held.persons),
           contradiction: cards.data.counts.open - still(cards.data.contradictions.map(contradictionOf), held.contradictions),
-          sample: 0,
+          sample: samples.data.waiting - still(samples.data.reviews, held.samples),
         },
         for_an_agent: people.data.waiting.open,
         contradictions: cards.data.counts,
@@ -293,9 +308,10 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
   /** Both lists as they are, and each answer beside its question. What was stored has left the questions; that, and not the word of anybody, takes it off the list. */
   async function reviews(signal?: AbortSignal): Promise<Answer<ReviewQueue>> {
     const own = await answers();
-    let [people, settled, cards] = await Promise.all([questions({ limit: ROWS }, signal), answered(signal), contradictions({ limit: ROWS }, signal)]);
+    let [people, settled, cards, samples] = await Promise.all([questions({ limit: ROWS }, signal), answered(signal), contradictions({ limit: ROWS }, signal), drawn({ limit: ROWS }, signal)]);
     const before = isOwner() ? own.read() : NOTHING;
     let closed: Contradiction[] = [];
+    let judged: Sample[] = [];
     const missing = (rows: { id: number }[], among: { id: number }[]) => rows.some((one) => !among.some((row) => row.id === one.id));
     if (missing(before.persons, [...people.data.reviews, ...settled.data.reviews])) {
       // Behind the first rows, or stored between the two answers: all that waits, and after it what is settled.
@@ -306,11 +322,15 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
       cards = await contradictions({ limit: ALL_ROWS }, signal);
       closed = (await contradictions({ status: "any", limit: ALL_ROWS }, signal)).data.contradictions.filter((row) => row.state !== "open").map(contradictionOf);
     }
+    if (missing(before.samples, samples.data.reviews)) {
+      samples = await drawn({ limit: ALL_ROWS }, signal);
+      judged = (await drawn({ status: "settled", limit: ALL_ROWS }, signal)).data.reviews;
+    }
     signal?.throwIfAborted();
     const open = people.data.reviews.map(questionOf);
     const done = settled.data.reviews.map((row) => questionOf({ ...row, status: "settled" }));
     const pairs = cards.data.contradictions.map(contradictionOf);
-    const held = isOwner() ? await own.change((now) => compared(now, { open, done, pairs, closed })) : NOTHING;
+    const held = isOwner() ? await own.change((now) => compared(now, { open, done, pairs, closed, cards: samples.data.reviews, judged })) : NOTHING;
     const beside = <Given extends Marked, Question extends Marked>(given: Given[], rows: Question[]) =>
       given.flatMap((decision) => {
         const question = rows.find((row) => row.id === decision.id);
@@ -318,16 +338,18 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
       });
     const persons = beside(held.persons, open);
     const between = beside(held.contradictions, pairs);
+    const each = beside(held.samples, samples.data.reviews);
     const free = <Row extends { id: number }>(rows: Row[], given: { decision: { id: number } }[]) => rows.filter((row) => !given.some(({ decision }) => decision.id === row.id));
     return {
       ...people,
       data: {
-        waiting: { person: people.data.waiting.owner - persons.length, contradiction: cards.data.counts.open - between.length, sample: 0 },
+        waiting: { person: people.data.waiting.owner - persons.length, contradiction: cards.data.counts.open - between.length, sample: samples.data.waiting - each.length },
         for_an_agent: people.data.waiting.open,
         persons: [...free(open, persons), ...done],
         contradictions: free(pairs, between),
-        samples: [],
-        held: { persons, contradictions: between },
+        samples: free(samples.data.reviews, each),
+        next_sample: samples.data.next,
+        held: { persons, contradictions: between, samples: each },
         dropped: held.dropped,
         can_answer: isOwner(),
       },
@@ -343,15 +365,16 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
   }
 
   async function decide(decision: Decision): Promise<Answer<{ id: number }>> {
-    if (decision.type === "sample") {
-      throw new CommandError("UNSUPPORTED", "no command takes this answer yet");
-    }
     const own = await ownersList();
     if (decision.type === "person" && answerWord(decision) === null) {
       throw new CommandError("VALIDATION_ERROR", "the command of this page cannot name this person", "answer this question in a terminal with `fsh persons review`");
     }
+    if (decision.type === "sample" && cardWord(decision) === null) {
+      throw new CommandError("VALIDATION_ERROR", "the command of this page cannot say this answer", "load the page again");
+    }
+    const name = LISTS[decision.type];
     await own.change((now) => {
-      const rows: Decision[] = decision.type === "person" ? now.persons : now.contradictions;
+      const rows: Decision[] = now[name];
       const there = rows.find((one) => one.id === decision.id);
       if (there && JSON.stringify(there) !== JSON.stringify(decision)) {
         throw new CommandError("CONFLICT", "another window of this browser has put an answer to this question on the list", "take that one back first");
@@ -360,10 +383,7 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
         throw new CommandError("CONFLICT", `the list holds ${MOST_ANSWERS} answers`, "store these first, in a terminal");
       }
       const dropped = now.dropped.filter((one) => one.about?.type !== decision.type || one.about.id !== decision.id);
-      if (there) {
-        return { ...now, dropped };
-      }
-      return decision.type === "person" ? { ...now, dropped, persons: [...now.persons, decision] } : { ...now, dropped, contradictions: [...now.contradictions, decision] };
+      return there ? { ...now, dropped } : { ...now, dropped, [name]: [...rows, decision] };
     });
     return { data: { id: decision.id }, ...NO_META };
   }
@@ -372,6 +392,7 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
     await (await ownersList()).change((now) => ({
       persons: now.persons.filter((one) => about?.type !== "person" || one.id !== about.id),
       contradictions: now.contradictions.filter((one) => about?.type !== "contradiction" || one.id !== about.id),
+      samples: now.samples.filter((one) => about?.type !== "sample" || one.id !== about.id),
       dropped: now.dropped.filter((one) => (about === null ? one.about !== null : one.about?.type !== about.type || one.about.id !== about.id)),
     }));
     return { data: { id: about?.id ?? null }, ...NO_META };
@@ -388,7 +409,7 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
     runs: (signal) => ask<{ runs: Run[] }>("runs", {}, signal),
     waiting,
     gaps: (signal) => ask<{ gaps: Gap[] }>("gaps", {}, signal),
-    improve: () => Promise.resolve({ data: NOTHING_MEASURED, warnings: [], meta: { elapsed_ms: 0 } }),
+    improve: (signal) => ask<ImproveStatus>("improvement", {}, signal),
     search,
     card: (id, signal) => asked<RawCard, CardWhy>("card", { id }, signal, (raw) => ({ ...raw, why: raw.why.map(whyOf).sort(byDay) })),
     // A card without a live quote stands in no graph, but it has its page.
@@ -420,10 +441,18 @@ export function createClient({ fetch, key, onLocked, onAsksAs, place }: ClientOp
   };
 }
 
+interface Rows {
+  open: Marked[];
+  done: Marked[];
+  pairs: Marked[];
+  closed: Contradiction[];
+  cards: Marked[];
+  judged: Marked[];
+}
 /** The list against the questions as they are now. An answer stays while its question reads the same; it leaves without a line only when the owner's own answer stands there. */
-function compared(now: Kept, { open, done, pairs, closed }: { open: Marked[]; done: Marked[]; pairs: Marked[]; closed: Contradiction[] }): Kept {
+function compared(now: Kept, { open, done, pairs, closed, cards, judged }: Rows): Kept {
   const dropped: Dropped[] = [];
-  const stays = (type: "person" | "contradiction", waiting: Marked[], stored: { id: number }[]) => (one: Marked) => {
+  const stays = (type: ReviewType, waiting: Marked[], stored: { id: number }[]) => (one: Marked) => {
     const there = waiting.find((row) => row.id === one.id);
     if (there?.mark === one.mark) {
       return true;
@@ -435,6 +464,7 @@ function compared(now: Kept, { open, done, pairs, closed }: { open: Marked[]; do
   };
   const persons = now.persons.filter(stays("person", open, done));
   const contradictions = now.contradictions.filter(stays("contradiction", pairs, closed.filter((row) => row.by === "owner")));
-  const gone = persons.length < now.persons.length || contradictions.length < now.contradictions.length;
-  return gone ? { persons, contradictions, dropped: [...now.dropped, ...dropped] } : now;
+  const samples = now.samples.filter(stays("sample", cards, judged));
+  const gone = persons.length < now.persons.length || contradictions.length < now.contradictions.length || samples.length < now.samples.length;
+  return gone ? { persons, contradictions, samples, dropped: [...now.dropped, ...dropped] } : now;
 }

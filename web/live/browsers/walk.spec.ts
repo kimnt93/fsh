@@ -10,14 +10,13 @@ import { at, expect, live, terminal, test, type Board } from "./live";
 const shapes = answers("src/contract/fsh.ts");
 const { rows } = live;
 
-/** Fields that no command can fill yet: they wait for the packages that bring the command. */
-const NOT_YET = [/^improve\./, /^reviews\.samples\[\]\./];
 /** Fields that this store cannot show, and why. */
 const NOT_HERE = [
+  /^improve\.gates/, // the record of a gate lies in fsh itself and not in a store, and there is none yet
   /^card\.merged_into$/, // a merged card is not shown under its own number
   /^stats\.support_estimate\./, // only a store of more than 4,000 cards; bench/dashboard.py has one
   /^graph\.more$/, // only more than 5,000 nodes
-  /^reviews\.held\.\w+\[\]\.question\./, // the rows of `persons` and `contradictions`, beside an answer
+  /^reviews\.held\.\w+\[\]\.question\./, // the rows of `persons`, `contradictions` and `samples`, beside an answer
   /^questionsAbout\[\]\.decisions\[\]/, // these wait; what is settled has decisions, in `reviews`
   /^reviews\.contradictions\[\]\.when_[ab]$/, // the queue shows open ones, which have none; `contradictions` has both
 ];
@@ -97,6 +96,8 @@ test("every answer is as the contract says, for the owner and for a program", as
   await look("decide", api.decide({ type: "person", id: second?.id ?? 0, mark: "0".repeat(12), as: "new", person: null, seconds: null }));
   await look("decide", api.decide({ type: "contradiction", id: pair?.id ?? 0, mark: pair?.mark ?? "", as: "explained", reason: "two moments", when_a: "before", when_b: "after" }));
   expect([...own.kept.keys()].every((name) => name.startsWith(ANSWERS))).toBe(true);
+  const [sample] = (await api.reviews()).data.samples;
+  await look("decide", api.decide({ type: "sample", id: sample?.id ?? 0, mark: sample?.mark ?? "", as: "wrong", cause: "quote", seconds: 9 }));
   await look("reviews", api.reviews());
   await look("takeBack", api.takeBack({ type: "person", id: second?.id ?? 0 }));
   const alone = await terminal<Board>("key", { who: "new" }); // where no helper runs, whatever the other tests do
@@ -104,7 +105,7 @@ test("every answer is as the contract says, for the owner and for a program", as
   await terminal("stop", { port: alone.port });
   expect([...new Set(both.wrong)]).toEqual([]);
   // A field that nobody has seen with a value is one of which nothing is known.
-  expect(unseenIn(both).filter((path) => ![...NOT_YET, ...NOT_HERE].some((one) => one.test(path)))).toEqual([]);
+  expect(unseenIn(both).filter((path) => !NOT_HERE.some((one) => one.test(path)))).toEqual([]);
   expect(texts.person).toContain(live.hidden);
   expect(texts.agent).not.toContain(live.hidden);
   expect(texts.person + texts.agent).not.toMatch(/[\u202a-\u202e\u2066-\u2069]|\\u00(0[0-7bcef]|1)/);

@@ -1,5 +1,5 @@
-import type { PersonDecision } from "../../src/contract/fsh";
-import { answersCommand, answerWord } from "../../src/screens/review/commands";
+import type { PersonDecision, SampleDecision } from "../../src/contract/fsh";
+import { answersCommand, answerWord, cardsCommand, cardWord } from "../../src/screens/review/commands";
 import { at, expect, live, settled, terminal, test, watch, withKey, type Board } from "./live";
 
 // The whole way of an answer: given in the page, its command pasted into a terminal, the word typed there, and
@@ -95,6 +95,35 @@ test("answered in the page, stored in a terminal, gone from the list, taken back
   await page.goto(`${at(board)}/card/2`);
   await settled(page);
   await expect(page.getByText("$(touch ran) and `touch ran`").first()).toBeVisible();
+
+  // A card of the sample: judged as wrong in the page, stored in the terminal, and counted under Improvement.
+  await page.goto(`${at(board)}/improvement`);
+  await settled(page);
+  await expect(page.getByText("1 of the last 1 cards that you checked were right.")).toBeVisible();
+  await page.goto(`${at(board)}/review/samples`);
+  await settled(page);
+  const cards = page.getByRole("button", { name: /^Cards to check/ });
+  await expect(cards).toHaveText("Cards to check2");
+  await expect(page.getByRole("link", { name: /^sample 7000001/ })).toBeVisible();
+  await page.getByRole("button", { name: "Wrong", exact: true }).click();
+  await page.getByRole("button", { name: "The quote does not say it" }).click();
+  await expect(waits).toBeVisible();
+  await expect(cards).toHaveText("Cards to check1");
+  const judged = await copied();
+  expect(judged).toMatch(new RegExp(`^fsh review decide --type sample --answers '${rows.samples[0]}\\.[0-9a-f]{12}=wrong:quote/\\d+'$`));
+  expect((await paste(board, judged, "yes")).exit).not.toBe(0);
+  await back();
+  await expect(waits).toBeVisible();
+  const kept = await paste(board, judged, "cards");
+  expect(kept.exit, kept.text).toBe(0);
+  await back();
+  await expect(waits).toHaveCount(0);
+  await expect(cards).toHaveText("Cards to check1");
+  await expect(page.getByRole("link", { name: /^sample 7000002/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "All right" })).toHaveCount(0);
+  await page.goto(`${at(board)}/improvement`);
+  await settled(page);
+  await expect(page.getByText("1 of the last 2 cards that you checked were right.")).toBeVisible();
   expect(seen).toEqual({ elsewhere: [], said: [] });
   await terminal("stop", { port: board.port });
 });
@@ -129,6 +158,18 @@ test("the terminal reads each list that the page writes, and refuses what the pa
     if (good.length > 0) {
       const text = /'(.*)'$/.exec(answersCommand(good))?.[1] ?? "";
       expect((await read(text)).answers).toEqual(good);
+    }
+  }
+  const judged = (id: number): SampleDecision => {
+    const as = some(["right", "wrong", "unclear"] as const);
+    const cause = some(["quote", "condition", "person", "worthless", ...(as === "wrong" ? [] : [null, null, null, null])] as const);
+    return { type: "sample", id, mark: some([word("0123456789abcdef", 1).repeat(12), word("0123456789abcdef", 1).repeat(12), "abc", "0123456789AB"]), as, cause, seconds: some([null, 0, 7, 42, 299, 300, 301, -1, 1.5]) };
+  };
+  for (let round = 0; round < 30; round += 1) {
+    const good = Array.from({ length: 20 }, (_, index) => judged(1 + index + 20 * Math.floor(Math.random() * 1e12))).filter((one) => cardWord(one) !== null);
+    if (good.length > 0) {
+      const text = /'(.*)'$/.exec(cardsCommand(good))?.[1] ?? "";
+      expect((await terminal<{ answers?: SampleDecision[] }>("read_list", { text, about: "sample" })).answers).toEqual(good);
     }
   }
   for (const text of ["", " ", "12.0123456789ab=owner", "12.0123456789ab=new/007", "012.0123456789ab=new"]) {
@@ -175,15 +216,25 @@ test("the sources say how each login is, and what to type about it", async ({ pa
   await expect(page.getByText("2 in line")).toBeVisible();
 });
 
-test("Improvement and the cards to check are empty, and nobody asks the server for them", async ({ page }) => {
-  const asked: string[] = [];
-  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+test("the cards to check say nothing of what made them, and Improvement what is broken", async ({ page }) => {
+  const answers: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname === "/api/samples") {
+      answers.push(response.text());
+    }
+  });
   await withKey(page, live.person);
-  await page.goto(`${at(live.person)}/improvement`);
-  await settled(page);
   await page.goto(`${at(live.person)}/review/samples`);
   await settled(page);
-  await expect(page.getByText(/^(Nothing is left on this list|Nothing waits for you)$/)).toBeVisible();
-  const known = ["/api/helper", "/api/questions", "/api/contradictions"];
-  expect([...new Set(asked.filter((path) => path.startsWith("/api/")))].filter((path) => !known.includes(path))).toEqual([]);
+  await expect(page.getByRole("link", { name: /^sample 7000001/ })).toBeVisible();
+  await page.getByRole("button", { name: "Later" }).click();
+  await expect(page.getByText("Unknown voice")).toBeVisible();
+  await expect(page.getByText("A text without a title")).toBeVisible();
+  expect(answers.length).toBeGreaterThan(0);
+  // Neither the version nor that a session has judged one of them already.
+  expect((await Promise.all(answers)).filter((text) => /aaaaaaaaaaa|"(version|by|answer|cause|drawn_at)"/.test(text))).toEqual([]);
+  await page.goto(`${at(live.person)}/improvement`);
+  await settled(page);
+  await expect(page.getByRole("main")).toContainText("2 of 9 posts are complete");
+  await expect(page.getByRole("main")).toContainText("20 texts without a card");
 });

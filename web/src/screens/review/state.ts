@@ -1,4 +1,4 @@
-import type { ContradictionDecision, Decision, Dropped, PersonAnswer, PersonDecision, PersonReview, Proposal, ReviewDecision, ReviewQueue, ReviewType } from "../../contract/fsh";
+import type { ContradictionDecision, Decision, Dropped, PersonAnswer, PersonDecision, PersonReview, Proposal, ReviewDecision, ReviewQueue, ReviewType, Sample } from "../../contract/fsh";
 import { flat } from "../format";
 import type { Problem } from "../load";
 import type { ReviewTab } from "../paths";
@@ -97,8 +97,11 @@ export const settledPersons = (state: ReviewState) => state.queue.persons.filter
 /** The person question on the screen: none while the list is full. */
 export const asked = (state: ReviewState): PersonReview | undefined => (state.tab === "people" && !isFull(state.queue, "people") ? openPersons(state)[0] : undefined);
 
+/** The card to judge on the screen: none while the list is full. */
+export const shownSample = (state: ReviewState): Sample | undefined => (state.tab === "samples" && !isFull(state.queue, "samples") ? openSamples(state)[0] : undefined);
+
 /** One command takes no more; what waits comes first then. */
-export const isFull = ({ held }: ReviewQueue, tab: Tab) => (tab === "people" ? held.persons.length : tab === "contradictions" ? held.contradictions.length : 0) >= MOST_ANSWERS;
+export const isFull = ({ held }: ReviewQueue, tab: Tab) => (tab === "people" ? held.persons : tab === "contradictions" ? held.contradictions : tab === "samples" ? held.samples : []).length >= MOST_ANSWERS;
 
 export const sawProposal = (state: ReviewState, question: PersonReview) => state.saw.includes(question.id);
 
@@ -119,7 +122,8 @@ export function hold(queue: ReviewQueue, decision: Decision): ReviewQueue {
   const { type, id } = decision;
   const left = { ...queue, waiting: add(queue, type, -1), dropped: queue.dropped.filter((one) => !isAbout(one, type, id)) };
   if (type === "sample") {
-    return queue.samples.some((row) => row.id === id) ? { ...left, samples: without(queue.samples, id) } : queue;
+    const question = queue.samples.find((row) => row.id === id);
+    return question ? { ...left, samples: without(queue.samples, id), held: { ...queue.held, samples: [...queue.held.samples, { decision, question }] } } : queue;
   }
   if (type === "contradiction") {
     const question = queue.contradictions.find((row) => row.id === id);
@@ -139,6 +143,10 @@ export function release(queue: ReviewQueue, about: Dropped["about"]): ReviewQueu
   if (type === "person") {
     const mine = queue.held.persons.find(({ decision }) => decision.id === id);
     return mine ? { ...left, waiting: add(queue, type, 1), persons: [mine.question, ...queue.persons], held: { ...queue.held, persons: queue.held.persons.filter((one) => one !== mine) } } : left;
+  }
+  if (type === "sample") {
+    const mine = queue.held.samples.find(({ decision }) => decision.id === id);
+    return mine ? { ...left, waiting: add(queue, type, 1), samples: [mine.question, ...queue.samples], held: { ...queue.held, samples: queue.held.samples.filter((one) => one !== mine) } } : left;
   }
   const mine = queue.held.contradictions.find(({ decision }) => decision.id === id);
   return mine ? { ...left, waiting: add(queue, type, 1), contradictions: [mine.question, ...queue.contradictions], held: { ...queue.held, contradictions: queue.held.contradictions.filter((one) => one !== mine) } } : left;
@@ -221,7 +229,7 @@ function read(state: ReviewState, queue: ReviewQueue, saw: number[]): ReviewStat
     return next;
   }
   const first = (one: ReviewState): { id: number; mark?: string | null } | undefined =>
-    one.tab === "people" ? asked(one) : one.tab === "contradictions" ? openContradictions(one)[0] : one.tab === "samples" ? openSamples(one)[0] : undefined;
+    one.tab === "people" ? asked(one) : one.tab === "contradictions" ? openContradictions(one)[0] : shownSample(one);
   const now = first(state);
   const still = { ...next, id: now?.id ?? null };
   const then = first(still);

@@ -11,6 +11,7 @@ from typing import Any
 
 from fsh.core import cards, content, contradictions, migrations, persons, vocab
 from fsh.core.db import connect
+from fsh.core.ids import utc_now
 from fsh.core.runs import start_run
 from tests.integration.test_text_lock import SEED
 
@@ -18,6 +19,7 @@ FULL, BARE = "ada-example", "ben-example"
 OPEN, READ, EMPTY = "web:0000000000000001", "web:0000000000000002", "web:0000000000000003"
 HIDDEN = "nobody but the owner reads this sentence of a page"  # stands only in the text and in a quote that the browser has read
 RAN = "window.__ran = 1"
+USED, FULL_CARD, BARE_CARD = "aaaaaaaaaaa2", 7000001, 7000002  # the instructions for cards that are in use, and two cards of a sample
 
 
 def bad(where: str) -> str:
@@ -118,5 +120,19 @@ def build(path: Path) -> dict[str, Any]:
     row(db, "explore_queue", target="a second one", target_kind="query", origin="user")
     row(db, "agent_sessions", run_id=run, kind="read", site="invented", task=bad("task"), program="claude", program_version="1", model="m", prompt_version="1", started_at="2026-12-01T10:00:00Z", finished_at="2026-12-01T10:05:00Z", result="found", stopped="BUDGET", items=2, calls=9, blocked=1)
     row(db, "agent_sessions", kind="cards", program="claude", program_version="1", model="m", prompt_version="1", started_at="2026-12-01T10:00:00Z")
+
+    # the instructions and how good their cards are: two cards that wait for the owner, one with everything and one with nothing that may be missing, and one they have judged
+    now = utc_now()
+    for version, state in (("aaaaaaaaaaa1", "retired"), (USED, "active")):
+        row(db, "skill_versions", skill="fsh-cards", version=version, state=state, pages_json={"cards.md": version}, since=now, why=bad("why"), by="owner")
+    sample = row(db, "samples", skill="fsh-cards", version=USED, why="days", among=3, upto=0, drawn_at=now)
+    says = {"conditions": [bad("condition")], "numbers": {bad("number"): bad("value"), "share": 0.25}, "invalidation": bad("invalidation")}
+    for number, card_id, cid, speaker, more in ((FULL_CARD, two, OPEN, {"person_id": FULL}, says), (BARE_CARD, three, EMPTY, {}, {}), (7000003, four, OPEN, {"handle": bad("speaker")}, {})):
+        made = {"subject": bad(f"sample {number}"), "claim": bad("claim"), **more, "citation": {"content_id": cid, "segment_seq": 0, "quote": bad("quote"), "speaker": speaker}}
+        decision = row(db, "dedup_decisions", fingerprint=str(number), new_card_json=made, candidate_ids_json=[], decision="new", result_card=card_id, rationale="read it", produced_by="x", run_id=run, transformer_version=USED)
+        row(db, "sample_cards", number=number, sample_id=sample, decision_id=decision, for_owner=1)
+    row(db, "sample_answers", number=FULL_CARD, by="agent", answer="wrong", cause="person", skill_version="x", run_id=run, created_at=now)  # which nobody is told before the owner has judged it
+    row(db, "sample_answers", number=7000003, by="owner", answer="right", seconds=60, run_id=run, created_at=now)
+    row(db, "source_pauses", source_id="web:site:pages", texts=20, paused_at=now)
     db.close()
-    return {"card": one, "suspended": alone, "quote": first, "contradictions": numbers, "question": full, "person": FULL, "bare": BARE, "read": READ}
+    return {"samples": [FULL_CARD, BARE_CARD], "card": one, "suspended": alone, "quote": first, "contradictions": numbers, "question": full, "person": FULL, "bare": BARE, "read": READ}

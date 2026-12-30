@@ -91,7 +91,7 @@ QUESTIONS: dict[str, Question] = {
     "cards-of": Question(("person", "cards", "--short"), {"id": PERSON}, "id"),
     "rulebook": Question(("rulebook", "get"), {"id": PERSON}, "id"),
     "questions": Question(("review", "list", "--type=person"), {"status": _one_of("open", "owner", "settled"), "person": PERSON, "by": "owner", "blind": FLAG, "limit": COUNT}),
-    "samples": Question(("review", "list", "--type=sample", "--blind", "--limit=50"), {"status": _one_of("open", "settled")}),
+    "samples": Question(("review", "list", "--type=sample", "--blind"), {"status": _one_of("open", "settled"), "limit": COUNT}),
     "contradictions": Question(("review", "list", "--type=contradiction"), {"status": _one_of("open", "explained", "withdrawn", "any"), "card": NUMBER, "limit": COUNT}),
 }
 

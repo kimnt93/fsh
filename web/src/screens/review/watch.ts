@@ -6,7 +6,7 @@ import { MOST_SECONDS } from "./commands";
 
 /** Everything about answers that a browser keeps begins with this; another tab hears of a change. */
 export const ANSWERS = "fsh-answers";
-const PLACE = `${ANSWERS}-watch`;
+const PLACES = { person: `${ANSWERS}-watch`, sample: `${ANSWERS}-watch-cards` };
 /** The newest questions; an older first look is longer ago than counts. */
 const MOST_KEPT = 500;
 
@@ -40,12 +40,15 @@ const isLook = (one: unknown): one is Look => {
 export class Watch {
   private readonly storage: () => Storage;
   private readonly clocks: Clocks;
+  private readonly place: string;
   /** Of this page: they win over what the browser keeps, but for a proposal seen in another tab. */
   private readonly own = new Map<number, Look & { began: number }>();
 
-  constructor(storage: () => Storage, clocks: Clocks = { wall: () => Date.now(), page: () => performance.now() }) {
+  /** `of`: a card has a number of its own, which a question about a person can have, too. */
+  constructor(storage: () => Storage, clocks: Clocks = { wall: () => Date.now(), page: () => performance.now() }, of: keyof typeof PLACES = "person") {
     this.storage = storage;
     this.clocks = clocks;
+    this.place = PLACES[of];
   }
 
   /** The question is on the screen. Only the first time counts, until it reads another way. */
@@ -92,7 +95,7 @@ export class Watch {
 
   private kept(): Look[] {
     try {
-      const said = JSON.parse(this.storage().getItem(PLACE) ?? "[]") as unknown;
+      const said = JSON.parse(this.storage().getItem(this.place) ?? "[]") as unknown;
       return Array.isArray(said) ? said.filter(isLook) : [];
     } catch {
       return [];
@@ -101,7 +104,7 @@ export class Watch {
 
   private keep(looks: Look[]): void {
     try {
-      this.storage().setItem(PLACE, JSON.stringify(looks.slice(-MOST_KEPT)));
+      this.storage().setItem(this.place, JSON.stringify(looks.slice(-MOST_KEPT)));
     } catch {
       // This page remembers it while it is open.
     }

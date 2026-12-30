@@ -13,6 +13,8 @@ interface Rows {
   card: number;
   suspended: number;
   contradictions: number[];
+  /** Cards that wait for the owner: one with everything, and one with nothing that may be missing. */
+  samples: number[];
   question: number;
   person: string;
   bare: string;

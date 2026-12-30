@@ -3,7 +3,7 @@ import type { FshApi, ReviewQueue } from "../../contract/fsh";
 import { kept, useReturn, useSeen } from "../../primitives";
 import { problemOf, useLoad } from "../load";
 import { ReviewView } from "./ReviewView";
-import { asked, reviewReducer, startReview, type ReviewEvent, type Tab } from "./state";
+import { asked, reviewReducer, shownSample, startReview, type ReviewEvent, type Tab } from "./state";
 import { ANSWERS, Watch } from "./watch";
 
 export interface ReviewProps {
@@ -27,6 +27,7 @@ const seenIn = (watch: Watch, queue: ReviewQueue) => [...queue.persons, ...queue
 
 function Judging({ api, queue, tab, id, onTab, onDecided }: ReviewProps & { queue: ReviewQueue }) {
   const [watch] = useState(() => new Watch(kept));
+  const [cards] = useState(() => new Watch(kept, undefined, "sample"));
   const [state, dispatch] = useReducer(reviewReducer, null, () => startReview(queue, tab, id, seenIn(watch, queue)));
   const { step } = state;
   const doing = step.name === "saving" ? step.doing : null;
@@ -47,14 +48,16 @@ function Judging({ api, queue, tab, id, onTab, onDecided }: ReviewProps & { queu
   useReadAgain(api, useCallback((next) => dispatch({ type: "read", queue: next, saw: seenIn(watch, next) }), [watch]));
 
   const question = state.queue.can_answer ? asked(state) : undefined;
-  const { id: number, mark = null } = question ?? {};
+  const sample = state.queue.can_answer ? shownSample(state) : undefined;
+  const { id: number, mark = null } = question ?? sample ?? {};
+  const mine = sample ? cards : watch;
   // A question in a window that nobody sees has not been looked at.
   useSeen(
     useCallback(() => {
       if (number !== undefined) {
-        watch.look({ id: number, mark });
+        mine.look({ id: number, mark });
       }
-    }, [watch, number, mark]),
+    }, [mine, number, mark]),
   );
 
   const act = (event: ReviewEvent) => {
@@ -62,6 +65,10 @@ function Judging({ api, queue, tab, id, onTab, onDecided }: ReviewProps & { queu
       const seconds = watch.seconds(question);
       watch.see(question);
       dispatch({ ...event, seconds });
+      return;
+    }
+    if (sample && event.type === "sent" && event.decision.type === "sample") {
+      dispatch({ ...event, decision: { ...event.decision, seconds: cards.seconds(sample) } });
       return;
     }
     if (question && event.type === "asked_for_proposal") {

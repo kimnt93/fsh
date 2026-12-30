@@ -71,8 +71,13 @@ def test_nothing_is_measured_yet_and_looking_writes_nothing(world):
     got = improve.status("person").data
     assert (got["periods"], got["gates"], got["owner_minutes"], got["minutes_per_100_cards"], got["broken"], got["paused_sources"]) == ([], [], [], 0, [], [])
     assert {(v["version"], v["state"], v["cards"]) for v in got["versions"]} >= {(V, "active", 0), (OLD, "retired", 0)} and got["next_sample"]["cards_missing"] == 100
+    assert got["next_sample"] == {"cards_missing": 100, "day": "2026-12-08"}
     improve.next_()
     assert rows_of(w) == before
+    w.wait(7)
+    assert improve.status("person").data["next_sample"] == {"cards_missing": 1, "day": None}, "from that day on one card is enough"
+    w.card()
+    assert improve.next_().data["next_sample"] == {"new_cards": 1, "cards_missing": 0, "day": None}
 
 
 def test_smp_r2_no_number_tells_what_a_session_said_of_a_card_that_the_owner_has_yet_to_judge(world):

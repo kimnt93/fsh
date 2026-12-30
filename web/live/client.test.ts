@@ -124,9 +124,9 @@ describe("what the commands answer in another form", () => {
     expect(data.why.map((row) => row.taken_back)).toEqual([null, null, { at: "2026-12-02T00:00:00Z", reason: "satire" }]);
   });
   it("what waits comes from the lists, one row each", async () => {
-    const { api, asked } = client({ questions: { waiting: { open: 5, owner: 3 }, reviews: [] }, contradictions: { contradictions: [], counts: { open: 2, explained: 1, withdrawn: 4 } } });
-    expect((await api.waiting()).data).toEqual({ for_the_owner: { person: 3, contradiction: 2, sample: 0 }, for_an_agent: 5, contradictions: { open: 2, explained: 1, withdrawn: 4 } });
-    expect(paths(asked)).toEqual(["/api/helper", "/api/questions?status=owner&blind=yes&limit=1", "/api/contradictions?limit=1"]);
+    const { api, asked } = client({ questions: { waiting: { open: 5, owner: 3 }, reviews: [] }, contradictions: { contradictions: [], counts: { open: 2, explained: 1, withdrawn: 4 } }, samples: { waiting: 6, reviews: [], next: null } });
+    expect((await api.waiting()).data).toEqual({ for_the_owner: { person: 3, contradiction: 2, sample: 6 }, for_an_agent: 5, contradictions: { open: 2, explained: 1, withdrawn: 4 } });
+    expect(paths(asked)).toEqual(["/api/helper", "/api/questions?status=owner&blind=yes&limit=1", "/api/contradictions?limit=1", "/api/samples?limit=1"]);
   });
   it("the contradictions of a card are without the withdrawn ones", async () => {
     const [a, b] = [{ id: 1 }, { id: 2 }];
@@ -172,15 +172,11 @@ describe("what the commands answer in another form", () => {
       { site: "d", login_ends: null, login_over: true, why: "a check" },
     ]);
   });
-  it("asks nothing for what is not measured yet", async () => {
-    const { api, asked } = client({});
-    expect((await api.improve()).data).toMatchObject({ periods: [], broken: [] });
-    expect(asked).toEqual([]);
-  });
-  it("stores no judged card: there is no command for it yet", async () => {
-    const { api, asked } = client({});
-    await expect(api.decide({ type: "sample", id: 1, as: "right", cause: null })).rejects.toMatchObject({ code: "UNSUPPORTED" });
-    expect(asked).toEqual([]);
+  it("asks for the measured cards by one name, and changes nothing in the answer", async () => {
+    const status = { line: 90, periods: [], broken: [{ site: "x", since: "2026-12-01", what: "no author" }] };
+    const { api, asked } = client({ improvement: status });
+    expect((await api.improve()).data).toEqual(status);
+    expect(paths(asked)).toEqual(["/api/improvement"]);
   });
 });
 

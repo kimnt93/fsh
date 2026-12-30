@@ -176,6 +176,7 @@ const period = (skill: string, version: string, from: string, to: string, right:
   from,
   to,
   judged,
+  by_you: judged,
   right,
   ...wilson(right, judged),
 });
@@ -203,8 +204,8 @@ const improve = (): ImproveStatus => ({
     { skill: "fsh-answer", version: "e09c1174ab62", state: "draft", since: "2026-11-25", cards: 0, why: "it has no test cases yet" },
   ],
   gates: [
-    { skill: "fsh-cards", version: NEW, at: "2026-09-06", wins: 14, losses: 3, cases: 60, p: 0.006, passed: true },
-    { skill: "fsh-people", version: "9f30be21d774", at: "2026-10-18", wins: 8, losses: 2, cases: 60, p: 0.055, passed: false },
+    { skill: "fsh-cards", version: NEW, at: "2026-09-06", wins: 2, losses: 3, cases: 188, mistake: { runs: 9, old: 1, new: 8 }, passed: true },
+    { skill: "fsh-people", version: "9f30be21d774", at: "2026-10-18", wins: 1, losses: 9, cases: 246, mistake: { runs: 9, old: 0, new: 7 }, passed: false },
   ],
   owner_minutes: [
     { week: "2026-10-26", minutes: 9 },
@@ -256,7 +257,7 @@ const example = (id: string, title: string, platform: string, others: string[]) 
   text: { title, others },
 });
 
-const nothingHeld: Pick<World["reviews"], "held" | "dropped" | "can_answer"> = { held: { persons: [], contradictions: [] }, dropped: [], can_answer: true };
+const nothingHeld: Pick<World["reviews"], "held" | "dropped" | "can_answer"> = { held: { persons: [], contradictions: [], samples: [] }, dropped: [], can_answer: true };
 
 const reviews = (): World["reviews"] => ({
   waiting: { person: 3, contradiction: 1, sample: 2 },
@@ -336,31 +337,30 @@ const reviews = (): World["reviews"] => ({
     }),
   ],
   samples: samples(),
+  next_sample: { cards_missing: 43, day: "2026-12-07" },
 });
 
 function samples(): Sample[] {
   return [
     {
       id: 301,
-      version: `fsh-cards:${NEW}`,
-      drawn_at: "2026-11-30T06:00:00Z",
       card: { id: 45, subject: "Stay out of the first fifteen minutes", claim: "IF market open AND less than 15 minutes since open THEN AVOID new positions" },
       quote: "I sit on my hands for fifteen minutes. The first move is a lie more often than not.",
       person: "Leila Morvannes",
       title: "My three limits for the day",
       link: address("youtube", "/zd-009?t=512s"),
       day_said: "2025-12-08",
+      mark: markOf(301),
     },
     {
       id: 302,
-      version: `fsh-cards:${NEW}`,
-      drawn_at: "2026-11-30T06:00:00Z",
       card: { id: 49, subject: "Write down the reason before the trade, not after", claim: "writing the reason for a trade before the entry IMPROVES the review of losing trades FOR new traders" },
       quote: "Write the reason down before you buy. Afterwards you will only write an excuse.",
       person: "Yusra Lindqvist",
       title: "Slow Money, Fast Tape",
       link: address("book", "/slow-money"),
       day_said: "2024-04-01",
+      mark: markOf(302),
     },
   ];
 }
@@ -447,7 +447,7 @@ export function emptyWorld(): World {
     },
     queue: { items: [], total: 0 },
     sessions: [],
-    reviews: { waiting: { person: 0, contradiction: 0, sample: 0 }, for_an_agent: 0, persons: [], contradictions: [], samples: [], ...nothingHeld },
+    reviews: { waiting: { person: 0, contradiction: 0, sample: 0 }, for_an_agent: 0, persons: [], contradictions: [], samples: [], next_sample: { cards_missing: 100, day: "2026-12-07" }, ...nothingHeld },
     improve: { line: 90, periods: [], versions: [], gates: [], owner_minutes: [], minutes_limit: 10, minutes_per_100_cards: 0, broken: [], paused_sources: [] },
     rulebooks: {},
   };

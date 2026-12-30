@@ -1,4 +1,4 @@
-import type { Contradiction, ContradictionDecision, FshApi, PersonDecision } from "../src/contract/fsh";
+import type { Contradiction, ContradictionDecision, FshApi, PersonDecision, SampleDecision } from "../src/contract/fsh";
 import { Answers, markOf, readKept, type AnswerPlace } from "./answers";
 import { createClient } from "./client";
 
@@ -16,16 +16,21 @@ const pair = (id: number, more: object = {}) => {
 };
 const apart = (id: number, more: Partial<ContradictionDecision> = {}): ContradictionDecision => ({ type: "contradiction", id, mark: markOf(pair(id) as unknown as Contradiction), as: "withdrawn", reason: "none", ...more });
 
+const card = (id: number, more: object = {}) => ({ id, card: { id: id % 100, subject: `Card ${id}`, claim: "IF a THEN b" }, quote: "a", person: null, title: null, link: null, day_said: "2026-12-01", mark: mark("c"), ...more });
+const judged = (id: number, more: Partial<SampleDecision> = {}): SampleDecision => ({ type: "sample", id, mark: mark("c"), as: "wrong", cause: "quote", seconds: 9, ...more });
+
 interface Store {
   owner: ReturnType<typeof question>[];
   settled: object[];
   pairs: ReturnType<typeof pair>[];
+  cards: ReturnType<typeof card>[];
+  said: ReturnType<typeof card>[];
   home: string;
   caller: "person" | "agent";
 }
 
 function browser(change: Partial<Store> = {}, place: AnswerPlace = { storage: () => window.localStorage }) {
-  const store: Store = { owner: [question(12), question(13), question(14)], settled: [], pairs: [pair(7)], home: HOME, caller: "person", ...change };
+  const store: Store = { owner: [question(12), question(13), question(14)], settled: [], pairs: [pair(7)], cards: [card(4711), card(4712), card(4713)], said: [], home: HOME, caller: "person", ...change };
   const asked: string[] = [];
   const say = (path: string): object => {
     const url = new URL(path, "http://x");
@@ -36,6 +41,9 @@ function browser(change: Partial<Store> = {}, place: AnswerPlace = { storage: ()
     if (url.pathname === "/api/contradictions") {
       const rows = store.pairs.filter((row) => status === "any" || row.state === status);
       return { contradictions: rows.slice(0, limit), counts: { open: store.pairs.filter((row) => row.state === "open").length } };
+    }
+    if (url.pathname === "/api/samples") {
+      return { waiting: store.cards.length, reviews: (status === "settled" ? store.said : store.cards).slice(0, limit), next: { cards_missing: 40, day: "2026-12-08" } };
     }
     return { waiting: { open: 0, owner: store.owner.length }, reviews: (status === "owner" ? store.owner : store.settled).slice(0, limit) };
   };
@@ -143,6 +151,39 @@ describe("an answer on the list", () => {
     expect(data.dropped).toEqual([{ about: { type: "contradiction", id: 8 }, why: "changed" }, { about: { type: "contradiction", id: 9 }, why: "settled" }]);
     expect(data.contradictions.map((row) => row.id)).toEqual([8]);
   });
+  it("about a card goes the same way: held, taken back, stored, changed, gone", async () => {
+    const { api, store, open } = browser();
+    for (const one of [judged(4711), judged(4712, { as: "right", cause: null }), judged(4713, { as: "unclear", cause: null, seconds: null })]) {
+      await api.decide(one);
+    }
+    const before = (await open().reviews()).data;
+    expect(before.held.samples).toMatchObject([{ decision: judged(4711), question: { card: { subject: "Card 4711" } } }, { decision: { id: 4712 } }, { decision: { id: 4713 } }]);
+    expect([before.waiting.sample, before.samples, before.next_sample]).toEqual([0, [], { cards_missing: 40, day: "2026-12-08" }]);
+    expect((await api.waiting()).data.for_the_owner).toEqual({ person: 3, contradiction: 1, sample: 0 });
+    await api.takeBack({ type: "sample", id: 4711 });
+    expect((await api.reviews()).data).toMatchObject({ waiting: { sample: 1 }, samples: [{ id: 4711 }], held: { samples: [{ decision: { id: 4712 } }, { decision: { id: 4713 } }] } });
+    await api.decide(judged(4711));
+    store.said = [card(4711)];
+    store.cards = [card(4712, { mark: mark("d") })];
+    const { data } = await api.reviews();
+    expect(data.held.samples).toEqual([]);
+    expect(data.dropped).toEqual([{ about: { type: "sample", id: 4712 }, why: "changed" }, { about: { type: "sample", id: 4713 }, why: "settled" }]);
+    expect(data.samples.map((row) => row.id)).toEqual([4712]);
+  });
+  it("about a card and about a person with the same number are two", async () => {
+    const { api } = browser({ cards: [card(12)] });
+    await api.decide(answer(12));
+    await api.decide(judged(12));
+    await api.takeBack({ type: "person", id: 12 });
+    expect((await api.reviews()).data).toMatchObject({ held: { persons: [], samples: [{ decision: { id: 12 } }] }, waiting: { person: 3, sample: 0 } });
+  });
+  it("a card that the command cannot take is refused before anything is kept", async () => {
+    const { api } = browser();
+    for (const wrong of [judged(4711, { cause: null }), judged(4711, { as: "right" }), judged(4711, { mark: "c" }), judged(4711, { seconds: 301 })]) {
+      await expect(api.decide(wrong)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }
+    expect((await api.reviews()).data.held.samples).toEqual([]);
+  });
   it("keeps its question when only the numbers of the two cards have moved", () => {
     const [now, later] = [pair(7), pair(7, { days: 9, a: { ...pair(7).a, support: { value: 61 } } })].map((row) => markOf(row as unknown as Contradiction));
     expect(later).toBe(now);
@@ -203,7 +244,12 @@ describe("what could go wrong with it", () => {
   });
   it("one answer that is out of form does not take the others with it", () => {
     const rows = [answer(12), { ...answer(13), seconds: 301 }, answer(12, { as: "new", person: null }), { ...answer(14), id: "14" }];
-    expect(readKept(JSON.stringify({ form: 1, persons: rows, contradictions: [apart(7)], dropped: [{ about: null, why: "poem" }] }))).toEqual({ persons: [answer(12)], contradictions: [apart(7)], dropped: [{ about: null, why: "unreadable" }] });
+    expect(readKept(JSON.stringify({ form: 1, persons: rows, contradictions: [apart(7)], dropped: [{ about: null, why: "poem" }] }))).toEqual({ persons: [answer(12)], contradictions: [apart(7)], samples: [], dropped: [{ about: null, why: "unreadable" }] });
+    const cards = [judged(4711), judged(4712, { as: "right" }), judged(4711, { as: "right", cause: null })];
+    expect(readKept(JSON.stringify({ form: 1, persons: [], contradictions: [], samples: cards, dropped: [] }))).toMatchObject({ samples: [judged(4711)], dropped: [{ about: null, why: "unreadable" }] });
+  });
+  it("a list from before the page took answers about cards is whole", () => {
+    expect(readKept(JSON.stringify({ form: 1, persons: [answer(12)], contradictions: [], dropped: [] }))).toEqual({ persons: [answer(12)], contradictions: [], samples: [], dropped: [] });
   });
   it("a person whom the command cannot name is refused before anything is kept", async () => {
     const { api } = browser();
@@ -217,8 +263,9 @@ describe("what could go wrong with it", () => {
     store.caller = "agent";
     store.owner = [];
     const api = open();
-    expect((await api.reviews()).data).toMatchObject({ can_answer: false, held: { persons: [], contradictions: [] }, dropped: [] });
+    expect((await api.reviews()).data).toMatchObject({ can_answer: false, held: { persons: [], contradictions: [], samples: [] }, dropped: [] });
     expect((await api.waiting()).data.for_the_owner.person).toBe(0);
+    await expect(api.decide(judged(4711))).rejects.toMatchObject({ code: "UNSUPPORTED" });
     await expect(api.decide(answer(13))).rejects.toMatchObject({ code: "UNSUPPORTED" });
     await expect(api.takeBack({ type: "person", id: 12 })).rejects.toMatchObject({ code: "UNSUPPORTED" });
     expect(window.localStorage.getItem(`fsh-answers:${HOME}`)).toBe(before);

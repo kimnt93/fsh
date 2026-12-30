@@ -1,5 +1,5 @@
-import { CommandError, type Contradiction, type ContradictionDecision, type Dropped, type PersonDecision } from "../src/contract/fsh";
-import { answerWord, MOST_ANSWERS } from "../src/screens/review/commands";
+import { CommandError, type Contradiction, type ContradictionDecision, type Dropped, type PersonDecision, type SampleDecision } from "../src/contract/fsh";
+import { answerWord, cardWord, MOST_ANSWERS } from "../src/screens/review/commands";
 import { ANSWERS } from "../src/screens/review/watch";
 
 // The answers that wait for the terminal, in this browser: one list for each home folder of fsh, because
@@ -9,13 +9,14 @@ import { ANSWERS } from "../src/screens/review/watch";
 export interface Kept {
   persons: PersonDecision[];
   contradictions: ContradictionDecision[];
+  samples: SampleDecision[];
   dropped: Dropped[];
 }
 
 type Row = Record<string, unknown>;
 /** Of the form below; another one is not guessed at. */
 const FORM = 1;
-const empty = (): Kept => ({ persons: [], contradictions: [], dropped: [] });
+const empty = (): Kept => ({ persons: [], contradictions: [], samples: [], dropped: [] });
 const UNREADABLE: Dropped = { about: null, why: "unreadable" };
 
 const isRow = (one: unknown): one is Row => typeof one === "object" && one !== null && !Array.isArray(one);
@@ -33,12 +34,15 @@ const isContradiction = (one: unknown): one is ContradictionDecision => {
   return one["as"] === "explained" ? isText(one["when_a"]) && isText(one["when_b"]) : one["as"] === "withdrawn";
 };
 
+const isSample = (one: unknown): one is SampleDecision =>
+  isRow(one) && one["type"] === "sample" && isId(one["id"]) && isText(one["mark"]) && isText(one["as"]) && (one["cause"] === null || isText(one["cause"])) && isSeconds(one["seconds"]) && cardWord(one as unknown as SampleDecision) !== null;
+
 const isDropped = (one: unknown): one is Dropped => {
   if (!isRow(one) || !["changed", "settled", "unreadable"].includes(String(one["why"]))) {
     return false;
   }
   const { about } = one;
-  return about === null || (isRow(about) && ["person", "contradiction"].includes(String(about["type"])) && isId(about["id"]));
+  return about === null || (isRow(about) && ["person", "contradiction", "sample"].includes(String(about["type"])) && isId(about["id"]));
 };
 
 /** The list of this text. Whatever is not in its form is named as lost, and nothing else of the list goes with it. */
@@ -59,9 +63,12 @@ export function readKept(text: string | null): Kept {
   const once = <T extends { id: number }>(rows: T[]) => rows.filter((row, at) => rows.findIndex((one) => one.id === row.id) === at);
   const persons = once(list("persons").filter(isPerson)).slice(0, MOST_ANSWERS);
   const contradictions = once(list("contradictions").filter(isContradiction)).slice(0, MOST_ANSWERS);
+  // A list from before the page took answers about cards has none.
+  const cards = said["samples"] === undefined ? [] : list("samples");
+  const samples = once(cards.filter(isSample)).slice(0, MOST_ANSWERS);
   const dropped = list("dropped").filter(isDropped);
-  const lost = persons.length < list("persons").length || contradictions.length < list("contradictions").length;
-  return { persons, contradictions, dropped: lost && !dropped.some((one) => one.about === null) ? [...dropped, UNREADABLE] : dropped };
+  const lost = persons.length < list("persons").length || contradictions.length < list("contradictions").length || samples.length < cards.length;
+  return { persons, contradictions, samples, dropped: lost && !dropped.some((one) => one.about === null) ? [...dropped, UNREADABLE] : dropped };
 }
 
 type Locks = Pick<LockManager, "request">;

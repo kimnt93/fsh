@@ -40,7 +40,7 @@ ASKED: dict[str, list[dict[str, str]]] = {
     "graph": [{"node": "card:2", "depth": "2"}, {"node": f"person:{WHO}", "depth": "1", "limit": "500"}, {"node": "term:breakout", "from": "2020-01-01", "to": "2026-12-20"}, {"node": f"content:{READ}"}],
     "person": [{"id": WHO}], "cards-of": [{"id": WHO}], "rulebook": [{"id": WHO}],
     "questions": [{}, {"status": "owner", "person": WHO, "limit": "1"}, {"status": "settled"}, {"status": "owner", "blind": "yes"}, {"status": "owner", "blind": "yes", "person": WHO, "limit": "200"}, {"status": "settled", "by": "owner", "limit": "200"}], "contradictions": [{}, {"status": "any", "card": "2", "limit": "20"}],
-    "samples": [{}, {"status": "open"}, {"status": "settled"}], "improvement": [{}], "helper": [{}], "sites": [{}], "sessions": [{}],
+    "samples": [{}, {"status": "open", "limit": "200"}, {"status": "settled", "limit": "200"}], "improvement": [{}], "helper": [{}], "sites": [{}], "sessions": [{}],
 }
 NAMES = [*dashboard.QUESTIONS, *dashboard.OWN]
 
@@ -231,7 +231,7 @@ REFUSED = [
     ("person", "id=Ana"), ("person", "id=../x"), ("person", "id=a--b"), ("person", "id=-a"), ("person", "id=ana-example%0A"), ("person", "id=--db=x"), ("cards-of", "id=x%20y"), ("rulebook", "id=x&render=markdown"),
     ("search", "q=%ED%A0%80"), ("search", "q=%FF"), ("search", "q=a%00b"), ("search", "q="), ("search", "q=" + "a" * 501), ("search", "q=a&types=people"), ("search", "q=a&types=cards%2Ccontents"), ("search", "q=a&types=--db"), ("search", "q=a&limit=10000"), ("search", "q=a&limit=1.0"), ("search", "q=a&mode=semantic"), ("search", "limit=5"),
     ("graph", "node=card:x"), ("graph", "node=file:/etc/passwd"), ("graph", "node=card:1&depth=3"), ("graph", "node=card:1&from=2020-1-1"), ("graph", "node=card:1&from=2020-01-01%0A"), ("graph", "node=term:a%0Ab"), ("graph", "node=--db"), ("graph", "node=person:x&to=--db=x"),
-    ("questions", "status=any"), ("questions", "status=open&person=X"), ("questions", "type=sample"), ("contradictions", "status=owner"), ("contradictions", "card=x"), ("stats", "support=1"), ("stats", "db=x"), ("people", "limit=1"), ("queue", "x"), ("helper", "x=1"), ("sites", "x=1"), ("sessions", "limit=5"),
+    ("questions", "status=any"), ("questions", "status=open&person=X"), ("questions", "type=sample"), ("contradictions", "status=owner"), ("contradictions", "card=x"), ("stats", "support=1"), ("stats", "db=x"), ("people", "limit=1"), ("queue", "x"), ("samples", "status=owner"), ("samples", "by=agent"), ("improvement", "x=1"), ("helper", "x=1"), ("sites", "x=1"), ("sessions", "limit=5"),
 ]
 
 
